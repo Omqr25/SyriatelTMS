@@ -1,7 +1,4 @@
 import { useState } from "react";
-import { Moon, Sun } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import "../styles/header-controls.css";
 
 const storageKey = "syriatel:theme";
 
@@ -16,8 +13,7 @@ export function initializeTheme() {
   document.documentElement.dataset.theme = savedTheme === "dark" || savedTheme === "light" ? savedTheme : systemTheme;
 }
 
-export default function ThemeToggle() {
-  const { t } = useTranslation();
+export function useThemePreference() {
   const [dark, setDark] = useState(() => document.documentElement.dataset.theme === "dark");
 
   function toggleTheme() {
@@ -31,14 +27,5 @@ export default function ThemeToggle() {
     }
   }
 
-  return (
-    <button type="button" className="headerControl themeToggle" onClick={toggleTheme}
-      aria-label={t("theme.darkMode")} aria-pressed={dark}
-      title={t(dark ? "theme.switchLight" : "theme.switchDark")}>
-      <span className="themeIcons" aria-hidden="true">
-        <Moon className="themeMoon" size={19} />
-        <Sun className="themeSun" size={20} />
-      </span>
-    </button>
-  );
+  return { dark, toggleTheme };
 }

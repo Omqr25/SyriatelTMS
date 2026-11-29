@@ -1,21 +1,22 @@
-import { Settings, UserRound } from 'lucide-react';
 import SettingsPage from './SettingsPage';
+import SettingsHubPage from './SettingsHubPage';
 
-export function accountRoutes(ProfilePage, profileDescriptionKey = 'account:profile.menuDescription') {
+export function accountRoutes(ProfilePage) {
   return [
     {
       path: 'profile',
-      icon: UserRound,
       labelKey: 'account:profile.title',
-      descriptionKey: profileDescriptionKey,
       Component: ProfilePage,
     },
     {
-      path: 'settings',
-      icon: Settings,
-      labelKey: 'account:settings.title',
-      descriptionKey: 'account:settings.menuDescription',
+      path: 'settings/password',
+      labelKey: 'account:settings.changePassword',
       Component: SettingsPage,
+    },
+    {
+      path: 'settings',
+      labelKey: 'account:settings.title',
+      Component: SettingsHubPage,
     },
   ];
 }
