@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BellRing, LogOut, Menu } from 'lucide-react';
+import { BellRing, LogOut, Menu, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider, useNotifications } from '../../context/NotificationContext';
 import Badge from '../ui/Badge';
 import Logo from './Logo';
-import ThemeToggle from '../ThemeToggle';
-import LanguageSwitcher from './LanguageSwitcher';
-import AccountMenu from './AccountMenu';
 import styles from './AppShell.module.css';
 
 /**
@@ -110,16 +107,14 @@ function ShellContent({ module }) {
                 </span>
               )}
             </NavLink>
-            <ThemeToggle />
-            <LanguageSwitcher className={module.accountNav ? styles.accountLanguage : undefined} />
-            {module.accountNav ? (
-              <AccountMenu basePath={module.basePath} items={module.accountNav} />
-            ) : (
-              <div className={styles.user}>
-                <span className={styles.avatar} title={roleName} aria-label={roleName}>{module.role.slice(0, 2)}</span>
-                <span className={styles.userName}>{roleName}</span>
-              </div>
-            )}
+            <NavLink
+              to={`${module.basePath}/settings`}
+              className="headerControl"
+              aria-label={t('account:settings.title')}
+              title={t('account:settings.title')}
+            >
+              <Settings size={21} aria-hidden="true" />
+            </NavLink>
           </div>
         </header>
 

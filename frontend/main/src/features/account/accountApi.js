@@ -11,3 +11,28 @@ export async function changePassword(body, token) {
   });
   return response.data;
 }
+
+const profilePhotoPath = 'profile/photo';
+
+export async function getProfilePhoto(token, signal) {
+  const response = await api.get(profilePhotoPath, {
+    headers: { Authorization: `Bearer ${token}` },
+    responseType: 'blob',
+    signal,
+  });
+  return response.status === 204 ? null : response.data;
+}
+
+export async function uploadProfilePhoto(file, token) {
+  const form = new FormData();
+  form.append('image', file);
+  const { data } = await api.post(profilePhotoPath, form, {
+    headers: { Authorization: `Bearer ${token}` },
+    responseType: 'blob',
+  });
+  return data;
+}
+
+export async function removeProfilePhoto(token) {
+  await api.delete(profilePhotoPath, { headers: { Authorization: `Bearer ${token}` } });
+}

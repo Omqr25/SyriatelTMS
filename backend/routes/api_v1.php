@@ -5,6 +5,7 @@ use App\Http\Controllers\Attendance\AbsenceController;
 use App\Http\Controllers\Attendance\AttendanceRecordsController;
 use App\Http\Controllers\Attendance\VacationRequestController;
 use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\Auth\ProfilePhotoController;
 use App\Http\Controllers\Gallery\GalleryController;
 use App\Http\Controllers\Dashboard\DashboardController;
 use App\Http\Controllers\Evaluation\EvaluationController;
@@ -67,6 +68,13 @@ Route::prefix('v1')->group(function () {
             Route::get('logout', [AuthController::class, 'logout']);
             Route::post('changePassword', [AuthController::class, 'changePassword']);
         });
+
+        Route::prefix('profile/photo')->middleware('role:HR,SUPERVISOR,TRAINEE')
+            ->controller(ProfilePhotoController::class)->group(function () {
+                Route::get('/', 'show');
+                Route::post('/', 'store')->middleware('throttle:12,1');
+                Route::delete('/', 'destroy');
+            });
 
         Route::prefix('notification')->group(function () {
             Route::post('/device-tokens', [DeviceTokenController::class, 'storeToken']);

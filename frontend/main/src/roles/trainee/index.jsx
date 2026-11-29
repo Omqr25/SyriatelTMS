@@ -49,7 +49,7 @@ export const traineeModule = {
     { path: 'certificates', icon: Star, labelKey: 'certificates:title', Component: CertificatesPage },
   ],
 
-  accountNav: accountRoutes(ProfilePage, 'trainee:profile.menuDescription'),
+  accountNav: accountRoutes(ProfilePage),
 
   extraRoutes:[
     { path: "absences", Component: () => <Navigate to="/trainee/attendance" replace /> },

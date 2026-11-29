@@ -1,7 +1,6 @@
 {
   "profile": {
     "title": "My account",
-    "menuLabel": "Account menu",
     "menuDescription": "Profile details",
     "department": "Department",
     "contactDetails": "Contact details",
@@ -14,7 +13,6 @@
     "departmentLocation": "Department location"
   },
   "settings": {
-    "menuDescription": "Change your password",
     "title": "Settings",
     "account": "Account",
     "changePassword": "Change password",
@@ -37,6 +35,23 @@
       "confirmRequired": "Please confirm your new password.",
       "passwordMismatch": "Passwords do not match."
     },
-    "saving": "Saving..."
+    "saving": "Saving...",
+    "preferences": "Preferences",
+    "language": "Language",
+    "nightMode": "Night mode"
+  },
+  "photo": {
+    "alt": "Your profile photo",
+    "add": "Add profile photo",
+    "change": "Change photo",
+    "remove": "Remove photo",
+    "save": "Save photo",
+    "cancel": "Cancel",
+    "hint": "JPG, PNG or WebP up to 5 MB.",
+    "invalid": "Choose a valid JPG, PNG or WebP up to 5 MB and 20 megapixels.",
+    "loadFailed": "Could not load your profile photo.",
+    "saveFailed": "Could not update your profile photo. Try again.",
+    "saved": "Profile photo saved.",
+    "removed": "Profile photo removed."
   }
 }

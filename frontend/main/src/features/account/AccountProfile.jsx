@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import useAccountProfile from './useAccountProfile';
+import ProfilePhotoEditor from './ProfilePhotoEditor';
 import styles from './AccountProfile.module.css';
 
 export function ProfileSection({ title, icon: Icon, children }) {
@@ -89,16 +90,13 @@ export default function AccountProfile({ role, endpoint, children }) {
 
   return (
     <div className={styles.page}>
-      <header className={styles.hero}>
-        <div className={styles.avatar} aria-hidden="true">
-          {initials || <UserRound size={27} />}
-        </div>
+      <ProfilePhotoEditor initials={initials}>
         <div className={styles.identity}>
           <span className={styles.role}>{t(`common:role.${role}`)}</span>
           <h1><bdi>{name || t('profile.title')}</bdi></h1>
           {email && <p><bdi dir="ltr">{email}</bdi></p>}
         </div>
-      </header>
+      </ProfilePhotoEditor>
 
       {children(profile)}
     </div>
