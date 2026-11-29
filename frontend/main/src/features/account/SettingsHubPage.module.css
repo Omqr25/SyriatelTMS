@@ -3,7 +3,7 @@
   gap: 15px;
   width: 100%;
   max-width: 700px;
-  margin-inline: auto;
+  margin-inline-end: auto;
 }
 
 .heading {

@@ -3,7 +3,7 @@
   gap: 22px;
   width: 100%;
   max-width: 1120px;
-  margin-inline: auto;
+  margin-inline-end: auto;
 }
 
 .hero {
@@ -210,11 +210,11 @@
 }
 
 .state {
-  justify-items: center;
+  justify-items: start;
   gap: 10px;
   padding-block: 40px;
   color: var(--ink-700);
-  text-align: center;
+  text-align: start;
 }
 
 .state svg { color: var(--red-700); }
