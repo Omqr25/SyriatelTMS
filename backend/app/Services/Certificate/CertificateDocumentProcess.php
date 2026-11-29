@@ -11,6 +11,7 @@ use JsonException;
 use Symfony\Component\Process\Exception\ExceptionInterface;
 use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use Symfony\Component\Process\Process;
+use Throwable;
 
 final class CertificateDocumentProcess
 {
@@ -31,12 +32,20 @@ final class CertificateDocumentProcess
             if ($process === null) {
                 $this->reject('document_runtime_unavailable');
             }
+            // Avoid Symfony's WindowsPipes temp-file allocation, which fails under
+            // `php artisan serve` when TEMP/TMP are stripped and sys_get_temp_dir() resolves to C:\Windows.
+            $process->disableOutput();
             if ($process->run() !== 0) {
                 $this->logFailure($process, $mode, 'exit');
                 $this->reject();
             }
+            $meta = $scratch.'/result.json';
+            if (! is_file($meta) || filesize($meta) > 65536 || filesize($meta) === 0) {
+                $this->logFailure($process, $mode, 'invalid_output');
+                $this->reject();
+            }
             try {
-                $result = json_decode($process->getOutput(), true, 16, JSON_THROW_ON_ERROR);
+                $result = json_decode((string) file_get_contents($meta), true, 16, JSON_THROW_ON_ERROR);
             } catch (JsonException) {
                 $this->logFailure($process, $mode, 'invalid_output');
                 $this->reject();
@@ -55,20 +64,21 @@ final class CertificateDocumentProcess
             }
 
             return $result;
-        } catch (ProcessTimedOutException) {
-            $this->logFailure($process, $mode, 'timeout');
+        } catch (ProcessTimedOutException $exception) {
+            $this->logFailure($process ?? null, $mode, 'timeout', $exception);
             $this->reject('document_timeout');
-        } catch (ExceptionInterface) {
-            $this->logFailure($process ?? null, $mode, 'process_error');
+        } catch (ExceptionInterface $exception) {
+            $this->logFailure($process ?? null, $mode, 'process_error', $exception);
             $this->reject('document_runtime_unavailable');
         } finally {
             File::deleteDirectory($scratch);
         }
     }
 
-    private function logFailure(?Process $process, string $mode, string $stage): void
+    private function logFailure(?Process $process, string $mode, string $stage, ?Throwable $exception = null): void
     {
-        $started = $process?->isStarted();
+        $started = $process?->isStarted() ?? false;
+        $hasOutput = $started && ! $process->isOutputDisabled();
         Log::warning('Certificate document process failed.', [
             'mode' => $mode,
             'stage' => $stage,
@@ -76,8 +86,9 @@ final class CertificateDocumentProcess
             'parent_sapi' => PHP_SAPI,
             'windows_system_root_available' => PHP_OS_FAMILY === 'Windows' ? (bool) getenv('SystemRoot', true) : null,
             'exit_code' => $started ? $process->getExitCode() : null,
-            'stdout_bytes' => $started ? strlen($process->getOutput()) : 0,
-            'stderr_bytes' => $started ? strlen($process->getErrorOutput()) : 0,
+            'stdout_bytes' => $hasOutput ? strlen($process->getOutput()) : 0,
+            'stderr_bytes' => $hasOutput ? strlen($process->getErrorOutput()) : 0,
+            'error' => $exception?->getMessage(),
         ]);
     }
 

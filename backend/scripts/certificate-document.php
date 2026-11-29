@@ -19,7 +19,11 @@ try {
         'proof' => $renderer->render($source, $job['extension'], $job['configuration'], CertificateFontAssets::SAMPLES[$job['sample']], $scratch.'/result'),
         'issue' => $renderer->render($source, $job['extension'], $job['configuration'], $job['values'], $scratch.'/result'),
     };
-    echo json_encode($result, JSON_THROW_ON_ERROR);
+    $encoded = json_encode($result, JSON_THROW_ON_ERROR);
+    if (file_put_contents($scratch.'/result.json', $encoded) === false) {
+        exit(1);
+    }
+    echo $encoded;
 } catch (Throwable) {
     // Input and parser details are intentionally confined to the child process.
     exit(1);

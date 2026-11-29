@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\CertificateTemplateVersion;
+use App\Services\Certificate\CertificatePhpProcess;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\CertificateFixtures;
@@ -113,6 +114,34 @@ class CertificateTemplatesTest extends TestCase
         $config['boxes'][0]['h'] = 1;
         $this->postJson(self::URI.'/proof', ['background_token' => $upload['token'], 'configuration' => $config, 'sample' => 'long'])
             ->assertUnprocessable()->assertJsonValidationErrors('configuration');
+    }
+
+    public function test_document_process_recovers_when_windows_temp_variables_are_stripped(): void
+    {
+        $this->actingAs($this->member('HR'), 'api');
+        $keys = ['TEMP', 'TMP', 'USERPROFILE', 'ComSpec', 'WINDIR'];
+        $original = [];
+        foreach ($keys as $key) {
+            $original[$key] = getenv($key, true);
+            putenv($key);
+        }
+
+        try {
+            if (PHP_OS_FAMILY === 'Windows') {
+                $directory = Storage::disk('private')->path('certificate-proof-work');
+                $process = CertificatePhpProcess::make('certificate-document.php', [$directory, 'normalize'], $directory, 12, 128, false);
+                $this->assertNotNull($process);
+                $env = array_change_key_case($process->getEnv(), CASE_UPPER);
+                $this->assertSame($directory, $env['TEMP'] ?? null);
+                $this->assertSame($directory, $env['TMP'] ?? null);
+            }
+
+            $this->upload($this->pdf())->assertCreated();
+        } finally {
+            foreach ($original as $key => $value) {
+                putenv($value === false ? $key : $key.'='.$value);
+            }
+        }
     }
 
     private function upload(string $bytes, string $name = 'background.pdf')

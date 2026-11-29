@@ -19,22 +19,45 @@ final class CertificatePhpProcess
             '-d', 'opcache.enable_cli=0',
             ...($limitCpu ? ['-d', 'max_execution_time='.$timeout] : []),
             base_path('scripts/'.$script), ...$arguments,
-        ], $directory, PHP_OS_FAMILY === 'Windows' ? self::windowsStartupEnvironment() : null, timeout: $timeout);
+        ], $directory, PHP_OS_FAMILY === 'Windows' ? self::windowsStartupEnvironment($directory) : null, timeout: $timeout);
     }
 
-    private static function windowsStartupEnvironment(): array
+    private static function windowsStartupEnvironment(string $directory): array
     {
         // Symfony may narrow the inherited environment to keys present in the request's
         // $_SERVER. Read startup paths directly from the OS, not from the request.
+        // Laravel's `serve` command also strips non-passthrough variables such as
+        // TEMP/TMP/ComSpec/WINDIR, so provide safe fallbacks for the child PHP CLI.
         $environment = [];
         foreach ([
             'SystemRoot', 'WINDIR', 'SystemDrive', 'ComSpec', 'PATH', 'PATHEXT',
             'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'PHPRC', 'PHP_INI_SCAN_DIR',
         ] as $name) {
             $value = getenv($name, true);
-            if ($value !== false) {
+            if ($value !== false && $value !== '') {
                 $environment[$name] = $value;
             }
+        }
+
+        $lookup = array_change_key_case($environment, CASE_UPPER);
+        $systemRoot = $lookup['SYSTEMROOT'] ?? null;
+        if ($systemRoot !== null) {
+            if (! isset($lookup['WINDIR'])) {
+                $environment['WINDIR'] = $systemRoot;
+            }
+            if (! isset($lookup['SYSTEMDRIVE']) && preg_match('/^[A-Za-z]:/', $systemRoot, $drive)) {
+                $environment['SystemDrive'] = $drive[0];
+            }
+            if (! isset($lookup['COMSPEC'])) {
+                $environment['ComSpec'] = rtrim($systemRoot, '\\/').'\System32\cmd.exe';
+            }
+        }
+
+        if (! isset($lookup['TEMP'])) {
+            $environment['TEMP'] = $directory;
+        }
+        if (! isset($lookup['TMP'])) {
+            $environment['TMP'] = $directory;
         }
 
         return $environment;
