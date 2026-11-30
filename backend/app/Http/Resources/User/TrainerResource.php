@@ -24,7 +24,7 @@ class TrainerResource extends JsonResource
             'department' => [
                 'id' => $this->department?->id,
                 'name' => $this->department?->name,
-                'location' => $this->department?->name,
+                'location' => $this->department?->location,
             ],
 
         ];
