@@ -175,7 +175,8 @@
     "traineeId": "Trainee ID",
     "startDate": "Start date",
     "empty": "No trainees yet",
-    "noMatches": "No matching trainees found"
+    "noMatches": "No matching trainees found",
+    "loadError": "Unable to load trainees"
   },
   "departments": {
     "listTitle": "Approved departments",

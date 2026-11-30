@@ -126,7 +126,7 @@ export default function TraineesPage() {
         <Table
           columns={columns}
           rows={trainees}
-          emptyText={error ? c("message.error", { defaultValue: "Unable to load trainees" }) : t(appliedFilters.search.trim() ? "trainees.noMatches" : "trainees.empty")}
+          emptyText={error ? t("trainees.loadError") : t(appliedFilters.search.trim() ? "trainees.noMatches" : "trainees.empty")}
         />
 
       </div>
