@@ -1,7 +1,9 @@
 <?php
 
+use App\Services\Certificate\CertificateDocumentProcess;
 use App\Services\Certificate\CertificateDocumentRenderer;
 use App\Services\Certificate\CertificateFontAssets;
+use setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException;
 
 if (PHP_SAPI !== 'cli' || $argc !== 3 || ! is_dir($argv[1])) {
     exit(2);
@@ -24,7 +26,12 @@ try {
         exit(1);
     }
     echo $encoded;
-} catch (Throwable) {
+} catch (Throwable $exception) {
     // Input and parser details are intentionally confined to the child process.
+    if ($argv[2] === 'normalize' && ($job['extension'] ?? null) === 'pdf'
+        && $exception instanceof CrossReferenceException
+        && $exception->getCode() === CrossReferenceException::COMPRESSED_XREF) {
+        exit(CertificateDocumentProcess::UNSUPPORTED_PDF_ENCODING);
+    }
     exit(1);
 }

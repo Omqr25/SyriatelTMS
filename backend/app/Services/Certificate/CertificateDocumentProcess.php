@@ -15,6 +15,8 @@ use Throwable;
 
 final class CertificateDocumentProcess
 {
+    public const UNSUPPORTED_PDF_ENCODING = 3;
+
     /** The child only receives a bounded, private copy and a validated configuration. */
     public function run(string $mode, string $source, array $job): array
     {
@@ -35,8 +37,17 @@ final class CertificateDocumentProcess
             // Avoid Symfony's WindowsPipes temp-file allocation, which fails under
             // `php artisan serve` when TEMP/TMP are stripped and sys_get_temp_dir() resolves to C:\Windows.
             $process->disableOutput();
-            if ($process->run() !== 0) {
+            $exitCode = $process->run();
+            if ($exitCode !== 0) {
                 $this->logFailure($process, $mode, 'exit');
+                if ($mode === 'normalize' && $job['extension'] === 'pdf') {
+                    if ($exitCode === self::UNSUPPORTED_PDF_ENCODING) {
+                        $this->reject('pdf_background_unsupported_encoding');
+                    }
+                    if ($exitCode === 1) {
+                        $this->reject('pdf_background_rejected');
+                    }
+                }
                 $this->reject();
             }
             $meta = $scratch.'/result.json';

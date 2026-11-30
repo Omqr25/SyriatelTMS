@@ -3,9 +3,16 @@
 namespace Tests\Feature;
 
 use App\Models\CertificateTemplateVersion;
+use App\Services\Certificate\CertificateBackgrounds;
+use App\Services\Certificate\CertificatePdf;
 use App\Services\Certificate\CertificatePhpProcess;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use setasign\Fpdi\PdfParser\PdfParser;
+use setasign\Fpdi\PdfParser\StreamReader;
+use setasign\Fpdi\PdfParser\Type\PdfDictionary;
+use setasign\Fpdi\PdfParser\Type\PdfType;
+use setasign\Fpdi\PdfReader\PdfReader;
 use Tests\Support\CertificateFixtures;
 use Tests\Support\UsesIsolatedForwardMigrations;
 use Tests\TestCase;
@@ -94,6 +101,92 @@ class CertificateTemplatesTest extends TestCase
         $this->assertDatabaseCount('certificate_templates', 0);
     }
 
+    public function test_pdf_backgrounds_with_empty_associated_files_are_accepted(): void
+    {
+        $this->actingAs($this->member('HR'), 'api');
+        $this->upload($this->pdf(catalogEntries: '/AF []'))->assertCreated();
+    }
+
+    public function test_pdf_background_sanitization_preserves_the_rotated_vector_page_and_removes_attachments(): void
+    {
+        $this->actingAs($this->member('HR'), 'api');
+        $xml = '<?xml version="1.0"?><sample>Private source metadata</sample>';
+        $pdf = $this->pdf(
+            catalogEntries: '/AF [5 0 R] /Names << /EmbeddedFiles << /Names [(note.txt) 5 0 R] >> >> /Metadata 7 0 R',
+            pageEntries: '/AF [5 0 R] /CropBox [30 40 560 800] /Rotate 90 /Group << /S /Transparency /CS /DeviceRGB >>',
+            extraObjects: [...$this->attachmentObjects(), $this->pdfStream($xml, '/Type /Metadata /Subtype /XML')],
+        );
+
+        $upload = $this->upload($pdf)->assertCreated()->json('data');
+        $this->assertEqualsWithDelta(268.1111, $upload['page']['width'], .0001);
+        $this->assertEqualsWithDelta(186.9722, $upload['page']['height'], .0001);
+        $disk = Storage::disk('private');
+        $files = $disk->allFiles(CertificateBackgrounds::DRAFTS);
+        $this->assertCount(1, $files);
+        $draft = $disk->get($files[0]);
+        $this->assertStringNotContainsString('note.txt', $draft);
+        $this->assertStringNotContainsString('Private source metadata', $draft);
+
+        $verified = new CertificatePdf(['tempDir' => storage_path('framework/testing')]);
+        $this->assertSame(1, $verified->passiveSource($disk->path($files[0]), 1));
+        $verified->validatePageContents(1);
+
+        $parser = new PdfParser(StreamReader::createByString($draft));
+        $page = (new PdfReader($parser))->getPage(1);
+        $resources = PdfType::resolve($page->getAttribute('Resources'), $parser);
+        $objects = PdfType::resolve(PdfDictionary::get($resources, 'XObject'), $parser);
+        $artwork = PdfType::resolve(reset($objects->value), $parser);
+        $this->assertSame('Form', PdfDictionary::get($artwork->value, 'Subtype')->value);
+        $this->assertSame('0 .5 .5 rg 10 10 50 50 re f', trim($artwork->getUnfilteredStream()));
+        $this->assertSame('DeviceRGB', PdfDictionary::get(PdfDictionary::get($artwork->value, 'Group'), 'CS')->value);
+
+        $configuration = $this->configuration();
+        $configuration['page'] = $upload['page'];
+        $proof = $this->postJson(self::URI.'/proof', [
+            'background_token' => $upload['token'], 'configuration' => $configuration, 'sample' => 'short',
+        ])->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $proofParser = new PdfParser(StreamReader::createByString($proof->getContent()));
+        [$proofWidth, $proofHeight] = (new PdfReader($proofParser))->getPage(1)->getWidthAndHeight();
+        [$width, $height] = $page->getWidthAndHeight();
+        $this->assertEqualsWithDelta($width, $proofWidth, .01);
+        $this->assertEqualsWithDelta($height, $proofHeight, .01);
+    }
+
+    public function test_attachment_sanitization_does_not_allow_unsafe_or_malformed_page_structures(): void
+    {
+        $this->actingAs($this->member('HR'), 'api');
+        $fixtures = [
+            $this->pdf(active: true, catalogEntries: '/AF []'),
+            $this->pdf(catalogEntries: '/Names << /EmbeddedFiles << /Names [] >> /JavaScript << /Names [] >> >>'),
+            $this->pdf(catalogEntries: '/AF [4 0 R]'), // A content stream is not an associated file specification.
+            $this->pdf(catalogEntries: '/AF []', pageEntries: '/Annots [<< /Subtype /Text >>]'),
+            $this->pdf(catalogEntries: '/AF [] /OCProperties << /OCGs [] >>'),
+            $this->pdf(catalogEntries: '/AF []', contents: $this->pdfStream('broken compression', '/Filter /FlateDecode')),
+            $this->pdf(
+                catalogEntries: '/AF []',
+                pageEntries: '/Resources << /XObject << /Artwork 5 0 R >> >>',
+                extraObjects: [$this->pdfStream('', '/Type /XObject /Subtype /Form /BBox [0 0 10 10] /AF []')],
+            ),
+            $this->pdf(
+                catalogEntries: '/AF []',
+                pageEntries: '/Resources << /XObject << /Artwork 5 0 R >> >>',
+                extraObjects: [$this->pdfStream('broken compression', '/Type /XObject /Subtype /Form /BBox [0 0 10 10] /Filter /FlateDecode')],
+            ),
+        ];
+        foreach ($fixtures as $fixture) {
+            $this->upload($fixture)->assertUnprocessable()
+                ->assertJsonPath('errors.background.0', trans('certificates.pdf_background_rejected', [], 'en'));
+        }
+        $this->assertSame([], Storage::disk('private')->allFiles(CertificateBackgrounds::DRAFTS));
+    }
+
+    public function test_pdf_backgrounds_with_cross_reference_streams_are_explicitly_unsupported(): void
+    {
+        $this->actingAs($this->member('HR'), 'api');
+        $this->upload($this->pdf(xrefStream: true))->assertUnprocessable()
+            ->assertJsonPath('errors.background.0', trans('certificates.pdf_background_unsupported_encoding', [], 'en'));
+    }
+
     public function test_raster_dimensions_and_proof_overflow(): void
     {
         $this->actingAs($this->member('HR'), 'api');
@@ -147,33 +240,67 @@ class CertificateTemplatesTest extends TestCase
     private function upload(string $bytes, string $name = 'background.pdf')
     {
         return $this->post(self::URI.'/backgrounds', ['file' => UploadedFile::fake()->createWithContent($name, $bytes)], [
-            'Accept' => 'application/json',
+            'Accept' => 'application/json', 'Accept-Language' => 'en',
         ]);
     }
 
-    private function pdf(bool $active = false, bool $multiple = false): string
-    {
+    private function pdf(
+        bool $active = false,
+        bool $multiple = false,
+        string $catalogEntries = '',
+        string $pageEntries = '',
+        array $extraObjects = [],
+        ?string $contents = null,
+        bool $xrefStream = false,
+    ): string {
         $action = $active ? '/OpenAction << /S /JavaScript /JS (void 0) >>' : '';
         $count = $multiple ? 2 : 1;
         $pages = $multiple ? '3 0 R 5 0 R' : '3 0 R';
-        $stream = '0 .5 .5 rg 10 10 50 50 re f';
-        $leaf = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89] /Contents 4 0 R >>';
+        $leaf = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.276 841.89] /Contents 4 0 R $pageEntries >>";
         $objects = [
-            "<< /Type /Catalog /Pages 2 0 R $action >>",
+            "<< /Type /Catalog /Pages 2 0 R $action $catalogEntries >>",
             "<< /Type /Pages /Count $count /Kids [$pages] >>",
             $leaf,
-            '<< /Length '.strlen($stream)." >>\nstream\n$stream\nendstream",
+            $contents ?? $this->pdfStream('0 .5 .5 rg 10 10 50 50 re f'),
         ];
         if ($multiple) {
             $objects[] = $leaf;
         }
-        $pdf = "%PDF-1.4\n";
+        $objects = [...$objects, ...$extraObjects];
+        $pdf = "%PDF-2.0\n";
+        $offsets = [];
         $xref = "0000000000 65535 f \n";
         foreach ($objects as $id => $object) {
+            $offsets[] = strlen($pdf);
             $xref .= sprintf("%010d 00000 n \n", strlen($pdf));
             $pdf .= ($id + 1)." 0 obj\n$object\nendobj\n";
         }
 
+        if ($xrefStream) {
+            $xrefPosition = strlen($pdf);
+            $xrefRecords = pack('CNn', 0, 0, 65535);
+            foreach ([...$offsets, $xrefPosition] as $offset) {
+                $xrefRecords .= pack('CNn', 1, $offset, 0);
+            }
+            $xrefObject = count($objects) + 1;
+            $stream = $this->pdfStream(gzcompress($xrefRecords), '/Type /XRef /Root 1 0 R /W [1 4 2] /Filter /FlateDecode /Size '.($xrefObject + 1));
+
+            return $pdf."$xrefObject 0 obj\n$stream\nendobj\nstartxref\n$xrefPosition\n%%EOF\n";
+        }
+
         return $pdf."xref\n0 ".(count($objects) + 1)."\n$xref"."trailer\n<< /Root 1 0 R /Size ".(count($objects) + 1)." >>\nstartxref\n".strlen($pdf)."\n%%EOF\n";
+    }
+
+    private function attachmentObjects(): array
+    {
+        return [
+            '<< /Type /Filespec /F (note.txt) /AFRelationship /Supplement /EF << /F 6 0 R >> >>',
+            $this->pdfStream('Harmless attachment', '/Type /EmbeddedFile /Subtype /text#2Fplain'),
+        ];
+    }
+
+    private function pdfStream(string $bytes, string $entries = ''): string
+    {
+        return '<< /Length '.strlen($bytes)." $entries >>\nstream\n$bytes\nendstream";
     }
 }
