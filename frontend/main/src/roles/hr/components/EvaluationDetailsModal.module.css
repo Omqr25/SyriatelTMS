@@ -47,8 +47,16 @@
   line-height: 1.6;
 }
 
+.dates {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 .date {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
   color: light-dark(#666, var(--ink-700));

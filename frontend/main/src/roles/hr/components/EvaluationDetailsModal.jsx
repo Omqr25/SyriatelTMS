@@ -71,11 +71,19 @@ export default function EvaluationDetailsModal({
               </div>
             </div>
 
-            <div className={styles.date}>
-              <CalendarDays size={16} />
-              <span>
-                {formatDate(evaluation.evaluation_date)}
-              </span>
+            <div className={styles.dates}>
+              <div className={styles.date}>
+                <CalendarDays size={16} />
+                <span>{t("evaluation.originalDate")}:</span>
+                <time dir="ltr">{formatDate(evaluation.evaluation_date)}</time>
+              </div>
+              {evaluation.reevaluation_date && (
+                <div className={styles.date}>
+                  <CalendarDays size={16} />
+                  <span>{t("evaluation.reevaluationDate")}:</span>
+                  <time dir="ltr">{formatDate(evaluation.reevaluation_date)}</time>
+                </div>
+              )}
             </div>
           </header>
 

@@ -23,6 +23,8 @@ class EvaluationResource extends JsonResource
             'score' => $this->score,
             'description' => $this->description,
             'evaluation_date' => $this->created_at->format('d-m-Y H:i'),
+            'reevaluation_date' => $this->whenLoaded('latestAcceptedReevaluation',
+                fn () => $this->latestAcceptedReevaluation?->updated_at?->format('d-m-Y H:i'), null),
             'indicators' => CriteriaResource::collection($this->criteria),
 
         ];
