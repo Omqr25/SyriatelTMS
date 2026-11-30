@@ -10,6 +10,7 @@ use App\Models\TrainingProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class ApplicantEligibilityTest extends TestCase
@@ -42,6 +43,19 @@ class ApplicantEligibilityTest extends TestCase
     private function results(array $query): TestResponse
     {
         return $this->getJson(self::ENDPOINT.'?'.http_build_query($query));
+    }
+
+    #[TestWith(['application/json'])]
+    #[TestWith(['text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'])]
+    #[TestWith(['*/*'])]
+    public function test_signed_out_applicant_requests_return_json_401(string $accept): void
+    {
+        config(['jwt.secret' => str_repeat('test-secret-', 8)]);
+
+        $this->get(self::ENDPOINT.'?page=1&limit=1', ['Accept' => $accept])
+            ->assertUnauthorized()
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertExactJson(['message' => __('auth.unauthenticated')]);
     }
 
     public function test_filters_distinguish_boundaries_zero_and_unrecorded_scores(): void
