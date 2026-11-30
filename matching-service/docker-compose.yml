@@ -1,0 +1,70 @@
+services:
+  matching-service:
+    # Air-gapped default: PRELOAD_EMBEDDING_MODEL defaults to BAAI/bge-m3 and
+    # TORCH_INDEX_URL defaults to CPU-only PyTorch so `docker compose up --build`
+    # bakes the model into /app/.cache/huggingface and passes /ready offline on
+    # the `internal: true` `matching_internal` network without outbound egress.
+    #
+    # Stale named volume trap: Docker populates `hf_cache` from the image's
+    # /app/.cache/huggingface layer only when the volume is first created. If
+    # `hf_cache` was created empty in an earlier run (e.g. with
+    # PRELOAD_EMBEDDING_MODEL="") or holds a different baked model, it will
+    # shadow the new image layer. Run:
+    #   docker compose down -v && docker compose up --build
+    # to recreate `hf_cache` from the newly built image.
+    build:
+      context: .
+      args:
+        PRELOAD_EMBEDDING_MODEL: ${PRELOAD_EMBEDDING_MODEL:-BAAI/bge-m3}
+        TORCH_INDEX_URL: ${TORCH_INDEX_URL:-https://download.pytorch.org/whl/cpu}
+    env_file: .env
+    environment:
+      HF_HOME: /app/.cache/huggingface
+    volumes:
+      - hf_cache:/app/.cache/huggingface
+    networks:
+      - matching_internal
+    # Do NOT publish public host ports: this microservice is only reachable
+    # inside the dedicated internal Docker network (`matching_internal`).
+    #
+    # Connecting from the host's Laravel application container:
+    #   1. In Laravel's docker-compose.yml, attach the Laravel app/worker services
+    #      to the external `matching_internal` network:
+    #        networks:
+    #          matching_internal:
+    #            external: true
+    #   2. Point Laravel's matching client base URL to:
+    #        http://matching-service:8000
+    #   3. Send the shared secret configured in `.env` (`INTERNAL_API_KEY`) on
+    #      every protected request via the `X-API-Key` HTTP header:
+    #        X-API-Key: <INTERNAL_API_KEY>
+    #      (Health probes `/health` and `/ready` do not require `X-API-Key`.)
+    #
+    # Optional online mode: because `matching_internal` has `internal: true`,
+    # outbound internet egress is blocked at runtime by default. When runtime
+    # Hugging Face downloads (e.g. --build-arg PRELOAD_EMBEDDING_MODEL="") or
+    # external OpenAI-compatible LLM calls (EXTRACTION_LLM_* / EXPLANATION_LLM_*)
+    # are needed, layer `docker-compose.online.yml` on top:
+    #   docker compose -f docker-compose.yml -f docker-compose.online.yml up --build
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import sys, urllib.request; r = urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=4); s = r.status; r.close(); sys.exit(0 if s == 200 else 1)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    restart: unless-stopped
+
+volumes:
+  hf_cache:
+
+networks:
+  matching_internal:
+    name: matching_internal
+    driver: bridge
+    internal: true
