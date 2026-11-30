@@ -9,6 +9,7 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Helpers\ApiCode;
+use App\Jobs\IngestApplicationCvJob;
 use App\Jobs\SendAccountCreatedEmailJob;
 use App\Jobs\SendInterviewEmailJob;
 use App\Mail\ApplicationDecisionMail;
@@ -20,12 +21,15 @@ use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\TrainingProgram;
 use App\Models\User;
-use App\Services\Notification\InboxPublisher;
 use App\Services\File\FileStorageService;
+use App\Services\MatchingServiceClient;
+use App\Services\Notification\InboxPublisher;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -104,6 +108,21 @@ class ApplicationService
                     'application_form_id' => $form?->id,
                 ]));
                 $this->applicationAnswers->save($application, $values);
+
+                if ($application->cv && MatchingServiceClient::configured()) {
+                    $applicationId = $application->id;
+                    DB::afterCommit(static function () use ($applicationId): void {
+                        try {
+                            Bus::dispatch(new IngestApplicationCvJob($applicationId));
+                        } catch (Throwable $error) {
+                            Log::warning('Could not queue CV ingestion for a committed application.', [
+                                'application_id' => $applicationId,
+                                'exception' => $error::class,
+                            ]);
+                        }
+                    });
+                }
+
                 $commitAttempted = true;
 
                 return $application;

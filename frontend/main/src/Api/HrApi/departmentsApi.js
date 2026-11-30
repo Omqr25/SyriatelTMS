@@ -1,7 +1,7 @@
 import api from "../axios";
 
-export const getDepartmentsApi = async () => {
-  const response = await api.get("/department");
+export const getDepartmentsApi = async (signal) => {
+  const response = await api.get("/department", { signal });
   // console.log(response.data)
   return response.data;
 };

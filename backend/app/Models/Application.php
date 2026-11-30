@@ -22,7 +22,14 @@ class Application extends Model
 
     public const MIN_ADMISSION_ENGLISH_SCORE = 45;
 
+    public const MATCHING_FIELDS = [
+        'cv_hash', 'extraction_status', 'extraction_error', 'cv_structured_data',
+        'cv_embeddings', 'embedding_model_version',
+    ];
+
     protected $guarded=['id'];
+
+    protected $hidden = self::MATCHING_FIELDS;
 
     protected $casts=[
         'english_test_score' => 'decimal:2',
@@ -31,6 +38,8 @@ class Application extends Model
         'how_heard'=>HowHeard::class,
         'status'=>ApplicationStatus::class,
         'birth_date'=>'date',
+        'cv_structured_data' => 'array',
+        'cv_embeddings' => 'array',
     ];
 
 
@@ -83,6 +92,11 @@ class Application extends Model
     {
         return $query->where('applications.status', ApplicationStatus::ASSIGNED)
             ->whereRelation('latestAssignment', 'trainer_id', $trainer->id);
+    }
+
+    public function scopeWithStoredCv(Builder $query): Builder
+    {
+        return $query->whereNotNull('applications.cv')->where('applications.cv', '<>', '');
     }
 
     public function scopeFilter($query,array $filters)

@@ -19,6 +19,8 @@ use App\Http\Controllers\Task\TaskController;
 use App\Http\Controllers\Training\ApplicationController;
 use App\Http\Controllers\Training\ApplicationFormController;
 use App\Http\Controllers\Training\EnglishScoreImportController;
+use App\Http\Controllers\Training\MatchingAllocationController;
+use App\Http\Controllers\Training\MatchingPositionController;
 use App\Http\Controllers\Training\TrainingProgramController;
 use App\Http\Middleware\EnsureApiSessionIsCurrent;
 use App\Http\Middleware\UseRequestLocale;
@@ -153,6 +155,25 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware('role:HR')->group(function () {
             Route::get('hr/profile', [AuthController::class, 'hrProfile']);
+            Route::prefix('training-programs/{program}/matching')
+                ->where(['program' => '[0-9]+', 'run' => '[0-9]+', 'position' => '[0-9]+', 'application' => '[0-9]+'])
+                ->middleware(UseRequestLocale::class)
+                ->group(function () {
+                    Route::controller(MatchingAllocationController::class)->group(function () {
+                        Route::get('runs', 'index');
+                        Route::post('runs', 'store')->middleware('throttle:10,1');
+                        Route::get('runs/{run}', 'show');
+                        Route::put('locks/{application}', 'lock');
+                        Route::delete('locks/{application}', 'unlock');
+                    });
+                    Route::controller(MatchingPositionController::class)->group(function () {
+                        Route::get('positions', 'index');
+                        Route::post('positions', 'store');
+                        Route::patch('positions/{position}', 'update');
+                        Route::delete('positions/{position}', 'destroy');
+                        Route::post('positions/{position}/retry', 'retry')->middleware('throttle:10,1');
+                    });
+                });
             Route::prefix('training_program/{program}/applicant-exports')
                 ->where(['program' => '[0-9]+', 'snapshot' => '[0-9A-HJKMNP-TV-Z]{26}'])
                 ->middleware(UseRequestLocale::class)

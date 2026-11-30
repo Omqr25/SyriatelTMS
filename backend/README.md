@@ -81,3 +81,7 @@ Before a first rollout, back up the database and the private certificate tree, i
 For a Phase 5 code rollback, stop the certificate worker, revert the application to the approved Phase 4 release, and restart the worker. Keep the schema, queue, and private files. Certificate migrations intentionally stop database rollback to protect the archive. A release older than the certificate worker requires an explicit compatibility check and a drained queue before use.
 
 The hourly cleanup also removes expired upload drafts, abandoned render scratch directories, and unpublished artifacts from failed attempts. Issuance is limited to 500 trainees per confirmation to bound one database transaction. ZIP entry names use the frozen recipient name and fall back to the current account name for legacy records. Only filename collisions add a record identifier.
+
+### Matching placements worker
+
+The matching runbook covers the private FastAPI deployment, the dedicated Laravel worker, and indexing CVs and positions for HR placement runs. [Matching placements](docs/matching.md)

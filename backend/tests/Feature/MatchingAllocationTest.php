@@ -1,0 +1,302 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\ApplicationStatus;
+use App\Jobs\DeliverInboxPush;
+use App\Jobs\RunAllocationJob;
+use App\Jobs\SyncPositionEmbeddingJob;
+use App\Models\AllocationRun;
+use App\Models\Application;
+use App\Models\Department;
+use App\Models\Notification;
+use App\Models\Position;
+use App\Models\Role;
+use App\Models\TrainingProgram;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Tests\TestCase;
+
+class MatchingAllocationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const SOLVE = 'https://matching.test/api/v1/allocations/solve';
+
+    private const EXPLAIN = 'https://matching.test/api/v1/allocations/explain';
+
+    private const VECTORS = ['skills' => [1.0, 0.0], 'academic' => [1.0, 0.0], 'practical' => [0.0, 1.0]];
+
+    private const BREAKDOWN = [
+        'skills_semantic' => 0.8,
+        'academic_semantic' => 0.5,
+        'practical_semantic' => 0.9,
+        'required_skills_lexical' => 1.0,
+        'preferred_skills_lexical' => 0.0,
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config([
+            'jwt.secret' => str_repeat('test-secret-', 8),
+            'services.matching.url' => 'https://matching.test',
+            'services.matching.api_key' => 'matching-test-key-123',
+        ]);
+
+        Queue::fake([SyncPositionEmbeddingJob::class, DeliverInboxPush::class]);
+        Http::preventStrayRequests();
+    }
+
+    public function test_hr_can_queue_only_one_run_per_cycle_without_contacting_fastapi(): void
+    {
+        $program = TrainingProgram::factory()->create();
+        $url = $this->url($program).'/runs';
+        $this->postJson($url)->assertUnauthorized();
+        $this->login('SUPERVISOR');
+        $this->getJson($url)->assertForbidden();
+        $this->postJson($url)->assertForbidden();
+
+        $actor = $this->login();
+        $this->postJson($url)->assertConflict()->assertJsonPath('data.reason', 'no_completed_applications');
+        $this->candidate($program);
+        $this->postJson($url)->assertConflict()->assertJsonPath('data.reason', 'no_positions');
+        $position = $this->position($program);
+        $position->forceFill(['embedding_status' => 'pending'])->save();
+        $this->postJson($url)->assertConflict()->assertJsonPath('data.reason', 'positions_not_ready');
+        $position->forceFill(['embedding_status' => 'completed'])->save();
+
+        config(['services.matching.api_key' => null]);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.enabled', false);
+        $this->postJson($url)->assertServiceUnavailable()->assertJsonPath('data.reason', 'matching_disabled');
+        config(['services.matching.api_key' => 'matching-test-key-123']);
+
+        $id = $this->postJson($url)->assertAccepted()
+            ->assertJsonPath('data.created_by', $actor->id)->assertJsonPath('data.status', 'queued')->json('data.id');
+        $this->getJson($url)->assertOk()->assertJsonPath('data.active_run_id', $id)
+            ->assertJsonPath('data.readiness.applications.completed', 1)->assertJsonPath('data.readiness.positions.ready', 1);
+        $this->postJson($url)->assertConflict()->assertJsonPath('data.reason', 'run_in_progress');
+        $this->assertDatabaseCount('allocation_runs', 1);
+        $this->assertDatabaseCount('jobs', 1);
+        $this->assertDatabaseHas('jobs', ['queue' => 'matching']);
+        Http::assertNothingSent();
+    }
+
+    public function test_run_honors_locks_and_freezes_placements_alternatives_deficits_and_explanations(): void
+    {
+        $hr = $this->login();
+        $program = TrainingProgram::factory()->create();
+        $otherProgram = TrainingProgram::factory()->create();
+        $application = $this->candidate($program, 'Sample applicant');
+        $unassigned = $this->candidate($program, 'Another applicant');
+        Application::factory()->forProgram($program)->create(['extraction_status' => 'needs_ocr']);
+        $this->candidate($otherProgram);
+        $position = $this->position($program, 'Networks');
+        $alternative = $this->position($program, 'Systems');
+        $alternative->update(['min_seats' => 1]);
+        $otherPosition = $this->position($otherProgram);
+        $url = $this->url($program);
+
+        $this->putJson("$url/locks/$application->id", ['position_id' => $otherPosition->id])->assertNotFound();
+        $this->putJson("$url/locks/$application->id", ['position_id' => $position->id])->assertOk()
+            ->assertJsonPath('data.application_name', 'Sample applicant');
+        $this->putJson("$url/locks/$unassigned->id", ['position_id' => $position->id])->assertConflict()
+            ->assertJsonPath('data.reason', 'lock_capacity');
+        $id = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
+        $this->getJson($this->url($otherProgram)."/runs/$id")->assertNotFound();
+
+        Http::fake([
+            self::SOLVE => function (Request $request) use ($application, $unassigned, $position, $alternative) {
+                $this->assertTrue($request->hasHeader('X-API-Key', 'matching-test-key-123'));
+                $this->assertSame([(string) $application->id, (string) $unassigned->id], array_column($request['candidates'], 'candidate_id'));
+                $this->assertSame([(string) $position->id, (string) $alternative->id], array_column($request['positions'], 'position_id'));
+                $this->assertSame([['candidate_id' => (string) $application->id, 'position_id' => (string) $position->id]], $request['locked_overrides']);
+                $this->assertArrayNotHasKey('full_name', $request['candidates'][0]['metadata']);
+                $this->assertArrayNotHasKey('email', $request['candidates'][0]['metadata']);
+
+                return Http::response([
+                    'solver_status' => 'OPTIMAL',
+                    'model_version' => 'test-model',
+                    'assignments' => [[
+                        'candidate_id' => (string) $application->id,
+                        'position_id' => (string) $position->id,
+                        'score' => 0.75,
+                        'score_breakdown' => self::BREAKDOWN,
+                        'is_locked' => true,
+                        'needs_review' => true,
+                        'review_reasons' => ['HR review requested.'],
+                        'alternatives' => [[
+                            'position_id' => (string) $alternative->id,
+                            'score' => 0.6,
+                            'score_breakdown' => self::BREAKDOWN,
+                        ]],
+                    ]],
+                    'unassigned_candidates' => [[
+                        'candidate_id' => (string) $unassigned->id,
+                        'reason' => 'all_ineligible',
+                        'alternatives' => [],
+                        'disqualification_summary' => [$position->id => ['Minimum GPA was not met.']],
+                    ]],
+                    'unfilled_positions' => [[
+                        'position_id' => (string) $alternative->id,
+                        'min_seats' => 1,
+                        'max_seats' => 1,
+                        'assigned_count' => 0,
+                        'deficit' => 1,
+                    ]],
+                ]);
+            },
+            self::EXPLAIN => function (Request $request) use ($application, $unassigned, $position, $alternative) {
+                $this->assertSame((string) $alternative->id, $request['items'][0]['alternatives'][0]['position_id']);
+                $this->assertNull($request['items'][1]['assigned_position']);
+                $this->assertSame('all_ineligible', $request['items'][1]['unassigned_reason']);
+
+                return Http::response(['explanations' => [
+                    $this->explanation($application, $position, 'Review the placement.'),
+                    $this->explanation($unassigned, null, null),
+                ]]);
+            },
+        ]);
+
+        $this->handle($id);
+        $this->handle($id);
+        Http::assertSentCount(2);
+        $this->assertSame(ApplicationStatus::PENDING, $application->refresh()->status);
+        $this->assertDatabaseCount('application_assigns', 0);
+        $this->assertDatabaseCount('allocation_results', 2);
+        $notification = Notification::where('event_key', 'matching_allocation_completed:'.$id)->firstOrFail();
+        $this->assertSame(['program_id' => $program->id, 'run_id' => $id], $notification->metadata);
+        $this->assertTrue($notification->notified()->where('notified_id', $hr->id)->exists());
+
+        $this->deleteJson("$url/locks/$application->id")->assertNoContent();
+        $position->update(['title' => 'Renamed networks']);
+        $alternative->delete();
+        $application->delete();
+        $this->getJson("$url/runs/$id")->assertOk()
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.weights_version', AllocationRun::WEIGHTS_VERSION)
+            ->assertJsonPath('data.model_version', 'test-model')
+            ->assertJsonPath('data.counts.assigned', 1)
+            ->assertJsonPath('data.counts.unassigned', 1)
+            ->assertJsonPath('data.unfilled_positions.0.position_title', 'Systems')
+            ->assertJsonPath('data.unfilled_positions.0.deficit', 1)
+            ->assertJsonPath('data.results.0.application_name', 'Sample applicant')
+            ->assertJsonPath('data.results.0.position_title', 'Networks')
+            ->assertJsonPath('data.results.0.is_locked', true)
+            ->assertJsonPath('data.results.0.uncertainty_flag', true)
+            ->assertJsonPath('data.results.0.alternatives.0.position_title', 'Systems')
+            ->assertJsonPath('data.results.0.explanation.uncertainty', 'Review the placement.')
+            ->assertJsonPath('data.results.1.position_id', null)
+            ->assertJsonPath('data.results.1.unassigned_reason', 'all_ineligible')
+            ->assertJsonPath('data.results_pagination.total', 2);
+    }
+
+    public function test_incomplete_explanations_leave_no_partial_results_and_allow_a_new_run(): void
+    {
+        $this->login();
+        $program = TrainingProgram::factory()->create();
+        $application = $this->candidate($program);
+        $this->position($program);
+        $url = $this->url($program).'/runs';
+        $runId = $this->postJson($url)->assertAccepted()->json('data.id');
+
+        Http::fake([
+            self::SOLVE => Http::response([
+                'solver_status' => 'OPTIMAL',
+                'model_version' => 'test-model',
+                'assignments' => [],
+                'unfilled_positions' => [],
+                'unassigned_candidates' => [[
+                    'candidate_id' => (string) $application->id,
+                    'reason' => 'below_threshold',
+                    'alternatives' => [],
+                    'disqualification_summary' => (object) [],
+                ]],
+            ]),
+            self::EXPLAIN => Http::response(['explanations' => []]),
+        ]);
+        $this->handle($runId);
+
+        $this->getJson("$url/$runId")->assertOk()->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.error', 'invalid_response')->assertJsonCount(0, 'data.results');
+        $this->assertDatabaseCount('allocation_results', 0);
+        $this->assertDatabaseCount('notifications', 0);
+        $this->postJson($url)->assertAccepted();
+    }
+
+    public function test_a_mix_of_embedding_versions_is_rejected_before_solving(): void
+    {
+        $this->login();
+        $program = TrainingProgram::factory()->create();
+        $this->candidate($program)->update(['embedding_model_version' => 'old-model']);
+        $this->position($program);
+        $url = $this->url($program).'/runs';
+        $runId = $this->postJson($url)->assertAccepted()->json('data.id');
+        $this->handle($runId);
+
+        $this->getJson("$url/$runId")->assertOk()->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.error', 'embedding_version_mismatch');
+        Http::assertNothingSent();
+    }
+
+    private function handle(int $runId): void
+    {
+        $job = new RunAllocationJob($runId);
+        app()->call([$job, 'handle']);
+    }
+
+    private function explanation(Application $application, ?Position $position, ?string $uncertainty): array
+    {
+        return [
+            'candidate_id' => (string) $application->id,
+            'position_id' => $position ? (string) $position->id : null,
+            'supporting_evidence' => ['Completed a networking project.'],
+            'missing_requirements' => [],
+            'uncertainty' => $uncertainty,
+        ];
+    }
+
+    private function candidate(TrainingProgram $program, string $name = 'Test applicant'): Application
+    {
+        return Application::factory()->forProgram($program)->create([
+            'full_name' => $name,
+            'extraction_status' => 'completed',
+            'cv_structured_data' => ['skills' => ['Networking']],
+            'cv_embeddings' => self::VECTORS,
+            'embedding_model_version' => 'test-model',
+            'status' => ApplicationStatus::PENDING,
+        ]);
+    }
+
+    private function position(TrainingProgram $program, string $title = 'Networks'): Position
+    {
+        $position = $program->positions()->create([
+            'department_id' => Department::factory()->create()->id,
+            'title' => $title,
+            'max_seats' => 1,
+        ]);
+        $position->forceFill([
+            'embedding_status' => 'completed', 'embedding_model_version' => 'test-model', 'embeddings' => self::VECTORS,
+        ])->save();
+
+        return $position;
+    }
+
+    private function login(string $role = 'HR'): User
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::firstOrCreate(['role' => $role]));
+        $this->actingAs($user, 'api');
+
+        return $user;
+    }
+
+    private function url(TrainingProgram $program): string
+    {
+        return '/api/v1/training-programs/'.$program->id.'/matching';
+    }
+}

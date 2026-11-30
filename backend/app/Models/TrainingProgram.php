@@ -57,6 +57,11 @@ class TrainingProgram extends Model
         return $this->hasMany(Program::class);
     }
 
+    public function positions(): HasMany
+    {
+        return $this->hasMany(Position::class);
+    }
+
     public function phase(): string
     {
         $today = today();

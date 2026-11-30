@@ -6,6 +6,7 @@ import { NotificationProvider, useNotifications } from "../../context/Notificati
 import { ACCESS_TOKEN_KEY } from "../../Api/axios";
 import { hasBrowserPush, requestForToken, subscribeToForegroundPush } from "../../firebase/firebase";
 import NotificationsPage from "./NotificationsPage";
+import { useAuth } from "../../context/AuthContext";
 import TraineeAnnouncements from "../../roles/trainee/pages/announcement/AnnouncmentPage";
 import { getAnnouncementsTraineeApi } from "../../Api/Trainee/announcementApi";
 
@@ -25,7 +26,7 @@ vi.mock("../../firebase/firebase", () => ({
   requestForToken: vi.fn(),
   subscribeToForegroundPush: vi.fn(() => () => {}),
 }));
-vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: { roles: ["TRAINEE"] } }) }));
+vi.mock("../../context/AuthContext", () => ({ useAuth: vi.fn(() => ({ user: { roles: ["TRAINEE"] } })) }));
 
 vi.mock("react-i18next", () => {
   const t = (key) => key;
@@ -37,6 +38,7 @@ afterEach(() => {
   localStorage.clear();
   vi.unstubAllGlobals();
   hasBrowserPush.mockReturnValue(false);
+  useAuth.mockReturnValue({ user: { roles: ["TRAINEE"] } });
 });
 
 const notification = {
@@ -92,6 +94,21 @@ it("retries a failed inbox request and reconciles the list and bell after markin
   await waitFor(() => expect(screen.queryByRole("button", { name: "notificationsPage.markRead" })).toBeNull());
   expect(markNotificationRead).toHaveBeenCalledWith(1);
   expect(screen.getByTestId("unread-count").textContent).toBe("0");
+});
+
+it("opens the matching run from an HR completion notice", async () => {
+  useAuth.mockReturnValue({ user: { roles: ["HR"] } });
+  getUnreadCount.mockResolvedValue(1);
+  getInbox.mockResolvedValue(inbox({
+    ...notification,
+    title: "Placement run ready",
+    type: "matching_allocation_completed",
+    metadata: { program_id: "5", run_id: 91 },
+  }));
+  showInbox();
+
+  expect((await screen.findByRole("link", { name: "common:action.viewDetails" })).getAttribute("href"))
+    .toBe("/hr/placements?program=5&run=91");
 });
 
 it("ignores other recipients and duplicate push signals, and discards stale inbox results", async () => {

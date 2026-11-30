@@ -3,13 +3,14 @@ import { HrCertificatesPage } from '../../features/certificates/CertificatesPage
 import { accountRoutes } from '../../features/account/accountRoutes';
 import {
   Building2, CalendarCheck, ClipboardList, FileText, GraduationCap,
-  Images, LayoutDashboard, ListChecks, Megaphone, UserCog, Users,Star,BookLock ,BellRing
+  Images, LayoutDashboard, ListChecks, Megaphone, UserCog, Users, Star, BookLock, BellRing, Workflow
 } from 'lucide-react';
 import AnnouncementsPage from './pages/AnnouncementsPage';
 import ApplicantsPage from './pages/ApplicantsPage';
 import EnglishScoreImportsPage from './pages/EnglishScoreImportsPage';
 import AssignedRequestsPage from './pages/AssignedRequestsPage';
 import DashboardPage from './pages/DashboardPage';
+import MatchingPlacementsPage from './pages/MatchingPlacementsPage';
 import DepartmentsPage from './pages/DepartmentsPage';
 import GalleryPage from './pages/GalleryPage';
 import InterviewsPage from './pages/InterviewsPage';
@@ -31,6 +32,7 @@ export const hrModule = {
   nav: [
     { path: 'dashboard', icon: LayoutDashboard, labelKey: 'hr:nav.dashboard', Component: DashboardPage },
     { path: 'applicants', icon: Users, labelKey: 'hr:nav.applicants', Component: ApplicantsPage },
+    { path: 'placements', icon: Workflow, labelKey: 'matching:nav', Component: MatchingPlacementsPage },
     { path: 'english-score-imports', icon: FileText, labelKey: 'englishScores:nav', Component: EnglishScoreImportsPage },
     { path: 'assigned-requests', icon: ListChecks, labelKey: 'hr:nav.assignedRequests', Component: AssignedRequestsPage },
     { path: 'interviews', icon: CalendarCheck, labelKey: 'hr:nav.interviews', Component: InterviewsPage },

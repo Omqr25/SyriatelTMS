@@ -1,0 +1,59 @@
+x-matching-client: &matching-client
+  MATCHING_SERVICE_URL: http://matching-service:8000
+  MATCHING_SERVICE_API_KEY: ${MATCHING_SERVICE_API_KEY:?Set MATCHING_SERVICE_API_KEY in backend/.env}
+  MATCHING_RUN_TIMEOUT: ${MATCHING_RUN_TIMEOUT:-1800}
+
+services:
+  syriatel_tms_app:
+    environment: *matching-client
+
+  syriatel_tms_worker:
+    depends_on:
+      syriatel_tms_app:
+        condition: service_healthy
+    environment:
+      SKIP_STARTUP_MIGRATIONS: "1"
+
+  syriatel_tms_matching:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    stop_grace_period: ${MATCHING_STOP_GRACE_PERIOD:-31m}
+    command: ["setpriv", "--reuid", "www-data", "--regid", "www-data", "--init-groups", "sh", "./start-worker.sh", "matching"]
+    depends_on:
+      syriatel_tms_app:
+        condition: service_healthy
+      matching-service:
+        condition: service_healthy
+    env_file:
+      - ./.env
+    environment:
+      <<: *matching-client
+      SKIP_STORAGE_INITIALIZATION: "1"
+      SKIP_STARTUP_MIGRATIONS: "1"
+    volumes:
+      - syriatel_app_attach:/var/www/html/storage/app/private:ro
+    networks:
+      - default
+      - matching_internal
+
+  matching-service:
+    build:
+      context: ../matching-service
+      args:
+        PRELOAD_EMBEDDING_MODEL: ${MATCHING_EMBEDDING_MODEL:-BAAI/bge-m3}
+    environment:
+      APP_ENV: production
+      INTERNAL_API_KEY: ${MATCHING_SERVICE_API_KEY:?Set MATCHING_SERVICE_API_KEY in backend/.env}
+      EMBEDDING_MODEL: ${MATCHING_EMBEDDING_MODEL:-BAAI/bge-m3}
+      HF_HUB_OFFLINE: "1"
+    healthcheck:
+      start_period: 5m
+    restart: unless-stopped
+    networks:
+      - matching_internal
+
+networks:
+  matching_internal:
+    internal: true

@@ -5,7 +5,9 @@ namespace App\Providers;
 use App\Console\ServeCommand;
 use App\Models\Interview;
 use App\Models\Milestone;
+use App\Models\Position;
 use App\Models\ReevaluationRequest;
+use App\Observers\PositionObserver;
 use App\Policies\EvaluationPolicy;
 use App\Policies\InterviewPolicy;
 use App\Policies\TaskPolicy;
@@ -40,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
         });
         Gate::policy(ReevaluationRequest::class, EvaluationPolicy::class);
         Gate::policy(Milestone::class, TaskPolicy::class);
+        Position::observe(PositionObserver::class);
     }
 
 }

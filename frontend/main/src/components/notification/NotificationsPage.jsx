@@ -27,10 +27,20 @@ const DESTINATIONS = {
   },
 };
 
+function positiveId(value) {
+  const id = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : value;
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 function destination(notification, role) {
-  const id = notification.metadata?.task_id;
-  const taskId = typeof id === "string" && /^\d+$/.test(id) ? Number(id) : id;
-  if (Number.isSafeInteger(taskId) && taskId > 0) {
+  if (role === "HR" && notification.type === "matching_allocation_completed") {
+    const program = positiveId(notification.metadata?.program_id);
+    const run = positiveId(notification.metadata?.run_id);
+    if (program && run) return `/hr/placements?program=${program}&run=${run}`;
+  }
+
+  const taskId = positiveId(notification.metadata?.task_id);
+  if (taskId) {
     if (role === "SUPERVISOR" && notification.type === "task_evidence_submitted") {
       return `/supervisor/tasks/details/${taskId}`;
     }
