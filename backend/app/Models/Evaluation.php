@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\EvaluationRequestStatus;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Model;
 
 class Evaluation extends Model
@@ -36,6 +38,15 @@ class Evaluation extends Model
     public function criteria()
     {
         return $this->hasMany(Criteria::class);
+    }
+
+    // The decision timestamp is independent of whether the overall score changed.
+    public function latestAcceptedReevaluation(): HasOne
+    {
+        return $this->hasOne(ReevaluationRequest::class, 'evaluation_id')
+            ->ofMany(['updated_at' => 'max', 'id' => 'max'], function ($query) {
+                $query->where('status', EvaluationRequestStatus::ACCEPTED->value);
+            });
     }
 
     public function reevaluationRequests()

@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{Application, Department, Evaluation, Role, Trainee, Trainer, TrainingProgram, User};
+use App\Models\{Application, Department, Evaluation, ReevaluationRequest, Role, Trainee, Trainer, TrainingProgram, User};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -64,6 +64,7 @@ class SupervisorTraineeEvaluationsTest extends TestCase
             $this->assertSame($evaluation->id, $rows[$evaluated->id]['evaluation']['id']);
             $this->assertSame('Overall feedback', $rows[$evaluated->id]['evaluation']['description']);
             $this->assertSame($evaluation->created_at->format('d-m-Y H:i'), $rows[$evaluated->id]['evaluation']['evaluation_date']);
+            $this->assertNull($rows[$evaluated->id]['evaluation']['reevaluation_date']);
             $this->assertSame('Attendance feedback', $rows[$evaluated->id]['evaluation']['indicators'][0]['notice']);
             $this->assertNull($rows[$unevaluated->id]['evaluation']);
             $this->assertArrayNotHasKey('trainee', $rows[$evaluated->id]['evaluation']);
@@ -102,6 +103,65 @@ class SupervisorTraineeEvaluationsTest extends TestCase
             $this->evaluate($this->trainee());
         }
         $this->assertSame($oneTrainee, $countQueries(), 'Evaluation and indicator relations must be eager loaded.');
+    }
+
+    public function test_reevaluation_date_is_the_accepted_decision_time_even_when_the_score_is_unchanged(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-01-10 10:00:00'));
+        $trainee = $this->trainee();
+        $evaluation = $this->evaluate($trainee);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-01-11 09:00:00'));
+        $request = ReevaluationRequest::create([
+            'trainee_id' => $trainee->id, 'trainer_id' => $this->trainer->id,
+            'evaluation_id' => $evaluation->id, 'status' => 'pending',
+            'reason' => 'Please review my evaluation',
+        ]);
+
+        $this->getJson('/api/v1/trainee/trainer')->assertOk()
+            ->assertJsonPath('data.0.evaluation.evaluation_date', '10-01-2030 10:00')
+            ->assertJsonPath('data.0.evaluation.reevaluation_date', null);
+
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-01-12 14:30:00'));
+        $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$request->id}/decision", [
+            'decision' => 'accepted',
+            'decision_note' => 'Reviewed the feedback',
+            'indicators' => [['name' => 'Attendance', 'score' => 82.5, 'notice' => 'Updated feedback']],
+        ])->assertOk()
+            ->assertJsonPath('data.evaluation.reevaluation_date', '12-01-2030 14:30');
+
+        $this->assertSame('82.50', $evaluation->fresh()->score);
+        $this->getJson('/api/v1/trainee/trainer')->assertOk()
+            ->assertJsonPath('data.0.evaluation.evaluation_date', '10-01-2030 10:00')
+            ->assertJsonPath('data.0.evaluation.reevaluation_date', '12-01-2030 14:30')
+            ->assertJsonPath('data.0.evaluation.indicators.0.notice', 'Updated feedback');
+
+        $hr = User::factory()->create();
+        $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
+        $this->actingAs($hr, 'api')->getJson('/api/v1/evaluation/allEvaluations')->assertOk()
+            ->assertJsonPath('data.0.evaluation_date', '10-01-2030 10:00')
+            ->assertJsonPath('data.0.reevaluation_date', '12-01-2030 14:30')
+            ->assertJsonPath('data.0.indicators.0.notice', 'Updated feedback');
+    }
+
+    public function test_rejected_reevaluation_does_not_display_a_reevaluation_date(): void
+    {
+        $trainee = $this->trainee();
+        $evaluation = $this->evaluate($trainee);
+        $request = ReevaluationRequest::create([
+            'trainee_id' => $trainee->id, 'trainer_id' => $this->trainer->id,
+            'evaluation_id' => $evaluation->id, 'status' => 'pending',
+            'reason' => 'Please review my evaluation',
+        ]);
+        $this->travel(1)->days();
+        $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$request->id}/decision", [
+            'decision' => 'rejected', 'decision_note' => 'Original evaluation stands',
+        ])->assertOk();
+        $hr = User::factory()->create();
+        $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
+        $this->actingAs($hr, 'api')->getJson('/api/v1/evaluation/allEvaluations')->assertOk()
+            ->assertJsonPath('data.0.evaluation_date', $evaluation->created_at->format('d-m-Y H:i'))
+            ->assertJsonPath('data.0.reevaluation_date', null);
+        $this->assertSame('82.50', $evaluation->fresh()->score);
     }
 
     public function test_hr_trainee_response_is_unchanged(): void

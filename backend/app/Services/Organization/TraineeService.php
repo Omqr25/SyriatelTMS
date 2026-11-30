@@ -49,7 +49,7 @@ class TraineeService
             ->whereHas('application', function ($query) use ($training_program) {
                 $query->where('training_program_id', $training_program->id);
             })
-            ->with(['user', 'department', 'trainer.user', 'application', 'evaluation.criteria'])
+            ->with(['user', 'department', 'trainer.user', 'application', 'evaluation.criteria', 'evaluation.latestAcceptedReevaluation'])
             ->get();
 //        return Trainee::where('status' , TraineeStatus::ACTIVE)
 //            ->where('trainer_id',$trainer->id)
