@@ -23,6 +23,8 @@ return [
     'reservation_conflict' => 'This confirmation key belongs to a different reservation.',
     'template_changed' => 'This template changed. Reopen it before saving.',
     'document_rejected' => 'This background could not be safely processed. Use a clean single-page PDF, PNG or JPG.',
+    'pdf_background_rejected' => 'This PDF could not be used safely as a background. Choose an undamaged single-page PDF without interactive features, or use a PNG or JPG.',
+    'pdf_background_unsupported_encoding' => 'This PDF was saved in an unsupported format. Use a standard single-page PDF with compatible export settings, or use a PNG or JPG.',
     'document_runtime_unavailable' => 'The certificate document runtime is unavailable. Contact your administrator.',
     'document_timeout' => 'Certificate document processing timed out. Try a simpler background.',
     'proof_overflow' => 'Text does not fit in box(es) :boxes for the selected sample.',

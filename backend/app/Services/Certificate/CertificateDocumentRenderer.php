@@ -18,13 +18,16 @@ final class CertificateDocumentRenderer
                 throw new DomainException('Invalid PDF signature.');
             }
             $document = $this->pdf(['width' => 210, 'height' => 297]);
-            $page = $document->passivePage($source);
+            $page = $document->importBackgroundPage($source);
             $size = $document->getTemplateSize($page);
             $dimensions = ['width' => $size['width'], 'height' => $size['height']];
             $this->requirePage($dimensions);
             $this->addPage($document, $dimensions);
             $document->useTemplate($page, 0, 0, $dimensions['width'], $dimensions['height']);
             $document->Output($output, 'F');
+            // Only the rebuilt PDF may leave scratch storage. Check it without the source attachment allowance.
+            $document->passiveSource($output, 1);
+            $document->validatePageContents(1);
 
             return $dimensions;
         }
