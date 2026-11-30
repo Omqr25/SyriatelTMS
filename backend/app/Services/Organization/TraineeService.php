@@ -24,18 +24,18 @@ class TraineeService
 
     public function findAll(Request $request)
     {
-        $training_program=$this->trainingProgramService->openProgram();
-        if (! $training_program) {
-            return Trainee::whereRaw('1 = 0')->get();
-        }
-        
-      return Trainee::filter($request->query())
-        ->where('status', TraineeStatus::ACTIVE)
-        ->whereHas('application', function ($query) use ($training_program) {
-            $query->where('training_program_id', $training_program->id);
-        })
-        ->with(['user', 'department', 'trainer'])
-        ->get();
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'page' => ['sometimes', 'integer', 'min:1'],
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        return Trainee::filter($filters)
+            ->where('status', TraineeStatus::ACTIVE)
+            ->with(['user', 'department', 'trainer.user'])
+            ->orderByDesc('id')
+            ->paginate($filters['limit'] ?? 10)
+            ->withQueryString();
     }
     public function myTrainees(Request $request)
     {

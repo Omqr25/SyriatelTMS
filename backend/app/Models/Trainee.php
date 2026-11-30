@@ -86,20 +86,21 @@ class Trainee extends Model
     
 
     public function scopeFilter($query, array $filters)
-{
-    $query->when($filters['search'] ?? false, function ($query) use ($filters) {
-        $search = $filters['search'];
+    {
+        $search = trim($filters['search'] ?? '');
+        if ($search === '') {
+            return $query;
+        }
 
-        $query->where(function ($query) use ($search) {
-            $query->where('id', $search)
-                ->orWhereHas('user', function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
-                });
+        return $query->where(function ($query) use ($search) {
+            $query->whereHas('user', function ($query) use ($search) {
+                $query->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+            if (ctype_digit($search) && filter_var($search, FILTER_VALIDATE_INT) !== false) {
+                $query->orWhere('id', (int) $search);
+            }
         });
-    });
-
-    return $query;
-}
+    }
 
 }

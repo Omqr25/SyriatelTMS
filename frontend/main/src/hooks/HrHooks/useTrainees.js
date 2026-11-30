@@ -55,6 +55,19 @@ export default function useTrainees() {
 
         const data = await getAllTraineesApi(params);
         if (id !== requestId.current) return null;
+        const lastPage = data.meta?.total_pages || 1;
+        if (params.page > lastPage) {
+          if (isSearchMode) {
+            setSearchPage(lastPage);
+            const corrected = await getAllTraineesApi({ ...params, page: lastPage });
+            if (id !== requestId.current) return null;
+            setTrainees(corrected.data || []);
+            setSearchPagination({ total: corrected.meta?.total || 0, totalPages: corrected.meta?.total_pages || 0 });
+            return corrected;
+          }
+          setPage(lastPage);
+          return null;
+        }
         setTrainees(data.data || []);
         
         if (data.meta) {
@@ -73,11 +86,8 @@ export default function useTrainees() {
         throw error;
       } finally {
         if (id === requestId.current) {
-          if (silent) {
-            setRefreshing(false);
-          } else {
-            setLoading(false);
-          }
+          setRefreshing(false);
+          setLoading(false);
         }
       }
     },
@@ -106,7 +116,7 @@ export default function useTrainees() {
         setError(error);
         return null;
       } finally {
-        if (id === requestId.current) setLoading(false);
+        if (id === requestId.current) { setLoading(false); setRefreshing(false); }
       }
     },
     [limit]
@@ -166,7 +176,7 @@ export default function useTrainees() {
   }, [cancel, applySnapshot]);
 
   useEffect(() => {
-    if (!isSearchMode) getTrainees();
+    if (!isSearchMode) getTrainees().catch(() => {});
   }, [getTrainees, isSearchMode]);
 
   return {

@@ -19,6 +19,8 @@ export default function TraineesPage() {
   // const {  getDepartment } = useData();
   const { trainees, loading, fireTrainee,page,pagination ,setPage,
     filters,
+    appliedFilters,
+    error,
     updateFilter,
     applyFilters,
     resetFilters,
@@ -124,7 +126,7 @@ export default function TraineesPage() {
         <Table
           columns={columns}
           rows={trainees}
-          emptyText={t("trainees.empty")}
+          emptyText={error ? c("message.error", { defaultValue: "Unable to load trainees" }) : t(appliedFilters.search.trim() ? "trainees.noMatches" : "trainees.empty")}
         />
 
       </div>
