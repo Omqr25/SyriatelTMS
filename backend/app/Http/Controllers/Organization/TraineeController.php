@@ -24,7 +24,7 @@ class TraineeController extends Controller
      public function findAll(Request $request)
      {
          $trainees = $this->traineeService->findAll($request);
-         return $this->success( AllTraineeResource::collection($trainees));
+         return $this->successWithPagination(AllTraineeResource::collection($trainees));
      }
 
      public function myTrainees(Request $request)
