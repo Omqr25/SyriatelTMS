@@ -33,7 +33,7 @@ class EvaluationService
 
     public function findAll(Request $request)
     {
-        return  Evaluation::with(['criteria','trainer','trainee.department'])->orderBy('created_at', 'desc')
+        return  Evaluation::with(['criteria','trainer','trainee.department','latestAcceptedReevaluation'])->orderBy('created_at', 'desc')
            ->get();
     }
     public function create(User $user, int $trainee_id, array $data)
@@ -73,7 +73,7 @@ class EvaluationService
     public function showTrainee(int $trainee_id)
     {
         Gate::forUser(auth('api')->user())->authorize('viewAny',[Evaluation::class, $trainee_id]);
-        return Evaluation::with('criteria')
+        return Evaluation::with(['criteria', 'latestAcceptedReevaluation'])
             ->where('trainee_id', $trainee_id)
             ->get();
     }
@@ -82,7 +82,7 @@ class EvaluationService
     {
         $training_program=$this->trainingProgramService->openProgram();
         $trainer=$request->user('api')->trainer;
-        return ReevaluationRequest::with(['trainee', 'evaluation.criteria'])
+        return ReevaluationRequest::with(['trainee', 'evaluation.criteria', 'evaluation.latestAcceptedReevaluation'])
             ->whereHas('trainee.application', function ($query) use ($training_program) {
                 $query->where('training_program_id', $training_program?->id);
             })->where('trainer_id', $trainer->id)->where('status',EvaluationRequestStatus::PENDING->value)
@@ -104,7 +104,7 @@ class EvaluationService
         if (! $trainee) {
             throw new ErrorException(__('evaluation.no_evaluation_yet'), ApiCode::NOT_FOUND);
         }
-        $evaluation = Evaluation::with('criteria')
+        $evaluation = Evaluation::with(['criteria', 'latestAcceptedReevaluation'])
             ->where('trainee_id', $trainee->id)
             ->first();
         if (! $evaluation) {
@@ -119,7 +119,7 @@ class EvaluationService
     {
         $training_program=$this->trainingProgramService->openProgram();
         $trainer = $user->trainer;
-        return  Evaluation::with('criteria')
+        return  Evaluation::with(['criteria', 'latestAcceptedReevaluation'])
             ->where('trainer_id', $trainer->id)
             ->whereHas('trainee.application', function ($query) use ($training_program) {
                 $query->where('training_program_id', $training_program->id);})
@@ -195,7 +195,7 @@ class EvaluationService
                 );
             }
 
-            return $reevaluation->load('evaluation.criteria');
+            return $reevaluation->load(['evaluation.criteria', 'evaluation.latestAcceptedReevaluation']);
         });
 
     }
