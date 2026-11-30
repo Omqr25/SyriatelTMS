@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Card from "../../../components/ui/Card";
+import Button from "../../../components/ui/Button";
 import StatusBadge from "../components/StatusBadge";
 import styles from "./DashboardPage.module.css";
 import { useEffect, useState } from "react";
@@ -16,17 +17,20 @@ export default function DashboardPage() {
 
   const { t } = useTranslation("hr");
 
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [Data, setData] = useState({});
 
   const getDashboardData = async () => {
     setLoading(true);
+    setError(false);
     try {
       const data = await getDashboardDataApi();
       // console.log(data);
       setData(data.data);
     } catch (error) {
-      console.log(error);
+      console.error(error);
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -38,12 +42,17 @@ export default function DashboardPage() {
 
   return loading ? (
     <Loading />
+  ) : error ? (
+    <Card>
+      <p role="alert">{t("dashboard.loadError")}</p>
+      <Button onClick={getDashboardData}>{t("dashboard.retry")}</Button>
+    </Card>
   ) : (
     <>
       <div className={styles.stats}>
         <Card className={styles.stat}>
           <div>
-            <p className={styles.statLabel}>{t("nav.applicants")}</p>
+            <p className={styles.statLabel}>{t("dashboard.currentApplicants")}</p>
             <p className={styles.statValue}>
               {Data?.statistics?.total_applicants}
             </p>
@@ -55,7 +64,7 @@ export default function DashboardPage() {
 
         <Card className={styles.stat}>
           <div>
-            <p className={styles.statLabel}>{t("nav.trainees")}</p>
+            <p className={styles.statLabel}>{t("dashboard.activeTrainees")}</p>
             <p className={styles.statValue}>{Data?.statistics?.trainees}</p>
           </div>
           <span className={styles.statIcon}>
@@ -65,7 +74,7 @@ export default function DashboardPage() {
 
         <Card className={styles.stat}>
           <div>
-            <p className={styles.statLabel}>{t("nav.interviews")}</p>
+            <p className={styles.statLabel}>{t("dashboard.upcomingInterviews")}</p>
             <p className={styles.statValue}>{Data?.statistics?.interviews}</p>
           </div>
           <span className={styles.statIcon}>
@@ -92,14 +101,17 @@ export default function DashboardPage() {
           <ul className={styles.list}>
             {Data?.recent_applicants?.map((a) => (
               <li key={a.id} className={styles.item}>
-                <d iv>
+                <div>
                   <p className={styles.itemTitle}>{a.name}</p>
                   {/* <p className={styles.itemSub}>{t(`major.${a.major}`, { ns: 'common' })} · {t(`city.${a.city}`, { ns: 'common' })}</p> */}
                   <p className={styles.itemSub}>{a.application_date} </p>
-                </d>
+                </div>
                 <StatusBadge status={a.status} />
               </li>
             ))}
+            {Data?.recent_applicants?.length === 0 && (
+              <li className={styles.empty}>{t("dashboard.noApplicants")}</li>
+            )}
           </ul>
         </Card>
 

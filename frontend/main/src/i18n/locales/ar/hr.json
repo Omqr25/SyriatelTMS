@@ -25,6 +25,11 @@
     "settings": "الاعدادات"
   },
   "dashboard": {
+    "currentApplicants": "متقدمو الدورات الحالية",
+    "activeTrainees": "المتدربون النشطون",
+    "noApplicants": "لا يوجد متقدمون حديثون",
+    "loadError": "تعذر تحميل بيانات لوحة التحكم",
+    "retry": "إعادة المحاولة",
     "latestApplicants": "أحدث المتقدمين",
     "upcomingInterviews": "المقابلات القادمة",
     "supervisorLine": "المشرف: {{name}}",

@@ -25,6 +25,11 @@
     "settings": "Settings"
   },
   "dashboard": {
+    "currentApplicants": "Current-cycle applicants",
+    "activeTrainees": "Active trainees",
+    "noApplicants": "No recent applicants",
+    "loadError": "Unable to load dashboard data",
+    "retry": "Retry",
     "latestApplicants": "Latest applicants",
     "upcomingInterviews": "Upcoming interviews",
     "supervisorLine": "Supervisor: {{name}}",
