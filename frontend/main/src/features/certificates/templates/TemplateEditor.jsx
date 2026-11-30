@@ -222,7 +222,7 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
       </div>
       <div className={editable ? styles.workspace : styles.readOnly}>
         <div>
-          {assets && fontsReady && !loadingImage && <CertificateCanvas page={page} boxes={boxes} selected={selected}
+          {assets && fontsReady && !loadingImage && backgroundUrl && <CertificateCanvas page={page} boxes={boxes} selected={selected}
             select={setSelected} move={move} background={backgroundUrl} assets={assets} sample={sample} zoom={zoom} editable={editable && !busy} t={t} />}
           {loadingImage && <Loading />}
         </div>

@@ -43,6 +43,10 @@ class CertificateTemplatesTest extends TestCase
             ['text' => ' attended '], ['token' => 'program_name', 'italic' => true],
             ['text' => ' in '], ['token' => 'department_name'], ['text' => '.'],
         ]];
+        $draftJson = $this->postJson(self::URI.'/draft-background?format=json', ['background_token' => $upload['token']])
+            ->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertJsonPath('mime_type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', base64_decode((string) $draftJson->json('content'), true));
+
         $payload = ['name' => 'Program Excellence', 'background_token' => $upload['token'], 'configuration' => $configuration];
         $saved = $this->postJson(self::URI, $payload)->assertCreated()->assertJsonMissingPath('data.background_path')->json('data');
         $this->getJson(self::URI.'?search=Excellence')->assertOk()->assertJsonCount(1, 'data');
@@ -54,6 +58,11 @@ class CertificateTemplatesTest extends TestCase
             'version_id' => $saved['version_id'], 'configuration' => $configuration, 'sample' => 'long',
         ])->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $proof->getContent());
+        $proofJson = $this->postJson(self::URI.'/proof?format=json', [
+            'version_id' => $saved['version_id'], 'configuration' => $configuration, 'sample' => 'long',
+        ])->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertJsonPath('mime_type', 'application/pdf')->assertJsonPath('filename', 'certificate-proof.pdf');
+        $this->assertStringStartsWith('%PDF-', base64_decode((string) $proofJson->json('content'), true));
 
         $edit = ['name' => 'Program Excellence Revised', 'version_id' => $saved['version_id'],
             'base_version' => $saved['version_id'], 'configuration' => $configuration];
@@ -71,6 +80,9 @@ class CertificateTemplatesTest extends TestCase
         $this->getJson(self::URI.'?archived=1')->assertJsonCount(1, 'data');
         $this->get(self::URI.'/versions/'.$old->id.'/background')->assertOk()
             ->assertHeader('Content-Type', 'application/pdf')->assertHeader('X-Content-Type-Options', 'nosniff');
+        $storedJson = $this->getJson(self::URI.'/versions/'.$old->id.'/background?format=json')->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')->assertJsonPath('mime_type', 'application/pdf');
+        $this->assertSame(Storage::disk('private')->get($old->background_path), base64_decode((string) $storedJson->json('content'), true));
         Storage::disk('private')->assertExists($old->background_path);
     }
 

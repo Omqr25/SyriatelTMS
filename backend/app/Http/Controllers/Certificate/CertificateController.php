@@ -48,9 +48,19 @@ class CertificateController extends Controller
         $disk = Storage::disk($certificate->certificate_batch_id === null ? 'local' : 'private');
         abort_unless($disk->exists($certificate->path), 404, __('certificates.file_missing'));
         $headers = ['Content-Type' => 'application/pdf', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff'];
-        $filename = 'certificate-' . $certificate->id . '.pdf';
+        $filename = $download ? CertificateFilename::stem($certificate).'.pdf' : 'certificate-' . $certificate->id . '.pdf';
+        if ($request->query('format') === 'json') {
+            $bytes = $disk->get($certificate->path);
+            abort_if($bytes === null || $bytes === '', 404, __('certificates.file_missing'));
+
+            return response()->json([
+                'content' => base64_encode($bytes),
+                'mime_type' => 'application/pdf',
+                'filename' => $filename,
+            ], 200, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        }
         return $download
-            ? $disk->download($certificate->path, CertificateFilename::stem($certificate).'.pdf', $headers + [
+            ? $disk->download($certificate->path, $filename, $headers + [
                 'Access-Control-Expose-Headers' => 'Content-Disposition',
             ])
             : $disk->response($certificate->path, $filename, $headers, 'inline');

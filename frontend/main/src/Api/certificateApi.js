@@ -1,19 +1,12 @@
 import api from './axios';
+import { encodedFileBlob } from './downloadEncodedFile';
 
 export const getCertificates = async () => (await api.get('certificates')).data.data;
 export const getCertificateFile = async (id, download = false) => {
-  const { data: blob, headers } = await api.get(`certificates/${id}/${download ? 'download' : 'preview'}`, { responseType: 'blob' });
-  const disposition = headers['content-disposition'] ?? '';
-  const encoded = disposition.match(/(?:^|;)\s*filename\*=UTF-8''([^;]+)/i)?.[1];
-  if (encoded) {
-    try {
-      return { blob, filename: decodeURIComponent(encoded) };
-    } catch {
-      // A malformed extended name can fall back to the standard filename.
-    }
-  }
-  const plain = disposition.match(/(?:^|;)\s*filename=(?:"([^"]+)"|([^;]+))/i);
-  return { blob, filename: (plain?.[1] ?? plain?.[2])?.trim() };
+  const { data } = await api.get(`certificates/${id}/${download ? 'download' : 'preview'}`, {
+    params: { format: 'json' },
+  });
+  return { blob: encodedFileBlob(data).blob, filename: data?.filename };
 };
 
 const templates = 'certificates/templates';
@@ -33,19 +26,20 @@ export const uploadCertificateBackground = async file => {
   body.append('file', file);
   return data(await api.post(`${templates}/backgrounds`, body, localized()));
 };
-export const getCertificateBackground = async (background, signal) => (
+export const getCertificateBackground = async (background, signal) => encodedFileBlob((
   background.token
-    ? await api.post(`${templates}/draft-background`, { background_token: background.token }, localized({ responseType: 'blob', signal }))
-    : await api.get(`${templates}/versions/${background.version}/background`, localized({ responseType: 'blob', signal }))
-).data;
+    ? await api.post(`${templates}/draft-background`, { background_token: background.token }, localized({ params: { format: 'json' }, signal }))
+    : await api.get(`${templates}/versions/${background.version}/background`, localized({ params: { format: 'json' }, signal }))
+).data).blob;
 export const saveCertificateTemplate = async (id, payload) => data(id
   ? await api.put(`${templates}/${id}`, payload, localized())
   : await api.post(templates, payload, localized()));
 export const duplicateCertificateTemplate = async (id, name) =>
   data(await api.post(`${templates}/${id}/duplicate`, { name }, localized()));
 export const archiveCertificateTemplate = async id => api.post(`${templates}/${id}/archive`);
-export const getCertificateProof = async payload =>
-  (await api.post(`${templates}/proof`, payload, localized({ responseType: 'blob' }))).data;
+export const getCertificateProof = async payload => encodedFileBlob((
+  await api.post(`${templates}/proof`, payload, localized({ params: { format: 'json' } }))
+).data).blob;
 
 const issuance = 'certificates/issuance';
 export const getIssuanceOptions = async signal => data(await api.get(`${issuance}/options`, localized({ signal })));

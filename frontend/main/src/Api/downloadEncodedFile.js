@@ -6,7 +6,7 @@ const extensions = {
   "image/gif": "gif",
 };
 
-export function downloadEncodedFile(data, fallbackName, filename) {
+export function encodedFileBlob(data) {
   if (typeof data?.content !== "string" || !data.content) {
     throw new Error("The response did not contain a file.");
   }
@@ -15,9 +15,14 @@ export function downloadEncodedFile(data, fallbackName, filename) {
   const decoded = atob(data.content);
   const bytes = new Uint8Array(decoded.length);
   for (let i = 0; i < decoded.length; i++) bytes[i] = decoded.charCodeAt(i);
+  return { blob: new Blob([bytes], { type }), type };
+}
+
+export function downloadEncodedFile(data, fallbackName, filename) {
+  const { blob, type } = encodedFileBlob(data);
   const extension = extensions[type];
   const fallback = `${fallbackName}${extension ? `.${extension}` : ""}`;
-  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename || fallback;

@@ -83,12 +83,18 @@ class CertificateTemplateController extends Controller implements HasMiddleware
     {
         $token = $request->validate(['background_token' => 'required|string|max:2048'])['background_token'];
 
-        return $this->backgrounds->read($this->backgrounds->draft($request->user(), $token));
+        return $this->backgrounds->read(
+            $this->backgrounds->draft($request->user(), $token),
+            $request->query('format') === 'json',
+        );
     }
 
-    public function background(CertificateTemplateVersion $version)
+    public function background(Request $request, CertificateTemplateVersion $version)
     {
-        return $this->backgrounds->read($this->backgrounds->stored($version));
+        return $this->backgrounds->read(
+            $this->backgrounds->stored($version),
+            $request->query('format') === 'json',
+        );
     }
 
     public function store(Request $request)
@@ -127,7 +133,12 @@ class CertificateTemplateController extends Controller implements HasMiddleware
     {
         [$input, $background] = $this->editorInput($request, ['sample' => ['required', Rule::in(array_keys(CertificateFontAssets::SAMPLES))]]);
 
-        return $this->backgrounds->proof($background, $input['configuration'], $input['sample']);
+        return $this->backgrounds->proof(
+            $background,
+            $input['configuration'],
+            $input['sample'],
+            $request->query('format') === 'json',
+        );
     }
 
     private function editorInput(Request $request, array $rules, ?CertificateTemplate $template = null): array

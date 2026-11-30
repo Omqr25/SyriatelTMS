@@ -60,10 +60,20 @@ class CertificateTest extends TestCase
         $this->get('/api/v1/certificates/' . $id . '/preview')->assertOk()
             ->assertHeader('Content-Type', 'application/pdf')
             ->assertHeader('Content-Disposition', 'inline; filename=certificate-' . $id . '.pdf');
+        $this->getJson('/api/v1/certificates/' . $id . '/preview?format=json')->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertJsonPath('mime_type', 'application/pdf')
+            ->assertJsonPath('filename', 'certificate-' . $id . '.pdf')
+            ->assertJsonPath('content', base64_encode('%PDF historical certificate'));
         $download = $this->get('/api/v1/certificates/' . $id . '/download', ['Origin' => 'http://frontend.test']);
         $download->assertOk()->assertDownload()->assertHeader('Access-Control-Expose-Headers', 'Content-Disposition')
             ->assertStreamedContent('%PDF historical certificate');
         $this->assertStringContainsString("filename*=utf-8''".rawurlencode('نور-حسين.pdf'), $download->headers->get('Content-Disposition'));
+        $this->getJson('/api/v1/certificates/' . $id . '/download?format=json')->assertOk()
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertJsonPath('mime_type', 'application/pdf')
+            ->assertJsonPath('filename', 'نور-حسين.pdf')
+            ->assertJsonPath('content', base64_encode('%PDF historical certificate'));
     }
 
     public function test_other_trainees_cannot_list_or_open_someone_elses_certificate(): void

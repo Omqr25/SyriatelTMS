@@ -76,15 +76,24 @@ final class CertificateBackgrounds
         ];
     }
 
-    public function read(array $background): Response
+    public function read(array $background, bool $asJson = false): Response
     {
+        if ($asJson) {
+            $bytes = Storage::disk(CertificateStorage::DISK)->get($background['path']);
+            if ($bytes === null || $bytes === '') {
+                $this->invalid();
+            }
+
+            return $this->encodedResponse($bytes, $background['mime']);
+        }
+
         return Storage::disk(CertificateStorage::DISK)->response($background['path'], 'certificate-background', [
             'Content-Type' => $background['mime'], 'Cache-Control' => 'private, no-store',
             'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => 'sandbox',
         ], 'inline');
     }
 
-    public function proof(array $background, array $config, string $sample): Response
+    public function proof(array $background, array $config, string $sample, bool $asJson = false): Response
     {
         $result = $this->process->run('proof', Storage::disk(CertificateStorage::DISK)->path($background['path']), [
             'configuration' => $config, 'extension' => $background['extension'], 'sample' => $sample,
@@ -95,9 +104,27 @@ final class CertificateBackgrounds
             ]);
         }
 
+        if ($asJson) {
+            return $this->encodedResponse($result['bytes'], 'application/pdf', 'certificate-proof.pdf');
+        }
+
         return response($result['bytes'], 200, [
             'Content-Type' => 'application/pdf', 'Content-Disposition' => 'inline; filename="certificate-proof.pdf"',
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    // Deliver binary responses inside JSON for XHR clients so browser download managers do not hijack PDFs.
+    private function encodedResponse(string $bytes, string $mime, ?string $filename = null): Response
+    {
+        $payload = ['content' => base64_encode($bytes), 'mime_type' => $mime];
+        if ($filename !== null) {
+            $payload['filename'] = $filename;
+        }
+
+        return response()->json($payload, 200, [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
