@@ -4,6 +4,7 @@ namespace App\Services\Dashboard;
 
 use App\Enums\ApplicationStatus;
 use App\Enums\TaskStatus;
+use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
@@ -12,6 +13,7 @@ use App\Models\Department;
 use App\Models\Interview;
 use App\Models\Task;
 use App\Models\Trainee;
+use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\Training\TrainingProgramService;
 use Illuminate\Support\Facades\App;
@@ -28,41 +30,35 @@ class DashboardService
 
     public function HR()
     {
-        $training_program = $this->trainingProgramService->openProgram();
-        if (! $training_program) {
-            return [
-                'statistics' => [
-                    'total_applicants' => 0,
-                    'trainees' => 0,
-                    'interviews' => 0,
-                    'departments' => Department::count(),
-                ],
-                'recent_applicants' => [],
-                'upcoming_interviews' => [],
-            ];
-        }
+        $now = now();
+        $today = $now->toDateString();
 
-        $applications = Application::where('training_program_id', $training_program->id);
-        $recentApplicants = (clone $applications)->latest('created_at')->limit(5)->get();
-        $upcomingInterviews = Interview::whereHas('application', function ($query) use ($training_program) {
-                $query->where('training_program_id', $training_program->id)
-                ->where('status',ApplicationStatus::FOR_INTERVIEW);})
-            ->where('time', '>=', now())
+        // Include recruitment, the registration-to-training gap and ongoing training.
+        // Registration status alone does not describe the training cycle.
+        $currentPrograms = TrainingProgram::query()
+            ->whereNull('archived_at')
+            ->whereDate('application_start_date', '<=', $today)
+            ->whereDate('end_date', '>=', $today)
+            ->select('id');
+
+        $applications = Application::whereIn('training_program_id', $currentPrograms);
+        $recentApplicants = (clone $applications)
+            ->latest('created_at')->orderByDesc('id')->limit(5)->get();
+
+        $interviews = Interview::whereHas('application', function ($query) use ($currentPrograms) {
+            $query->whereIn('training_program_id', $currentPrograms)
+                ->where('status', ApplicationStatus::FOR_INTERVIEW);
+        })->where('time', '>=', $now);
+
+        $upcomingInterviews = (clone $interviews)
             ->with(['application', 'trainer.user'])
-            ->orderByRaw('CASE WHEN time >= ? THEN 0 ELSE 1 END', [now()])
-            ->orderBy('time','asc')
-            ->limit(5)
-            ->get();
+            ->orderBy('time')->orderBy('id')->limit(5)->get();
 
         return [
             'statistics' => [
                 'total_applicants' => (clone $applications)->count(),
-                'trainees' => Trainee::whereHas('application', function ($query) use ($training_program) {
-                        $query->where('training_program_id', $training_program->id);
-                    })->count(),
-                'interviews' => Interview::whereHas('application', function ($query) use ($training_program) {
-                        $query->where('training_program_id', $training_program->id)->where('status',ApplicationStatus::FOR_INTERVIEW);
-                    })->count(),
+                'trainees' => Trainee::where('status', TraineeStatus::ACTIVE)->count(),
+                'interviews' => (clone $interviews)->count(),
                 'departments' => Department::count(),
             ],
             'recent_applicants' => $recentApplicants,
