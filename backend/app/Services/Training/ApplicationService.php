@@ -354,6 +354,16 @@ class ApplicationService
                 );
             }
 
+            // Only the current assignment may receive the interview, not an arbitrary
+            // trainer or a trainer from a previous assignment.
+            $assignment = $application->latestAssignment;
+            if (! $assignment || (int) $assignment->trainer_id !== (int) $data['trainer_id']) {
+                throw new ErrorException(
+                    __('application.application_not_assigned_to_trainer'),
+                    ApiCode::BAD_REQUEST,
+                );
+            }
+
             // Serialize appointments for this supervisor before checking conflicts.
             $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
             $interview_time = Carbon::parse($data['time']);

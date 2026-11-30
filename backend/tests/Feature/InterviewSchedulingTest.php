@@ -71,6 +71,57 @@ class InterviewSchedulingTest extends TestCase
         Queue::assertPushed(DeliverInboxPush::class);
     }
 
+    public function test_unassigned_supervisor_cannot_receive_an_interview(): void
+    {
+        $trainer = $this->trainer();
+        $unassigned = $this->trainer();
+        $application = $this->application($trainer);
+        $this->assertRejectedSupervisor($application, $unassigned);
+    }
+
+    public function test_previous_supervisor_cannot_receive_an_interview_after_reassignment(): void
+    {
+        $previous = $this->trainer();
+        $current = $this->trainer();
+        $application = $this->application($previous);
+        $application->assigns()->create(['trainer_id' => $current->id, 'status' => 'assigned']);
+
+        $this->assertRejectedSupervisor($application, $previous);
+
+        $this->postJson("/api/v1/application/{$application->id}/interview", [
+            'trainer_id' => (string) $current->id,
+            'time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
+            'location' => 'HQ',
+        ])->assertOk();
+        $this->assertSame($current->id, $application->interviews()->firstOrFail()->trainer_id);
+        $this->assertSame('for interview', $application->fresh()->status->value);
+        Queue::assertPushed(SendInterviewEmailJob::class, 2);
+    }
+
+    public function test_qualified_application_without_an_assignment_cannot_be_scheduled(): void
+    {
+        $trainer = $this->trainer();
+        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())
+            ->create(['status' => 'qualified']);
+
+        $this->assertRejectedSupervisor($application, $trainer);
+    }
+
+    private function assertRejectedSupervisor(Application $application, Trainer $trainer): void
+    {
+        $this->postJson("/api/v1/application/{$application->id}/interview", [
+            'trainer_id' => $trainer->id,
+            'time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
+            'location' => 'HQ',
+        ])->assertStatus(400)->assertJsonPath('message', __('application.application_not_assigned_to_trainer'));
+
+        $this->assertSame('qualified', $application->fresh()->status->value);
+        $this->assertSame(0, $application->interviews()->count());
+        $this->assertDatabaseCount('notifications', 0);
+        $this->assertDatabaseCount('notification_deliveries', 0);
+        Queue::assertNothingPushed();
+    }
+
     public function test_conflict_for_the_same_supervisor_does_not_change_status_or_send_notifications(): void
     {
         $trainer = $this->trainer();
