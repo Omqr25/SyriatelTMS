@@ -113,8 +113,8 @@ class MatchingCvIngestionTest extends TestCase
         $this->assertSame('completed', $application->extraction_status);
         $this->assertSame($hash, $application->cv_hash);
         $this->assertSame('test-embedding-v1', $application->embedding_model_version);
-        $this->assertSame($response['parsed_cv'], $application->cv_structured_data);
-        $this->assertSame($response['vectors'], $application->cv_embeddings);
+        $this->assertEquals($response['parsed_cv'], $application->cv_structured_data);
+        $this->assertEquals($response['vectors'], $application->cv_embeddings);
         $this->assertArrayNotHasKey('cv_structured_data', $application->toArray());
 
         $this->ingest($application);

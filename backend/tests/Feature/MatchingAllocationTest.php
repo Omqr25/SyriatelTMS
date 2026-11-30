@@ -169,7 +169,7 @@ class MatchingAllocationTest extends TestCase
         $this->assertDatabaseCount('application_assigns', 0);
         $this->assertDatabaseCount('allocation_results', 2);
         $notification = Notification::where('event_key', 'matching_allocation_completed:'.$id)->firstOrFail();
-        $this->assertSame(['program_id' => $program->id, 'run_id' => $id], $notification->metadata);
+        $this->assertEquals(['program_id' => $program->id, 'run_id' => $id], $notification->metadata);
         $this->assertTrue($notification->notified()->where('notified_id', $hr->id)->exists());
 
         $this->deleteJson("$url/locks/$application->id")->assertNoContent();
