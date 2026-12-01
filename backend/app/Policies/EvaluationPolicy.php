@@ -54,9 +54,11 @@ class EvaluationPolicy
 
     public function viewAny(User $user,  $trainee_id): Response
     {
-        $trainee=Trainee::find($trainee_id);
+        $trainee = Trainee::find($trainee_id);
+        $trainerId = $user->trainer?->id;
 
-        if ( $trainee->trainer == $user->trainer || $user->roles()->where('role', UserRole::TRAINING_TEAM)->exists()) {
+        if ($trainee && (($trainerId !== null && (int) $trainee->trainer_id === (int) $trainerId)
+            || $user->roles()->where('role', UserRole::TRAINING_TEAM)->exists())) {
             return Response::allow();
         }
 

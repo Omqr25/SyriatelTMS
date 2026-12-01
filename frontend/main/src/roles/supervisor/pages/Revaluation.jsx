@@ -4,21 +4,15 @@ import styles from "./Pages.module.css";
 
 import Button from "../../../components/ui/Button";
 import Loading from "../../../components/ui/Loading";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
-import EvaluationModal from "../components/EvaluationModal";
 export default function Revaluation () {
   const { t } = useTranslation("hr");
 
-  const[evaluationModal,setEvaluationModal ]=useState(false)
-  const { getReevaluationRequests, ReevaluationRequests,loading ,loadingAction,createReEvaluation} = useAssigned();
-  const [request,setRequest]=useState({})
+  const navigate = useNavigate();
+  const { getReevaluationRequests, ReevaluationRequests, loading } = useAssigned();
 
-  const handelCreateEvaluation=(req)=>{
-    setRequest(req)
-    setEvaluationModal(true)
-  }
-  // console.log("my", ReevaluationRequests);
   useEffect(() => {
     getReevaluationRequests()
   }, []);
@@ -48,7 +42,7 @@ export default function Revaluation () {
       {
       key: "action",
       header: t("label.actions", { ns: "common" }),
-      render: (tr) => (<Button size="sm" onClick={()=>handelCreateEvaluation(tr)} > {t("evaluation.viewAndREvaluation")} </Button>),
+      render: (tr) => (<Button size="sm" onClick={() => navigate(`/supervisor/re-evaluations/${tr.id}/evaluate`)} > {t("evaluation.viewAndREvaluation")} </Button>),
     },
  
   ];
@@ -64,10 +58,6 @@ export default function Revaluation () {
       emptyText={t("trainees.empty")}
     />
 
-    {evaluationModal &&(
-      <EvaluationModal evaluation={request.evaluation}  loading={loadingAction} trId={request.id} onSubmit={createReEvaluation} onClose={()=> setEvaluationModal(false)}/>
-    )}
-    
     </>
 
   

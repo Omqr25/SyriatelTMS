@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'unauthorized_view' => 'ليست لديك صلاحية عرض هذا التقييم.',
+    'unauthorized_create' => 'يمكن للمشرفين فقط إنشاء التقييمات.',
+    'not_my_trainee' => 'ليست لديك صلاحية تقييم هذا المتدرب.',
+    'unauthorized_update' => 'ليست لديك صلاحية تحديث هذا التقييم.',
+    'not_my_reevaluation' => 'ليست لديك صلاحية البت في طلب إعادة التقييم هذا.',
+    'decided_reevaluation' => 'يمكن البت في طلبات إعادة التقييم المعلقة فقط.',
+    'evaluation_of_trainee_unauthorized' => 'ليست لديك صلاحية عرض تقييمات هذا المتدرب.',
+    'reevaluation_request_not_found' => 'طلب إعادة التقييم غير موجود.',
+    'request_reevaluation_error' => 'يوجد طلب إعادة تقييم سابق.',
+    'no_evaluation_for_trainee' => 'لا يوجد تقييم لهذا المتدرب لإعادة تقييمه.',
+    'no_evaluation_yet' => 'لم يتم تقييمك بعد.',
+    'evaluation_already_submitted' => 'تم إرسال تقييم لهذا المتدرب مسبقًا.',
+    'catalog_changed' => 'تغيّرت معايير التقييم. أعد تحميل النموذج وراجع الدرجات قبل الإرسال.',
+    'catalog_unavailable' => 'نموذج التقييم غير متاح مؤقتًا. يرجى المحاولة لاحقًا.',
+    'complete_criteria' => 'اختر درجة واحدة لكل معيار مفعّل.',
+    'invalid_rating' => 'اختر درجة صحيحة من ١ إلى ٥.',
+    'invalid_notes' => 'يجب ألا يتجاوز نص الملاحظات ١٠٠٠ حرف.',
+    'low_rating_note' => 'أدخل ملاحظات لكل معيار درجته ١ أو ٢.',
+    'hiring_required' => 'اختر نعم أو لا لإمكانية التوظيف.',
+    'invalid_request_reason' => 'أدخل سببًا لإعادة التقييم يتراوح بين ١٠ و١٠٠ حرف.',
+    'invalid_decision' => 'اختر قرارًا صالحًا لطلب إعادة التقييم.',
+    'invalid_decision_note' => 'أدخل ملاحظة للقرار لا تتجاوز ٢٥٥ حرفًا.',
+];

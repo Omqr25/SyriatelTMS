@@ -1,3 +1,4 @@
+import EvaluationEditor from "../../features/evaluation/EvaluationEditor";
 import { Navigate } from "react-router-dom";
 import { SupervisorAttendancePage } from "../../features/attendance/AttendancePage";
 import {
@@ -105,6 +106,8 @@ export const supervisorModule = {
   accountNav: accountRoutes(ProfilePage),
 
   extraRoutes: [
+    { path: "trainees/:id/evaluate", Component: EvaluationEditor },
+    { path: "re-evaluations/:id/evaluate", Component: () => <EvaluationEditor isReevaluation /> },
     { path: "absent", Component: () => <Navigate to="/supervisor/attendance" replace /> },
     { path: "vacation-request", Component: () => <Navigate to="/supervisor/attendance?tab=leave" replace /> },
     {

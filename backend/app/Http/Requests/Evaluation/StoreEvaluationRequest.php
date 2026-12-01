@@ -2,33 +2,45 @@
 
 namespace App\Http\Requests\Evaluation;
 
-use Illuminate\Contracts\Validation\ValidationRule;
+use App\Services\Evaluation\EvaluationCatalog;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreEvaluationRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
-    public function authorize(): bool
-    {
-        return true;
-    }
-
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
+        return self::submissionRules();
+    }
+
+    public static function submissionRules(): array
+    {
         return [
-//            'score' => 'required|integer|min:0|max:100',
-            'description' => ['nullable', 'string', 'max:100'],
-            'indicators' => ['required', 'array', 'min:1'],
-            'indicators.*.name' => ['required', 'string', 'max:30'],
-            'indicators.*.score' => ['required', 'numeric', 'between:0,100'],
-            'indicators.*.notice' => ['nullable', 'string', 'max:100'],
+            'catalog_token' => ['required', 'string', 'regex:/\A[a-f0-9]{64}\z/'],
+            'answers' => ['required', 'array', 'list', 'min:1', 'max:'.EvaluationCatalog::MAX_CRITERIA],
+            'answers.*' => ['required', 'array:criterion_id,rating,note'],
+            'answers.*.criterion_id' => ['required', 'integer', 'min:1', 'distinct'],
+            'answers.*.rating' => ['required', 'integer', 'between:1,5'],
+            'answers.*.note' => ['nullable', 'string', 'max:1000'],
+            'general_notes' => ['nullable', 'string', 'max:1000'],
+            'potential_for_hiring' => ['required', 'boolean'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return self::submissionMessages();
+    }
+
+    public static function submissionMessages(): array
+    {
+        return [
+            'catalog_token.*' => __('evaluation.catalog_changed'),
+            'answers.*' => __('evaluation.complete_criteria'),
+            'answers.*.criterion_id.*' => __('evaluation.complete_criteria'),
+            'answers.*.rating.*' => __('evaluation.invalid_rating'),
+            'answers.*.note.*' => __('evaluation.invalid_notes'),
+            'general_notes.*' => __('evaluation.invalid_notes'),
+            'potential_for_hiring.*' => __('evaluation.hiring_required'),
         ];
     }
 }

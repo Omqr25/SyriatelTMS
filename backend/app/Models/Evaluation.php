@@ -13,15 +13,23 @@ class Evaluation extends Model
 
     protected $fillable = [
         'score',
+        'overall_rating',
+        'potential_for_hiring',
+        'evaluation_profile',
         'description',
         'trainee_id',
         'trainer_id',
     ];
 
+    protected $hidden = ['potential_for_hiring'];
+
     protected function casts(): array
     {
         return [
             'score' => 'decimal:2',
+            'overall_rating' => 'decimal:2',
+            'potential_for_hiring' => 'boolean',
+            'evaluation_profile' => 'array',
         ];
     }
 
@@ -37,7 +45,7 @@ class Evaluation extends Model
 
     public function criteria()
     {
-        return $this->hasMany(Criteria::class);
+        return $this->hasMany(Criteria::class)->orderBy('id');
     }
 
     // The decision timestamp is independent of whether the overall score changed.

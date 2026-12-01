@@ -12,8 +12,7 @@ export default function evaluationHooks() {
     const [reEvaluationState, setReEvaluationState] = useState(false);
     const [reEvaluationAvaliability, setReEvaluationAvaliability] = useState(false);
     const [reEvaluationReason, setReEvaluationReason] = useState("");
-    const [evaluationScore, setEvaluationScore] = useState({});
-    const [evaluationIndicators, setEvaluationIndicators] = useState([]);
+    const [evaluation, setEvaluation] = useState(null);
     const [hasEvaluation, setHasEvaluation] = useState(true);
 
     const fetchEvaluation = async () => {
@@ -21,14 +20,7 @@ export default function evaluationHooks() {
             setLoadingAction(true);
             const response = await getTraineeEvaluation();
             const evaluationData = response.data;
-            const indicators = evaluationData?.evaluation?.indicators ?? [];
-            setEvaluationIndicators(
-                Array.isArray(indicators) ? indicators : []
-            );
-            setEvaluationScore({
-                score: evaluationData?.evaluation?.score ?? "",
-                notice: evaluationData?.evaluation?.description ?? "",
-            });
+            setEvaluation(evaluationData?.evaluation ?? null);
             // `reevaluation` is true when a request ALREADY exists,
             // so the button is only available when it is false.
             setReEvaluationAvaliability(evaluationData?.can_request_reevaluation === true);
@@ -37,8 +29,7 @@ export default function evaluationHooks() {
             // 404 = the supervisor has not evaluated this trainee yet.
             if (error.response?.status === 404) {
                 setHasEvaluation(false);
-                setEvaluationIndicators([]);
-                setEvaluationScore({});
+                setEvaluation(null);
                 setReEvaluationAvaliability(false);
                 return;
             }
@@ -78,8 +69,7 @@ export default function evaluationHooks() {
         reEvaluationState,
         reEvaluationAvaliability,
         reEvaluationReason,
-        evaluationScore,
-        evaluationIndicators,
+        evaluation,
         hasEvaluation,
         fetchEvaluation,
         setRevaluationForm,

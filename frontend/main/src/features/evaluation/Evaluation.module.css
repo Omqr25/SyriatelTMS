@@ -1,0 +1,72 @@
+.page,
+.footer {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.profile,
+.results {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 28px;
+  row-gap: 12px;
+  margin: 0;
+}
+
+.profile > div { flex: 1 1 135px; min-width: 0; }
+.profile dt,
+.results dt,
+.help { color: var(--ink-500); font-size: 13px; }
+.profile dd,
+.results dd { margin: 4px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.results dd { font-size: 16px; }
+.metadata p,
+.help,
+.error { margin: 0; }
+.metadata p { margin-block-start: 12px; }
+.error { color: var(--danger, #a32323); font-size: 13px; }
+.actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.hiring { max-width: 280px; }
+.retry { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.retry p { margin: 0; }
+.savedNote { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.editorTable { table-layout: fixed; }
+.editorTable col:nth-child(1) { width: 23%; }
+.editorTable col:nth-child(2) { width: 34%; }
+.editorTable col:nth-child(3) { width: 150px; }
+.editorTable td { vertical-align: top; overflow-wrap: anywhere; }
+.editorTable select,
+.editorTable textarea { width: 100%; }
+.editorTable textarea { resize: vertical; }
+.editorTable td p { margin-block-start: 4px; }
+.mobileLabel { display: none; }
+.readTable tbody th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--ink-700);
+  background: transparent;
+  border-block-end: 1px solid var(--ink-100);
+  width: 32%;
+}
+
+@media (max-width: 720px) {
+  .editorTable,
+  .editorTable tbody { display: block; }
+  .editorTable colgroup { display: none; }
+  .editorTable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .editorTable tr {
+    display: grid;
+    grid-template-columns: minmax(122px, 1fr) minmax(0, 2fr);
+    padding: 12px;
+    gap: 8px 12px;
+    border-block-end: 1px solid var(--ink-200);
+  }
+  .editorTable tr:last-child { border-block-end: 0; }
+  .editorTable td { padding: 0; border: 0; }
+  .editorTable td:nth-child(-n+2) { grid-column: 1 / -1; }
+  .mobileLabel { display: block; color: var(--ink-500); font-size: 12px; margin-block-end: 3px; }
+  .readTable th,
+  .readTable td { padding: 9px; }
+}

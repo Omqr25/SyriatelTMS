@@ -266,7 +266,9 @@ Route::prefix('v1')->group(function () {
                 Route::post('tasks/{task_id}/feedback', [TaskController::class, 'addTaskFeedback']);
             });
 
-            Route::prefix('evaluation')->group(function () {
+            Route::prefix('evaluation')->middleware(UseRequestLocale::class)->group(function () {
+                Route::get('trainee/{trainee_id}/form', [EvaluationController::class, 'initialForm'])->whereNumber('trainee_id');
+                Route::get('reevaluation_requests/{request_id}/form', [EvaluationController::class, 'reevaluationForm'])->whereNumber('request_id');
                 Route::post('trainee/{trainee_id}', [EvaluationController::class, 'store']);
                 Route::get('trainer/reevaluation_requests', [EvaluationController::class, 'reevaluationRequests']);
                 Route::patch('reevaluation_requests/{request_id}/decision', [EvaluationController::class, 'decide']);
@@ -320,7 +322,7 @@ Route::prefix('v1')->group(function () {
                 Route::post('tasks/{task_id}/evidence', [TaskController::class, 'addEvidence']);
             });
 
-            Route::prefix('evaluation')->group(function () {
+            Route::prefix('evaluation')->middleware(UseRequestLocale::class)->group(function () {
                 Route::get('me', [EvaluationController::class, 'myEvaluation']);
                 Route::post('me/reevaluation_request', [EvaluationController::class, 'requestReevaluate']);
             });

@@ -1,5 +1,4 @@
-import PieChart from "../../../../components/ui/PieChart.jsx"
-import ProgressBar from "../../../../components/ui/PorgressBar.jsx"
+import EvaluationResult from "../../../../features/evaluation/EvaluationResult";
 import BlocArea from "../../../../components/ui/Bloc_Area.jsx"
 import Button from "../../../../components/ui/Button.jsx"
 import Modal from "../../../../components/ui/Modal.jsx"
@@ -17,8 +16,7 @@ export default function EvaluationPage(){
         reEvaluationState,
         reEvaluationAvaliability,
         reEvaluationReason,
-        evaluationScore,
-        evaluationIndicators,
+        evaluation,
         hasEvaluation,
         fetchEvaluation,
         reEvaluationFunction,
@@ -80,43 +78,7 @@ export default function EvaluationPage(){
     return (
             <>
             <div className={styles.evaluation}>
-                <section className={styles.finalEvaluation}>
-                  <div className={styles.blocArea}>
-                    <BlocArea
-                      title={t("evaluation.generalEvaluation")}
-                      children={[
-                        <div className={styles.scoreSection} key="score">
-                          <div className={styles.scoreHeader}>
-                            <strong>{evaluationScore.score}%</strong>
-                          </div>
-                          <ProgressBar value={evaluationScore.score} />
-                        </div>,
-                        <p className={styles.feedback} key="feedback">
-                          {evaluationScore.notice}.
-                        </p>,
-                      ]}
-                    />
-                  </div>
-                </section>
-                {evaluationIndicators.length >0 && <section className={styles.indicatorsSection}>
-                <div className={styles.sectionHeader}>
-                  <h3>{t("evaluation.performance")}</h3>
-                </div>
-                <div className={styles.pieCharts}>
-                  {evaluationIndicators.map((indicator)=>(
-                      <div key={indicator.id+indicator.name} className={styles.chartCard} >
-                        <PieChart
-                          data={{
-                            name: t(`evaluation.${indicator.name}`),
-                            value: indicator.score,
-                            notice:
-                              indicator.notice
-                          }}
-                        />
-                  </div>
-                  ))}
-                </div>
-              </section>}
+                {evaluation && <EvaluationResult evaluation={evaluation} />}
               {reEvaluationAvaliability && <div className={styles.actions}>
                 <Button
                   className={styles.reEvaluateRequest}

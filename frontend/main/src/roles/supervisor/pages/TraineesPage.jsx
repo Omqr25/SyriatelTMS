@@ -5,21 +5,16 @@ import styles from "./Pages.module.css";
 import Button from "../../../components/ui/Button";
 import Loading from "../../../components/ui/Loading";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
-import EvaluationModal from "../components/EvaluationModal";
 import EvaluationDetailsModal from "../../hr/components/EvaluationDetailsModal";
 export default function TraineesPage() {
   const { t } = useTranslation("hr");
 
-  const[evaluationModal,setEvaluationModal ]=useState(false)
-  const { myTrainees, loading, getMyTrainees,createEvaluation ,loadingAction} = useAssigned();
-  const [traineeId,setTraineeId]=useState("")
+  const navigate = useNavigate();
+  const { myTrainees, loading, getMyTrainees } = useAssigned();
   const [selectedEvaluation, setSelectedEvaluation] = useState(null);
 
-  const handelCreateEvaluation=(id)=>{
-    setTraineeId(id)
-    setEvaluationModal(true)
-  }
   useEffect(() => {
     getMyTrainees();
   }, [getMyTrainees]);
@@ -58,12 +53,19 @@ export default function TraineesPage() {
           size="sm"
           variant="secondary"
           aria-label={`${t("action.viewDetails", { ns: "common" })}: ${tr.name}`}
-          onClick={() => setSelectedEvaluation(tr.evaluation)}
+          onClick={() => setSelectedEvaluation({
+            ...tr.evaluation,
+            profile: {
+              ...tr.evaluation.profile,
+              trainee_name: tr.evaluation.profile?.trainee_name ?? tr.name,
+              supervisor_name: tr.evaluation.profile?.supervisor_name ?? tr.supervisor,
+            },
+          })}
         >
           {t("action.viewDetails", { ns: "common" })}
         </Button>
       ) : (
-        <Button size="sm" onClick={() => handelCreateEvaluation(tr.id)}>
+        <Button size="sm" onClick={() => navigate(`/supervisor/trainees/${tr.id}/evaluate`)}>
           {t("evaluation.evaluation")}
         </Button>
       ),
@@ -89,10 +91,6 @@ export default function TraineesPage() {
       />
     )}
 
-    {evaluationModal &&(
-      <EvaluationModal loading={loadingAction} trId={traineeId} onSubmit={createEvaluation} onClose={()=> setEvaluationModal(false)}/>
-    )}
-    
     </>
 
   

@@ -11,9 +11,9 @@ it("preserves the original date and shows the accepted reevaluation date separat
   render(<EvaluationDetailsModal evaluation={{
     evaluation_date: "10-01-2030 10:00", reevaluation_date: "12-01-2030 14:30", indicators: [],
   }} onClose={() => {}} />);
-  expect(screen.getByText("evaluation.originalDate:")).toBeTruthy();
+  expect(screen.getByText("originalDate")).toBeTruthy();
   expect(screen.getByText("10/01/2030 10:00")).toBeTruthy();
-  expect(screen.getByText("evaluation.reevaluationDate:")).toBeTruthy();
+  expect(screen.getByText("reevaluationDate")).toBeTruthy();
   expect(screen.getByText("12/01/2030 14:30")).toBeTruthy();
 });
 
@@ -22,5 +22,5 @@ it.each([null, undefined])("does not show a reevaluation date when it is %s", (d
     evaluation_date: "10-01-2030 10:00", reevaluation_date: date, indicators: [],
   }} onClose={() => {}} />);
   expect(screen.getByText("10/01/2030 10:00")).toBeTruthy();
-  expect(screen.queryByText("evaluation.reevaluationDate:")).toBeNull();
+  expect(screen.queryByText("reevaluationDate")).toBeNull();
 });
