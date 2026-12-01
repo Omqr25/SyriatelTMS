@@ -79,13 +79,15 @@ class EvaluationCatalog
     {
         $query = EvaluationCriterion::query();
         $driver = DB::connection()->getDriverName();
+        $usesInnoDb = in_array($driver, ['mysql', 'mariadb'], true);
 
-        if ($lock && ! in_array($driver, ['mysql', 'sqlite'], true)) {
+        if ($lock && ! $usesInnoDb && $driver !== 'sqlite') {
             throw new ErrorException(__('evaluation.catalog_unavailable'), 503);
         }
 
-        if ($lock && $driver === 'mysql') {
-            $isolation = DB::selectOne('SELECT @@session.transaction_isolation AS isolation_level')->isolation_level;
+        if ($lock && $usesInnoDb) {
+            // Older MariaDB releases expose the session setting as tx_isolation.
+            $isolation = DB::selectOne("SHOW SESSION VARIABLES WHERE Variable_name IN ('transaction_isolation', 'tx_isolation')")?->Value;
             if ($isolation !== 'REPEATABLE-READ') {
                 throw new ErrorException(__('evaluation.catalog_unavailable'), 503);
             }
