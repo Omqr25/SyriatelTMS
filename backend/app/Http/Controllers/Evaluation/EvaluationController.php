@@ -8,9 +8,9 @@ use App\Http\Requests\Evaluation\DecideReevaluationRequest;
 use App\Http\Requests\Evaluation\StoreEvaluationRequest;
 use App\Http\Requests\Evaluation\StoreReevaluationRequest;
 use App\Http\Resources\Evaluation\EvaluationResource;
+use App\Http\Resources\Evaluation\TraineeEvaluationResource;
 use App\Http\Resources\Task\ReevaluationRequestResource;
-use App\Models\Evaluation;
-use App\Models\ReevaluationRequest;
+use App\Http\Resources\User\TraineeResource;
 use App\Services\Evaluation\EvaluationService;
 use Illuminate\Http\Request;
 
@@ -26,6 +26,16 @@ class EvaluationController extends Controller
         $evaluations = $this->evaluationService->findAll($request);
         return $this->success(EvaluationResource::collection($evaluations));
     }
+    public function initialForm(Request $request, int $trainee_id)
+    {
+        return $this->success($this->evaluationService->initialForm($request->user('api'), $trainee_id));
+    }
+
+    public function reevaluationForm(Request $request, int $request_id)
+    {
+        return $this->success($this->evaluationService->reevaluationForm($request->user('api'), $request_id));
+    }
+
     public function store(StoreEvaluationRequest $request, int $trainee_id)
     {
         $trainer = $request->user('api');
@@ -44,7 +54,7 @@ class EvaluationController extends Controller
     {
         $user = $request->user();
         $evaluation=$this->evaluationService->myEvaluation($user);
-        return $this->success(['evaluation' =>EvaluationResource::make($evaluation[0]),'reevaluation' =>$evaluation[1], 'can_request_reevaluation' => \Illuminate\Support\Facades\Gate::forUser($user)->allows('requestReevaluation', $evaluation[0])]);
+        return $this->success(['evaluation' =>TraineeEvaluationResource::make($evaluation[0]),'reevaluation' =>$evaluation[1], 'can_request_reevaluation' => \Illuminate\Support\Facades\Gate::forUser($user)->allows('requestReevaluation', $evaluation[0])]);
 
     }
     public function myEvaluations(Request $request)
@@ -60,7 +70,14 @@ class EvaluationController extends Controller
     {
 
         $reevaluation_request = $this->evaluationService->requestReevaluate($request->validated('reason'));
-        return $this->success(ReevaluationRequestResource::make($reevaluation_request));
+        return $this->success([
+            'id' => $reevaluation_request->id,
+            'reason' => $reevaluation_request->reason,
+            'status' => $reevaluation_request->status,
+            'decision_note' => $reevaluation_request->decision_note,
+            'trainee' => TraineeResource::make($reevaluation_request->trainee),
+            'evaluation' => TraineeEvaluationResource::make($reevaluation_request->evaluation),
+        ]);
     }
 
     public function reevaluationRequests(Request $request)

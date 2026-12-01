@@ -1,27 +1,54 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
 import styles from "./Pages.module.css";
 
 import Button from "../../../components/ui/Button";
-import Loading from "../../../components/ui/Loading";
-import { useEffect, useState } from "react";
-import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
-import EvaluationModal from "../components/EvaluationModal";
-export default function Revaluation () {
-  const { t } = useTranslation("hr");
+import { Field, Textarea } from "../../../components/ui/Field";
+import Modal from "../../../components/ui/Modal";
+import EvaluationResult from "../../../features/evaluation/EvaluationResult";
+import resultStyles from "../../../features/evaluation/Evaluation.module.css";
+import { rejectReevaluationApi } from "../../../Api/SupervisorApi/supervisorApi";
+import { useNavigate } from "react-router-dom";
+export default function Revaluation({ requests, refresh }) {
+  const { t, i18n } = useTranslation("hr");
 
-  const[evaluationModal,setEvaluationModal ]=useState(false)
-  const { getReevaluationRequests, ReevaluationRequests,loading ,loadingAction,createReEvaluation} = useAssigned();
-  const [request,setRequest]=useState({})
+  const navigate = useNavigate();
+  const [selected, setSelected] = useState(null);
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = selected?.status === "pending";
 
-  const handelCreateEvaluation=(req)=>{
-    setRequest(req)
-    setEvaluationModal(true)
+  function review(request) {
+    setSelected(request);
+    setRejecting(false);
+    setReason("");
+    setError("");
   }
-  // console.log("my", ReevaluationRequests);
-  useEffect(() => {
-    getReevaluationRequests()
-  }, []);
+
+  async function reject(event) {
+    event.preventDefault();
+    if (busy || !pending || !reason.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await rejectReevaluationApi(selected.id, reason.trim(), i18n.resolvedLanguage);
+      setSelected(null);
+      await refresh();
+    } catch (failure) {
+      setError(failure.response?.data?.message || t("evaluation:rejectError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Damascus" });
+  const requestDate = (request) => request.created_at
+    ? <time dateTime={request.created_at}>{date.format(new Date(request.created_at))}</time>
+    : "—";
+  const requestStatus = { pending: "pendingRequest", accepted: "acceptedRequest", rejected: "rejectedRequest" };
   const columns = [
     {
       key: "id",
@@ -33,43 +60,80 @@ export default function Revaluation () {
       header: t("label.name", { ns: "common" }),
       render: (tr) => <strong className={styles.strong}>{tr.trainee.name}</strong>,
     },
-    { key: "status", header: t("label.status", { ns: "common" }) },
+    {
+      key: "status",
+      header: t("label.status", { ns: "common" }),
+      render: (tr) => t(`evaluation:${requestStatus[tr.status]}`),
+    },
     {
       key: "reason",
       header: t("label.reason", { ns: "common" }),
       render: (tr) => tr.reason ?? "—",
     },
     {
-      key: "score",
-      header: t("evaluation.score", { ns: "hr" }),
-      render: (tr) => tr?.evaluation?.score ?? "—",
+      key: "created_at",
+      header: t("evaluation:requestDate"),
+      render: requestDate,
     },
-    
-      {
+    {
+      key: "score",
+      header: t("evaluation:overall"),
+      render: ({ evaluation }) => <bdi>{evaluation?.overall_rating == null ? "—" : `${evaluation.overall_rating} / 5`}</bdi>,
+    },
+    {
       key: "action",
       header: t("label.actions", { ns: "common" }),
-      render: (tr) => (<Button size="sm" onClick={()=>handelCreateEvaluation(tr)} > {t("evaluation.viewAndREvaluation")} </Button>),
+      render: (tr) => (
+        <Button size="sm" onClick={() => review(tr)}>
+          {t("evaluation:reviewRequest")}
+        </Button>
+      ),
     },
- 
   ];
 
-  return loading ? (
-    <Loading />
-  ) : (
+  return (
     <>
-
-        <Table
-      columns={columns}
-      rows={ReevaluationRequests}
-      emptyText={t("trainees.empty")}
-    />
-
-    {evaluationModal &&(
-      <EvaluationModal evaluation={request.evaluation}  loading={loadingAction} trId={request.id} onSubmit={createReEvaluation} onClose={()=> setEvaluationModal(false)}/>
-    )}
-    
+      <Table columns={columns} rows={requests} emptyText={t("trainees.empty")} />
+      {selected && (
+        <Modal title={t("evaluation:reviewRequest")} onClose={() => !busy && setSelected(null)}>
+          <div className={resultStyles.page}>
+            <dl className={resultStyles.profile}>
+              <div><dt>{t("common:label.name")}</dt><dd>{selected.trainee.name} (#{selected.trainee.id})</dd></div>
+              {selected.trainee.email && <div><dt>{t("common:label.email")}</dt><dd><bdi>{selected.trainee.email}</bdi></dd></div>}
+              <div><dt>{t("evaluation:requestDate")}</dt><dd>{requestDate(selected)}</dd></div>
+              <div><dt>{t("common:label.status")}</dt><dd>{t(`evaluation:${requestStatus[selected.status]}`)}</dd></div>
+              <div><dt>{t("common:label.reason")}</dt><dd className={resultStyles.savedNote}>{selected.reason ?? "—"}</dd></div>
+              {selected.status === "rejected" && selected.decision_note && (
+                <div><dt>{t("evaluation:rejectionReason")}</dt><dd className={resultStyles.savedNote}>{selected.decision_note}</dd></div>
+              )}
+            </dl>
+            {selected.evaluation
+              ? <EvaluationResult evaluation={selected.evaluation} showHiring />
+              : <p>{t("evaluation:empty")}</p>}
+            {pending && !rejecting && (
+              <div className={resultStyles.actions}>
+                <Button variant="secondary" onClick={() => setRejecting(true)}>{t("evaluation:rejectRequest")}</Button>
+                <Button onClick={() => navigate(`/supervisor/evaluations/re-evaluations/${selected.id}/evaluate`)}>
+                  {t("evaluation:approveReevaluate")}
+                </Button>
+              </div>
+            )}
+            {pending && rejecting && (
+              <form className={resultStyles.page} onSubmit={reject}>
+                <Field label={t("evaluation:rejectionReason")}>
+                  <Textarea required maxLength={255} rows={3} value={reason} disabled={busy}
+                    onChange={(event) => setReason(event.target.value)} />
+                </Field>
+                {error && <p role="alert" className={resultStyles.error}>{error}</p>}
+                <div className={resultStyles.actions}>
+                  <Button variant="secondary" disabled={busy} onClick={() => setRejecting(false)}>{t("common:action.cancel")}</Button>
+                  <Button type="submit" loading={busy} disabled={busy || !reason.trim()}>{t("evaluation:confirmRejection")}</Button>
+                </div>
+              </form>
+            )}
+          </div>
+        </Modal>
+      )}
     </>
-
-  
   );
 }

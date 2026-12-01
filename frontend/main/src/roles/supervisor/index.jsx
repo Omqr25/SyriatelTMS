@@ -1,3 +1,4 @@
+import EvaluationEditor from "../../features/evaluation/EvaluationEditor";
 import { Navigate } from "react-router-dom";
 import { SupervisorAttendancePage } from "../../features/attendance/AttendancePage";
 import {
@@ -13,7 +14,6 @@ import {
   Users,
   Star,
   BookLock,
-  CalendarArrowDown,
   CalendarX,
   BellRing,
 } from "lucide-react";
@@ -23,11 +23,10 @@ import AssignedRequestsPage from "./pages/AssignedRequestsPage";
 import DashboardPage from "./pages/DashboardPage";
 import InterviewsPage from "./pages/InterviewsPage";
 import TraineesPage from "./pages/TraineesPage";
-// import EvaluationsPage from './pages/EvaluationsPage';
+import EvaluationsPage from './pages/EvaluationsPage';
 import ProgramsPage from "./pages/ProgramsPage";
 import MilestoneWorkspace from "./pages/MilestoneWorkspace";
 import TaskDetailsPage from "./pages/TaskDetailsPage";
-import Revaluation from "./pages/Revaluation";
 import AnnouncementsPage from "./pages/AnnouncementsPage";
 import NotificationsPage from "../../components/notification/NotificationsPage";
 import { accountRoutes } from "../../features/account/accountRoutes";
@@ -74,10 +73,10 @@ export const supervisorModule = {
       Component: ProgramsPage,
     },
     {
-      path: "re-evaluations",
-      icon: CalendarArrowDown,
-      labelKey: "hr:nav.re_evaluation",
-      Component: Revaluation,
+      path: "evaluations",
+      icon: Star,
+      labelKey: "hr:nav.evaluations",
+      Component: EvaluationsPage,
     },
     {
       path: "attendance",
@@ -99,12 +98,16 @@ export const supervisorModule = {
       Component: NotificationsPage,
     },
 
-    // { path: 'evaluations', icon: Star, labelKey: 'hr:nav.evaluations', Component: EvaluationsPage },
   ],
 
   accountNav: accountRoutes(ProfilePage),
 
   extraRoutes: [
+    { path: "evaluations/:id/evaluate", Component: EvaluationEditor },
+    { path: "evaluations/re-evaluations/:id/evaluate", Component: () => <EvaluationEditor isReevaluation /> },
+    { path: "re-evaluations", Component: () => <Navigate to="/supervisor/evaluations?tab=reevaluation" replace /> },
+    { path: "trainees/:id/evaluate", Component: EvaluationEditor },
+    { path: "re-evaluations/:id/evaluate", Component: () => <EvaluationEditor isReevaluation /> },
     { path: "absent", Component: () => <Navigate to="/supervisor/attendance" replace /> },
     { path: "vacation-request", Component: () => <Navigate to="/supervisor/attendance?tab=leave" replace /> },
     {

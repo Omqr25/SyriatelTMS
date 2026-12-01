@@ -26,4 +26,9 @@ class StoreReevaluationRequest extends FormRequest
             'reason' => ['required', 'string', 'min:10', 'max:100'],
         ];
     }
+
+    public function messages(): array
+    {
+        return ['reason.*' => __('evaluation.invalid_request_reason')];
+    }
 }

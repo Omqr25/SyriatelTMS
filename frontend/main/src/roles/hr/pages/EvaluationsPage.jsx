@@ -43,18 +43,18 @@ export default function EvaluationsPage() {
       key: "name",
       header: t("label.name", { ns: "common" }),
       render: (tr) => (
-        <strong className={styles.strong}>{tr.trainee.name}</strong>
+        <strong className={styles.strong}>{tr.profile?.trainee_name ?? tr.trainee?.name ?? "—"}</strong>
       ),
     },
     {
       key: "supervisor",
       header: t("assigned.supervisor", { ns: "hr" }),
-      render: (tr) => tr.trainer.name,
+      render: (tr) => tr.profile?.supervisor_name ?? tr.trainer?.name ?? "—",
     },
     {
       key: "department",
       header: t("label.department", { ns: "common" }),
-      render: (tr) => tr.trainer.department.name,
+      render: (tr) => tr.profile?.department ?? tr.trainer?.department?.name ?? "—",
     },
     { key: "score", header: t("evaluation.score") },
     {

@@ -21,6 +21,7 @@ class ReevaluationRequestResource extends JsonResource
           'id'=>$this->id,
           'reason'=>$this->reason,
             'status'=>$this->status,
+            'created_at' => $this->created_at,
             'decision_note'=>$this->decision_note,
             'trainee'=>TraineeResource::make($this->trainee),
             'evaluation'=>EvaluationResource::make($this->evaluation),

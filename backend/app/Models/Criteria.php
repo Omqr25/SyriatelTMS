@@ -13,6 +13,8 @@ class Criteria extends Model
         'name',
         'score',
         'evaluation_id',
+        'catalog_criterion_id',
+        'criterion_snapshot',
         'notice'
     ];
 
@@ -20,6 +22,7 @@ class Criteria extends Model
     {
         return [
             'score' => 'decimal:2',
+            'criterion_snapshot' => 'array',
         ];
     }
 

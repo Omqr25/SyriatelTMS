@@ -14,10 +14,15 @@ class CriteriaResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $snapshot = $this->criterion_snapshot;
+        $rating = $snapshot === null ? null : (int) $this->score;
+
         return [
             'id' => $this->id,
             'name' => $this->name,
-            'score' => (float) $this->score,
+            'name_ar' => $snapshot['name_ar'] ?? null,
+            'score' => $rating === null ? (float) $this->score : $rating * 20,
+            'rating' => $rating,
             'notice' => $this->notice,
         ];
     }

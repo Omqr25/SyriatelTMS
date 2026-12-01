@@ -92,8 +92,16 @@ export const getTraineeEvaluationsApi = async (id) => {
   return response.data;
 };
 
-export const createEvaluationApi = async (id, body) => {
-  const response = await api.post(`evaluation/trainee/${id}`, body);
+const evaluationLanguage = (locale) => ({ "Accept-Language": locale ?? "en" });
+
+export const getEvaluationFormApi = async (id, isReevaluation, locale, signal) => {
+  const subject = isReevaluation ? "reevaluation_requests" : "trainee";
+  const response = await api.get(`evaluation/${subject}/${id}/form`, { headers: evaluationLanguage(locale), signal });
+  return response.data;
+};
+
+export const createEvaluationApi = async (id, body, locale) => {
+  const response = await api.post(`evaluation/trainee/${id}`, body, { headers: evaluationLanguage(locale) });
   return response.data;
 };
 
@@ -108,20 +116,21 @@ export const getReevaluationRequestsApi = async () => {
   return response.data;
 };
 
-export const createReEvaluationApi = async (id, body) => {
-  const body2 = {
-    decision: "accepted",
-    ...body,
-    decision_note: "note",
-    evaluation_date: new Date().toString(),
-  };
-  console.log(id);
-  console.log(body2);
+export const rejectReevaluationApi = async (id, reason, locale) => {
   const response = await api.patch(
     `evaluation/reevaluation_requests/${id}/decision`,
-    body2,
+    { decision: "rejected", decision_note: reason },
+    { headers: evaluationLanguage(locale) },
   );
-  // console.log(response.data)
+  return response.data;
+};
+
+export const createReEvaluationApi = async (id, body, locale) => {
+  const response = await api.patch(
+    `evaluation/reevaluation_requests/${id}/decision`,
+    { ...body, decision: "accepted" },
+    { headers: evaluationLanguage(locale) },
+  );
   return response.data;
 };
 

@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { TrainerAcceptOrRejectApplicationApi } from "../../Api/SupervisorApi/assignedApi";
 import {
-  createEvaluationApi,
   deleteProgramApi,
   getMyProgramApi,
   getMyTraineesApi,
   getProgramApi,
   getTaskApi,
   getReevaluationRequestsApi,
-  createReEvaluationApi,
 } from "../../Api/SupervisorApi/supervisorApi";
 import { toast } from "react-toastify";
 
@@ -121,23 +119,6 @@ export default function useAssigned() {
     }
   }, []);
 
-  const createEvaluation = useCallback(async (id, body) => {
-    setLoadingAction(id);
-    try {
-      const data = await createEvaluationApi(id, body);
-      setMyTrainees((previous) => previous.map((trainee) =>
-        String(trainee.id) === String(id) ? { ...trainee, evaluation: data.data } : trainee
-      ));
-      toast.success(data.message);
-      return data;
-    } catch (error) {
-      console.log(error);
-      setError(error);
-    } finally {
-      setLoadingAction("");
-    }
-  }, []);
-
   const getReevaluationRequests = useCallback(async (silent = false) => {
     if (!silent) {
       setLoading(true);
@@ -153,21 +134,6 @@ export default function useAssigned() {
     }
   }, []);
 
-  const createReEvaluation = useCallback(async (id, body) => {
-    setLoadingAction(id);
-    try {
-      const data = await createReEvaluationApi(id, body);
-      toast.success(data.message);
-      await getReevaluationRequests(true)
-    } catch (error) {
-      console.log(error);
-      setError(error);
-    } finally {
-      setLoadingAction("");
-    }
-  }, []);
-
-
   return {
     // loading
     loading,
@@ -180,10 +146,8 @@ export default function useAssigned() {
     getProgram,
     deleteProgram,
     getTask,
-    createEvaluation,
-    getReevaluationRequests,
-    createReEvaluation,
-    // error
+      getReevaluationRequests,
+      // error
     error,
 
     // data

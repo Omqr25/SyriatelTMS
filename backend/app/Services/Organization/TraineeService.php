@@ -44,13 +44,14 @@ class TraineeService
         if (! $training_program || ! $trainer) {
             return Trainee::whereRaw('1 = 0')->get();
         }
-        return Trainee::where('status', TraineeStatus::ACTIVE)
+        return DB::transaction(fn () => Trainee::where('status', TraineeStatus::ACTIVE)
             ->where('trainer_id', $trainer->id)
             ->whereHas('application', function ($query) use ($training_program) {
                 $query->where('training_program_id', $training_program->id);
             })
-            ->with(['user', 'department', 'trainer.user', 'application', 'evaluation.criteria', 'evaluation.latestAcceptedReevaluation'])
-            ->get();
+            ->with(['user', 'department', 'trainer.user', 'application', 'evaluation.criteria',
+                'evaluation.latestAcceptedReevaluation', 'evaluation.trainer.user.roles', 'evaluation.trainer.department'])
+            ->get());
 //        return Trainee::where('status' , TraineeStatus::ACTIVE)
 //            ->where('trainer_id',$trainer->id)
 //            ->with(['user','department', 'trainer'])->paginate(
