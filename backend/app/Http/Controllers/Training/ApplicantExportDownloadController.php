@@ -140,6 +140,7 @@ class ApplicantExportDownloadController extends Controller
     {
         $task = ExportStore::tasks()->where('export_id', $snapshot)->where('id', $id)->where('state', 'ready')
             ->whereIn('kind', ['excel', 'zip'])->whereNotNull('file')
+            ->where(fn ($query) => $query->whereNull('artifact_expires_at')->orWhere('artifact_expires_at', '>', now()))
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('applicant_exports')
                 ->whereColumn('applicant_exports.id', 'applicant_export_tasks.export_id')->where('expires_at', '>', now()))
             ->first();

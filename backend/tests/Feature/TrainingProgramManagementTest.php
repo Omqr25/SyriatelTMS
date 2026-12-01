@@ -92,7 +92,7 @@ class TrainingProgramManagementTest extends TestCase
         }
 
         $this->login();
-        $this->deleteJson($url)->assertOk();
+        $this->deleteJson($url, ['expected_revision' => 2])->assertOk();
     }
 
     public function test_create_and_partial_update_enforce_dates_normalized_duplicates_and_both_overlap_rules(): void
@@ -122,10 +122,13 @@ class TrainingProgramManagementTest extends TestCase
         $url = self::API.'/'.$program->id;
         $this->putJson($url, ['name' => 'Renamed', 'expected_revision' => 1])->assertOk()->assertJsonPath('data.revision', 2);
         $this->putJson($url, ['name' => 'Stale', 'expected_revision' => 1])->assertConflict();
+        $this->deleteJson($url)->assertUnprocessable()->assertJsonValidationErrors('expected_revision');
+        $this->postJson($url.'/archive')->assertUnprocessable()->assertJsonValidationErrors('expected_revision');
+        $this->postJson($url.'/archive', ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'stale');
         $this->deleteJson($url, ['expected_revision' => 1])->assertConflict();
         $this->travelTo(Carbon::parse('2030-01-09 23:59:59'));
         $this->deleteJson($url, ['expected_revision' => 2])->assertOk();
-        $this->deleteJson($url)->assertNotFound();
+        $this->deleteJson($url, ['expected_revision' => 2])->assertNotFound();
         $this->assertDatabaseMissing('training_programs', ['id' => $program->id]);
         $audit = DB::table('training_program_audits')->orderBy('id')->get();
         $this->assertSame(['create', 'update', 'delete'], $audit->pluck('action')->all());
@@ -152,7 +155,7 @@ class TrainingProgramManagementTest extends TestCase
         $this->getJson($url)->assertJsonPath('data.phase', $phase);
         $this->getJson($url.'/checkProgramStatus')->assertJsonPath('data', $phase === 'registration_open' ? 'Open' : 'Closed');
         if ($phase !== 'upcoming') {
-            $this->deleteJson($url)->assertConflict()->assertJsonPath('data.reason', 'opened');
+            $this->deleteJson($url, ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'opened');
         }
         $this->putJson($url, [
             'application_start_date' => '2031-01-01', 'application_end_date' => '2031-01-31',
@@ -160,9 +163,9 @@ class TrainingProgramManagementTest extends TestCase
             'registration_has_opened' => false,
         ])->assertOk()->assertJsonPath('data.phase', 'upcoming');
         if ($phase === 'upcoming') {
-            $this->deleteJson($url)->assertOk();
+            $this->deleteJson($url, ['expected_revision' => 2])->assertOk();
         } else {
-            $this->deleteJson($url)->assertConflict()->assertJsonPath('data.reason', 'opened');
+            $this->deleteJson($url, ['expected_revision' => 2])->assertConflict()->assertJsonPath('data.reason', 'opened');
         }
     }
 
@@ -173,7 +176,7 @@ class TrainingProgramManagementTest extends TestCase
         $url = self::API.'/'.$program->id;
         Application::factory()->forProgram($program)->create();
         $this->getJson(self::API.'/management/list')->assertJsonPath('data.programs.0.has_applicants', true);
-        $this->deleteJson($url)->assertConflict()->assertJsonPath('data.reason', 'linked');
+        $this->deleteJson($url, ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'linked');
         $this->putJson($url, ['name' => 'Renamed'])->assertOk();
         $dates = ['end_date' => '2030-03-01'];
         $this->putJson($url, $dates)->assertConflict()->assertJsonPath('data.reason', 'confirm_dates');
@@ -185,7 +188,7 @@ class TrainingProgramManagementTest extends TestCase
             'start_date' => '2031-02-01', 'end_date' => '2031-03-31',
         ]);
         Program::factory()->create(['training_program_id' => $second->id, 'department_id' => Department::factory()->create()->id]);
-        $this->deleteJson(self::API.'/'.$second->id)->assertConflict()->assertJsonPath('data.reason', 'linked');
+        $this->deleteJson(self::API.'/'.$second->id, ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'linked');
     }
 
     public function test_legacy_unknown_history_cannot_be_overwritten_and_deleted(): void
@@ -195,7 +198,7 @@ class TrainingProgramManagementTest extends TestCase
         DB::table('training_programs')->where('id', $program->id)->update(['registration_has_opened' => null]);
         $url = self::API.'/'.$program->id;
         $this->putJson($url, ['name' => 'Updated', 'registration_has_opened' => false])->assertOk();
-        $this->deleteJson($url)->assertConflict()->assertJsonPath('data.reason', 'unknown_history');
+        $this->deleteJson($url, ['expected_revision' => 2])->assertConflict()->assertJsonPath('data.reason', 'unknown_history');
     }
 
     public function test_program_selection_falls_back_to_ongoing_training_and_handles_no_eligible_cycle(): void
@@ -240,9 +243,10 @@ class TrainingProgramManagementTest extends TestCase
         $this->assertFalse($draft->registration_has_opened);
         $this->getJson(self::API.'/openProgram')->assertNotFound();
         $this->getJson(self::API.'/management/list')->assertJsonPath('data.programs.0.phase', 'archived');
-        $this->postJson(self::API.'/'.$draft->id.'/restore')->assertOk()->assertJsonPath('data.phase', 'registration_open');
+        $this->postJson(self::API.'/'.$draft->id.'/restore')->assertUnprocessable()->assertJsonValidationErrors('expected_revision');
+        $this->postJson(self::API.'/'.$draft->id.'/restore', ['expected_revision' => 1])->assertOk()->assertJsonPath('data.phase', 'registration_open');
         $this->getJson(self::API.'/openProgram')->assertJsonPath('data.id', $draft->id);
-        $this->deleteJson(self::API.'/'.$draft->id)->assertConflict()->assertJsonPath('data.reason', 'opened');
+        $this->deleteJson(self::API.'/'.$draft->id, ['expected_revision' => 2])->assertConflict()->assertJsonPath('data.reason', 'opened');
     }
 
     public function test_registration_reminders_reach_only_active_hr_once_per_program_date(): void
@@ -289,12 +293,12 @@ class TrainingProgramManagementTest extends TestCase
         $this->getJson(self::API)->assertJsonCount(0, 'data');
         $this->getJson(self::API.'/management/list')->assertJsonPath('data.programs.0.phase', 'archived');
         $this->assertDatabaseHas('applications', ['id' => $applicant->id, 'training_program_id' => $program->id]);
-        $this->deleteJson($url)->assertConflict();
+        $this->deleteJson($url, ['expected_revision' => 2])->assertConflict();
         $this->postJson($url.'/restore', ['expected_revision' => 1])->assertConflict();
         $this->putJson($url, ['end_date' => '2030-03-01', 'confirm_date_change' => true])->assertOk()->assertJsonPath('data.phase', 'archived');
         $this->postJson($url.'/restore', ['expected_revision' => 3])->assertOk()->assertJsonPath('data.phase', 'registration_open');
         $this->getJson(self::API.'/openProgram')->assertOk();
-        $this->deleteJson($url)->assertConflict()->assertJsonPath('data.reason', 'opened');
+        $this->deleteJson($url, ['expected_revision' => 4])->assertConflict()->assertJsonPath('data.reason', 'opened');
         $this->assertDatabaseHas('training_program_audits', ['action' => 'restore', 'training_program_id' => $program->id]);
     }
 
@@ -303,7 +307,7 @@ class TrainingProgramManagementTest extends TestCase
         $this->login();
         $program = $this->createProgram();
         $url = self::API.'/'.$program->id;
-        $this->postJson($url.'/archive')->assertOk();
+        $this->postJson($url.'/archive', ['expected_revision' => 1])->assertOk();
         $this->travelTo(Carbon::parse('2030-01-12'));
         Storage::fake('private');
         $file = fn () => UploadedFile::fake()->create('document.pdf', 1, 'application/pdf');
@@ -329,7 +333,7 @@ class TrainingProgramManagementTest extends TestCase
         ];
         $this->postJson('/api/v1/application', $application)->assertConflict();
         $this->createProgram(['name' => 'Another program']);
-        $this->postJson($url.'/restore')->assertUnprocessable()->assertJsonValidationErrors('application_start_date');
+        $this->postJson($url.'/restore', ['expected_revision' => 2])->assertUnprocessable()->assertJsonValidationErrors('application_start_date');
         $this->assertNotNull($program->fresh()->archived_at);
         $this->assertDatabaseCount('applications', 0);
         $this->assertDatabaseMissing('training_program_audits', ['action' => 'restore']);
@@ -340,13 +344,13 @@ class TrainingProgramManagementTest extends TestCase
         $this->login();
         $program = $this->createProgram();
         $url = self::API.'/'.$program->id;
-        $this->postJson($url.'/archive')->assertOk();
+        $this->postJson($url.'/archive', ['expected_revision' => 1])->assertOk();
         $this->travelTo(Carbon::parse('2030-01-12'));
         $this->artisan('training-programs:update-status')->assertSuccessful();
         $this->putJson($url, ['application_start_date' => '2030-01-15'])->assertOk();
         $this->assertFalse($program->fresh()->registration_has_opened);
-        $this->postJson($url.'/restore')->assertOk()->assertJsonPath('data.phase', 'upcoming');
-        $this->deleteJson($url)->assertOk();
+        $this->postJson($url.'/restore', ['expected_revision' => 3])->assertOk()->assertJsonPath('data.phase', 'upcoming');
+        $this->deleteJson($url, ['expected_revision' => 4])->assertOk();
     }
 
     public function test_date_changes_notify_only_affected_people_once_with_the_committed_dates(): void
@@ -394,8 +398,8 @@ class TrainingProgramManagementTest extends TestCase
             'department_id' => $department->id, 'trainer_id' => $trainer->id,
         ]);
         Certificate::factory()->create(['trainee_id' => $trainee->id, 'training_program_id' => $program->id]);
-        $this->deleteJson(self::API.'/'.$program->id)->assertConflict()->assertJsonPath('data.reason', 'linked');
-        $this->deleteJson(self::API.'/'.$other->id)->assertConflict();
+        $this->deleteJson(self::API.'/'.$program->id, ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'linked');
+        $this->deleteJson(self::API.'/'.$other->id, ['expected_revision' => 1])->assertConflict();
         $this->assertDatabaseHas('trainees', ['id' => $trainee->id]);
         $this->assertDatabaseHas('certificates', ['training_program_id' => $program->id]);
     }

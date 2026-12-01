@@ -57,16 +57,16 @@ class TrainingProgramController extends Controller
 
     private function setArchived(Request $request, int $id, bool $archive)
     {
-        $data = $request->validate(['expected_revision' => ['sometimes', 'integer', 'min:1']]);
-        $program = $this->trainingProgramService->setArchived($id, $archive, $request->user(), $data['expected_revision'] ?? null);
+        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1']]);
+        $program = $this->trainingProgramService->setArchived($id, $archive, $request->user(), (int) $data['expected_revision']);
 
         return $this->success(TrainingProgramResource::make($program));
     }
 
     public function delete(Request $request, int $training_program_id)
     {
-        $data = $request->validate(['expected_revision' => ['sometimes', 'integer', 'min:1']]);
-        $this->trainingProgramService->delete($training_program_id, $request->user(), $data['expected_revision'] ?? null);
+        $data = $request->validate(['expected_revision' => ['required', 'integer', 'min:1']]);
+        $this->trainingProgramService->delete($training_program_id, $request->user(), (int) $data['expected_revision']);
 
         return $this->success(null, __('training_program.delete'));
     }

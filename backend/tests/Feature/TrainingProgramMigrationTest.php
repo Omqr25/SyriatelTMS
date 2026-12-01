@@ -57,6 +57,7 @@ class TrainingProgramMigrationTest extends TestCase
         $hr = User::factory()->create();
         $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
         $this->actingAs($hr, 'api');
-        $this->deleteJson(self::API.'/'.$unknown)->assertConflict()->assertJsonPath('data.reason', 'unknown_history');
+        $this->deleteJson(self::API.'/'.$unknown, ['expected_revision' => 1])
+            ->assertConflict()->assertJsonPath('data.reason', 'unknown_history');
     }
 }

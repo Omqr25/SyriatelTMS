@@ -15,6 +15,7 @@ const tones = { ready: "green", queued: "blue", running: "blue", failed: "red", 
 const processing = ["queued", "running"];
 const recoverable = ["failed", "cancelled"];
 const active = (item) => [item.capture_state, item.excel_state, item.documents_state].some((state) => processing.includes(state));
+const artifactExpired = (task) => task.expires_at && new Date(task.expires_at).getTime() <= Date.now();
 
 function freshRequestKey() {
   if (crypto.randomUUID) return crypto.randomUUID();
@@ -174,6 +175,7 @@ export default function ApplicantExportModal({ program, onClose }) {
     if (!item) return "none";
     if (item.expired || new Date(item.expires_at).getTime() <= Date.now()) return "expired";
     if (item.tasks.some((task) => taskKind(task, kind) && task.state === "running")) return "running";
+    if (kind === "excel" && workbook && artifactExpired(workbook)) return "expired";
     const state = item[`${kind}_state`];
     return kind === "documents" && state === "none" && item.capture_state !== "ready" ? item.capture_state : state;
   }
@@ -238,7 +240,7 @@ export default function ApplicantExportModal({ program, onClose }) {
         {ongoingDocuments && snapshot?.documents_state === "none" && <p className={styles.hint}>{t("otherDocumentExport")}</p>}
 
         <div className={styles.actions}>
-          {workbook && downloadable
+          {workbook && downloadable && !artifactExpired(workbook)
             ? <Button size="sm" icon={Download} onClick={() => downloadApplicantArtifact(snapshot.id, workbook.id)}>{t("downloadExcel")}</Button>
             : <Button size="sm" icon={FileSpreadsheet} disabled={!status || busy || selectionExpired || (snapshot && excelState !== "none")} onClick={() => request("excel")}>{t("excel")}</Button>}
           <Button size="sm" variant="secondary" icon={FileArchive}
@@ -260,9 +262,9 @@ export default function ApplicantExportModal({ program, onClose }) {
                 <li className={styles.part} key={part.id}>
                   <span>{t("part", { value: number(part.part) })}{part.bytes != null && ` · ${size(part.bytes)}`}
                     {part.oversized && <small>{t("oversized")}</small>}</span>
-                  {part.state === "ready" && downloadable
+                  {part.state === "ready" && downloadable && !artifactExpired(part)
                     ? <Button size="sm" variant="secondary" icon={Download} onClick={() => downloadApplicantArtifact(snapshot.id, part.id)}>{t("download")}</Button>
-                    : badge(expired ? "expired" : part.state)}
+                    : badge(expired || artifactExpired(part) ? "expired" : part.state)}
                 </li>
               ))}
             </ul>
@@ -288,7 +290,7 @@ export default function ApplicantExportModal({ program, onClose }) {
             <Button size="sm" variant="secondary" icon={Plus} disabled={!status || busy} onClick={() => setConfirmation("fresh")}>{t("new")}</Button>
           </div>
           {snapshot && <p>{t("expires", { value: date(snapshot.expires_at) })}</p>}
-          {status && <p>{t("retention", { hours: number(snapshot ? Math.round((new Date(snapshot.expires_at) - new Date(snapshot.created_at)) / 3600000) : status.retention_hours) })}</p>}
+          {status && <p>{t("retention", { hours: number(status.retention_hours) })}</p>}
         </footer>
       </div>
     </Modal>

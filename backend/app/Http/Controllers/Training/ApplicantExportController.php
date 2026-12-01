@@ -28,7 +28,7 @@ class ApplicantExportController extends Controller
             if ($selected) $snapshots->push($selected);
         }
         $tasks = ExportStore::tasks()->whereIn('export_id', $snapshots->pluck('id'))->where('kind', '!=', 'prune')
-            ->orderBy('part')->get(['id', 'export_id', 'kind', 'part', 'state', 'estimate', 'progress', 'bytes', 'sha256', 'error', 'capacity_required', 'capacity_available'])
+            ->orderBy('part')->get(['id', 'export_id', 'kind', 'part', 'state', 'estimate', 'progress', 'bytes', 'sha256', 'error', 'capacity_required', 'capacity_available', 'artifact_expires_at'])
             ->groupBy('export_id');
         $result = $snapshots->map(function ($snapshot) use ($tasks) {
             foreach (['created_at', 'updated_at', 'expires_at'] as $attribute) {
@@ -38,9 +38,12 @@ class ApplicantExportController extends Controller
             $snapshot->data_state = $snapshot->expired ? 'expired' : 'ready';
             if ($snapshot->capture_state !== 'ready') $snapshot->document_warnings = null;
             unset($snapshot->columns, $snapshot->next_operation, $snapshot->operation, $snapshot->created_by, $snapshot->request_key);
-            $snapshot->tasks = ($tasks[$snapshot->id] ?? collect())->map(function ($task) {
+            $snapshot->tasks = ($tasks[$snapshot->id] ?? collect())->map(function ($task) use ($snapshot) {
                 $task->oversized = $task->kind === 'zip' && $task->estimate > config('applicant_exports.part_bytes');
-                unset($task->estimate, $task->export_id);
+                $task->expires_at = in_array($task->kind, ['excel', 'zip'], true) && $task->state === 'ready'
+                    ? ($task->artifact_expires_at ? Carbon::parse($task->artifact_expires_at)->toIso8601String() : $snapshot->expires_at)
+                    : null;
+                unset($task->estimate, $task->export_id, $task->artifact_expires_at);
                 return $task;
             });
 

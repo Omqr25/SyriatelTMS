@@ -14,7 +14,7 @@ use Illuminate\Validation\ValidationException;
 
 final class CertificateTemplates
 {
-    public function __construct(private CertificateStorage $storage) {}
+    public function __construct(private CertificateStorage $storage, private CertificateLayout $layout) {}
 
     public function create(User $actor, string $name, string $background, array $configuration): CertificateTemplateVersion
     {
@@ -64,7 +64,7 @@ final class CertificateTemplates
             throw ValidationException::withMessages(['template' => __('certificates.template_archived')]);
         }
 
-        $this->validateConfiguration($configuration);
+        $this->validateConfiguration($configuration, requireFit: true);
         $hash = $this->storage->backgroundHash($background);
         if (CertificateTemplateVersion::where('background_path', $background)->where('background_sha256', '!=', $hash)->exists()) {
             throw ValidationException::withMessages(['background' => __('certificates.invalid_background')]);
@@ -77,7 +77,7 @@ final class CertificateTemplates
         ]);
     }
 
-    public function validateConfiguration(array $configuration): void
+    public function validateConfiguration(array $configuration, bool $requireFit = false): void
     {
         $configuration = Validator::validate(['config' => $configuration], [
             'config' => 'required|array:page,boxes',
@@ -107,8 +107,6 @@ final class CertificateTemplates
             'config.boxes.*.paragraphs.*.*.italic' => 'sometimes|boolean:strict',
         ])['config'];
 
-        $layout = new CertificateLayout;
-        $metrics = CertificateFontAssets::metrics();
         if (strlen(json_encode($configuration, JSON_THROW_ON_ERROR)) > 131072) {
             $this->invalidConfiguration();
         }
@@ -128,12 +126,45 @@ final class CertificateTemplates
                 }
             }
             try {
-                // A template can be saved with an overflow warning. Unsupported glyphs cannot be saved.
-                $layout->box($box, CertificateFontAssets::SAMPLES['long'], $metrics);
+                if (! $this->fitsSample($box) && $requireFit) {
+                    $this->rejectOverflow();
+                }
             } catch (\DomainException) {
                 $this->invalidConfiguration();
             }
         }
+    }
+
+    public function fitsIssuanceSample(CertificateTemplateVersion $version): bool
+    {
+        try {
+            foreach ($version->configuration['boxes'] as $box) {
+                if (! $this->fitsSample($box)) {
+                    return false;
+                }
+            }
+        } catch (\DomainException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    public function requireIssuable(CertificateTemplateVersion $version): void
+    {
+        if (! $this->fitsIssuanceSample($version)) {
+            $this->rejectOverflow();
+        }
+    }
+
+    private function fitsSample(array $box): bool
+    {
+        return $this->layout->box($box, CertificateFontAssets::SAMPLES['long'], CertificateFontAssets::metrics())['fits'];
+    }
+
+    private function rejectOverflow(): never
+    {
+        throw ValidationException::withMessages(['configuration' => __('certificates.template_overflow')]);
     }
 
     private function invalidConfiguration(): never

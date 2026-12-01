@@ -16,6 +16,7 @@ return [
     'invalid_background' => 'Provide a valid private certificate background.',
     'template_archived' => 'The certificate template is archived. Select an active template.',
     'invalid_configuration' => 'The certificate template contains invalid layout or text settings.',
+    'template_overflow' => 'Text does not fit in the certificate template with the long sample. Enlarge the affected text boxes or adjust the formatting before saving or issuing.',
     'override_individual' => 'Exceptional issuance is available for one trainee at a time.',
     'program_not_ended' => 'Certificates can be reserved after the training program ends.',
     'not_eligible' => 'Trainee :trainee is ineligible for this issuance action.',

@@ -36,7 +36,7 @@
     "back": "Back to templates",
     "name": "Template name",
     "background": "Background file",
-    "backgroundHint": "Upload a passive single-page PDF, PNG, or JPG up to 5 MB.",
+    "backgroundHint": "Upload a single-page PDF with a standard cross-reference table, or a PNG or JPG image. Maximum 5 MB.",
     "addBox": "Add text box",
     "deleteBox": "Delete box",
     "undo": "Undo",

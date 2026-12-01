@@ -1,6 +1,6 @@
 # HR applicant exports
 
-Open **HR → Registration → Actions (⋮) → Export** on the training program card. The first export captures all Accepted and Active applications in that program. Use **Previous Exports** to reuse an exact snapshot. Older retained snapshots can be loaded in pages. **Create New Export** captures current values and starts background pinning. It does not request a workbook or ZIP. Excel and documents have separate progress, retry, and cancellation controls. Closing the modal or browser leaves the operation running.
+Open **HR → Registration → Actions (⋮) → Export** on the training program card. The first export captures all Accepted and Active applications in that program. Use **Previous Exports** to reuse an exact snapshot. Older retained snapshots can be loaded in pages. **Create New Export** opens the program's active export if one exists. Otherwise it captures current values and prepares the original files in the background. Request a workbook or ZIP from the export's actions. Excel and documents have separate progress, retry, and cancellation controls. Closing the modal or browser leaves the operation running.
 
 One supervised worker listens to `applicant-exports-excel,applicant-exports` in that order. Excel is eligible as soon as the SQL snapshot commits. When both types are waiting, three consecutive Excel jobs can run before a document or retention task gets a turn. A document job already in flight finishes its current task. Keep one export worker, even on hosts with multiple web or default-queue workers.
 
@@ -41,7 +41,7 @@ Use the configured `APPLICANT_EXPORT_TIMEOUT` (seconds) for the worker timeout. 
 | `APPLICANT_EXPORT_EXCEL_STORAGE_BYTES` | `268435456` | Excel allowance within the total export quota. Document admission withholds it from quota and free-space checks. Increase it only after sizing retained workbooks. |
 | `APPLICANT_EXPORT_MEMORY_LIMIT` | `512M` | PHP memory limit applied by `start-worker.sh applicant-exports`. Apply an equivalent limit when starting the worker directly. |
 | `APPLICANT_EXPORT_TIMEOUT` | `900` | Seconds per attempt. Match the export worker timeout and give the process supervisor at least 90 seconds of additional shutdown grace. |
-| `APPLICANT_EXPORT_RETENTION_HOURS` | `24` | A capture-to-expiry lifetime. Expired downloads are denied immediately. Cleanup waits for live processing and downloads to release their locks. |
+| `APPLICANT_EXPORT_RETENTION_HOURS` | `24` | Each newly published workbook or ZIP part gets a full download window. The same setting gives snapshots an initial processing and retry window from capture. The worker cleans the snapshot and its files together after the last deadline and after active processing and downloads release their locks. |
 | `APPLICANT_EXPORT_WEB_ORIGINS` | Same API origin | Comma-separated exact frontend origins for split frontend/API deployments. Specify schemes and ports, without paths. |
 | `APPLICANT_EXPORT_ACCEL_PREFIX` | Off | Optional internal Nginx URI prefix for Linux full-file transfers. |
 
@@ -54,7 +54,7 @@ Before any unfinished ZIP part starts, reserve the capacity for the complete rem
 1. Stop the old applicant-export worker and pause the old scheduler before applying the migration. Drain running tasks where possible. Existing default worker settings stay in use. Use a short maintenance window for the export UI so old clients do not send unscoped retry/cancel requests.
 2. Apply the migration once with the release web service. In Compose the new export and scheduler services wait for the app PHP service health check and skip startup migration and recursive shared-volume initialization.
 3. Start the new scheduler and exactly one export worker. Compose defines `syriatel_tms_export`. On a single non-container host, run `php artisan schedule:work` or the usual once-per-minute scheduler and the export worker command above under a supervisor. Keep the default job worker running with the existing command.
-4. Run `php artisan applicant-exports:reconcile` once if immediate recovery is needed. Legacy queued jobs on `applicant-exports` still deserialize. A cancelled cleanup record is requeued after the snapshot expires. An old running job must release its lock or pass its lease before recovery. New workbooks and ZIPs keep existing snapshot IDs, retention deadlines, and published artifact references.
+4. Run `php artisan applicant-exports:reconcile` once if immediate recovery is needed. Legacy queued jobs on `applicant-exports` still deserialize. A cancelled cleanup record is requeued after the snapshot expires. An old running job must release its lock or pass its lease before recovery. Previously published files keep their original deadlines. Existing work on the same program can drain during the upgrade.
 5. Verify Compose/host storage ownership, free space, hard link and lock semantics, and secure HTTPS before enabling HR use. Keep the shared private volume out of public aliases and coordinate filesystem backups with the HR retention policy.
 
 ### Optional Linux Nginx download acceleration

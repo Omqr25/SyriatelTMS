@@ -318,7 +318,7 @@ class ApplicationFormsTest extends TestCase
         $this->getJson($url)->assertOk()->assertJsonPath('data.form.questions.0.options.1.label', 'B');
         $this->travelTo($program->application_start_date);
         $this->getJson(self::OPEN_PROGRAM.'?include=application_form')->assertNotFound();
-        $this->postJson("/api/v1/training_program/{$program->id}/restore")->assertOk();
+        $this->postJson("/api/v1/training_program/{$program->id}/restore", ['expected_revision' => $program->revision])->assertOk();
         $this->getJson(self::OPEN_PROGRAM.'?include=application_form')->assertOk()
             ->assertJsonPath('data.application_form.questions.0.options.1.label', 'B');
     }
@@ -337,7 +337,7 @@ class ApplicationFormsTest extends TestCase
         $program = TrainingProgram::findOrFail($programId);
         $draft = $this->saveForm($program, [self::question('text')]);
 
-        $this->postJson("/api/v1/training_program/{$program->id}/restore")->assertOk()
+        $this->postJson("/api/v1/training_program/{$program->id}/restore", ['expected_revision' => $program->revision])->assertOk()
             ->assertJsonPath('data.phase', 'upcoming');
         $this->getJson($this->url($program))->assertOk()
             ->assertJsonPath('data.can_edit', true)->assertJsonPath('data.published_at', null);
@@ -372,10 +372,10 @@ class ApplicationFormsTest extends TestCase
         $other = $this->program(18);
         $form = $this->publishedForm($other, [self::question('text')]);
         $draft = $this->saveForm($program, [self::question('single_choice', ['options' => ['A']])]);
-        $this->deleteJson("/api/v1/training_program/{$program->id}")->assertOk();
+        $this->deleteJson("/api/v1/training_program/{$program->id}", ['expected_revision' => $program->revision])->assertOk();
         $this->assertDatabaseMissing('application_forms', ['id' => $draft['form']['id']]);
         $this->assertDatabaseCount('question_options', 0);
-        $this->deleteJson("/api/v1/training_program/{$other->id}")->assertConflict()
+        $this->deleteJson("/api/v1/training_program/{$other->id}", ['expected_revision' => $other->revision])->assertConflict()
             ->assertJsonPath('data.reason', 'published_form');
         $this->assertDatabaseHas('application_forms', ['id' => $form['id']]);
     }

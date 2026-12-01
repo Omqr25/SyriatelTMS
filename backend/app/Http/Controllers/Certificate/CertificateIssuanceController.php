@@ -14,21 +14,22 @@ use App\Services\Certificate\CertificateIssuanceRoster;
 use App\Services\Certificate\CertificateNames;
 use App\Services\Certificate\CertificateReservations;
 use App\Services\Certificate\CertificateRoster;
+use App\Services\Certificate\CertificateTemplates;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 final class CertificateIssuanceController extends Controller
 {
-    public function options()
+    public function options(CertificateTemplates $templates)
     {
         return response()->json(['data' => [
             'programs' => TrainingProgram::orderByDesc('end_date')->orderByDesc('id')->get(['id', 'name', 'end_date']),
-            'versions' => CertificateTemplate::whereNull('archived_at')->with('versions:id,certificate_template_id,version')
+            'versions' => CertificateTemplate::whereNull('archived_at')->with('versions:id,certificate_template_id,version,configuration')
                 ->orderBy('name')->get(['id', 'name'])->flatMap(fn (CertificateTemplate $template) =>
-                    $template->versions->sortByDesc('version')->map(fn ($version) => [
+                    $template->versions->filter($templates->fitsIssuanceSample(...))->sortByDesc('version')->map(fn ($version) => [
                         'id' => $version->id, 'version' => $version->version, 'name' => $template->name,
-                    ])),
+                    ]))->values(),
         ]]);
     }
 

@@ -100,7 +100,7 @@ class TrainingProgramService
         }, 3);
     }
 
-    public function setArchived(int $id, bool $archive, User $actor, ?int $revision): TrainingProgram
+    public function setArchived(int $id, bool $archive, User $actor, int $revision): TrainingProgram
     {
         return DB::transaction(function () use ($id, $archive, $actor, $revision) {
             $this->lockCalendar();
@@ -126,7 +126,7 @@ class TrainingProgramService
         }, 3);
     }
 
-    public function delete(int $id, User $actor, ?int $expectedRevision = null): void
+    public function delete(int $id, User $actor, int $expectedRevision): void
     {
         DB::transaction(function () use ($id, $actor, $expectedRevision) {
             $this->lockCalendar();

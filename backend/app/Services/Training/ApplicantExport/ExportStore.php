@@ -36,6 +36,16 @@ class ExportStore
         return DB::table('applicant_export_tasks');
     }
 
+    private static function activeFor(int $programId): ?object
+    {
+        return self::exports()->where('program_id', $programId)->where('expires_at', '>', now())
+            ->where(fn ($query) => $query->where('capture_state', 'queued')->orWhere('excel_state', 'queued')
+                ->orWhere('documents_state', 'queued')->orWhereExists(fn ($tasks) => $tasks->selectRaw('1')
+                    ->from('applicant_export_tasks')->whereColumn('export_id', 'applicant_exports.id')
+                    ->where('kind', '!=', 'prune')->whereNotNull('owner')))
+            ->orderBy('id')->lockForUpdate()->first();
+    }
+
     public static function task(string $id, string $kind, int $part = 0, int $estimate = 0): void
     {
         self::tasks()->insert([
@@ -50,14 +60,28 @@ class ExportStore
             $program = TrainingProgram::whereKey($program->id)->lockForUpdate()->firstOrFail();
             $available = self::exports()->where('program_id', $program->id)->where('expires_at', '>', now());
             if ($fresh && $requestKey) {
-                $existing = self::exports()->where('program_id', $program->id)->where('request_key', $requestKey)->first();
+                $alias = DB::table('applicant_export_request_aliases')->where('program_id', $program->id)
+                    ->where('request_key', $requestKey)->value('export_id');
+                $existing = self::exports()->where('program_id', $program->id)
+                    ->when($alias !== null, fn ($query) => $query->where('id', $alias), fn ($query) => $query->where('request_key', $requestKey))
+                    ->first();
                 if ($existing) {
                     abort_if(now()->gte($existing->expires_at), 410);
                     return $existing->id;
                 }
             }
-            $export = $selected ? self::one($program->id, $selected, true)
-                : ($fresh ? null : (clone $available)->orderByDesc('id')->first());
+            $export = $selected ? self::one($program->id, $selected, true) : null;
+            $active = self::activeFor($program->id);
+            if ($active && ($fresh || ($export && $export->id !== $active->id))) {
+                if ($fresh && $requestKey) {
+                    DB::table('applicant_export_request_aliases')->insert([
+                        'program_id' => $program->id, 'request_key' => $requestKey, 'export_id' => $active->id,
+                    ]);
+                }
+
+                return $active->id;
+            }
+            $export ??= $active ?? ($fresh ? null : (clone $available)->orderByDesc('id')->lockForUpdate()->first());
             if (! $export) {
                 $id = (string) Str::ulid();
                 self::exports()->insert([
@@ -86,8 +110,6 @@ class ExportStore
                     self::task($id, 'capture');
                 }
                 $export = self::exports()->find($id);
-            } elseif (! $selected) {
-                $export = self::one($program->id, $export->id, true);
             }
 
             if ($kind !== 'capture' && $export->{$kind.'_state'} === 'none') {
@@ -141,6 +163,8 @@ class ExportStore
             $preparationOnly = $kind === 'documents' && $export->documents_state === 'none';
             $state = $preparationOnly ? $export->capture_state : $export->{$kind.'_state'};
             if (! in_array($state, ['failed', 'cancelled'], true)) return $id;
+            $active = self::activeFor($program->id);
+            if ($active && $active->id !== $id) return $active->id;
             if ($kind === 'documents' && ! $preparationOnly) self::ensureDocumentSlot($export);
             $kinds = $preparationOnly ? ['capture'] : self::kinds($kind);
             abort_if(self::tasks()->where('export_id', $id)->whereIn('kind', $kinds)->whereNotNull('owner')->exists(),

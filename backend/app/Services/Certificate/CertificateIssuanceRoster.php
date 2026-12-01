@@ -19,6 +19,7 @@ final class CertificateIssuanceRoster
         private CertificateRoster $roster,
         private CertificateNames $names,
         private CertificatePreparation $preparation,
+        private CertificateTemplates $templates,
     ) {}
 
     public function page(TrainingProgram $program, array $filters): array
@@ -72,6 +73,7 @@ final class CertificateIssuanceRoster
         if ($now->lt($this->roster->cutoff($program))) {
             throw ValidationException::withMessages(['issuance' => __('certificates.program_not_ended')]);
         }
+        $this->templates->requireIssuable($version);
         $override = isset($selection['override_reason']);
         $query = $this->query($program)->orderBy('id');
         $requested = array_unique($selection['trainee_ids'] ?? []);

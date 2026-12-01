@@ -451,7 +451,7 @@
     "noApplicants": "This snapshot has no Accepted or Active applicants.",
     "noDocuments": "No applicant documents are available to archive.",
     "documentWarnings": "{{value}} unavailable documents will be omitted from the archives. See the export report for details.",
-    "confirmNew": "A new export captures current eligible applicant data. Select a previous export to reuse its captured data. Completed exports remain available until they expire. Excel and documents are generated separately when you request them.",
+    "confirmNew": "If an export is already active for this program, it will open. Otherwise, a new export captures current eligible applicant data. Request Excel or documents from the export's actions.",
     "confirmCancel": "Cancel the current operation? Completed downloads will remain available until they expire.",
     "confirm": "Confirm",
     "back": "Back",
@@ -504,6 +504,6 @@
     "capacity": "This export needs {{required}}. Available capacity is {{available}}. Free space and retry.",
     "otherDocumentExport": "Another export is preparing document archives for this program.",
     "report": "Download Export Report",
-    "retention": "Files are retained for {{hours}} hours from export creation."
+    "retention": "Each new file is available for {{hours}} hours after it is ready."
   }
 }
