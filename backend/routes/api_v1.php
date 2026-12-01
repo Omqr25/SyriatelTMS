@@ -220,6 +220,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('/', [ApplicationController::class, 'findAll']);
                 Route::get('assignedAndQualifiedApplications', [ApplicationController::class, 'assignedAndQualifiedApplications']);
                 Route::get('interviewApplications', [ApplicationController::class, 'interviewApplications']);
+                Route::get('interviews/{interview}/feedback', [ApplicationController::class, 'interviewFeedback'])
+                    ->whereNumber('interview')->middleware(UseRequestLocale::class);
                 Route::get('activateTrainee/{application_id}', [ApplicationController::class, 'activateTrainee']);
                 Route::get('{application_id}/assign/{trainer_id}', [ApplicationController::class, 'assignApplication']);
                 Route::post('{application_id}/interview', [ApplicationController::class, 'scheduleInterview']);
@@ -263,7 +265,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('assigned', [ApplicationController::class, 'trainerApplications']);
                 Route::get('interview', [ApplicationController::class, 'trainerInterviews']);
                 Route::get('{application_id}/{type}', [ApplicationController::class, 'trainerAcceptOrRejectApplicant']);
-                Route::patch('{interview_id}/interview/result', [ApplicationController::class, 'setInterviewResult']);
+                Route::patch('{interview_id}/interview/result', [ApplicationController::class, 'setInterviewResult'])
+                    ->whereNumber('interview_id')->middleware(UseRequestLocale::class);
             });
 
             Route::prefix('program')->group(function () {

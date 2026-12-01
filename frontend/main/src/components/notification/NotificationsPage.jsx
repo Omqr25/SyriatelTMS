@@ -33,6 +33,10 @@ function positiveId(value) {
 }
 
 function destination(notification, role) {
+  if (role === "HR" && notification.type === "interview_evaluated") {
+    const interview = positiveId(notification.metadata?.interview_id);
+    return interview ? `/hr/interviews?feedback=${interview}` : "/hr/interviews";
+  }
   if (role === "HR" && notification.type === "matching_allocation_completed") {
     const program = positiveId(notification.metadata?.program_id);
     const run = positiveId(notification.metadata?.run_id);

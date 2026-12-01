@@ -89,6 +89,17 @@ class ApplicationController extends Controller
         return $this->success(InterviewApplicationResource::collection($applications));
     }
 
+    public function interviewFeedback(Interview $interview)
+    {
+        abort_if($interview->evaluation === null, 404, __('interview.feedback_pending'));
+
+        return $this->success([
+            'evaluation' => $interview->evaluation,
+            'feedback' => $interview->evaluation_feedback,
+            'interview_note' => $interview->interview_note,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
     public function downloadAttachment(int $application_id, ApplicationAttachmentTypes $type, Request $request)
     {
         return $this->applicationService->downloadApplicationAttachment(
@@ -117,11 +128,10 @@ class ApplicationController extends Controller
          return $this->success(InterviewResource::make($interview));
     }
 
-    public function setInterviewResult(int $interview_id, InterviewResultRequest $request) {
-
-//        dd($request->user('api'));
+    public function setInterviewResult(int $interview_id, InterviewResultRequest $request)
+    {
         $interview = $this->applicationService->setInterviewResult($interview_id, $request->validated());
-        return $this->success(InterviewResource::make($interview));
+        return $this->success(InterviewResource::make($interview), __('interview.saved'));
     }
 
     public function acceptOrRejectApplicant( int $application_id , ApplicationStatus $type)

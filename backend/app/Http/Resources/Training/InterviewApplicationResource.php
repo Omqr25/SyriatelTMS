@@ -19,6 +19,7 @@ class InterviewApplicationResource extends JsonResource
           'id'=>$this->id,
           'name'=>$this->full_name,
           'status'=>$this->status,
+          'interview_id' => $this->latestInterview?->id,
           'supervisor'=>TrainerResource::make($this->latestAssignment?->trainer),
             'time'=>$this->latestInterview?->time->format('y-m-d H:i'),
             'location'=>$this->latestInterview?->location,

@@ -111,6 +111,20 @@ it("opens the matching run from an HR completion notice", async () => {
     .toBe("/hr/placements?program=5&run=91");
 });
 
+it("links HR directly to the submitted interview feedback", async () => {
+  useAuth.mockReturnValue({ user: { roles: ["HR"] } });
+  getUnreadCount.mockResolvedValue(1);
+  getInbox.mockResolvedValue(inbox({
+    ...notification,
+    type: "interview_evaluated",
+    metadata: { interview_id: 21 },
+  }));
+  showInbox();
+
+  expect((await screen.findByRole("link", { name: "common:action.viewDetails" })).getAttribute("href"))
+    .toBe("/hr/interviews?feedback=21");
+});
+
 it("ignores other recipients and duplicate push signals, and discards stale inbox results", async () => {
   let resolveOldResponse;
   getInbox.mockImplementationOnce(() => new Promise((resolve) => { resolveOldResponse = resolve; }))

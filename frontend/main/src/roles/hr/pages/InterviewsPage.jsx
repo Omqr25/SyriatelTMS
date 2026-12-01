@@ -1,197 +1,113 @@
-import React, { useState, useEffect } from "react";
-
-import { useTranslation } from "react-i18next";
-import Button from "../../../components/ui/Button";
-import Table from "../../../components/ui/Table";
-import StatusBadge from "../components/StatusBadge";
-import styles from "./Pages.module.css";
-import { getAllInterviewApi } from "../../../Api/HrApi/interviewApi.js";
-import { toast } from "react-toastify";
-import Loading from "../../../components/ui/Loading";
-import { Notebook, UserPlus } from "lucide-react";
-import Modal from "../../../components/ui/Modal";
-import { acceptApplicant } from "../../../Api/HrApi/applicantsApi.js";
-import PageHeader from "../../../components/ui/PageHeader.jsx";
-import { activeTraineeAccountApi } from "../../../Api/HrApi/traineesApi.js";
+import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
+import { Notebook, UserPlus } from 'lucide-react';
+import { getAllInterviewApi } from '../../../Api/HrApi/interviewApi';
+import { acceptApplicant } from '../../../Api/HrApi/applicantsApi';
+import { activeTraineeAccountApi } from '../../../Api/HrApi/traineesApi';
+import Button from '../../../components/ui/Button';
+import Loading from '../../../components/ui/Loading';
+import PageHeader from '../../../components/ui/PageHeader';
+import Table from '../../../components/ui/Table';
+import InterviewFeedbackModal from '../../../features/interviews/InterviewFeedbackModal';
+import evaluationStyles from '../../../features/interviews/InterviewEvaluation.module.css';
+import StatusBadge from '../components/StatusBadge';
+import styles from './Pages.module.css';
 
 export default function InterviewsPage() {
-  const { t } = useTranslation("hr");
-
-  const [loading, setLoading] = useState(true);
+  const { t } = useTranslation('hr');
+  const [search, setSearch] = useSearchParams();
+  const feedback = search.get('feedback') ?? '';
   const [interviews, setInterviews] = useState([]);
-  const [viewNote, setViewNote] = useState(false);
-  const [note, setNote] = useState("");
-  const [loadingAccept, setLoadingAccept] = useState("");
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [loadingActive, setLoadingActive] = useState(false);
+  const [pendingId, setPendingId] = useState(null);
 
-  const getAllInterview = async (silent = false) => {
-    if (silent) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
+  const getAllInterviews = useCallback(async () => {
     try {
-      const data = await getAllInterviewApi();
-      setInterviews(data.data);
-      // consol.log(data);
+      const result = await getAllInterviewApi();
+      setInterviews(result.data);
     } catch (error) {
-      const message =
-        error.response?.data?.message || error.message || "error in interview";
-      toast.error(Array.isArray(message) ? message.join("، ") : message);
-    } finally {
-      if (silent) {
-        setRefreshing(false);
-      } else {
-        setLoading(false);
-      }
+      toast.error(error.response?.data?.message || t('interviewEvaluation:loadError'));
     }
-  };
-
-  const activeAccount = async (id) => {
-    setLoadingActive(id);
-    try {
-      const data = await activeTraineeAccountApi(id);
-      toast.success(data.message);
-      await getAllInterview(true);
-    } catch (error) {
-      const message= error.response?.data?.message || error.message || "error in interview";
-      toast.error(Array.isArray(message) ? message.join("، ") : message);
-    } finally {
-      setLoadingActive(false);
-    }
-  };
-  const handelViewNote = (i) => {
-    setViewNote(true);
-    setNote(i.interview_note);
-  };
-
-  const closeModal = () => {
-    setViewNote(false);
-  };
+  }, [t]);
 
   useEffect(() => {
-    getAllInterview();
-  }, []);
+    getAllInterviews().finally(() => setLoading(false));
+  }, [getAllInterviews]);
 
-  const handleAccept = async (id) => {
-    setLoadingAccept(id);
+  async function perform(id, action) {
+    setPendingId(id);
     try {
-      const data = await acceptApplicant(id);
-      console.log(data.message);
-      toast.success(data.message);
-      setLoadingAccept("");
-      await getAllInterview(true);
+      const result = await action(id);
+      toast.success(result.message);
+      setRefreshing(true);
+      await getAllInterviews();
     } catch (error) {
-      const message =
-        error.response?.data?.message || error.message || "error in interview";
-      toast.error(Array.isArray(message) ? message.join("، ") : message);
+      toast.error(error.response?.data?.message || error.message);
     } finally {
-      setLoadingAccept("");
+      setRefreshing(false);
+      setPendingId(null);
     }
-  };
+  }
+
+  function showFeedback(id) {
+    const next = new URLSearchParams(search);
+    if (id === null) next.delete('feedback');
+    else next.set('feedback', id);
+    setSearch(next, { replace: id === null });
+  }
 
   const columns = [
     {
-      key: "applicant",
-      header: t("interviews.applicant"),
-      render: (i) => <strong className={styles.strong}>{i.name}</strong>,
+      key: 'applicant', header: t('interviews.applicant'),
+      render: (row) => <strong className={styles.strong}>{row.name}</strong>,
+    },
+    { key: 'supervisor', header: t('interviews.supervisor'), render: (row) => row.supervisor?.name ?? '—' },
+    { key: 'time', header: t('interviews.dateTime') },
+    { key: 'location', header: t('interviews.location') },
+    {
+      key: 'status', header: t('common:label.status'),
+      render: (row) => <StatusBadge kind="applicant" status={row.status} />,
     },
     {
-      key: "supervisor",
-      header: t("interviews.supervisor"),
-      render: (i) => i.supervisor.name,
+      key: 'rating', header: t('interviews.rating'),
+      render: (row) => row.evaluation != null ? <span className={styles.good}>{row.evaluation} %</span>
+        : <span className={styles.muted}>{t('interviews.pendingRating')}</span>,
     },
     {
-      key: "dateTime",
-      header: t("interviews.dateTime"),
-      render: (i) => i.time,
-    },
-    { key: "location", header: t("interviews.location") },
-    {
-      key: "status",
-      header: t(`label.status`, { ns: "common" }),
-      render: (i) => <StatusBadge kind="applicant" status={i.status} />,
-    },
-    {
-      key: "rating",
-      header: t("interviews.rating"),
-      render: (i) =>
-        i.evaluation ? (
-          <span className={styles.good}>{i.evaluation} %</span>
-        ) : (
-          <span className={styles.muted}>{t("interviews.pendingRating")}</span>
-        ),
-    },
-    {
-      key: "actions",
-      header: t("label.actions", { ns: "common" }),
-      render: (i) =>
-        i.status == "interviewed" ? (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-            }}
-          >
-            <Button
-              size="sm"
-              variant="success"
-              loading={loadingAccept == i.id}
-              onClick={() => handleAccept(i.id)}
-            >
-              {t("interviews.finalAccept")}
+      key: 'actions', header: t('common:label.actions'),
+      render: (row) => (
+        <div className={evaluationStyles.tableActions}>
+          {row.interview_id && row.evaluation != null && (
+            <Button size="sm" variant="secondary" icon={Notebook} onClick={() => showFeedback(row.interview_id)}>
+              {t('interviewEvaluation:view')}
             </Button>
-
-            {i.interview_note !== null && (
-              <Button
-                size="sm"
-                variant=""
-                icon={Notebook}
-                // loading={isBusy(`accept-${i.id}`)}
-                onClick={() => handelViewNote(i)}
-              ></Button>
-            )}
-          </div>
-        ) :  i.status == "accepted" && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "8px",
-            }}
-          >
-            <Button
-              size="sm"
-              variant="success"
-              icon={UserPlus}
-              loading={loadingActive==i.id}
-              onClick={() => activeAccount(i.id)}
-            ></Button>
-          </div>
-        ),
+          )}
+          {row.status === 'interviewed' && (
+            <Button size="sm" variant="success" loading={pendingId === row.id} disabled={pendingId != null}
+              onClick={() => perform(row.id, acceptApplicant)}>{t('interviews.finalAccept')}</Button>
+          )}
+          {row.status === 'accepted' && (
+            <Button size="sm" variant="success" icon={UserPlus} loading={pendingId === row.id} disabled={pendingId != null}
+              aria-label={t('interviews.activateAccount')} onClick={() => perform(row.id, activeTraineeAccountApi)} />
+          )}
+        </div>
+      ),
     },
   ];
 
-  return loading ? (
-    <Loading />
-  ) : (
+  return (
     <>
-      <PageHeader title={t("nav.interviews")} update={refreshing} />
-
-      <Table
-        columns={columns}
-        rows={interviews}
-        emptyText={t("interviews.empty")}
-      />
-
-      {viewNote && (
-        <Modal title={t("label.note", { ns: "common" })} onClose={closeModal}>
-          <p>{note}</p>
-        </Modal>
+      {loading ? <Loading /> : (
+        <>
+          <PageHeader title={t('nav.interviews')} update={refreshing} />
+          <Table columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
+        </>
+      )}
+      {/^[1-9]\d*$/.test(feedback) && (
+        <InterviewFeedbackModal key={feedback} interviewId={feedback} onClose={() => showFeedback(null)} />
       )}
     </>
   );

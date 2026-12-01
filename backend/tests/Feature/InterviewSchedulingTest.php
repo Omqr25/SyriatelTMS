@@ -47,6 +47,18 @@ class InterviewSchedulingTest extends TestCase
         return $application;
     }
 
+    private function feedback(): array
+    {
+        return [
+            'interviewer_position' => 'Network Engineering Supervisor',
+            'strengths' => 'Explained network fundamentals clearly.',
+            'weaknesses' => 'Needs more practice with troubleshooting.',
+            'recommendation' => 'accepted',
+            'reason' => 'Relevant technical foundation for the training program.',
+            'hosting_entities' => ['Network Operations', 'Service Assurance'],
+        ];
+    }
+
     public function test_scheduling_links_the_appointment_changes_status_and_triggers_notifications(): void
     {
         $trainer = $this->trainer();
@@ -155,11 +167,119 @@ class InterviewSchedulingTest extends TestCase
         $this->getJson('/api/v1/application/trainer/interview')->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.application', $summary)
+            ->assertJsonPath('data.0.evaluation_context.university', $application->university)
+            ->assertJsonPath('data.0.evaluation_context.specialization', $application->academic_major)
             ->assertJsonPath('data.0.location', 'HQ meeting room');
         $this->getJson("/api/v1/application/{$application->id}")->assertForbidden();
         $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
             'evaluation' => 90,
+            'feedback' => $this->feedback(),
         ])->assertOk()->assertJsonPath('data.application', array_replace($summary, ['status' => 'interviewed']));
+    }
+
+    public function test_interview_feedback_is_saved_once_and_hr_can_review_it_before_the_final_decision(): void
+    {
+        $hr = auth('api')->user();
+        $inactiveHr = User::factory()->create(['status' => 'inactive']);
+        $inactiveHr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
+        $trainer = $this->trainer();
+        $otherTrainer = $this->trainer();
+        foreach ([$trainer, $otherTrainer] as $supervisor) {
+            $supervisor->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        }
+        $application = $this->application($trainer);
+        $time = now()->addDay()->setTime(10, 0);
+        $this->postJson("/api/v1/application/{$application->id}/interview", [
+            'trainer_id' => $trainer->id, 'time' => $time->toDateTimeString(), 'location' => 'HQ',
+        ])->assertOk();
+        $interview = $application->interviews()->firstOrFail();
+        $read = "/api/v1/application/interviews/{$interview->id}/feedback";
+        $write = "/api/v1/application/trainer/{$interview->id}/interview/result";
+        $this->getJson($read)->assertNotFound();
+        $feedback = array_replace($this->feedback(), ['recommendation' => 'not_accepted']);
+        unset($feedback['hosting_entities']);
+        $input = ['evaluation' => 0, 'feedback' => $feedback];
+
+        $this->actingAs($otherTrainer->user, 'api');
+        $this->patchJson($write, $input)->assertForbidden();
+
+        $this->actingAs($trainer->user, 'api');
+        $this->patchJson($write, $input)->assertOk()->assertJsonPath('data.application.status', 'interviewed');
+        $this->patchJson($write, $input)->assertBadRequest();
+        $this->getJson($read)->assertForbidden();
+        $notification = Notification::where('event_key', "interview_evaluated:{$interview->id}")->sole();
+        $this->assertSame([$hr->id], $notification->notified()->pluck('notified_id')->all());
+        $this->assertEquals(['interview_id' => $interview->id], $notification->metadata);
+
+        // HR reads the saved details even if an applicant's profile is later corrected.
+        $originalName = $application->full_name;
+        $application->update(['full_name' => 'Corrected name']);
+        $this->actingAs($hr, 'api');
+        $response = $this->getJson($read)->assertOk()
+            ->assertJsonPath('data.evaluation', '0.00')
+            ->assertJsonPath('data.feedback.interviewer_name', $trainer->user->name)
+            ->assertJsonPath('data.feedback.department', $trainer->department->name)
+            ->assertJsonPath('data.feedback.interviewer_position', $feedback['interviewer_position'])
+            ->assertJsonPath('data.feedback.applicant_name', $originalName)
+            ->assertJsonPath('data.feedback.interview_date', $time->toDateString())
+            ->assertJsonPath('data.feedback.recommendation', 'not_accepted')
+            ->assertJsonPath('data.feedback.reason', $feedback['reason'])
+            ->assertJsonPath('data.feedback.hosting_entities', [])
+            ->assertJsonPath('data.interview_note', null);
+        $this->assertTrue($response->baseResponse->headers->hasCacheControlDirective('no-store'));
+        $this->getJson('/api/v1/application/interviewApplications')->assertOk()->assertJsonPath('data.0.interview_id', $interview->id);
+        $this->getJson("/api/v1/application/acceptOrRejectApplicant/{$application->id}/accepted")->assertOk();
+        $this->assertSame('accepted', $application->fresh()->status->value);
+        $this->getJson($read)->assertOk()->assertJsonPath('data.feedback.recommendation', 'not_accepted');
+    }
+
+    public function test_hr_can_still_read_a_rating_and_note_saved_before_the_evaluation_form(): void
+    {
+        $trainer = $this->trainer();
+        $application = $this->application($trainer);
+        $interview = Interview::create([
+            'application_id' => $application->id,
+            'trainer_id' => $trainer->id,
+            'time' => now()->subDay(),
+            'location' => 'HQ',
+            'evaluation' => 80,
+            'interview_note' => 'Prior interview notes',
+        ]);
+
+        $this->getJson("/api/v1/application/interviews/{$interview->id}/feedback")->assertOk()
+            ->assertJsonPath('data.evaluation', '80.00')
+            ->assertJsonPath('data.feedback', null)
+            ->assertJsonPath('data.interview_note', 'Prior interview notes');
+    }
+
+    public function test_incomplete_or_conflicting_forms_leave_the_interview_pending(): void
+    {
+        $trainer = $this->trainer();
+        $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        $application = $this->application($trainer);
+        $this->postJson("/api/v1/application/{$application->id}/interview", [
+            'trainer_id' => $trainer->id, 'time' => now()->addDay()->toDateTimeString(), 'location' => 'HQ',
+        ])->assertOk();
+        $interview = $application->interviews()->firstOrFail();
+        $write = "/api/v1/application/trainer/{$interview->id}/interview/result";
+        $this->actingAs($trainer->user, 'api');
+        $this->patchJson($write, ['evaluation' => 80])->assertUnprocessable()->assertJsonValidationErrors('feedback');
+        $this->patchJson($write, ['evaluation' => 100.01, 'feedback' => $this->feedback()])
+            ->assertUnprocessable()->assertJsonValidationErrors('evaluation');
+        $this->patchJson($write, ['evaluation' => 80, 'feedback' => $this->feedback() + ['tour_all_units' => true]])
+            ->assertUnprocessable()->assertJsonValidationErrors('feedback.hosting_entities');
+        $feedback = $this->feedback();
+        unset($feedback['hosting_entities']);
+        $this->patchJson($write, ['evaluation' => 80, 'feedback' => $feedback])->assertUnprocessable()
+            ->assertJsonValidationErrors('feedback.hosting_entities');
+        $this->assertNull($interview->fresh()->evaluation_feedback);
+        $this->assertSame('for interview', $application->fresh()->status->value);
+        $this->assertDatabaseMissing('notifications', ['type' => 'interview_evaluated']);
+
+        $this->patchJson($write, ['evaluation' => 80.25, 'feedback' => $feedback + ['tour_all_units' => true]])->assertOk();
+        $this->assertSame('80.25', $interview->fresh()->evaluation);
+        $this->assertTrue($interview->fresh()->evaluation_feedback['tour_all_units']);
+        $this->assertSame([], $interview->fresh()->evaluation_feedback['hosting_entities']);
     }
 
     public function test_different_supervisors_can_have_the_same_appointment_time(): void
