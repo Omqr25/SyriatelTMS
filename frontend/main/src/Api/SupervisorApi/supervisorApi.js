@@ -5,12 +5,11 @@ export const getMyInterview = async () => {
   return response.data;
 };
 
-export const SetInterviewResult = async (id, formData) => {
-  console.log("Body", formData);
-  console.log(id);
+export const SetInterviewResult = async (id, formData, language) => {
   const response = await api.patch(
     `application/trainer/${id}/interview/result`,
     formData,
+    { headers: { "Accept-Language": language } },
   );
   return response.data;
 };

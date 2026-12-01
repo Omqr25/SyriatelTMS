@@ -1,0 +1,19 @@
+<?php
+
+return [
+    'saved' => 'Interview evaluation saved.',
+    'feedback_pending' => 'Interview feedback is unavailable.',
+    'notification_title' => 'Interview feedback ready',
+    'notification_description' => 'A supervisor submitted an interview evaluation for HR review.',
+    'attributes' => [
+        'evaluation' => 'rating',
+        'feedback.interviewer_position' => 'interviewer position',
+        'feedback.strengths' => 'strengths',
+        'feedback.weaknesses' => 'weaknesses',
+        'feedback.recommendation' => 'recommendation',
+        'feedback.reason' => 'reason',
+        'feedback.tour_all_units' => 'department tour',
+        'feedback.hosting_entities' => 'hosting units or sections',
+        'feedback.hosting_entities.*' => 'unit or section name',
+    ],
+];

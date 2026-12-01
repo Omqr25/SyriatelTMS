@@ -100,6 +100,7 @@
     "rating": "Rating",
     "pendingRating": "Awaiting rating",
     "finalAccept": "Final accept",
+    "activateAccount": "Activate trainee account",
     "accepted": "Accepted & enrolled",
     "empty": "No interviews yet",
     "toast": {

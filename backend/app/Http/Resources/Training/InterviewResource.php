@@ -24,6 +24,7 @@ class InterviewResource extends JsonResource
             'supervisor' =>TrainerResource::make($this->trainer),
             'evaluation' => $this->evaluation,
             'interview_note' => $this->interview_note,
+            'evaluation_context' => $this->evaluationContext(),
         ];
     }
 }

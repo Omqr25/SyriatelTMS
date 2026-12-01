@@ -420,7 +420,7 @@ class ApplicationService
                 ['interview_id' => $interview->id, 'application_id' => $application_id],
             );
 
-            return $interview->load(['trainer.user', 'application']);
+            return $interview->load(['trainer.user.roles', 'trainer.department', 'application']);
         });
     }
 
@@ -438,25 +438,39 @@ class ApplicationService
             $user = auth('api')->user();
 
             Gate::forUser($user)->authorize('setResult', $interview);
-            //        Gate::authorize('setResult', $interview);
             $application = $this->lockedApplication($interview->application_id);
-            if ($application->status !== ApplicationStatus::FOR_INTERVIEW) {
+            if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $application->latestInterview?->id !== $interview->id) {
                 throw new ErrorException(
                     __('application.invalidStatusForResult'),
                     ApiCode::BAD_REQUEST,
                 );
             }
 
+            $interview->setRelation('application', $application)->load(['trainer.user.roles', 'trainer.department']);
+            $feedback = $data['feedback'];
+            $feedback['tour_all_units'] = $feedback['recommendation'] === 'accepted' && ($feedback['tour_all_units'] ?? false);
+            $feedback['hosting_entities'] = $feedback['recommendation'] === 'accepted' && ! $feedback['tour_all_units']
+                ? ($feedback['hosting_entities'] ?? []) : [];
             $interview->update([
                 'evaluation' => $data['evaluation'],
-                'interview_note' => $data['interview_note'] ?? null,
+                'evaluation_feedback' => $interview->evaluationContext() + $feedback,
             ]);
 
             $application->update([
                 'status' => ApplicationStatus::INTERVIEWED,
             ]);
 
-            return $interview->load(['trainer.user', 'application']);
+            $hr = User::where('status', UserStatus::ACTIVE)
+                ->whereHas('roles', fn ($query) => $query->where('role', UserRole::TRAINING_TEAM))->pluck('id');
+            if ($hr->isNotEmpty()) {
+                $this->inbox->publish(
+                    $user, $hr, 'interview_evaluated', (string) $interview->id,
+                    __('interview.notification_title'), __('interview.notification_description'),
+                    ['interview_id' => $interview->id],
+                );
+            }
+
+            return $interview;
         });
     }
 
@@ -592,7 +606,7 @@ class ApplicationService
             ) {
                 $query->where('training_program_id', $training_program->id);
             })
-            ->with(['trainer.user', 'application'])
+            ->with(['trainer.user.roles', 'trainer.department', 'application'])
             ->latest()
             ->get();
         //        $interviews=  $trainer->interviews()->latest()->get();
