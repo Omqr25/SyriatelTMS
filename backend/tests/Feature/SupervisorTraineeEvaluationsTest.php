@@ -133,6 +133,10 @@ class SupervisorTraineeEvaluationsTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.decision_note', 'Reviewed the feedback')
             ->assertJsonPath('data.evaluation.reevaluation_date', '12-01-2030 14:30');
+        $this->getJson('/api/v1/evaluation/trainer/reevaluation_requests')->assertOk()
+            ->assertJsonPath('data.0.status', 'accepted')
+            ->assertJsonPath('data.0.evaluation.id', $evaluation->id)
+            ->assertJsonPath('data.0.evaluation.indicators.0.notice', 'Updated feedback');
 
         $this->assertSame('80.00', $evaluation->fresh()->score);
         $this->getJson('/api/v1/trainee/trainer')->assertOk()
@@ -158,12 +162,17 @@ class SupervisorTraineeEvaluationsTest extends TestCase
             'reason' => 'Please review my evaluation',
         ]);
         $this->travel(1)->days();
+        $previous = $this->getJson("/api/v1/evaluation/trainee/{$trainee->id}")->assertOk()->json('data.0');
         $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$request->id}/decision", [
             'decision' => 'rejected',
         ])->assertUnprocessable()->assertJsonValidationErrors('decision_note');
         $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$request->id}/decision", [
             'decision' => 'rejected', 'decision_note' => 'Original evaluation stands',
         ])->assertOk()->assertJsonPath('data.decision_note', 'Original evaluation stands');
+        $this->getJson('/api/v1/evaluation/trainer/reevaluation_requests')->assertOk()
+            ->assertJsonPath('data.0.status', 'rejected')
+            ->assertJsonPath('data.0.evaluation', $previous);
+        $this->getJson("/api/v1/evaluation/reevaluation_requests/{$request->id}/form")->assertForbidden();
         $hr = User::factory()->create();
         $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
         $this->actingAs($hr, 'api')->getJson('/api/v1/evaluation/allEvaluations')->assertOk()

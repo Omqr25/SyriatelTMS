@@ -1,4 +1,12 @@
 {
+  "reviewRequest": "Review Request",
+  "approveReevaluate": "Approve & Re-evaluate",
+  "rejectRequest": "Reject",
+  "rejectionReason": "Rejection reason",
+  "confirmRejection": "Confirm rejection",
+  "rejectError": "Could not reject the request. Please try again.",
+  "acceptedRequest": "Accepted",
+  "rejectedRequest": "Rejected",
   "tabs": { "evaluation": "Evaluation", "reevaluation": "Re-evaluation" },
   "evaluated": "Evaluated",
   "notEvaluated": "Not evaluated",

@@ -117,6 +117,15 @@ export const getReevaluationRequestsApi = async () => {
   return response.data;
 };
 
+export const rejectReevaluationApi = async (id, reason, locale) => {
+  const response = await api.patch(
+    `evaluation/reevaluation_requests/${id}/decision`,
+    { decision: "rejected", decision_note: reason },
+    { headers: evaluationLanguage(locale) },
+  );
+  return response.data;
+};
+
 export const createReEvaluationApi = async (id, body, locale) => {
   const response = await api.patch(
     `evaluation/reevaluation_requests/${id}/decision`,

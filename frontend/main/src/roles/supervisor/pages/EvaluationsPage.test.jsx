@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { getEvaluationFormApi, getMyTraineesApi, getReevaluationRequestsApi } from "../../../Api/SupervisorApi/supervisorApi";
+import { getEvaluationFormApi, getMyTraineesApi, getReevaluationRequestsApi, rejectReevaluationApi } from "../../../Api/SupervisorApi/supervisorApi";
 import i18n from "../../../i18n";
 import AppRouter from "../../../routes/AppRouter";
 
@@ -17,6 +17,7 @@ vi.mock("../../../Api/SupervisorApi/supervisorApi", async (importOriginal) => ({
   getEvaluationFormApi: vi.fn(),
   getMyTraineesApi: vi.fn(),
   getReevaluationRequestsApi: vi.fn(),
+  rejectReevaluationApi: vi.fn(),
 }));
 
 const saved = { overall_rating: "4.00", score: "80.00", potential_for_hiring: true, description: "Saved notes" };
@@ -71,7 +72,14 @@ it("shows the pending count and request details, and returns to the re-evaluatio
   expect(within(panel).getByText("Pending")).toBeTruthy();
   expect(panel.querySelector("time").dateTime).toBe(request.created_at);
   expect(within(panel).queryByRole("button", { name: /reject/i })).toBeNull();
-  fireEvent.click(within(panel).getByRole("button", { name: "View and Revaluation" }));
+  expect(within(panel).getByText("4.00 / 5")).toBeTruthy();
+  fireEvent.click(within(panel).getByRole("button", { name: "Review Request" }));
+  const review = screen.getByRole("dialog", { name: "Review Request" });
+  expect(within(review).getByText(request.reason)).toBeTruthy();
+  expect(within(review).getByText("Saved notes")).toBeTruthy();
+  expect(review.querySelector("time").dateTime).toBe(request.created_at);
+  fireEvent.click(within(review).getByRole("button", { name: "Approve & Re-evaluate" }));
+  expect(rejectReevaluationApi).not.toHaveBeenCalled();
   expect(await screen.findByText(request.reason)).toBeTruthy();
   expect(getEvaluationFormApi).toHaveBeenCalledWith("9", true, "en", expect.any(AbortSignal));
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -95,4 +103,35 @@ it("keeps the original trainee details without any evaluation content", async ()
   expect(within(table).queryByRole("button")).toBeNull();
   expect(within(table).queryByText(/80|4\.00|evaluat/i)).toBeNull();
   expect(getReevaluationRequestsApi).not.toHaveBeenCalled();
+});
+
+it("requires a reason to reject, refreshes the count, and reviews resolved requests read-only", async () => {
+  await open("/supervisor/evaluations?tab=reevaluation");
+  fireEvent.click(await screen.findByRole("button", { name: "Review Request" }));
+  const review = screen.getByRole("dialog", { name: "Review Request" });
+  fireEvent.click(within(review).getByRole("button", { name: "Reject" }));
+  const confirm = within(review).getByRole("button", { name: "Confirm rejection" });
+  expect(confirm.disabled).toBe(true);
+  fireEvent.change(within(review).getByRole("textbox", { name: "Rejection reason" }), { target: { value: "  Previous rating stands.  " } });
+  rejectReevaluationApi.mockResolvedValue({});
+  getReevaluationRequestsApi.mockResolvedValue({
+    data: [
+      { ...request, status: "rejected", decision_note: "Previous rating stands." },
+      { ...request, id: 10, status: "accepted", evaluation: { ...saved, description: "Current saved result" } },
+      { ...request, id: 11, status: "rejected", evaluation: { ...saved, overall_rating: null, score: "68.50" } },
+    ],
+  });
+  fireEvent.click(confirm);
+  await screen.findByText("Accepted");
+  expect(rejectReevaluationApi).toHaveBeenCalledWith(9, "Previous rating stands.", "en");
+  expect(getReevaluationRequestsApi).toHaveBeenCalledTimes(2);
+  expect(screen.getByRole("tab", { name: "Re-evaluation", exact: true })).toBeTruthy();
+  for (const [index, notes] of [[0, "Saved notes"], [1, "Current saved result"], [2, "Saved notes"]]) {
+    fireEvent.click(screen.getAllByRole("button", { name: "Review Request" })[index]);
+    const resolved = screen.getByRole("dialog");
+    expect(within(resolved).getByText(notes)).toBeTruthy();
+    expect(within(resolved).queryByRole("button", { name: /reject|approve/i })).toBeNull();
+    if (index === 2) expect(within(resolved).getByText("68.50%")).toBeTruthy();
+    fireEvent.click(within(resolved).getByRole("button", { name: "Close" }));
+  }
 });

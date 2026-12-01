@@ -1,4 +1,12 @@
 {
+  "reviewRequest": "مراجعة الطلب",
+  "approveReevaluate": "الموافقة وإعادة التقييم",
+  "rejectRequest": "رفض",
+  "rejectionReason": "سبب الرفض",
+  "confirmRejection": "تأكيد الرفض",
+  "rejectError": "تعذّر رفض الطلب. يرجى المحاولة مرة أخرى.",
+  "acceptedRequest": "مقبول",
+  "rejectedRequest": "مرفوض",
   "tabs": { "evaluation": "التقييم", "reevaluation": "إعادة التقييم" },
   "evaluated": "تم التقييم",
   "notEvaluated": "لم يُقيّم",

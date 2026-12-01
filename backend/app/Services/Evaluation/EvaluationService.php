@@ -111,7 +111,11 @@ class EvaluationService
         return DB::transaction(fn () => ReevaluationRequest::with(['trainee', 'evaluation' => fn ($query) => $query->with(self::DETAILS)])
             ->whereHas('trainee.application', function ($query) use ($training_program) {
                 $query->where('training_program_id', $training_program?->id);
-            })->where('trainer_id', $trainer->id)->where('status',EvaluationRequestStatus::PENDING->value)
+            })->where('trainer_id', $trainer->id)->whereIn('status', [
+                EvaluationRequestStatus::PENDING->value,
+                EvaluationRequestStatus::ACCEPTED->value,
+                EvaluationRequestStatus::REJECTED->value,
+            ])
             ->orderBy('created_at','desc')->get());
     }
 

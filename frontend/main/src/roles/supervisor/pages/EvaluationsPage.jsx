@@ -115,7 +115,7 @@ export default function EvaluationsPage() {
         ))}
       </div>
       <div id="evaluations-panel" role="tabpanel" aria-labelledby={`evaluations-tab-${active}`} className={tabStyles.panel}>
-        {active === "evaluation" ? <EvaluationList /> : loading ? <Loading /> : <Revaluation requests={requests} />}
+        {active === "evaluation" ? <EvaluationList /> : loading ? <Loading /> : <Revaluation requests={requests} refresh={getReevaluationRequests} />}
       </div>
     </div>
   );
