@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -422,9 +423,12 @@ class ApplicantExportTest extends TestCase
     public function test_excel_priority_has_a_document_turn_after_a_bounded_burst(): void
     {
         $this->actingAs($this->user(), 'api');
-        $this->applicant();
         $snapshots = [];
-        for ($i = 0; $i < 4; $i++) $snapshots[] = $this->start('excel', fresh: true);
+        for ($i = 0; $i < 4; $i++) {
+            $this->program = TrainingProgram::factory()->create();
+            $this->applicant();
+            $snapshots[] = $this->start('excel', fresh: true);
+        }
         $this->assertSame('queued', $this->process($snapshots[0], 'capture')->state);
         foreach (array_slice($snapshots, 0, 3) as $id) $this->assertSame('ready', $this->process($id, 'excel')->state);
         $this->assertSame('queued', $this->process($snapshots[3], 'excel')->state);
@@ -470,6 +474,61 @@ class ApplicantExportTest extends TestCase
         $page = $this->getJson($this->endpoint())->assertOk()->assertJsonCount(20, 'data');
         $this->getJson($this->endpoint().'?selected='.$id)->assertOk()->assertJsonPath('data.20.id', $id);
         $this->getJson($this->endpoint().'?before='.$page->json('next_before'))->assertOk()->assertJsonCount(2, 'data');
+    }
+
+    public function test_fresh_requests_reuse_the_active_export_and_remain_idempotent_after_completion(): void
+    {
+        $this->actingAs($this->user(), 'api');
+        $this->applicant();
+        $active = $this->start('excel');
+        $payload = ['fresh' => true, 'kind' => 'excel', 'request_key' => (string) Str::uuid()];
+        $this->postJson($this->endpoint(), $payload)->assertAccepted()->assertJsonPath('id', $active);
+        $this->assertDatabaseCount('applicant_exports', 1);
+        $this->assertSame('ready', $this->process($active, 'excel')->state);
+        $this->assertSame('ready', $this->process($active, 'capture')->state);
+
+        $this->postJson($this->endpoint(), $payload)->assertAccepted()->assertJsonPath('id', $active);
+        $this->assertDatabaseCount('applicant_exports', 1);
+        $next = $this->start('capture', fresh: true);
+        $this->assertNotSame($active, $next);
+        $this->assertSame($next, $this->start('documents', $active));
+        $this->assertSame('none', ExportStore::exports()->find($active)->documents_state);
+    }
+
+    #[TestWith([false], 'new artifacts')]
+    #[TestWith([true], 'legacy workbook')]
+    public function test_each_delayed_artifact_has_its_own_download_deadline(bool $legacyWorkbook): void
+    {
+        $hr = $this->user();
+        $this->actingAs($hr, 'api');
+        $this->document($this->applicant(), 'cv', 'cv', 'synthetic original');
+        $id = $this->start('excel');
+        $this->travel(20)->hours();
+        $excel = $this->process($id, 'excel');
+        $this->assertSame('ready', $excel->state);
+        $this->assertSame(now()->addHours(24)->toDateTimeString(), $excel->artifact_expires_at);
+        $this->assertSame('ready', $this->process($id, 'capture')->state);
+        $workbookDeadline = $excel->artifact_expires_at;
+        if ($legacyWorkbook) {
+            $workbookDeadline = now()->addHours(4)->toDateTimeString();
+            ExportStore::tasks()->where('id', $excel->id)->update(['artifact_expires_at' => null]);
+            ExportStore::exports()->where('id', $id)->update(['expires_at' => $workbookDeadline]);
+        }
+
+        $this->travel(2)->hours();
+        $this->start('documents', $id);
+        $this->assertSame('ready', $this->process($id, 'plan')->state);
+        $zip = $this->process($id, 'zip', 1);
+        $this->assertSame('ready', $zip->state);
+        $this->assertSame(now()->addHours(24)->toDateTimeString(), $zip->artifact_expires_at);
+        $this->assertSame($workbookDeadline, ExportStore::tasks()->find($excel->id)->artifact_expires_at);
+        $this->assertSame($zip->artifact_expires_at, ExportStore::exports()->find($id)->expires_at);
+
+        $this->travel(23)->hours();
+        $token = auth('api')->login($hr);
+        $ticket = "/api/v1/applicant-export-downloads/$id";
+        $this->post("$ticket/$excel->id/ticket", ['access_token' => $token], ['Origin' => 'http://localhost'])->assertNotFound();
+        $this->post("$ticket/$zip->id/ticket", ['access_token' => $token], ['Origin' => 'http://localhost'])->assertStatus(303);
     }
 
     public function test_reviewed_snapshot_fields_cover_the_current_application_schema(): void

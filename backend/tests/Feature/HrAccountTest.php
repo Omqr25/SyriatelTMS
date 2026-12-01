@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
+use PHPOpenSourceSaver\JWTAuth\JWT;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -57,7 +58,9 @@ class HrAccountTest extends TestCase
     {
         $currentPassword = 'existing-hr-password';
         $hr = $this->userWithRole('HR', ['password' => $currentPassword]);
-        $this->withToken(JWTAuth::fromUser($hr));
+        $otherSession = JWTAuth::fromUser($hr);
+        $currentSession = JWTAuth::fromUser($hr);
+        $this->withToken($currentSession);
 
         $change = [
             'current_password' => $currentPassword,
@@ -69,9 +72,22 @@ class HrAccountTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('current_password');
         $this->assertTrue(Hash::check($currentPassword, $hr->fresh()->password));
+        $this->getJson(self::PROFILE)->assertOk();
 
         $this->postJson('/api/v1/auth/changePassword', $change)->assertOk();
         $this->assertTrue(Hash::check($change['new_password'], $hr->fresh()->password));
+        $this->assertSame(1, $hr->fresh()->session_version);
+
+        foreach ([$currentSession, $otherSession] as $token) {
+            auth()->forgetGuards();
+            app(JWT::class)->unsetToken();
+            $this->withToken($token)->getJson(self::PROFILE)->assertUnauthorized();
+        }
+        $newSession = $this->postJson('/api/v1/auth/login', ['email' => $hr->email, 'password' => $change['new_password']])
+            ->assertOk()->json('data.token');
+        auth()->forgetGuards();
+        app(JWT::class)->unsetToken();
+        $this->withToken($newSession)->getJson(self::PROFILE)->assertOk();
     }
 
     private function userWithRole(string $role, array $attributes = []): User

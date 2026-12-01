@@ -307,6 +307,17 @@ class ExportQueue
                 foreach ($plan as $part => $estimate) ExportStore::task($export->id, 'zip', $part, $estimate);
                 if (! $plan) ExportStore::exports()->where('id', $export->id)->update(['documents_state' => 'empty']);
             }
+            if ($ready && isset($result['file'])) {
+                $expiresAt = now()->addHours(max(1, config('applicant_exports.retention_hours')));
+                $result['artifact_expires_at'] = $expiresAt;
+                if ($expiresAt->gt($export->expires_at)) {
+                    // Give legacy files a fixed deadline before extending the snapshot for a new file.
+                    ExportStore::tasks()->where('export_id', $export->id)->where('state', 'ready')
+                        ->whereNotNull('file')->whereNull('artifact_expires_at')
+                        ->update(['artifact_expires_at' => $export->expires_at]);
+                    ExportStore::exports()->where('id', $export->id)->update(['expires_at' => $expiresAt]);
+                }
+            }
             ExportStore::tasks()->where('id', $task->id)->update(($ready ? $result : []) + [
                 'state' => $ready ? 'ready' : 'cancelled', 'owner' => null, 'lease_until' => null,
                 'reservation' => 0, 'error' => null,

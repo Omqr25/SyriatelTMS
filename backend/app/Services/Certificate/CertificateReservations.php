@@ -25,6 +25,7 @@ final class CertificateReservations
         private CertificateRoster $roster,
         private CertificatePreparation $preparation,
         private CertificateDispatch $dispatch,
+        private CertificateTemplates $templates,
     ) {}
 
     public function confirm(
@@ -69,6 +70,7 @@ final class CertificateReservations
                 if ($confirmedAt->lt($this->roster->cutoff($program))) {
                     $this->reject('program_not_ended');
                 }
+                $this->templates->requireIssuable($version);
                 $batch = CertificateBatch::create([
                     'training_program_id' => $program->id, 'certificate_template_version_id' => $version->id,
                     'confirmed_by' => $actor->id, 'confirmed_at' => $confirmedAt, 'issue_date' => $issueDate,

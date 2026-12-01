@@ -7,7 +7,9 @@ use App\Services\Certificate\CertificateBackgrounds;
 use App\Services\Certificate\CertificatePdf;
 use App\Services\Certificate\CertificatePhpProcess;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use setasign\Fpdi\PdfParser\PdfParser;
 use setasign\Fpdi\PdfParser\StreamReader;
 use setasign\Fpdi\PdfParser\Type\PdfDictionary;
@@ -219,6 +221,41 @@ class CertificateTemplatesTest extends TestCase
         $config['boxes'][0]['h'] = 1;
         $this->postJson(self::URI.'/proof', ['background_token' => $upload['token'], 'configuration' => $config, 'sample' => 'long'])
             ->assertUnprocessable()->assertJsonValidationErrors('configuration');
+    }
+
+    public function test_overflow_is_rejected_for_new_versions_and_for_new_issuance_with_legacy_versions(): void
+    {
+        $actor = $this->member('HR');
+        $this->actingAs($actor, 'api');
+        $upload = $this->upload($this->pdf())->assertCreated()->json('data');
+        $configuration = $this->configuration();
+        $configuration['boxes'][0]['h'] = 1;
+        $this->postJson(self::URI, ['name' => 'Overflowing sample', 'background_token' => $upload['token'], 'configuration' => $configuration])
+            ->assertUnprocessable()->assertJsonValidationErrors('configuration');
+        $this->assertDatabaseCount('certificate_templates', 0);
+
+        $version = $this->version($actor);
+        $this->putJson(self::URI.'/'.$version->certificate_template_id, [
+            'name' => 'Overflowing edit', 'version_id' => $version->id, 'base_version' => $version->id,
+            'configuration' => $configuration,
+        ])->assertUnprocessable()->assertJsonValidationErrors('configuration');
+        $this->assertDatabaseCount('certificate_template_versions', 1);
+
+        // Existing versions are left intact while issuance filters their eligibility.
+        DB::table('certificate_template_versions')->where('id', $version->id)->update(['configuration' => json_encode($configuration, JSON_THROW_ON_ERROR)]);
+        $good = $this->version($actor);
+        $this->getJson('/api/v1/certificates/issuance/options')->assertOk()->assertJsonCount(1, 'data.versions')
+            ->assertJsonPath('data.versions.0.id', $good->id);
+        $this->getJson(self::URI.'/'.$version->certificate_template_id)->assertOk();
+        $this->travelTo(now()->setDate(2026, 12, 1)->startOfDay());
+        $program = $this->program();
+        $trainee = $this->trainee($program);
+        $issuance = '/api/v1/certificates/issuance/programs/'.$program->id;
+        $input = ['template_version_id' => $version->id, 'trainee_ids' => [$trainee->id]];
+        $this->postJson($issuance.'/plan', $input + ['mode' => 'explicit'])->assertUnprocessable()->assertJsonValidationErrors('configuration');
+        $this->postJson($issuance.'/confirm', $input + ['request_key' => (string) Str::uuid(), 'confirmed' => true])
+            ->assertUnprocessable()->assertJsonValidationErrors('configuration');
+        $this->assertDatabaseCount('certificates', 0);
     }
 
     public function test_document_process_recovers_when_windows_temp_variables_are_stripped(): void

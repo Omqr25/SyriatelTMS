@@ -7,6 +7,8 @@ use App\Exceptions\ErrorException;
 use App\Helpers\ApiCode;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
@@ -61,16 +63,23 @@ class AuthService
         JWTAuth::invalidate(JWTAuth::getToken());
     }
 
-    public function changePassword(array $data)
+    public function changePassword(array $data): void
     {
-        /** @var \App\Models\User|null $user */
-        $user = auth('api')->user();
-        if (!Hash::check($data['current_password'], $user->password)) {
-            throw new ErrorException(__('auth.password'), ApiCode::BAD_REQUEST);
-        }
-        $user->update([
-            'password' => $data['new_password'],
-        ]);
+        $authenticated = auth('api')->user();
+        DB::transaction(function () use ($authenticated, $data) {
+            $user = User::lockForUpdate()->find($authenticated->id);
+            if (! $user || $user->status !== UserStatus::ACTIVE || (int) $user->session_version !== (int) $authenticated->session_version) {
+                throw new AuthenticationException(guards: ['api']);
+            }
+            if (! Hash::check($data['current_password'], $user->password)) {
+                throw new ErrorException(__('auth.password'), ApiCode::BAD_REQUEST);
+            }
+
+            $user->password = $data['new_password'];
+            $user->session_version++;
+            $user->save();
+            $user->deviceTokens()->delete();
+        }, 3);
     }
 
     public function sendResetPasswordLink(string $email): void
