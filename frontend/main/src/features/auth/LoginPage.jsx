@@ -10,6 +10,7 @@ import { useAuth } from "../../context/AuthContext";
 import {  roleRegistry, ROLES } from "../../roles";
 import styles from "./LoginPage.module.css";
 import { toast } from "react-toastify";
+import { roleEntryPath } from "./auth.utils";
 
 export default function LoginPage() {
   const { t } = useTranslation("auth");
@@ -22,7 +23,7 @@ export default function LoginPage() {
 
   if (user)
     return (
-      <Navigate to={roleRegistry[user.roles[0]]?.basePath ?? "/"} replace />
+      <Navigate to={roleEntryPath(roleRegistry[user.roles[0]]?.basePath, user) ?? "/"} replace />
     );
 
   const handleSubmit = async (e) => {
@@ -44,7 +45,7 @@ export default function LoginPage() {
         throw new Error("هذا الدور غير مدعوم حاليًا");
       }
 
-      navigate(module.basePath, {
+      navigate(roleEntryPath(module.basePath, user), {
         replace: true,
       });
     } catch (error) {

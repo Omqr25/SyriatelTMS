@@ -12,6 +12,7 @@ vi.mock("../firebase/registration", () => ({ revokeBrowserRegistration: vi.fn() 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
@@ -44,6 +45,7 @@ it("uses a root API path when no URL is configured and rejects invalid explicit 
 it("signs out and revokes the device on a 401 from the current session", async () => {
   const token = session(42);
   localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
   showSession();
 
   await act(async () => {
@@ -51,7 +53,23 @@ it("signs out and revokes the device on a 401 from the current session", async (
   });
 
   expect(screen.getByText("signed out")).toBeTruthy();
-  expect(revokeBrowserRegistration).toHaveBeenCalledWith(token);
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  expect(revokeBrowserRegistration).toHaveBeenCalledWith(token, { serverRevoked: true });
+});
+
+it("clears the tab's auth state after the shared session is removed by another tab", () => {
+  const token = session(42);
+  localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+  sessionStorage.setItem("other-tab-setting", "retain");
+  showSession();
+
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
+  fireEvent(window, new StorageEvent("storage", { key: ACCESS_TOKEN_KEY, oldValue: token, storageArea: localStorage }));
+
+  expect(screen.getByText("signed out")).toBeTruthy();
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  expect(sessionStorage.getItem("other-tab-setting")).toBe("retain");
 });
 
 it("keeps the current session on a stale 401 or an invalid login", async () => {

@@ -21,6 +21,7 @@ return [
     'userNotFound'=>'user not Found',
     'userNotActive'=>'user not active',
     'newPassword'=>'New Password Set Successfully',
+    'passwordChangeRequired' => 'Change your temporary password to continue.',
     'passwordResetLinkSent'=>'Password Reset Link Sent to the provided email address',
     'passwordResetSuccessfully' => 'Your password has been reset successfully.',
     'unauthenticated'=>'Unauthenticated',

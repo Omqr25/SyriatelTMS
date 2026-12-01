@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import Button from "../../components/ui/Button";
 import { Field, Input } from "../../components/ui/Field";
 import LanguageSwitcher from "../../components/layout/LanguageSwitcher";
@@ -8,9 +9,12 @@ import Logo from "../../components/layout/Logo";
 import form from "../../components/ui/Form.module.css";
 import styles from "./LoginPage.module.css";
 import { requestPasswordReset, resetPassword } from "../../Api/passwordResetApi";
+import { useAuth } from "../../context/AuthContext";
 
 export default function PasswordRecoveryPage({ reset = false }) {
   const { t } = useTranslation("auth");
+  const { invalidateAccountSessions } = useAuth();
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get("token") || "";
   const email = params.get("email") || "";
@@ -31,16 +35,19 @@ export default function PasswordRecoveryPage({ reset = false }) {
     setLoading(true);
     try {
       if (reset) {
-        await resetPassword({
+        const { data } = await resetPassword({
           token,
           email,
           password: fields.get("password"),
           password_confirmation: fields.get("password_confirmation"),
         });
+        if (data) invalidateAccountSessions(data.user_id, data.session_version);
+        toast.success(t("recovery.resetSuccess"));
+        navigate("/login", { replace: true });
       } else {
         await requestPasswordReset(fields.get("email").trim());
+        setSuccess(true);
       }
-      setSuccess(true);
     } catch (err) {
       const data = err.response?.data;
       const validationErrors = data?.errors ? Object.values(data.errors).flat().join(" ") : "";
@@ -66,7 +73,7 @@ export default function PasswordRecoveryPage({ reset = false }) {
           <p className={styles.subtitle}>{t(reset ? "recovery.resetDescription" : "recovery.forgotDescription")}</p>
           {success ? (
             <p className={styles.notice} role="status">
-              {t(reset ? "recovery.resetSuccess" : "recovery.emailSent")}
+              {t("recovery.emailSent")}
             </p>
           ) : invalidLink ? (
             <p className={styles.error} role="alert">{t("recovery.invalidLink")}</p>

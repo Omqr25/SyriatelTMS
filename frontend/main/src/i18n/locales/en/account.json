@@ -17,6 +17,7 @@
     "account": "Account",
     "changePassword": "Change password",
     "passwordDescription": "Enter your current password to set a new one.",
+    "passwordRequired": "Change your temporary password to continue, then sign in again with your new password.",
     "currentPassword": "Current password",
     "newPassword": "New password",
     "confirmPassword": "Confirm new password",

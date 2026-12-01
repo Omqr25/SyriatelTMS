@@ -30,3 +30,9 @@ export function isTokenExpired(token) {
 
   return payload.exp <= Date.now() / 1000;
 }
+
+export const PASSWORD_SETTINGS_PATH = 'settings/password';
+
+export function roleEntryPath(basePath, user) {
+  return basePath && (user?.must_change_password === true ? `${basePath}/${PASSWORD_SETTINGS_PATH}` : basePath);
+}

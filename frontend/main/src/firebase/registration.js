@@ -51,23 +51,18 @@ export function registerBrowser(accessToken, userId, signal) {
   });
 }
 
-export function revokeBrowserRegistration(accessToken) {
+export function revokeBrowserRegistration(accessToken, { serverRevoked = false } = {}) {
   return serialize(async () => {
     const registration = storedRegistration();
     if (!registration || registration.userId !== String(decodeJwt(accessToken)?.sub)) return true;
+    const currentToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+    if (currentToken && currentToken !== accessToken && String(decodeJwt(currentToken)?.sub) === registration.userId) return true;
 
     // Prevent even an already queued push from displaying after this browser signs out.
     await caches.delete(OWNER_CACHE).catch(() => {});
-    try {
-      await revokeNotificationTokenApi(registration.token, accessToken);
-    } catch {
-      // An expired session cannot revoke its server-side row. Invalidate the FCM token instead.
-      try {
-        if (!await deleteBrowserToken()) return false;
-      } catch {
-        return false;
-      }
-    }
+    const removed = !serverRevoked && await revokeNotificationTokenApi(registration.token, accessToken)
+      .then(() => true, () => false);
+    if (!removed && !await deleteBrowserToken()) return false;
 
     localStorage.removeItem(REGISTRATION_KEY);
     return true;

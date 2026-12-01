@@ -31,7 +31,7 @@ class AuthController extends Controller
     public function changePassword(ChangePasswordRequest $request)
     {
         $this->authService->changePassword($request->validated());
-        return $this->success(__('auth.newPassword'));
+        return $this->success(__('auth.newPassword'))->header('Cache-Control', 'private, no-store');
     }
 
     public function hrProfile(Request $request): JsonResponse
@@ -55,13 +55,14 @@ class AuthController extends Controller
 
     public function resetPassword(ResetPasswordRequest $request)
     {
-        $this->authService->resetPassword(
+        $session = $this->authService->resetPassword(
             $request->validated()
         );
 
         return $this->success(
+            data: $session,
             message: __('auth.passwordResetSuccessfully')
-        );
+        )->header('Cache-Control', 'private, no-store');
     }
 
 }

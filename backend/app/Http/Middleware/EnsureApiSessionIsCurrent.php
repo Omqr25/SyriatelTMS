@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Enums\UserStatus;
+use App\Exceptions\ErrorException;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
@@ -23,6 +24,10 @@ class EnsureApiSessionIsCurrent
         $version = $guard->getToken() ? $guard->payload()->get('session_version') : null;
         if (($version ?? 0) !== (int) $user->session_version) {
             throw new AuthenticationException(guards: ['api']);
+        }
+
+        if ($user->must_change_password && ! $request->routeIs('auth.change-password', 'auth.logout')) {
+            throw new ErrorException(__('auth.passwordChangeRequired'), 403, ['reason' => 'password_change_required']);
         }
 
         return $next($request);

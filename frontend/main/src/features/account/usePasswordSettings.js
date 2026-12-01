@@ -24,7 +24,7 @@ function validate({ currentPassword, newPassword, confirmPassword }) {
 
 export default function usePasswordSettings() {
   const { t } = useTranslation('account');
-  const { token, logout } = useAuth();
+  const { token, user, invalidateAccountSessions } = useAuth();
   const [form, setForm] = useState(emptyForm);
   const [visible, setVisible] = useState({});
   const [errors, setErrors] = useState({});
@@ -70,14 +70,13 @@ export default function usePasswordSettings() {
 
     setForm(emptyForm);
     setVisible({});
-    if (localStorage.getItem(ACCESS_TOKEN_KEY) !== token) {
+    if (!invalidateAccountSessions(user.sub, (user.session_version ?? 0) + 1)) {
       setStatus('idle');
       return;
     }
 
     toast.success(t('settings.success'));
-    void logout();
   }
 
-  return { form, visible, errors, status, updateField, toggleVisibility, handleSubmit };
+  return { form, visible, errors, status, required: user?.must_change_password === true, updateField, toggleVisibility, handleSubmit };
 }

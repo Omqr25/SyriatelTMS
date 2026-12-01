@@ -8,10 +8,12 @@ use App\Helpers\ApiCode;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
+use Illuminate\Auth\Events\PasswordResetLinkSent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
+use RuntimeException;
 
 class AuthService
 {
@@ -75,19 +77,40 @@ class AuthService
                 throw new ErrorException(__('auth.password'), ApiCode::BAD_REQUEST);
             }
 
-            $user->password = $data['new_password'];
-            $user->session_version++;
-            $user->save();
-            $user->deviceTokens()->delete();
+            $this->replacePasswordAndRevokeSessions($user, $data['new_password']);
+            Password::deleteToken($user);
         }, 3);
+    }
+
+    private function replacePasswordAndRevokeSessions(User $user, string $password): void
+    {
+        $user->password = $password;
+        $user->session_version++;
+        $user->must_change_password = false;
+        if (! $user->save()) {
+            throw new RuntimeException('Password update was cancelled.');
+        }
+        $user->deviceTokens()->delete();
     }
 
     public function sendResetPasswordLink(string $email): void
     {
-        $status = Password::sendResetLink([
-            'email' => $email,
-            'status' => UserStatus::ACTIVE->value,
-        ]);
+        $status = DB::transaction(function () use ($email) {
+            // Serialize reset-token issuance with password changes and resets for this account.
+            if (! $this->lockActiveRecoveryAccount($email)) {
+                return Password::INVALID_USER;
+            }
+
+            return Password::sendResetLink([
+                'email' => $email,
+                'status' => UserStatus::ACTIVE->value,
+            ], static function (User $user, string $token): void {
+                DB::afterCommit(static function () use ($user, $token): void {
+                    $user->sendPasswordResetNotification($token);
+                    event(new PasswordResetLinkSent($user));
+                });
+            });
+        }, 3);
 
         if ($status !== Password::RESET_LINK_SENT)
         {
@@ -95,26 +118,31 @@ class AuthService
         }
     }
 
-    public function resetPassword(array $data): void
+    public function resetPassword(array $data): array
     {
-        $status = Password::reset(
-            [
-                'email' => $data['email'],
-                'status' => UserStatus::ACTIVE->value,
-                'password' => $data['password'],
-                'password_confirmation' => $data['password_confirmation'],
-                'token' => $data['token'],
-            ],
-            function ($user, $password) {
-                $user->update([
-                    'password' => $password,
-                ]);
+        return DB::transaction(function () use ($data) {
+            // Hold the same lock as a signed-in password change before validating the reset token.
+            $user = $this->lockActiveRecoveryAccount($data['email']);
+            if (! $user) {
+                throw new ErrorException(__(Password::INVALID_USER), ApiCode::BAD_REQUEST);
             }
-        );
 
-        if ($status !== Password::PASSWORD_RESET) {
-            throw new ErrorException(__($status), ApiCode::BAD_REQUEST);
-        }
+            $status = Password::reset(
+                $data + ['status' => UserStatus::ACTIVE->value],
+                fn (User $account, string $password) => $this->replacePasswordAndRevokeSessions($user, $password),
+            );
+
+            if ($status !== Password::PASSWORD_RESET) {
+                throw new ErrorException(__($status), ApiCode::BAD_REQUEST);
+            }
+
+            return ['user_id' => $user->id, 'session_version' => (int) $user->session_version];
+        }, 3);
+    }
+
+    private function lockActiveRecoveryAccount(string $email): ?User
+    {
+        return User::where('email', $email)->where('status', UserStatus::ACTIVE->value)->lockForUpdate()->first();
     }
 
 }

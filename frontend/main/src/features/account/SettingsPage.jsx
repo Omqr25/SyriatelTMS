@@ -13,7 +13,7 @@ const passwordFields = [
 
 export default function SettingsPage() {
   const { t } = useTranslation('account');
-  const { form, visible, errors, status, updateField, toggleVisibility, handleSubmit } = usePasswordSettings();
+  const { form, visible, errors, status, required, updateField, toggleVisibility, handleSubmit } = usePasswordSettings();
   const saving = status === 'saving';
 
   return (
@@ -25,6 +25,8 @@ export default function SettingsPage() {
           <p>{t('settings.passwordDescription')}</p>
         </div>
       </header>
+
+      {required && <p className={styles.required} role="status">{t('settings.passwordRequired')}</p>}
 
       <form className={styles.form} onSubmit={handleSubmit} aria-busy={saving} noValidate>
         {passwordFields.map(({ name, autoComplete, hintId }) => {

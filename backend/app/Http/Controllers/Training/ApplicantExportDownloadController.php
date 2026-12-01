@@ -131,6 +131,7 @@ class ApplicantExportDownloadController extends Controller
             abort(401);
         }
         abort_unless($user && $user->status === UserStatus::ACTIVE && $version === (int) $user->session_version, 401);
+        abort_if($user->must_change_password, 403, __('auth.passwordChangeRequired'));
         abort_unless($user->roles()->where('role', UserRole::TRAINING_TEAM)->exists(), 403);
 
         return $user;
