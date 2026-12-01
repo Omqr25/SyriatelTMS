@@ -38,7 +38,7 @@ class PasswordCredentialRevocationTest extends TestCase
 
     private const INITIAL_PASSWORD = 'original-test-password';
 
-    private const NEW_PASSWORD = 'updated-test-password';
+    private const NEW_PASSWORD = ' updated-test-password ';
 
     protected function setUp(): void
     {
@@ -292,6 +292,10 @@ class PasswordCredentialRevocationTest extends TestCase
         $this->flushHeaders()->postJson(self::LOGIN, [
             'email' => $user->email,
             'password' => self::INITIAL_PASSWORD,
+        ])->assertUnauthorized();
+        $this->postJson(self::LOGIN, [
+            'email' => $user->email,
+            'password' => trim(self::NEW_PASSWORD),
         ])->assertUnauthorized();
 
         $token = $this->login($user, 'Restarted browser', self::NEW_PASSWORD);

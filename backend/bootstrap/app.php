@@ -22,8 +22,12 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : route('login'));
 
-        // Inline spaces are part of a certificate run's layout, including around placeholders.
-        $middleware->trimStrings(except: ['configuration.boxes.*.paragraphs.*.*.text']);
+        // Preserve the exact password entered in settings and the spacing in certificate text.
+        $middleware->trimStrings(except: [
+            'new_password',
+            'new_password_confirmation',
+            'configuration.boxes.*.paragraphs.*.*.text',
+        ]);
 
         $middleware->alias([
            'role'=>\App\Http\Middleware\EnsureUserHasRole::class,
