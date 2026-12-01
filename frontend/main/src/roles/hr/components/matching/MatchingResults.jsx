@@ -1,0 +1,282 @@
+import { useCallback, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { LockKeyhole } from "lucide-react";
+import { getMatchingRun, removePlacementLock, savePlacementLock } from "../../../../Api/HrApi/matchingApi";
+import Badge from "../../../../components/ui/Badge";
+import Button from "../../../../components/ui/Button";
+import Card from "../../../../components/ui/Card";
+import { Field, Select } from "../../../../components/ui/Field";
+import Modal from "../../../../components/ui/Modal";
+import Pagination from "../../../../components/ui/Pagination";
+import Table from "../../../../components/ui/Table";
+import { MatchingLoadError, MatchingStatus, matchingError } from "./MatchingFeedback";
+import useMatchingQuery from "./useMatchingQuery";
+import styles from "./MatchingPlacements.module.css";
+
+export const activeRun = (run) => run?.status === "queued" || run?.status === "running";
+
+const formatScore = (score, language) => score == null ? "—" : new Intl.NumberFormat(language, {
+  style: "percent", maximumFractionDigits: 1,
+}).format(score);
+
+const formatDate = (date, language) => date
+  ? new Intl.DateTimeFormat(language, { dateStyle: "medium", timeStyle: "short" }).format(new Date(date))
+  : "—";
+
+function EvidenceList({ heading, entries }) {
+  if (!entries?.length) return null;
+  return (
+    <section>
+      <h4>{heading}</h4>
+      <ul className={styles.detailList}>{entries.map((text, index) => <li key={index} dir="auto">{text}</li>)}</ul>
+    </section>
+  );
+}
+
+function ScoreBreakdown({ values }) {
+  const { t, i18n } = useTranslation("matching");
+  return (
+    <dl className={styles.breakdown}>
+      {Object.entries(values).map(([key, score]) => (
+        <div key={key}>
+          <dt>{t(`scores.${key}`)}</dt>
+          <dd><bdi>{formatScore(score, i18n.language)}</bdi></dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ResultDetails({ result, run, program, positions, locks, canLock, onLockChange, onClose }) {
+  const { t, i18n } = useTranslation("matching");
+  const applicant = result.application_name ?? t("applicationById", { id: result.application_id });
+  const positionName = (id, title) => title ?? run.position_titles?.[id] ?? t("positionById", { id });
+  const locked = locks.find((lock) => lock.application_id === result.application_id);
+  const choices = [result, ...(result.alternatives ?? [])].flatMap((item) => {
+    const position = positions.find((entry) => entry.id === item.position_id && entry.embedding_status === "completed");
+    return position ? [position] : [];
+  });
+  const [selected, setSelected] = useState(String(choices.find((position) => position.id === locked?.position_id)?.id ?? choices[0]?.id ?? ""));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function lockPlacement(event) {
+    event.preventDefault();
+    if (!selected || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await savePlacementLock(program, result.application_id, Number(selected), i18n.language);
+      onLockChange();
+      onClose();
+    } catch (failure) {
+      setError(matchingError(t, failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal title={t("detail.title", { applicant })} onClose={() => !busy && onClose()}>
+      <div className={styles.detail}>
+        <div className={styles.sectionHeader}>
+          <strong dir="auto">
+            {result.position_id == null
+              ? t([`unassigned.${result.unassigned_reason}`, "unassigned.generic"])
+              : positionName(result.position_id, result.position_title)}
+          </strong>
+          {result.score != null && <Badge tone="blue">{formatScore(result.score, i18n.language)}</Badge>}
+        </div>
+        {result.score_breakdown && (
+          <section>
+            <h4>{t("detail.scoreBreakdown")}</h4>
+            <ScoreBreakdown values={result.score_breakdown} />
+          </section>
+        )}
+        {result.alternatives?.length > 0 && (
+          <section>
+            <h4>{t("detail.alternatives")}</h4>
+            <ul className={styles.alternatives}>
+              {result.alternatives.map((alternative) => (
+                <li key={alternative.position_id}>
+                  <details>
+                    <summary>
+                      <bdi>{positionName(alternative.position_id, alternative.position_title)}</bdi>
+                      <bdi>{formatScore(alternative.score, i18n.language)}</bdi>
+                    </summary>
+                    {alternative.score_breakdown && <ScoreBreakdown values={alternative.score_breakdown} />}
+                  </details>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <EvidenceList heading={t("detail.evidence")} entries={result.explanation?.supporting_evidence} />
+        <EvidenceList heading={t("detail.missingRequirements")} entries={result.explanation?.missing_requirements} />
+        <EvidenceList heading={t("detail.reviewReasons")} entries={result.review_reasons} />
+        {result.explanation?.uncertainty && (
+          <section>
+            <h4>{t("detail.uncertainty")}</h4>
+            <p dir="auto">{result.explanation.uncertainty}</p>
+          </section>
+        )}
+        {Object.keys(result.disqualification_summary ?? {}).length > 0 && (
+          <details>
+            <summary>{t("detail.eligibilityChecks")}</summary>
+            {Object.entries(result.disqualification_summary).map(([id, reasons]) => (
+              <EvidenceList key={id} heading={<bdi>{positionName(id)}</bdi>} entries={reasons} />
+            ))}
+          </details>
+        )}
+        {canLock && choices.length > 0 && (
+          <form className={styles.lockForm} onSubmit={lockPlacement}>
+            {locked && <p className={styles.muted}>{t("locks.currentTarget", { title: positionName(locked.position_id, locked.position_title) })}</p>}
+            <Field label={t("locks.nextPosition")}>
+              <Select value={selected} onChange={(event) => setSelected(event.target.value)} disabled={busy}>
+                {choices.map((position) => <option key={position.id} value={position.id}>{position.title}</option>)}
+              </Select>
+            </Field>
+            <Button type="submit" icon={LockKeyhole} loading={busy} disabled={String(locked?.position_id) === selected}>{t("locks.save")}</Button>
+            {error && <p role="alert" className={styles.error}>{error}</p>}
+          </form>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+function PlacementResults({ run, program, positions, locks, canLock, onLockChange, onPage }) {
+  const { t, i18n } = useTranslation("matching");
+  const [detail, setDetail] = useState(null);
+  const number = new Intl.NumberFormat(i18n.language);
+
+  const columns = [
+    { key: "applicant", header: t("applicant"), render: (row) => <bdi>{row.application_name ?? t("applicationById", { id: row.application_id })}</bdi> },
+    {
+      key: "position", header: t("suggestedPosition"), render: (row) => row.position_id == null
+        ? <span className={styles.muted}>{t([`unassigned.${row.unassigned_reason}`, "unassigned.generic"])}</span>
+        : <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi>,
+    },
+    { key: "score", header: t("score"), render: (row) => <bdi>{formatScore(row.score, i18n.language)}</bdi> },
+    {
+      key: "flags", header: t("review"), render: (row) => (
+        <div className={styles.controls}>
+          {row.uncertainty_flag && <Badge tone="amber">{t("needsReview")}</Badge>}
+          {row.is_locked && <Badge tone="blue">{t("lockedInRun")}</Badge>}
+          {!row.uncertainty_flag && !row.is_locked && "—"}
+        </div>
+      ),
+    },
+    {
+      key: "detail", header: t("actions"), render: (row) => (
+        <Button variant="secondary" size="sm" aria-label={t("detail.openFor", { applicant: row.application_name ?? t("applicationById", { id: row.application_id }) })} onClick={() => setDetail(row)}>
+          {t("common:action.viewDetails")}
+        </Button>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <div className={styles.metrics}>
+        {["applications", "assigned", "unassigned", "needs_review"].map((key) => (
+          <div key={key}>
+            <strong>{number.format(run.counts?.[key] ?? 0)}</strong>
+            <span>{t(`counts.${key}`)}</span>
+          </div>
+        ))}
+      </div>
+      <Table columns={columns} rows={run.results ?? []} rowKey="application_id" emptyText={t("noResults")} />
+      <Pagination currentPage={run.results_pagination?.current_page ?? 1} totalPages={run.results_pagination?.last_page ?? 1} onPageChange={onPage} />
+      {run.unfilled_positions?.length > 0 && (
+        <section className={styles.subsection}>
+          <h3>{t("unfilledSeats")}</h3>
+          <Table
+            columns={[
+              { key: "position_title", header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
+              ...["min_seats", "max_seats", "assigned_count", "deficit"].map((key) => ({ key, header: t(`positions.${key}`), render: (row) => number.format(row[key]) })),
+            ]}
+            rows={run.unfilled_positions}
+            rowKey="position_id"
+          />
+        </section>
+      )}
+      {detail && <ResultDetails result={detail} run={run} program={program} positions={positions} locks={locks} canLock={canLock} onLockChange={onLockChange} onClose={() => setDetail(null)} />}
+    </>
+  );
+}
+
+export function MatchingRunDetails({ program, id, positions, locks, canLock, onLockChange }) {
+  const { t, i18n } = useTranslation("matching");
+  const [page, setPage] = useState(1);
+  const loadRun = useCallback((signal) => getMatchingRun(program, id, page, signal), [program, id, page]);
+  const query = useMatchingQuery(loadRun, activeRun);
+  const run = query.data;
+
+  return (
+    <div className={styles.subsection}>
+      {query.error && <MatchingLoadError retry={query.refresh} />}
+      {query.loading && <p role="status" className={styles.muted}>{t("loading")}</p>}
+      {run && (
+        <>
+          <div className={styles.sectionHeader}>
+            <h3>{t("runNumber", { id: run.id })}</h3>
+            <span role="status"><MatchingStatus status={run.status} /></span>
+          </div>
+          {activeRun(run) && <p className={styles.muted}>{t("runPending")}</p>}
+          {run.status === "failed" && <p role="alert" className={styles.error}>{t([`errors.${run.error}`, "errors.run_failed"])}</p>}
+          {run.status === "completed" && (
+            <>
+              <dl className={styles.runMeta}>
+                <div><dt>{t("finishedAt")}</dt><dd>{formatDate(run.finished_at, i18n.language)}</dd></div>
+                <div><dt>{t("solverStatus")}</dt><dd>{t([`solver.${run.solver_status}`, "statusUnknown"])}</dd></div>
+                {run.model_version && <div><dt>{t("modelVersion")}</dt><dd><bdi>{run.model_version}</bdi></dd></div>}
+                {run.weights_version && <div><dt>{t("weightsVersion")}</dt><dd><bdi>{run.weights_version}</bdi></dd></div>}
+              </dl>
+              <PlacementResults run={run} program={program} positions={positions} locks={locks} canLock={canLock} onLockChange={onLockChange} onPage={setPage} />
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+export function MatchingLocks({ program, locks, canEdit, onChange }) {
+  const { t, i18n } = useTranslation("matching");
+  const [busy, setBusy] = useState(null);
+  const [error, setError] = useState("");
+
+  async function remove(application) {
+    setBusy(application);
+    setError("");
+    try {
+      await removePlacementLock(program, application, i18n.language);
+      onChange();
+    } catch (failure) {
+      setError(matchingError(t, failure));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const columns = [
+    { key: "application_name", header: t("applicant"), render: (row) => <bdi>{row.application_name ?? t("applicationById", { id: row.application_id })}</bdi> },
+    { key: "position_title", header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
+  ];
+
+  if (canEdit) columns.push({
+    key: "action", header: t("actions"), render: (row) => (
+      <Button size="sm" variant="secondary" disabled={busy !== null} loading={busy === row.application_id} onClick={() => remove(row.application_id)}>{t("locks.remove")}</Button>
+    ),
+  });
+
+  return (
+    <Card className={styles.section}>
+      <h2>{t("locks.heading")}</h2>
+      <p className={styles.muted}>{t("locks.hint")}</p>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+      {locks.length > 0 ? <Table columns={columns} rows={locks} rowKey="application_id" /> : <p className={styles.muted}>{t("locks.empty")}</p>}
+    </Card>
+  );
+}

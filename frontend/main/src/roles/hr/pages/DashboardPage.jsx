@@ -4,8 +4,10 @@ import {
   Clock,
   GraduationCap,
   Users,
+  Workflow,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import Card from "../../../components/ui/Card";
 import Button from "../../../components/ui/Button";
 import StatusBadge from "../components/StatusBadge";
@@ -92,6 +94,10 @@ export default function DashboardPage() {
           </span>
         </Card>
       </div>
+
+      <Link className={styles.placementsLink} to="/hr/placements">
+        <Workflow size={18} /> {t("matching:nav")}
+      </Link>
 
       <div className={styles.columns}>
         <Card>

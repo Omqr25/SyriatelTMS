@@ -3,11 +3,13 @@
 .env
 .env.*
 !.env.example
+env/
 
 vendor
 node_modules
 
 storage/logs/*
+storage/app/private/*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*
@@ -19,5 +21,3 @@ compose.override.yaml
 
 npm-debug.log
 .DS_Store
-
-composer.lock

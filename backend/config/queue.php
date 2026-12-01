@@ -63,6 +63,16 @@ return [
             'after_commit' => true,
         ],
 
+        'matching' => [
+            'driver' => 'database',
+            'connection' => null,
+            'table' => 'jobs',
+            'queue' => 'matching',
+            'retry_after' => max(400, (int) env('MATCHING_RUN_TIMEOUT', 1800)) + 90,
+            // Allocation creation and its job insertion commit in one transaction.
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

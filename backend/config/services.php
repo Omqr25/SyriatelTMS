@@ -39,4 +39,10 @@ return [
         'server_key' => env('FIREBASE_SERVER_KEY'),
     ],
 
+    'matching' => [
+        'url' => env('MATCHING_SERVICE_URL'),
+        'api_key' => env('MATCHING_SERVICE_API_KEY'),
+        'run_timeout' => max(195, (int) env('MATCHING_RUN_TIMEOUT', 1800)),
+    ],
+
 ];
