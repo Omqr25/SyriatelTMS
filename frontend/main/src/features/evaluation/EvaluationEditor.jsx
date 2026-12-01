@@ -10,6 +10,7 @@ import { Field, Select, Textarea } from "../../components/ui/Field";
 import Loading from "../../components/ui/Loading";
 import Modal from "../../components/ui/Modal";
 import PageHeader from "../../components/ui/PageHeader";
+import CriterionInfo from "./CriterionInfo";
 import EvaluationProfile from "./EvaluationProfile";
 import useEvaluationDiscardGuard from "./useEvaluationDiscardGuard";
 import tableStyles from "../../components/ui/Table.module.css";
@@ -41,7 +42,7 @@ export default function EvaluationEditor({ isReevaluation = false }) {
   const navigate = useNavigate();
   const { t, i18n } = useTranslation("evaluation");
   const locale = i18n.resolvedLanguage;
-  const returnPath = isReevaluation ? "/supervisor/re-evaluations" : "/supervisor/trainees";
+  const returnPath = isReevaluation ? "/supervisor/evaluations?tab=reevaluation" : "/supervisor/evaluations";
   const [form, setForm] = useState(null);
   const [entries, setEntries] = useState({});
   const [generalNotes, setGeneralNotes] = useState("");
@@ -141,7 +142,7 @@ export default function EvaluationEditor({ isReevaluation = false }) {
     }
   }
 
-  const labels = ["criterion", "assessment", "rating", "notes"];
+  const labels = ["criterion", "rating", "notes"];
   const score = (
     <dl className={styles.results} aria-live="polite">
       <div><dt>{t("overall")}</dt><dd><bdi>{summary.rating === null ? "—" : summary.rating + " / 5"}</bdi></dd></div>
@@ -174,7 +175,7 @@ export default function EvaluationEditor({ isReevaluation = false }) {
               </Card>
               <div className={tableStyles.wrap}>
                 <table className={`${tableStyles.table} ${styles.editorTable}`}>
-                  <colgroup><col /><col /><col /><col /></colgroup>
+                  <colgroup><col /><col /><col /></colgroup>
                   <thead><tr>{labels.map((label) => <th scope="col" key={label}>{t(label)}</th>)}</tr></thead>
                   <tbody>
                     {criteria.map((criterion) => {
@@ -186,8 +187,7 @@ export default function EvaluationEditor({ isReevaluation = false }) {
                       const noteError = validation && noteMissing(entry);
                       return (
                         <tr key={criterion.id}>
-                          <td><strong>{name}</strong></td>
-                          <td><span className={styles.mobileLabel}>{t("assessment")}</span>{description}</td>
+                          <td><strong>{name}</strong> <CriterionInfo name={name} description={description} /></td>
                           <td>
                             <span className={styles.mobileLabel}>{t("rating")}</span>
                             <Select aria-label={t("ratingFor", { name })} value={entry.rating ?? ""}

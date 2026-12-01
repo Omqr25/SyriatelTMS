@@ -33,11 +33,10 @@
 .savedNote { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .editorTable { table-layout: fixed; }
-.editorTable col:nth-child(1) { width: 23%; }
-.editorTable col:nth-child(2) { width: 34%; }
-.editorTable col:nth-child(3) { width: 150px; }
+.editorTable col:nth-child(1) { width: 40%; }
+.editorTable col:nth-child(2) { width: 15%; }
 .editorTable td { vertical-align: top; overflow-wrap: anywhere; }
-.editorTable select,
+.editorTable select { width: 100%; max-width: 130px; padding-inline: 8px; }
 .editorTable textarea { width: 100%; }
 .editorTable textarea { resize: vertical; }
 .editorTable td p { margin-block-start: 4px; }
@@ -49,6 +48,10 @@
   background: transparent;
   border-block-end: 1px solid var(--ink-100);
   width: 32%;
+}
+
+@media (max-width: 1200px) {
+  .editorTable col:nth-child(2) { width: 135px; }
 }
 
 @media (max-width: 720px) {
@@ -65,8 +68,44 @@
   }
   .editorTable tr:last-child { border-block-end: 0; }
   .editorTable td { padding: 0; border: 0; }
-  .editorTable td:nth-child(-n+2) { grid-column: 1 / -1; }
+  .editorTable td:first-child { grid-column: 1 / -1; }
   .mobileLabel { display: block; color: var(--ink-500); font-size: 12px; margin-block-end: 3px; }
   .readTable th,
   .readTable td { padding: 9px; }
 }
+
+.infoButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  width: 24px;
+  height: 24px;
+  margin-inline-start: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ink-500);
+  background: transparent;
+  cursor: pointer;
+}
+
+.infoButton:hover,
+.infoButton[aria-expanded="true"] { background: var(--ink-100); }
+.infoButton:focus-visible { outline: 2px solid var(--ink-500); }
+
+.infoPopover {
+  position: fixed;
+  z-index: 70;
+  padding: 12px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+  color: var(--ink-900);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  font-size: 13px;
+}
+
+.infoPopover p { margin: 5px 0 0; }

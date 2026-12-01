@@ -3,19 +3,12 @@ import Table from "../../../components/ui/Table";
 import styles from "./Pages.module.css";
 
 import Button from "../../../components/ui/Button";
-import Loading from "../../../components/ui/Loading";
-import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
-export default function Revaluation () {
-  const { t } = useTranslation("hr");
+export default function Revaluation({ requests }) {
+  const { t, i18n } = useTranslation("hr");
 
   const navigate = useNavigate();
-  const { getReevaluationRequests, ReevaluationRequests, loading } = useAssigned();
-
-  useEffect(() => {
-    getReevaluationRequests()
-  }, []);
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Damascus" });
   const columns = [
     {
       key: "id",
@@ -27,39 +20,38 @@ export default function Revaluation () {
       header: t("label.name", { ns: "common" }),
       render: (tr) => <strong className={styles.strong}>{tr.trainee.name}</strong>,
     },
-    { key: "status", header: t("label.status", { ns: "common" }) },
+    {
+      key: "status",
+      header: t("label.status", { ns: "common" }),
+      render: (tr) => tr.status === "pending" ? t("evaluation:pendingRequest") : tr.status,
+    },
     {
       key: "reason",
       header: t("label.reason", { ns: "common" }),
       render: (tr) => tr.reason ?? "—",
     },
     {
+      key: "created_at",
+      header: t("evaluation:requestDate"),
+      render: (tr) => tr.created_at
+        ? <time dateTime={tr.created_at}>{date.format(new Date(tr.created_at))}</time>
+        : "—",
+    },
+    {
       key: "score",
       header: t("evaluation.score", { ns: "hr" }),
       render: (tr) => tr?.evaluation?.score ?? "—",
     },
-    
-      {
+    {
       key: "action",
       header: t("label.actions", { ns: "common" }),
-      render: (tr) => (<Button size="sm" onClick={() => navigate(`/supervisor/re-evaluations/${tr.id}/evaluate`)} > {t("evaluation.viewAndREvaluation")} </Button>),
+      render: (tr) => (
+        <Button size="sm" onClick={() => navigate(`/supervisor/evaluations/re-evaluations/${tr.id}/evaluate`)}>
+          {t("evaluation.viewAndREvaluation")}
+        </Button>
+      ),
     },
- 
   ];
 
-  return loading ? (
-    <Loading />
-  ) : (
-    <>
-
-        <Table
-      columns={columns}
-      rows={ReevaluationRequests}
-      emptyText={t("trainees.empty")}
-    />
-
-    </>
-
-  
-  );
+  return <Table columns={columns} rows={requests} emptyText={t("trainees.empty")} />;
 }

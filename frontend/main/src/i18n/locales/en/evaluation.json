@@ -1,4 +1,11 @@
 {
+  "tabs": { "evaluation": "Evaluation", "reevaluation": "Re-evaluation" },
+  "evaluated": "Evaluated",
+  "notEvaluated": "Not evaluated",
+  "evaluate": "Evaluate",
+  "pendingRequest": "Pending",
+  "requestDate": "Request date",
+  "assessmentFor": "What to Assess: {{name}}",
   "title": "Talent Development Program Evaluation",
   "internName": "Intern Name",
   "supervisor": "Supervisor",

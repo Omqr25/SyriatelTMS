@@ -1,4 +1,11 @@
 {
+  "tabs": { "evaluation": "التقييم", "reevaluation": "إعادة التقييم" },
+  "evaluated": "تم التقييم",
+  "notEvaluated": "لم يُقيّم",
+  "evaluate": "تقييم",
+  "pendingRequest": "قيد الانتظار",
+  "requestDate": "تاريخ الطلب",
+  "assessmentFor": "ما يجب تقييمه: {{name}}",
   "title": "تقييم برنامج تطوير المواهب",
   "internName": "اسم المتدرب",
   "supervisor": "المشرف",

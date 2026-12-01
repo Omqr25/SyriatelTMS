@@ -349,7 +349,13 @@ class SupervisorTraineeEvaluationsTest extends TestCase
                 ->assertJsonMissingPath('data.evaluation.indicators.0.description_en')
                 ->assertJsonMissingPath('data.evaluation.indicators.0.criterion_snapshot');
         }
+        $request->assertJsonMissingPath('data.created_at');
         $this->getJson('/api/v1/evaluation/allEvaluations')->assertForbidden();
+
+        $savedRequest = ReevaluationRequest::findOrFail($request->json('data.id'));
+        $this->actingAs(User::findOrFail($this->trainer->user_id), 'api')
+            ->getJson('/api/v1/evaluation/trainer/reevaluation_requests')->assertOk()
+            ->assertJsonPath('data.0.created_at', $savedRequest->created_at->toJSON());
     }
 
     private function payload(string $path, array $ratings = [], ?string $notes = null): array
