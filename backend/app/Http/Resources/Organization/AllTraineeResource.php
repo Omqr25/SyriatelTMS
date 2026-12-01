@@ -21,6 +21,9 @@ class AllTraineeResource extends JsonResource
             'email'=>$this->user->email,
             'department'=>$this->department->name,
             'supervisor'=>$this->trainer->user->name,
+            'evaluation_eligibility' => $this->whenHas('evaluation_eligibility'),
+            'historical' => $this->whenHas('evaluation_historical'),
+            'training_program_id' => $this->whenHas('evaluation_historical', fn () => $this->application?->training_program_id),
             'evaluation' => EvaluationResource::make($this->whenLoaded('evaluation')),
         ];
     }

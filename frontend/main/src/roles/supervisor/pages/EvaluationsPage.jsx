@@ -5,8 +5,11 @@ import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Loading from "../../../components/ui/Loading";
 import Table from "../../../components/ui/Table";
+import evaluationStyles from "../../../features/evaluation/Evaluation.module.css";
 import tabStyles from "../../../features/attendance/AttendancePage.module.css";
 import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
+import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
+import { getSupervisorEvaluationRosterApi } from "../../../Api/SupervisorApi/supervisorApi";
 import EvaluationDetailsModal from "../../hr/components/EvaluationDetailsModal";
 import Revaluation from "./Revaluation";
 import styles from "./Pages.module.css";
@@ -14,14 +17,25 @@ import styles from "./Pages.module.css";
 const tabs = ["evaluation", "reevaluation"];
 
 function EvaluationList() {
-  const { t } = useTranslation("evaluation");
+  const { t, i18n } = useTranslation("evaluation");
   const navigate = useNavigate();
-  const { myTrainees, getMyTrainees, loading } = useAssigned();
+  const [roster, setRoster] = useState(null);
+  const [failed, setFailed] = useState(false);
   const [selected, setSelected] = useState(null);
 
+  const locale = i18n.resolvedLanguage;
   useEffect(() => {
-    getMyTrainees();
-  }, [getMyTrainees]);
+    const controller = new AbortController();
+    getSupervisorEvaluationRosterApi(locale, controller.signal).then(({ data }) => {
+      if (!controller.signal.aborted) {
+        setRoster(data);
+        setFailed(false);
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setFailed(true);
+    });
+    return () => controller.abort();
+  }, [locale]);
 
   const columns = [
     {
@@ -55,18 +69,21 @@ function EvaluationList() {
           })}>
           {t("common:action.viewDetails")}
         </Button>
-      ) : (
+      ) : trainee.evaluation_eligibility?.allowed && !trainee.historical ? (
         <Button size="sm" onClick={() => navigate(`/supervisor/evaluations/${trainee.id}/evaluate`)}>
           {t("evaluate")}
         </Button>
-      ),
+      ) : trainee.evaluation_eligibility?.reason ?? "—",
     },
   ];
 
-  if (loading) return <Loading />;
+  if (failed) return <p role="alert">{t("loadError")}</p>;
+  if (!roster) return <Loading />;
   return (
     <>
-      <Table columns={columns} rows={myTrainees} emptyText={t("hr:trainees.empty")} />
+      <Table columns={columns} rows={roster.filter((trainee) => !trainee.historical)} emptyText={t("hr:trainees.empty")} />
+      <EvaluationHistory columns={columns} rows={roster.filter((trainee) => trainee.historical && trainee.evaluation)}
+        emptyText={t("hr:trainees.empty")} />
       {selected && <EvaluationDetailsModal evaluation={selected} onClose={() => setSelected(null)} />}
     </>
   );
@@ -76,13 +93,14 @@ export default function EvaluationsPage() {
   const { t, i18n } = useTranslation("evaluation");
   const [query, setQuery] = useSearchParams();
   const active = query.get("tab") === "reevaluation" ? "reevaluation" : "evaluation";
-  const { ReevaluationRequests: requests, getReevaluationRequests, loading } = useAssigned();
+  const { ReevaluationRequests: requests, getReevaluationRequests, loading, error } = useAssigned();
 
+  const locale = i18n.resolvedLanguage;
   useEffect(() => {
-    getReevaluationRequests();
-  }, [getReevaluationRequests]);
+    getReevaluationRequests(locale);
+  }, [getReevaluationRequests, locale]);
 
-  const pending = requests.filter((request) => request.status === "pending").length;
+  const pending = requests.filter((request) => request.status === "pending" && request.actionable === true && !request.historical).length;
   function select(tab) {
     if (tab !== active) setQuery(tab === "reevaluation" ? { tab } : {});
   }
@@ -114,8 +132,9 @@ export default function EvaluationsPage() {
           </Button>
         ))}
       </div>
-      <div id="evaluations-panel" role="tabpanel" aria-labelledby={`evaluations-tab-${active}`} className={tabStyles.panel}>
-        {active === "evaluation" ? <EvaluationList /> : loading ? <Loading /> : <Revaluation requests={requests} refresh={getReevaluationRequests} />}
+      <div id="evaluations-panel" role="tabpanel" aria-labelledby={`evaluations-tab-${active}`} className={`${tabStyles.panel} ${evaluationStyles.historyPanel}`}>
+        {active === "evaluation" ? <EvaluationList /> : loading ? <Loading /> : error && requests.length === 0 ? <p role="alert">{t("loadError")}</p>
+          : <Revaluation requests={requests} refresh={() => getReevaluationRequests(locale)} />}
       </div>
     </div>
   );

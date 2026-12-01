@@ -119,12 +119,12 @@ export default function useAssigned() {
     }
   }, []);
 
-  const getReevaluationRequests = useCallback(async (silent = false) => {
+  const getReevaluationRequests = useCallback(async (locale, silent = false) => {
     if (!silent) {
       setLoading(true);
     }
     try {
-      const data = await getReevaluationRequestsApi();
+      const data = await getReevaluationRequestsApi(locale);
       setReevaluationRequests(data.data);
     } catch (error) {
       console.log(error);

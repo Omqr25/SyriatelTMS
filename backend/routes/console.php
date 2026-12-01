@@ -42,6 +42,7 @@ Schedule::command('applicant-exports:reconcile')->everyMinute()->withoutOverlapp
 Schedule::command('model:prune', ['--model' => [\App\Models\EnglishScoreImport::class]])->daily();
 Schedule::command('notifications:deliver')->everyMinute()->withoutOverlapping(10)->runInBackground();
 Schedule::command('training-programs:remind-hr')->hourly()->withoutOverlapping();
+Schedule::command('evaluations:expire-requests')->everyMinute()->withoutOverlapping();
 Schedule::command('training-programs:update-status')
     ->everyMinute();
 Schedule::command('app:update-overdue-tasks')

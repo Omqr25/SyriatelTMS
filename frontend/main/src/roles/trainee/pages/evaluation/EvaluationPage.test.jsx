@@ -77,13 +77,13 @@ it("keeps the existing request dialog and hides the action after submission or r
   fireEvent.click(within(dialog).getByRole("button", { name: "Send" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(requestReEvaluation).toHaveBeenCalledWith({ reason: "Please review the rating." });
-  expect(screen.getByRole("status").textContent).toMatch(/already used/);
+  expect(screen.getByRole("status").textContent).toMatch(/Pending|already used/);
   expect(screen.queryByRole("button", { name: "Re-Evaluate" })).toBeNull();
 
   page.unmount();
   await open("en", evaluation, false);
   await screen.findByRole("table");
-  expect(screen.getByRole("status").textContent).toMatch(/already used/);
+  expect(screen.getByRole("status").textContent).toMatch(/Pending|already used/);
   expect(screen.queryByRole("button", { name: "Re-Evaluate" })).toBeNull();
 });
 

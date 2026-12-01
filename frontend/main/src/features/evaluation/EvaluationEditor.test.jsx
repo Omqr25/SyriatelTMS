@@ -125,7 +125,7 @@ it("requires a note for a low rating and guards Cancel and browser unload", asyn
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(within(table).getByRole("textbox", { name: "Notes for Technical Knowledge Acquisition" }).getAttribute("aria-invalid")).toBe("true");
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(screen.getByRole("button", { name: "Back to evaluations" }));
   expect(confirm).toHaveBeenCalledWith("Discard the unsaved evaluation?");
   const unload = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(unload);

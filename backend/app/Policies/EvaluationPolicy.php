@@ -4,153 +4,93 @@ namespace App\Policies;
 
 use App\Enums\EvaluationRequestStatus;
 use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Models\Evaluation;
 use App\Models\ReevaluationRequest;
 use App\Models\Trainee;
 use App\Models\User;
+use App\Services\Evaluation\EvaluationLifecycle;
 use Illuminate\Auth\Access\Response;
 
 class EvaluationPolicy
 {
-
-    public function requestReevaluation(User $user , Evaluation $evaluation): Response
+    public function requestReevaluation(User $user, Evaluation $evaluation, ?Trainee $trainee = null): Response
     {
-        if (! $user->trainee || (int) $evaluation->trainee_id !== (int) $user->trainee->id) {
+        $trainee ??= $user->trainee;
+        if (! $trainee || (int) $trainee->user_id !== (int) $user->id || (int) $evaluation->trainee_id !== (int) $trainee->id) {
             return Response::deny(__('evaluation.unauthorized_view'));
         }
-        $reevaluation_request = ReevaluationRequest::where('trainee_id', $user->trainee?->id)->first();
-        if ($reevaluation_request) {
-            return Response::deny(
-                __('evaluation.request_reevaluation_error')
-            );
+        // The write caller loads this relation with a current read after taking the trainee lock.
+        if ($trainee->reevaluationRequest) {
+            return Response::deny(__('evaluation.request_reevaluation_error'));
         }
-        $evaluation=Evaluation::where('trainee_id',$user->trainee?->id)->exists();
-        if (!$evaluation) {
-            return Response::deny(__('evaluation.no_evaluation_for_trainee'));
+        $eligibility = $this->lifecycle($trainee, 'request');
+        if ($eligibility->denied()) {
+            return $eligibility;
         }
 
-        return Response::allow();
+        $reviewer = $trainee->trainer?->user;
+        return $reviewer?->status === UserStatus::ACTIVE
+            && $reviewer->roles->contains('role', UserRole::TRAINER)
+            ? Response::allow()
+            : Response::deny(__('evaluation.reviewer_unavailable'));
     }
 
-    public function decideReevaluation(User $user, ReevaluationRequest $request): Response {
-        if ((int) $request->trainer_id !== (int) $user->trainer?->id) {
-            return Response::deny(
-                __('evaluation.not_my_reevaluation')
-            );
-        }
-
-        if ($request->status !== EvaluationRequestStatus::PENDING) {
-            return Response::deny(
-                __('evaluation.decided_reevaluation')
-            );
-        }
-
-        return Response::allow();
-    }
-
-    /**
-     * Determine whether the user can view any models.
-     */
-
-    public function viewAny(User $user,  $trainee_id): Response
+    public function decideReevaluation(User $user, ReevaluationRequest $request): Response
     {
-        $trainee = Trainee::find($trainee_id);
-        $trainerId = $user->trainer?->id;
-
-        if ($trainee && (($trainerId !== null && (int) $trainee->trainer_id === (int) $trainerId)
-            || $user->roles()->where('role', UserRole::TRAINING_TEAM)->exists())) {
-            return Response::allow();
+        $trainee = $request->trainee;
+        if (! $this->assigned($user, $trainee)) {
+            return Response::deny(__('evaluation.not_my_reevaluation'));
+        }
+        $status = EvaluationLifecycle::status($request);
+        if ($status !== EvaluationRequestStatus::PENDING) {
+            return Response::deny(__($status === EvaluationRequestStatus::EXPIRED
+                ? 'evaluation.evaluation_window_closed' : 'evaluation.decided_reevaluation'));
+        }
+        if (! $request->evaluation || (int) $request->evaluation->trainee_id !== (int) $trainee->id) {
+            return Response::deny(__('evaluation.no_evaluation_yet'));
         }
 
-        return Response::deny(
-            __('evaluation.evaluation_of_trainee_unauthorized')
-        );
+        return $this->lifecycle($trainee, 'process');
     }
 
+    public function viewAny(User $user, int $traineeId): Response
+    {
+        $trainee = Trainee::find($traineeId);
 
+        return $trainee && ($this->assigned($user, $trainee) || $user->roles()->where('role', UserRole::TRAINING_TEAM)->exists())
+            ? Response::allow()
+            : Response::deny(__('evaluation.evaluation_of_trainee_unauthorized'));
+    }
 
-    /**
-     * Determine whether the user can view the model.
-     */
     public function view(User $user, Evaluation $evaluation): Response
     {
-        if ((int) $evaluation->trainee_id === (int) $user->trainee?->id) {
-            return Response::allow();
-        }
-
-        if ((int) $evaluation->trainer_id === (int) $user->trainer?->id) {
-            return Response::allow();
-        }
-
-        return Response::deny(
-            __('evaluation.unauthorized_view')
-        );
+        return (int) $evaluation->trainee_id === (int) $user->trainee?->id || $this->assigned($user, $evaluation->trainee)
+            ? Response::allow()
+            : Response::deny(__('evaluation.unauthorized_view'));
     }
-    /**
-     * Determine whether the user can create models.
-     */
-    public function create(User $user, int $trainee_id): Response
-    {
-        if (! $user->trainer()) {
-            return Response::deny(
-                __('evaluation.unauthorized_create')
-            );
-        }
-        $isAssigned = $user->trainer?->trainees()
-            ->whereKey($trainee_id)
-            ->exists();
 
-        if (! $isAssigned) {
-            return Response::deny(
-                __('evaluation.not_my_trainee')
-            );
+    public function create(User $user, Trainee $trainee): Response
+    {
+        if (! $this->assigned($user, $trainee)) {
+            return Response::deny(__('evaluation.not_my_trainee'));
         }
-        $evaluation = Evaluation::where('trainee_id', $trainee_id)->first();
-        if ($evaluation)
-        {
+        if ($trainee->evaluation) {
             return Response::deny(__('evaluation.evaluation_already_submitted'));
         }
 
-        return Response::allow();
+        return $this->lifecycle($trainee, 'initial');
     }
 
-    /**
-     * Determine whether the user can update the model.
-     */
-
-    public function update(User $user, Evaluation $evaluation): Response
+    private function assigned(User $user, ?Trainee $trainee): bool
     {
-        if ((int) $evaluation->trainer_id !== (int) $user->trainer?->id) {
-            return Response::deny(
-                __('evaluation.unauthorized_update')
-            );
-        }
-
-
-        return Response::allow();
+        return $trainee && $user->trainer && (int) $trainee->trainer_id === (int) $user->trainer->id;
     }
 
-    /**
-     * Determine whether the user can delete the model.
-     */
-    public function delete(User $user, Evaluation $evaluation): bool
+    private function lifecycle(Trainee $trainee, string $operation): Response
     {
-        return false;
-    }
+        $denial = EvaluationLifecycle::denial($trainee, $operation);
 
-    /**
-     * Determine whether the user can restore the model.
-     */
-    public function restore(User $user, Evaluation $evaluation): bool
-    {
-        return false;
-    }
-
-    /**
-     * Determine whether the user can permanently delete the model.
-     */
-    public function forceDelete(User $user, Evaluation $evaluation): bool
-    {
-        return false;
+        return $denial ? Response::deny(__($denial)) : Response::allow();
     }
 }

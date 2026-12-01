@@ -15,7 +15,7 @@ export const SetInterviewResult = async (id, formData, language) => {
 };
 
 export const getMyTraineesApi = async () => {
-  const response = await api.get("trainee/trainer");
+  const response = await api.get("trainee/trainer/roster");
   return response.data;
 };
 
@@ -111,8 +111,11 @@ export const getDashboardDataSupervisorApi = async () => {
   return response.data;
 };
 
-export const getReevaluationRequestsApi = async () => {
-  const response = await api.get("evaluation/trainer/reevaluation_requests");
+export const getSupervisorEvaluationRosterApi = async (locale, signal) =>
+  (await api.get("evaluation/trainer/roster", { headers: evaluationLanguage(locale), signal })).data;
+
+export const getReevaluationRequestsApi = async (locale) => {
+  const response = await api.get("evaluation/trainer/reevaluation_requests", { headers: evaluationLanguage(locale) });
   return response.data;
 };
 

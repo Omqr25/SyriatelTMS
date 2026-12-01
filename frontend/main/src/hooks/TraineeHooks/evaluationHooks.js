@@ -13,6 +13,8 @@ export default function evaluationHooks() {
     const [reEvaluationAvaliability, setReEvaluationAvaliability] = useState(false);
     const [reEvaluationReason, setReEvaluationReason] = useState("");
     const [evaluation, setEvaluation] = useState(null);
+    const [requestStatus, setRequestStatus] = useState(null);
+    const [unavailableReason, setUnavailableReason] = useState(null);
     const [hasEvaluation, setHasEvaluation] = useState(true);
 
     const fetchEvaluation = async () => {
@@ -24,6 +26,8 @@ export default function evaluationHooks() {
             // `reevaluation` is true when a request ALREADY exists,
             // so the button is only available when it is false.
             setReEvaluationAvaliability(evaluationData?.can_request_reevaluation === true);
+            setRequestStatus(evaluationData?.reevaluation_status ?? null);
+            setUnavailableReason(evaluationData?.reevaluation_unavailable_reason ?? null);
             setHasEvaluation(true);
         } catch (error) {
             // 404 = the supervisor has not evaluated this trainee yet.
@@ -49,6 +53,7 @@ export default function evaluationHooks() {
             setReEvaluationReason("")
             // Only one re-evaluation request is allowed, so hide the button.
             setReEvaluationAvaliability(false)
+            setRequestStatus(response.data?.status ?? "pending");
             toast.success(response.message)
         } catch (error) {
             toast.error(getErrorMessage(error))
@@ -71,6 +76,8 @@ export default function evaluationHooks() {
         reEvaluationReason,
         evaluation,
         hasEvaluation,
+        requestStatus,
+        unavailableReason,
         fetchEvaluation,
         setRevaluationForm,
         setReEvaluationReason,

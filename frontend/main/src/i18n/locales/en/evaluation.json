@@ -1,4 +1,10 @@
 {
+  "previousEvaluations": "Previous Program Evaluations",
+  "previousRequests": "Previous Program Re-evaluation Requests",
+  "trainingProgramId": "Training program ID",
+  "expiredRequest": "Expired",
+  "backToEvaluations": "Back to evaluations",
+  "requestStatusLabel": "Request status",
   "reviewRequest": "Review Request",
   "approveReevaluate": "Approve & Re-evaluate",
   "rejectRequest": "Reject",

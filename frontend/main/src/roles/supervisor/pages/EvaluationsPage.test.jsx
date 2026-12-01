@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
-import { getEvaluationFormApi, getMyTraineesApi, getReevaluationRequestsApi, rejectReevaluationApi } from "../../../Api/SupervisorApi/supervisorApi";
+import { getEvaluationFormApi, getMyTraineesApi, getSupervisorEvaluationRosterApi, getReevaluationRequestsApi, rejectReevaluationApi } from "../../../Api/SupervisorApi/supervisorApi";
 import i18n from "../../../i18n";
 import AppRouter from "../../../routes/AppRouter";
 
@@ -16,6 +16,7 @@ vi.mock("../../../Api/SupervisorApi/supervisorApi", async (importOriginal) => ({
   ...await importOriginal(),
   getEvaluationFormApi: vi.fn(),
   getMyTraineesApi: vi.fn(),
+  getSupervisorEvaluationRosterApi: vi.fn(),
   getReevaluationRequestsApi: vi.fn(),
   rejectReevaluationApi: vi.fn(),
 }));
@@ -23,19 +24,20 @@ vi.mock("../../../Api/SupervisorApi/supervisorApi", async (importOriginal) => ({
 const saved = { overall_rating: "4.00", score: "80.00", potential_for_hiring: true, description: "Saved notes" };
 const trainees = [
   { id: 1, name: "Saved Intern", email: "saved@example.test", supervisor: "Test Supervisor", department: "Engineering", evaluation: saved },
-  { id: 2, name: "New Intern", email: "new@example.test", evaluation: null },
+  { id: 2, name: "New Intern", email: "new@example.test", evaluation: null, evaluation_eligibility: { allowed: true } },
 ];
-const request = { id: 9, trainee: trainees[0], reason: "Please review my evaluation.", status: "pending", created_at: "2026-12-01T10:00:00Z", evaluation: saved };
+const request = { id: 9, trainee: trainees[0], reason: "Please review my evaluation.", status: "pending", actionable: true, created_at: "2026-12-01T10:00:00Z", evaluation: saved };
 
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
 
-async function open(path) {
+async function open(path, { roster = trainees, requests = [request] } = {}) {
   await i18n.changeLanguage("en");
   getMyTraineesApi.mockResolvedValue({ data: trainees });
-  getReevaluationRequestsApi.mockResolvedValue({ data: [request] });
+  getSupervisorEvaluationRosterApi.mockResolvedValue({ data: roster });
+  getReevaluationRequestsApi.mockResolvedValue({ data: requests });
   getEvaluationFormApi.mockImplementation(async (id, reevaluation) => ({
     data: { criteria: [], request_reason: reevaluation ? request.reason : undefined },
   }));
@@ -116,9 +118,9 @@ it("requires a reason to reject, refreshes the count, and reviews resolved reque
   rejectReevaluationApi.mockResolvedValue({});
   getReevaluationRequestsApi.mockResolvedValue({
     data: [
-      { ...request, status: "rejected", decision_note: "Previous rating stands." },
-      { ...request, id: 10, status: "accepted", evaluation: { ...saved, description: "Current saved result" } },
-      { ...request, id: 11, status: "rejected", evaluation: { ...saved, overall_rating: null, score: "68.50" } },
+      { ...request, status: "rejected", actionable: false, decision_note: "Previous rating stands." },
+      { ...request, id: 10, status: "accepted", actionable: false, evaluation: { ...saved, description: "Current saved result" } },
+      { ...request, id: 11, status: "rejected", actionable: false, evaluation: { ...saved, overall_rating: null, score: "68.50" } },
     ],
   });
   fireEvent.click(confirm);
@@ -134,4 +136,41 @@ it("requires a reason to reject, refreshes the count, and reviews resolved reque
     if (index === 2) expect(within(resolved).getByText("68.50%")).toBeTruthy();
     fireEvent.click(within(resolved).getByRole("button", { name: "Close" }));
   }
+});
+
+it("shows eligibility reasons and keeps historical evaluations separate and collapsed", async () => {
+  await open("/supervisor/evaluations", {
+    roster: [
+      { ...trainees[0], id: 8, name: "Former Intern", historical: true, training_program_id: 713 },
+      { ...trainees[1], evaluation_eligibility: { allowed: false, reason: "The evaluation window has not opened yet." } },
+    ],
+  });
+  const panel = screen.getByRole("tabpanel");
+  expect(await within(panel).findByText("The evaluation window has not opened yet.")).toBeTruthy();
+  expect(within(panel).queryByRole("button", { name: "Evaluate" })).toBeNull();
+  const summary = screen.getByText("Previous Program Evaluations");
+  const history = summary.closest("details");
+  expect(history.open).toBe(false);
+  history.open = true;
+  expect(within(history).getByText("713")).toBeTruthy();
+  expect(within(history).getByRole("button", { name: "View details: Former Intern" })).toBeTruthy();
+});
+
+it("shows historical expired requests as read-only and excludes them from the pending count", async () => {
+  await open("/supervisor/evaluations", {
+    requests: [
+      { ...request, actionable: false },
+      { ...request, id: 11, status: "expired", actionable: false, historical: true, training_program_id: 805 },
+    ],
+  });
+  // Navigate after the mount effect has applied the response.
+  fireEvent.click(await screen.findByRole("tab", { name: "Re-evaluation", exact: true }));
+  const history = (await screen.findByText("Previous Program Re-evaluation Requests")).closest("details");
+  expect(history.open).toBe(false);
+  history.open = true;
+  expect(within(history).getByText("805")).toBeTruthy();
+  expect(within(history).getByText("Expired")).toBeTruthy();
+  fireEvent.click(within(history).getByRole("button", { name: "Review Request" }));
+  const review = screen.getByRole("dialog");
+  expect(within(review).queryByRole("button", { name: /reject|approve/i })).toBeNull();
 });
