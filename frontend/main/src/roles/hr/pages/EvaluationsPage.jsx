@@ -57,7 +57,11 @@ export default function EvaluationsPage() {
       header: t("label.department", { ns: "common" }),
       render: (tr) => tr.profile?.department ?? tr.trainer?.department?.name ?? "—",
     },
-    { key: "score", header: t("evaluation.score") },
+    {
+      key: "rating",
+      header: t("evaluation:overall"),
+      render: ({ overall_rating }) => <bdi>{overall_rating == null ? "—" : `${overall_rating} / 5`}</bdi>,
+    },
     {
       key: "action",
       header: t("label.actions", { ns: "common" }),
