@@ -12,6 +12,7 @@ use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Jobs\DeliverInboxPush;
 use App\Models\Notification;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\UsesIsolatedForwardMigrations;
 use Tests\TestCase;
@@ -24,6 +25,7 @@ class InterviewSchedulingTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->travelTo(Carbon::parse('2026-12-01 09:00:00', 'Asia/Damascus'));
         config(['jwt.secret' => str_repeat('test-secret-', 8)]);
         $hr = User::factory()->create();
         $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
@@ -91,6 +93,39 @@ class InterviewSchedulingTest extends TestCase
         $this->assertRejectedSupervisor($application, $unassigned);
     }
 
+    public function test_friday_and_saturday_cannot_be_scheduled_in_damascus_time(): void
+    {
+        $trainer = $this->trainer();
+        $application = $this->application($trainer);
+
+        foreach (['2026-12-04 10:00:00', '2026-12-05 10:00:00', '2026-12-06T08:30:00+14:00'] as $time) {
+            $this->postJson("/api/v1/application/{$application->id}/interview", [
+                'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'HQ',
+            ], ['Accept-Language' => 'ar'])->assertUnprocessable()
+                ->assertJsonPath('errors.time.0', __('interview.non_working_day', [], 'ar'));
+        }
+
+        $this->assertSame('qualified', $application->fresh()->status->value);
+        $this->assertDatabaseCount('interviews', 0);
+        $this->assertDatabaseCount('notifications', 0);
+        $this->assertDatabaseCount('notification_deliveries', 0);
+        Queue::assertNothingPushed();
+    }
+
+    public function test_working_days_accept_both_inclusive_scheduling_hour_boundaries(): void
+    {
+        $trainer = $this->trainer();
+        foreach (['2026-12-03 15:00:00' => '2026-12-03 15:00:00', '2026-12-06T05:30:00Z' => '2026-12-06 08:30:00'] as $time => $expected) {
+            $application = $this->application($trainer);
+            $this->postJson("/api/v1/application/{$application->id}/interview", [
+                'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'HQ',
+            ])->assertOk();
+
+            $this->assertSame($expected, $application->interviews()->sole()->time->toDateTimeString());
+            $this->assertSame('for interview', $application->fresh()->status->value);
+        }
+    }
+
     public function test_previous_supervisor_cannot_receive_an_interview_after_reassignment(): void
     {
         $previous = $this->trainer();
@@ -142,7 +177,7 @@ class InterviewSchedulingTest extends TestCase
         $time = now()->addDay()->setTime(10, 0);
         Interview::create(['application_id' => $other->id, 'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'Other room']);
         $this->postJson("/api/v1/application/{$application->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $time->copy()->addMinutes(30)->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $time->copy()->addMinutes(30)->utc()->toIso8601String(), 'location' => 'HQ',
         ])->assertStatus(400);
         $this->assertSame('qualified', $application->fresh()->status->value);
         $this->assertSame(0, $application->interviews()->count());

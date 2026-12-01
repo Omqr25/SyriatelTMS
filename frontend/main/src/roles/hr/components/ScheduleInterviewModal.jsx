@@ -4,12 +4,16 @@ import { Field, Input, Select } from "../../../components/ui/Field";
 import Modal from "../../../components/ui/Modal";
 import form from "../../../components/ui/Form.module.css";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { createInterviewApi } from "../../../Api/HrApi/interviewApi";
 import { toast } from "react-toastify";
 export default function ScheduleInterviewModal({ applicant, onClose, update }) {
-  const { t } = useTranslation("hr");
+  const { t, i18n } = useTranslation("hr");
   const [loading, setLoading] = useState(false);
+  const [date, setDate] = useState("");
+  const dateErrorId = useId();
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  const nonWorkingDay = weekday === 5 || weekday === 6;
   const supervisors = Array.isArray(applicant.supervisors)
     ? applicant.supervisors
     : applicant.supervisors
@@ -18,7 +22,7 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (loading) return;
+    if (loading || nonWorkingDay) return;
     setLoading(true);
     try {
       const formData = new FormData(e.currentTarget);
@@ -28,7 +32,7 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
         location: formData.get("location"),
       };
 
-      const data = await createInterviewApi(applicant.id, body);
+      const data = await createInterviewApi(applicant.id, body, i18n.language);
       toast.success(data.message || "success");
       if (update) {
         await update(true);
@@ -68,12 +72,17 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
         </Field>
         <div className={form.row}>
           <Field label={t("applicants.interviewDate")}>
-            <Input type="date" name="date" required />
+            <Input type="date" name="date" value={date} required
+              aria-invalid={nonWorkingDay} aria-describedby={nonWorkingDay ? dateErrorId : undefined}
+              onChange={(event) => setDate(event.target.value)} />
           </Field>
           <Field label={t("applicants.interviewTime")}>
             <Input type="time" name="time" required />
           </Field>
         </div>
+        {nonWorkingDay && <p className={form.error} id={dateErrorId} role="alert">
+          {t("applicants.interviewNonWorkingDay")}
+        </p>}
         <Field label={t("applicants.interviewLocation")}>
           <Input
             type="text"
@@ -82,7 +91,7 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
             defaultValue={t("applicants.defaultLocation")}
           />
         </Field>
-        <Button type="submit" loading={loading}>
+        <Button type="submit" loading={loading} disabled={nonWorkingDay}>
           {t("action.save", { ns: "common" })}
         </Button>
       </form>

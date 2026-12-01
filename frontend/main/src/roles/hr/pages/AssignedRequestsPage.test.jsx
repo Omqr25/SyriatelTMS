@@ -20,7 +20,7 @@ vi.mock("react-toastify", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key) => key }),
+  useTranslation: () => ({ t: (key) => key, i18n: { language: "en" } }),
 }));
 const row = {
   id: 42,
@@ -30,6 +30,7 @@ const row = {
 };
 let refresh;
 beforeEach(() => {
+  vi.clearAllMocks();
   refresh = vi.fn().mockResolvedValue({ data: [] });
   useAssign.mockReturnValue({
     loading: false,
@@ -102,6 +103,32 @@ it("waits for the assigned list before selecting the applicant", async () => {
   );
   expect(await screen.findByRole("dialog")).toBeTruthy();
 });
+it("blocks Friday and Saturday and lets HR save a corrected working date", async () => {
+  createInterviewApi.mockResolvedValueOnce({ message: "Scheduled" });
+  renderPage();
+  await screen.findByRole("dialog");
+  const date = screen.getByLabelText("applicants.interviewDate");
+  const time = screen.getByLabelText("applicants.interviewTime");
+  const save = screen.getByRole("button", { name: "action.save" });
+  fireEvent.change(time, { target: { value: "10:00" } });
+
+  for (const weekendDate of ["2026-12-04", "2026-12-05"]) {
+    fireEvent.change(date, { target: { value: weekendDate } });
+    expect(screen.getByRole("alert").textContent).toBe("applicants.interviewNonWorkingDay");
+    expect(save.disabled).toBe(true);
+    fireEvent.click(save);
+  }
+  expect(createInterviewApi).not.toHaveBeenCalled();
+
+  fireEvent.change(date, { target: { value: "2026-12-06" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(save.disabled).toBe(false);
+  expect(time.value).toBe("10:00");
+  fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(createInterviewApi).toHaveBeenCalledOnce();
+});
+
 it("retains the form on conflict, then saves the selected appointment and refreshes the list", async () => {
   createInterviewApi
     .mockRejectedValueOnce({
@@ -134,7 +161,7 @@ it("retains the form on conflict, then saves the selected appointment and refres
     trainer_id: "7",
     time: "2026-12-01 10:00",
     location: "HQ",
-  });
+  }, "en");
   expect(refresh).toHaveBeenCalledWith(true);
   expect(toast.success).toHaveBeenCalledWith("Scheduled");
 });

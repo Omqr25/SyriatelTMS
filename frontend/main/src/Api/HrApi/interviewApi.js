@@ -1,8 +1,10 @@
 
 import api from "../axios";
 
-export const createInterviewApi = async (applicationId, data) => {
-  const response = await api.post(`application/${applicationId}/interview`, data);
+export const createInterviewApi = async (applicationId, data, language) => {
+  const response = await api.post(`application/${applicationId}/interview`, data, {
+    headers: { "Accept-Language": language },
+  });
   return response.data;
 };
 

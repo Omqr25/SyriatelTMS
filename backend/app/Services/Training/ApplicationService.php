@@ -385,7 +385,7 @@ class ApplicationService
 
             // Serialize appointments for this supervisor before checking conflicts.
             $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
-            $interview_time = Carbon::parse($data['time']);
+            $interview_time = Carbon::parse($data['time'])->setTimezone(config('app.timezone'));
             $has_conflict = Interview::where('trainer_id', $data['trainer_id'])
                 ->where('time', '>', $interview_time->copy()->subHour())
                 ->where('time', '<', $interview_time->copy()->addHour())
@@ -400,7 +400,9 @@ class ApplicationService
 
             $interview = Interview::create([
                 'application_id' => $application_id,
-                ...$data,
+                'trainer_id' => $data['trainer_id'],
+                'time' => $interview_time,
+                'location' => $data['location'],
             ]);
 
             $application->update([
