@@ -6,6 +6,7 @@ import styles from "./Pages.module.css";
 import Button from "../../../components/ui/Button";
 import { Field, Textarea } from "../../../components/ui/Field";
 import Modal from "../../../components/ui/Modal";
+import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
 import EvaluationResult from "../../../features/evaluation/EvaluationResult";
 import resultStyles from "../../../features/evaluation/Evaluation.module.css";
 import { rejectReevaluationApi } from "../../../Api/SupervisorApi/supervisorApi";
@@ -19,7 +20,7 @@ export default function Revaluation({ requests, refresh }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const pending = selected?.status === "pending";
+  const pending = selected?.status === "pending" && selected.actionable === true && !selected.historical;
 
   function review(request) {
     setSelected(request);
@@ -48,7 +49,7 @@ export default function Revaluation({ requests, refresh }) {
   const requestDate = (request) => request.created_at
     ? <time dateTime={request.created_at}>{date.format(new Date(request.created_at))}</time>
     : "—";
-  const requestStatus = { pending: "pendingRequest", accepted: "acceptedRequest", rejected: "rejectedRequest" };
+  const requestStatus = { pending: "pendingRequest", accepted: "acceptedRequest", rejected: "rejectedRequest", expired: "expiredRequest" };
   const columns = [
     {
       key: "id",
@@ -93,7 +94,9 @@ export default function Revaluation({ requests, refresh }) {
 
   return (
     <>
-      <Table columns={columns} rows={requests} emptyText={t("trainees.empty")} />
+      <Table columns={columns} rows={requests.filter((request) => !request.historical)} emptyText={t("trainees.empty")} />
+      <EvaluationHistory requests columns={columns} rows={requests.filter((request) => request.historical)}
+        emptyText={t("trainees.empty")} />
       {selected && (
         <Modal title={t("evaluation:reviewRequest")} onClose={() => !busy && setSelected(null)}>
           <div className={resultStyles.page}>
@@ -110,6 +113,7 @@ export default function Revaluation({ requests, refresh }) {
             {selected.evaluation
               ? <EvaluationResult evaluation={selected.evaluation} showHiring />
               : <p>{t("evaluation:empty")}</p>}
+            {selected.status === "pending" && !pending && selected.unavailable_reason && <p>{selected.unavailable_reason}</p>}
             {pending && !rejecting && (
               <div className={resultStyles.actions}>
                 <Button variant="secondary" onClick={() => setRejecting(true)}>{t("evaluation:rejectRequest")}</Button>

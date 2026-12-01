@@ -14,6 +14,7 @@ class ReevaluationRequest extends Model
         'reason',
         'status',
         'decision_note',
+        'decision_actor_id',
         'trainee_id',
         'trainer_id',
         'evaluation_id',

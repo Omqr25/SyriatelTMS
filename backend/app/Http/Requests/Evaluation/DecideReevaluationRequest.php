@@ -12,7 +12,7 @@ class DecideReevaluationRequest extends FormRequest
     {
         $accepted = $this->input('decision') === EvaluationRequestStatus::ACCEPTED->value;
         $decision = [
-            'decision' => ['required', Rule::in(EvaluationRequestStatus::cases())],
+            'decision' => ['required', Rule::in([EvaluationRequestStatus::ACCEPTED, EvaluationRequestStatus::REJECTED])],
             'decision_note' => [$accepted ? 'nullable' : 'required', 'string', 'max:255'],
         ];
 

@@ -5,14 +5,19 @@ namespace App\Services\Evaluation;
 
 use App\Enums\EvaluationRequestStatus;
 use App\Enums\UserRole;
+use App\Enums\TraineeStatus;
+use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Helpers\ApiCode;
+use App\Models\Application;
 use App\Models\Evaluation;
 use App\Models\ReevaluationRequest;
 use App\Models\Trainee;
+use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\Notification\InboxPublisher;
-use App\Services\Training\TrainingProgramService;
+
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -20,10 +25,9 @@ use Illuminate\Support\Facades\Gate;
 class EvaluationService
 {
     private const DETAILS = ['criteria', 'trainer.user.roles', 'trainer.department', 'trainee.user.roles',
-        'trainee.department', 'latestAcceptedReevaluation'];
+        'trainee.department', 'trainee.application.trainingProgram', 'latestAcceptedReevaluation'];
 
     public function __construct(
-        private TrainingProgramService $trainingProgramService,
         private InboxPublisher $inbox,
         private EvaluationCatalog $catalog,
     ) {}
@@ -35,16 +39,16 @@ class EvaluationService
 
     public function initialForm(User $user, int $traineeId): array
     {
-        Gate::forUser($user)->authorize('create', [Evaluation::class, $traineeId]);
+        $trainee = Trainee::with('application.trainingProgram')->findOrFail($traineeId);
+        Gate::forUser($user)->authorize('create', [Evaluation::class, $trainee]);
 
-        return $this->form($user, Trainee::findOrFail($traineeId));
+        return $this->form($user, $trainee);
     }
 
     public function reevaluationForm(User $user, int $requestId): array
     {
         $request = $this->findRequest($requestId);
         Gate::forUser($user)->authorize('decideReevaluation', $request);
-        Gate::forUser($user)->authorize('update', $this->requestedEvaluation($request));
 
         return $this->form($user, $request->trainee) + ['request_reason' => $request->reason];
     }
@@ -53,7 +57,7 @@ class EvaluationService
     {
         return $this->catalog->form() + [
             'profile' => $this->profile($user, $trainee),
-            'date' => now()->toDateString(),
+            'date' => EvaluationLifecycle::today()->toDateString(),
         ];
     }
 
@@ -66,18 +70,44 @@ class EvaluationService
         ];
     }
 
-    private function requestedEvaluation(ReevaluationRequest $request): Evaluation
+    /**
+     * Resolve the enrollment before the transaction, then lock in program → trainee
+     * → application order. The program lock also coordinates with completion and date edits.
+     */
+    private function enrollment(Trainee $candidate): Trainee
     {
-        return $request->evaluation
-            ?? throw new ErrorException(__('evaluation.no_evaluation_yet'), ApiCode::NOT_FOUND);
+        $programId = $candidate->application?->training_program_id;
+        $program = $programId ? TrainingProgram::sharedLock()->find($programId) : null;
+        $trainee = Trainee::lockForUpdate()->findOrFail($candidate->id);
+        $application = $trainee->application_id ? Application::sharedLock()->find($trainee->application_id) : null;
+        if ($application?->training_program_id !== $programId) {
+            throw new ErrorException(__('evaluation.invalid_enrollment'), 409);
+        }
+        $application?->setRelation('trainingProgram', $program);
+        $trainee->setRelation('application', $application);
+
+        return $trainee;
+    }
+
+    private function currentActor(User $user, UserRole $role): User
+    {
+        $fresh = User::sharedLock()->findOrFail($user->id);
+        if ($fresh->status !== UserStatus::ACTIVE
+            || (int) $fresh->session_version !== (int) $user->session_version
+            || ! $fresh->roles()->where('role', $role)->sharedLock()->first()) {
+            throw new ErrorException(__('evaluation.unauthorized_view'), 403);
+        }
+        return $fresh;
     }
 
     public function create(User $user, int $trainee_id, array $data)
     {
-        return DB::transaction(function () use ($user, $trainee_id, $data)
-        {
-            $trainee = Trainee::whereKey($trainee_id)->lockForUpdate()->first();
-            Gate::forUser($user)->authorize('create', [Evaluation::class, $trainee_id]);
+        $candidate = Trainee::with('application')->findOrFail($trainee_id);
+        return DB::transaction(function () use ($user, $trainee_id, $data, $candidate) {
+            $trainee = $this->enrollment($candidate);
+            $user = $this->currentActor($user, UserRole::TRAINER);
+            $trainee->setRelation('evaluation', $trainee->evaluation()->lockForUpdate()->first());
+            Gate::forUser($user)->authorize('create', [Evaluation::class, $trainee]);
 
             $submission = $this->catalog->result($data);
             $evaluation = Evaluation::create($submission['result'] + [
@@ -95,28 +125,49 @@ class EvaluationService
             );
 
             return $evaluation->load(self::DETAILS);
-        });
+        }, 3);
     }
 
     public function showTrainee(int $trainee_id)
     {
-        Gate::forUser(auth('api')->user())->authorize('viewAny',[Evaluation::class, $trainee_id]);
-        return DB::transaction(fn () => Evaluation::with(self::DETAILS)->where('trainee_id', $trainee_id)->get());
+        return DB::transaction(function () use ($trainee_id) {
+            Gate::forUser(auth('api')->user())->authorize('viewAny', [Evaluation::class, $trainee_id]);
+            return Evaluation::with(self::DETAILS)->where('trainee_id', $trainee_id)->get();
+        });
+    }
+
+    public function supervisorRoster(User $user)
+    {
+        $trainerId = $this->trainerId($user);
+        return DB::transaction(fn () => Trainee::where('trainer_id', $trainerId)
+            ->where(fn ($query) => $query->whereIn('status', [TraineeStatus::ACTIVE, TraineeStatus::COMPLETED])
+                ->orWhereHas('evaluation'))
+            ->with(['user', 'department', 'trainer.user', 'application.trainingProgram',
+                'evaluation' => fn ($query) => $query->with(self::DETAILS)])
+            ->get()->filter(fn (Trainee $trainee) => $trainee->evaluation
+                || ($trainee->application?->trainingProgram && ! EvaluationLifecycle::historical($trainee->application->trainingProgram)))
+            ->map(function (Trainee $trainee) use ($user) {
+                $permission = Gate::forUser($user)->inspect('create', [Evaluation::class, $trainee]);
+                return $trainee->setAttribute('evaluation_eligibility', [
+                    'allowed' => $permission->allowed(),
+                    'reason' => $permission->message(),
+                ])->setAttribute('evaluation_historical', EvaluationLifecycle::historical($trainee->application?->trainingProgram));
+            })->values());
     }
 
     public function reevaluationRequests(Request $request)
     {
-        $training_program=$this->trainingProgramService->openProgram();
-        $trainer=$request->user('api')->trainer;
-        return DB::transaction(fn () => ReevaluationRequest::with(['trainee', 'evaluation' => fn ($query) => $query->with(self::DETAILS)])
-            ->whereHas('trainee.application', function ($query) use ($training_program) {
-                $query->where('training_program_id', $training_program?->id);
-            })->where('trainer_id', $trainer->id)->whereIn('status', [
-                EvaluationRequestStatus::PENDING->value,
-                EvaluationRequestStatus::ACCEPTED->value,
-                EvaluationRequestStatus::REJECTED->value,
-            ])
-            ->orderBy('created_at','desc')->get());
+        $trainerId = $this->trainerId($request->user('api'));
+        return DB::transaction(fn () => ReevaluationRequest::with([
+                'trainee.application.trainingProgram', 'trainee.user.roles', 'trainee.department',
+                'evaluation' => fn ($query) => $query->with(self::DETAILS),
+            ])->whereHas('trainee', fn ($query) => $query->where('trainer_id', $trainerId))
+            ->orderByDesc('created_at')->get());
+    }
+
+    private function trainerId(User $user): int
+    {
+        return $user->trainer?->id ?? throw new ErrorException(__('evaluation.unauthorized_create'), 403);
     }
 
     public function findRequest(int $request_id)
@@ -138,74 +189,83 @@ class EvaluationService
         if (! $evaluation) {
             throw new ErrorException(__('evaluation.no_evaluation_yet'), ApiCode::NOT_FOUND);
         }
-        $reevaluation_request=ReevaluationRequest::where('trainee_id', $trainee->id)->first();
+        $reevaluation_request = $trainee->reevaluationRequest()->first();
+        $trainee->setRelation('reevaluationRequest', $reevaluation_request);
         Gate::forUser($user)->authorize('view', $evaluation);
-        return [$evaluation , (bool)$reevaluation_request];
+        return [$evaluation, $reevaluation_request];
     }
 
     public function myEvaluations(User $user)
     {
-        $training_program=$this->trainingProgramService->openProgram();
-        $trainer = $user->trainer;
+        $trainerId = $this->trainerId($user);
         return DB::transaction(fn () => Evaluation::with(self::DETAILS)
-            ->where('trainer_id', $trainer->id)
-            ->whereHas('trainee.application', function ($query) use ($training_program) {
-                $query->where('training_program_id', $training_program?->id);})
-            ->orderBy('created_at', 'desc')->get());
-
+            ->whereHas('trainee', fn ($query) => $query->where('trainer_id', $trainerId))
+            ->latest()->get());
     }
 
     public function requestReevaluate(string $reason)
     {
-        return DB::transaction(function () use ($reason) {
-            $user = auth('api')->user();
-            if ($user->trainee) {
-                Trainee::whereKey($user->trainee->id)->lockForUpdate()->first();
-            }
-            $evaluation = $user->trainee
-                ? Evaluation::where('trainee_id', $user->trainee->id)->first()
-                : null;
-            // Without this guard a null evaluation reaches the Gate and fails with a generic 403.
+        $user = auth('api')->user();
+        $candidate = $user->trainee()->with('application')->first();
+        if (! $candidate) {
+            throw new ErrorException(__('evaluation.no_evaluation_for_trainee'), ApiCode::NOT_FOUND);
+        }
+
+        return DB::transaction(function () use ($user, $candidate, $reason) {
+            $trainee = $this->enrollment($candidate);
+            $user = $this->currentActor($user, UserRole::TRAINEE);
+            $evaluation = $trainee->evaluation()->lockForUpdate()->first();
             if (! $evaluation) {
                 throw new ErrorException(__('evaluation.no_evaluation_for_trainee'), ApiCode::NOT_FOUND);
             }
-            Gate::forUser($user)->authorize('requestReevaluation',$evaluation);
-            $reevaluation_request= ReevaluationRequest::create([
-                    'trainee_id' => $user->trainee->id,
-                    'trainer_id' => $evaluation->trainer_id,
+            $trainee->setRelation('reevaluationRequest', $trainee->reevaluationRequest()->lockForUpdate()->first());
+            Gate::forUser($user)->authorize('requestReevaluation', [$evaluation, $trainee]);
+            try {
+                $reevaluation_request = ReevaluationRequest::create([
+                    'trainee_id' => $trainee->id,
+                    'trainer_id' => $trainee->trainer_id,
                     'reason' => $reason,
                     'evaluation_id' => $evaluation->id,
                     'status' => EvaluationRequestStatus::PENDING,
                 ]);
+            } catch (UniqueConstraintViolationException) {
+                throw new ErrorException(__('evaluation.request_reevaluation_error'), 409);
+            }
 
             $this->inbox->publish(
-                $user, [$evaluation->trainer->user_id], 'reevaluation_request_created', (string) $reevaluation_request->id,
+                $user, [$trainee->trainer->user_id], 'reevaluation_request_created', (string) $reevaluation_request->id,
                 'New Reevaluation Request', $user->name . ' has submitted a reevaluation request.',
                 ['reevaluation_request_id' => $reevaluation_request->id],
             );
             return $reevaluation_request->setRelation('evaluation', $evaluation->load(self::DETAILS));
-        });
+        }, 3);
     }
 
     public function decide(int $request_id, array $data)
     {
-        return DB::transaction(function () use ($request_id, $data) {
+        $candidate = $this->findRequest($request_id)->trainee()->with('application')->firstOrFail();
+        $user = auth('api')->user();
+        return DB::transaction(function () use ($request_id, $data, $candidate, $user) {
+            $trainee = $this->enrollment($candidate);
+            $user = $this->currentActor($user, UserRole::TRAINER);
             $reevaluation = ReevaluationRequest::lockForUpdate()->find($request_id)
-                ?? $this->findRequest($request_id);
-            $user = auth('api')->user();
+                ?? throw new ErrorException(__('evaluation.reevaluation_request_not_found'), 404);
+            if ((int) $reevaluation->trainee_id !== (int) $trainee->id) {
+                throw new ErrorException(__('evaluation.invalid_enrollment'), 409);
+            }
+            $reevaluation->setRelation('trainee', $trainee);
+            $evaluation = $reevaluation->evaluation()->lockForUpdate()->first();
+            $reevaluation->setRelation('evaluation', $evaluation);
             Gate::forUser($user)->authorize('decideReevaluation', $reevaluation);
+
             $reevaluation->update([
                 'status' => $data['decision'],
                 'decision_note' => $data['decision_note'] ?? null,
+                'decision_actor_id' => $user->id,
             ]);
             if ($data['decision'] === EvaluationRequestStatus::ACCEPTED->value) {
-                $evaluation = $this->requestedEvaluation($reevaluation);
-                Gate::forUser($user)->authorize('update', $evaluation);
                 $submission = $this->catalog->result($data);
-
-                $evaluation->update($submission['result'] + [
-                    'evaluation_profile' => $this->profile($user, $evaluation->trainee),
-                ]);
+                $evaluation->update($submission['result']);
                 $evaluation->criteria()->delete();
                 $evaluation->criteria()->createMany($submission['criteria']);
 
@@ -216,8 +276,8 @@ class EvaluationService
                 );
             }
 
-            return $reevaluation->load(['trainee', 'evaluation' => fn ($query) => $query->with(self::DETAILS)]);
-        });
+            return $reevaluation->load(['trainee.application.trainingProgram', 'evaluation' => fn ($query) => $query->with(self::DETAILS)]);
+        }, 3);
 
     }
 }

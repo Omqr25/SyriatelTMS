@@ -8,6 +8,7 @@ use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Models\Trainee;
 use App\Services\Training\TrainingProgramService;
+use App\Services\Evaluation\EvaluationLifecycle;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -58,6 +59,21 @@ class TraineeService
 //            perPage: $request['limit'] ?? 10,
 //            page: $request['page'] ?? 1
 //        );
+    }
+
+    public function supervisorRoster(Request $request)
+    {
+        $trainer = $request->user('api')->trainer;
+        if (! $trainer) {
+            return collect();
+        }
+
+        return DB::transaction(fn () => Trainee::where('status', TraineeStatus::ACTIVE)
+            ->where('trainer_id', $trainer->id)
+            ->whereHas('application.trainingProgram', fn ($query) => $query->whereNull('archived_at')
+                ->whereDate('end_date', '>=', EvaluationLifecycle::today()))
+            ->with(['user', 'department', 'trainer.user'])
+            ->get());
     }
 
     public function find(int $trainee_id): Trainee

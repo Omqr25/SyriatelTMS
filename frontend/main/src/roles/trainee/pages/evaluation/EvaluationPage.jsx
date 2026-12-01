@@ -19,6 +19,8 @@ export default function EvaluationPage() {
     reEvaluationReason,
     evaluation,
     hasEvaluation,
+    requestStatus,
+    unavailableReason,
     fetchEvaluation,
     reEvaluationFunction,
     setRevaluationForm,
@@ -59,7 +61,11 @@ export default function EvaluationPage() {
           </Button>
         </div>
       ) : (
-        <p role="status">{t("evaluation.requestAlreadyUsed")}</p>
+        <p role="status">
+          {requestStatus
+            ? `${t("evaluation:requestStatusLabel")} ${t(`evaluation:${requestStatus}Request`)}`
+            : unavailableReason ?? t("evaluation.requestAlreadyUsed")}
+        </p>
       )}
       {reEvaluationForm && (
         <Modal title={t("evaluation.reEvaluationRequest")} onClose={closeTheForm}>

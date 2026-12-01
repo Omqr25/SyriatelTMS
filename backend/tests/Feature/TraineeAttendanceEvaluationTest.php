@@ -3,15 +3,14 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
-use App\Http\Middleware\EnsureUserHasRole;
 use App\Models\{User, Trainee, Trainer, Department, Application, TrainingProgram, Evaluation, Absence, ReevaluationRequest, Role};
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\UsesIsolatedForwardMigrations;
 use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class TraineeAttendanceEvaluationTest extends TestCase
 {
-    use RefreshDatabase;
+    use UsesIsolatedForwardMigrations;
 
     protected function setUp(): void
     {
@@ -22,8 +21,13 @@ class TraineeAttendanceEvaluationTest extends TestCase
     private function trainee(): Trainee
     {
         $department = Department::factory()->create();
-        $trainer = Trainer::factory()->create(['user_id' => User::factory()->create()->id, 'department_id' => $department->id]);
-        $application = Application::factory()->create(['training_program_id' => TrainingProgram::factory()->create()->id]);
+        $supervisor = User::factory()->create();
+        $supervisor->roles()->attach(Role::firstOrCreate(['role' => UserRole::TRAINER]));
+        $trainer = Trainer::factory()->create(['user_id' => $supervisor->id, 'department_id' => $department->id]);
+        $program = TrainingProgram::factory()->create([
+            'start_date' => today()->subDays(10), 'end_date' => today()->addDays(3), 'status' => 'Closed',
+        ]);
+        $application = Application::factory()->create(['training_program_id' => $program->id]);
         return Trainee::factory()->create(['user_id' => User::factory()->create()->id, 'department_id' => $department->id,
             'trainer_id' => $trainer->id, 'application_id' => $application->id]);
     }
@@ -47,14 +51,14 @@ class TraineeAttendanceEvaluationTest extends TestCase
     public function test_a_trainee_can_request_reevaluation_once_and_reload_preserves_eligibility(): void
     {
         Notification::fake();
-        $this->withoutMiddleware(EnsureUserHasRole::class);
         $trainee = $this->trainee();
+        $trainee->user->roles()->attach(Role::firstOrCreate(['role' => UserRole::TRAINEE]));
         Evaluation::factory()->create(['trainee_id' => $trainee->id, 'trainer_id' => $trainee->trainer_id]);
         $this->actingAs($trainee->user, 'api');
         $this->getJson('/api/v1/evaluation/me')->assertOk()->assertJsonPath('data.can_request_reevaluation', true);
         $this->postJson('/api/v1/evaluation/me/reevaluation_request', ['reason' => 'Please review my evaluation'])->assertOk();
         $this->getJson('/api/v1/evaluation/me')->assertOk()->assertJsonPath('data.can_request_reevaluation', false);
-        foreach (['pending', 'accepted', 'rejected'] as $status) {
+        foreach (['pending', 'accepted', 'rejected', 'expired'] as $status) {
             ReevaluationRequest::query()->update(['status' => $status]);
             $this->postJson('/api/v1/evaluation/me/reevaluation_request', ['reason' => 'Please review my evaluation again'])->assertForbidden();
         }
@@ -63,8 +67,8 @@ class TraineeAttendanceEvaluationTest extends TestCase
 
     public function test_no_evaluation_cannot_be_requested_and_short_reasons_are_rejected(): void
     {
-        $this->withoutMiddleware(EnsureUserHasRole::class);
         $trainee = $this->trainee();
+        $trainee->user->roles()->attach(Role::firstOrCreate(['role' => UserRole::TRAINEE]));
         $this->actingAs($trainee->user, 'api');
         $this->getJson('/api/v1/evaluation/me')->assertNotFound();
         $this->postJson('/api/v1/evaluation/me/reevaluation_request', ['reason' => 'Please review my evaluation'])->assertNotFound();

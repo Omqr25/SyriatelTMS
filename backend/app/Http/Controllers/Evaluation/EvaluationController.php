@@ -10,8 +10,11 @@ use App\Http\Requests\Evaluation\StoreReevaluationRequest;
 use App\Http\Resources\Evaluation\EvaluationResource;
 use App\Http\Resources\Evaluation\TraineeEvaluationResource;
 use App\Http\Resources\Task\ReevaluationRequestResource;
+use App\Http\Resources\Organization\AllTraineeResource;
 use App\Http\Resources\User\TraineeResource;
 use App\Services\Evaluation\EvaluationService;
+use App\Services\Evaluation\EvaluationLifecycle;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Http\Request;
 
 class EvaluationController extends Controller
@@ -53,10 +56,23 @@ class EvaluationController extends Controller
     public function myEvaluation(Request $request)
     {
         $user = $request->user();
-        $evaluation=$this->evaluationService->myEvaluation($user);
-        return $this->success(['evaluation' =>TraineeEvaluationResource::make($evaluation[0]),'reevaluation' =>$evaluation[1], 'can_request_reevaluation' => \Illuminate\Support\Facades\Gate::forUser($user)->allows('requestReevaluation', $evaluation[0])]);
+        [$evaluation, $existing] = $this->evaluationService->myEvaluation($user);
+        $eligibility = Gate::forUser($user)->inspect('requestReevaluation', $evaluation);
+
+        return $this->success([
+            'evaluation' => TraineeEvaluationResource::make($evaluation),
+            'reevaluation' => $existing !== null,
+            'reevaluation_status' => $existing ? EvaluationLifecycle::status($existing)->value : null,
+            'can_request_reevaluation' => $eligibility->allowed(),
+            'reevaluation_unavailable_reason' => $eligibility->denied() ? $eligibility->message() : null,
+        ]);
 
     }
+    public function supervisorRoster(Request $request)
+    {
+        return $this->success(AllTraineeResource::collection($this->evaluationService->supervisorRoster($request->user('api'))));
+    }
+
     public function myEvaluations(Request $request)
     {
         $user = $request->user();

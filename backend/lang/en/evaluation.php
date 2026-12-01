@@ -1,5 +1,13 @@
 <?php
 return [
+    'invalid_enrollment' => 'This trainee has no valid training enrollment.',
+    'archived_program' => 'This training program is archived.',
+    'ineligible_trainee' => 'The trainee’s status does not allow this action.',
+    'training_not_started' => 'Training has not started yet.',
+    'request_window_closed' => 'The re-evaluation request window has closed.',
+    'evaluation_window_closed' => 'The evaluation window has closed.',
+    'evaluation_window_not_open' => 'The evaluation window has not opened yet.',
+    'reviewer_unavailable' => 'The assigned supervisor is unavailable.',
   'unauthorized_view' => 'You are not authorized to view this evaluation.',
     'unauthorized_create' => 'Only supervisors can create evaluations.',
     'not_my_trainee'=>'You are not authorized to evaluate this trainee.',

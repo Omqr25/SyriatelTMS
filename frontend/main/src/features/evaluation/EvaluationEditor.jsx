@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useParams } from "react-router-dom";
@@ -152,7 +153,10 @@ export default function EvaluationEditor({ isReevaluation = false }) {
 
   return (
     <section className={styles.page}>
-      <PageHeader title={t("title")} />
+      <PageHeader title={t("title")} action={
+        <Button variant="secondary" size="sm" aria-label={t("backToEvaluations")} title={t("backToEvaluations")}
+          icon={i18n.dir() === "rtl" ? ArrowRight : ArrowLeft} onClick={cancel} disabled={busy} />
+      } />
       {loading ? <Loading /> : (
         <>
           {error && <p role="alert" className={styles.error}>{error}</p>}

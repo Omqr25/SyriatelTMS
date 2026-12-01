@@ -33,6 +33,11 @@ class TraineeController extends Controller
          return $this->success(AllTraineeResource::collection($trainees));
      }
 
+    public function supervisorRoster(Request $request)
+    {
+        return $this->success(AllTraineeResource::collection($this->traineeService->supervisorRoster($request)));
+    }
+
      public function fireTrainee(int $trainee_id , FireTraineeRequest $request)
      {
          $fire = $this->traineeService->fireTrainee($trainee_id,$request->validated(),$request->user('api'));

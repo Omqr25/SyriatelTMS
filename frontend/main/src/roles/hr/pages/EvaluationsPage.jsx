@@ -7,6 +7,7 @@ import Loading from "../../../components/ui/Loading";
 import { getAllEvaluationApi } from "../../../Api/HrApi/hrApi";
 import { toast } from "react-toastify";
 import Button from "../../../components/ui/Button";
+import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
 import EvaluationDetailsModal from "../components/EvaluationDetailsModal";
 
 export default function EvaluationsPage() {
@@ -73,7 +74,9 @@ export default function EvaluationsPage() {
     <Loading />
   ) : (
     <>
-        <Table columns={columns} rows={trainees} emptyText={t("trainees.empty")} />
+        <Table columns={columns} rows={trainees.filter((evaluation) => !evaluation.historical)} emptyText={t("trainees.empty")} />
+        <EvaluationHistory columns={columns} rows={trainees.filter((evaluation) => evaluation.historical)}
+          emptyText={t("trainees.empty")} />
     {
       viewDetails && (<EvaluationDetailsModal onClose={()=>setViewDetails(false)} evaluation={evaluation} />)
     }

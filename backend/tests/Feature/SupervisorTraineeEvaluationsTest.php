@@ -21,7 +21,11 @@ class SupervisorTraineeEvaluationsTest extends TestCase
     {
         parent::setUp();
         config(['jwt.secret' => str_repeat('test-secret-', 8)]);
-        $this->program = TrainingProgram::factory()->create(['status' => 'Open']);
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-01-10 10:00:00', 'Asia/Damascus'));
+        $this->program = TrainingProgram::factory()->create([
+            'status' => 'Open', 'application_start_date' => '2029-12-01', 'application_end_date' => '2029-12-25',
+            'start_date' => '2030-01-01', 'end_date' => '2030-01-15',
+        ]);
         $user = User::factory()->create();
         $user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
         $this->trainer = Trainer::factory()->create([

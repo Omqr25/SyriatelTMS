@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'invalid_enrollment' => 'لا يملك المتدرب تسجيلًا صالحًا في برنامج تدريبي.',
+    'archived_program' => 'هذا البرنامج التدريبي مؤرشف.',
+    'ineligible_trainee' => 'حالة المتدرب لا تسمح بهذا الإجراء.',
+    'training_not_started' => 'لم يبدأ التدريب بعد.',
+    'request_window_closed' => 'انتهت مهلة طلب إعادة التقييم.',
+    'evaluation_window_closed' => 'انتهت مهلة التقييم.',
+    'evaluation_window_not_open' => 'لم تبدأ مهلة التقييم بعد.',
+    'reviewer_unavailable' => 'المشرف المعيّن غير متاح.',
     'unauthorized_view' => 'ليست لديك صلاحية عرض هذا التقييم.',
     'unauthorized_create' => 'يمكن للمشرفين فقط إنشاء التقييمات.',
     'not_my_trainee' => 'ليست لديك صلاحية تقييم هذا المتدرب.',

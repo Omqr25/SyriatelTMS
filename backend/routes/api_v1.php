@@ -281,6 +281,7 @@ Route::prefix('v1')->group(function () {
             });
 
             Route::get('trainee/trainer', [TraineeController::class, 'myTrainees']);
+            Route::get('trainee/trainer/roster', [TraineeController::class, 'supervisorRoster']);
 
             Route::prefix('task')->group(function () {
                 Route::get('{milestone_id}',[TaskController::class, 'findAll'])->whereNumber('milestone_id');
@@ -298,6 +299,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('trainer/reevaluation_requests', [EvaluationController::class, 'reevaluationRequests']);
                 Route::patch('reevaluation_requests/{request_id}/decision', [EvaluationController::class, 'decide']);
                 Route::get('myEvaluations', [EvaluationController::class, 'myEvaluations']);
+                Route::get('trainer/roster', [EvaluationController::class, 'supervisorRoster']);
             });
             Route::prefix('vacation_request')->middleware(UseRequestLocale::class)->group(function () {
                 Route::patch('decide/{request_id}',[VacationRequestController::class, 'decide']);
