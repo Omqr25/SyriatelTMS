@@ -192,7 +192,7 @@ class EvaluationService
             Gate::forUser($user)->authorize('decideReevaluation', $reevaluation);
             $reevaluation->update([
                 'status' => $data['decision'],
-                'decision_note' => $data['decision_note'],
+                'decision_note' => $data['decision_note'] ?? null,
             ]);
             if ($data['decision'] === EvaluationRequestStatus::ACCEPTED->value) {
                 $evaluation = $this->requestedEvaluation($reevaluation);

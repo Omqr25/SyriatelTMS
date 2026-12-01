@@ -131,6 +131,7 @@ class SupervisorTraineeEvaluationsTest extends TestCase
             'decision_note' => 'Reviewed the feedback',
             ...$this->payload("reevaluation_requests/{$request->id}/form", notes: 'Updated feedback'),
         ])->assertOk()
+            ->assertJsonPath('data.decision_note', 'Reviewed the feedback')
             ->assertJsonPath('data.evaluation.reevaluation_date', '12-01-2030 14:30');
 
         $this->assertSame('80.00', $evaluation->fresh()->score);
@@ -158,8 +159,11 @@ class SupervisorTraineeEvaluationsTest extends TestCase
         ]);
         $this->travel(1)->days();
         $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$request->id}/decision", [
+            'decision' => 'rejected',
+        ])->assertUnprocessable()->assertJsonValidationErrors('decision_note');
+        $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$request->id}/decision", [
             'decision' => 'rejected', 'decision_note' => 'Original evaluation stands',
-        ])->assertOk();
+        ])->assertOk()->assertJsonPath('data.decision_note', 'Original evaluation stands');
         $hr = User::factory()->create();
         $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
         $this->actingAs($hr, 'api')->getJson('/api/v1/evaluation/allEvaluations')->assertOk()
@@ -281,11 +285,15 @@ class SupervisorTraineeEvaluationsTest extends TestCase
         ]));
         $fresh = $this->payload($path, [5, 4, 4, 4, 4, 4, 4]);
         $this->assertSame($newId, $fresh['answers'][0]['criterion_id']);
-        $this->patchJson($url, $fresh + ['decision' => 'accepted', 'decision_note' => 'Reviewed'])
-            ->assertOk()->assertJsonPath('data.evaluation.id', $evaluation->id)
+        $this->patchJson($url, $fresh + ['decision' => 'accepted', 'decision_note' => str_repeat('a', 256)])
+            ->assertUnprocessable()->assertJsonValidationErrors('decision_note');
+        $this->patchJson($url, $fresh + ['decision' => 'accepted'])
+            ->assertOk()->assertJsonPath('data.decision_note', null)
+            ->assertJsonPath('data.evaluation.id', $evaluation->id)
             ->assertJsonPath('data.evaluation.overall_rating', '4.25')
             ->assertJsonPath('data.evaluation.score', '85.00')
             ->assertJsonPath('data.evaluation.indicators.0.name', 'Additional skill');
+        $this->assertNull($request->fresh()->decision_note);
         $this->patchJson($url, $fresh + ['decision' => 'accepted', 'decision_note' => 'Again'])->assertForbidden();
         $this->assertDatabaseMissing('criterias', ['catalog_criterion_id' => $catalogId]);
         $this->assertDatabaseCount('evaluations', 1);

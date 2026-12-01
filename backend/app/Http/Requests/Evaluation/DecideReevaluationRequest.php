@@ -10,14 +10,13 @@ class DecideReevaluationRequest extends FormRequest
 {
     public function rules(): array
     {
+        $accepted = $this->input('decision') === EvaluationRequestStatus::ACCEPTED->value;
         $decision = [
             'decision' => ['required', Rule::in(EvaluationRequestStatus::cases())],
-            'decision_note' => ['required', 'string', 'max:255'],
+            'decision_note' => [$accepted ? 'nullable' : 'required', 'string', 'max:255'],
         ];
 
-        return $this->input('decision') === EvaluationRequestStatus::ACCEPTED->value
-            ? $decision + StoreEvaluationRequest::submissionRules()
-            : $decision;
+        return $accepted ? $decision + StoreEvaluationRequest::submissionRules() : $decision;
     }
 
     public function messages(): array

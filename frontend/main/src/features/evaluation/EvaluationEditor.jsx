@@ -32,7 +32,8 @@ function summarize(criteria, entries) {
   }
 
   const round = (factor) => (Math.floor((weighted * factor + Math.floor(total / 2)) / total) / 100).toFixed(2);
-  return { answered, rating: total ? round(100) : null, percentage: total ? round(2000) : null };
+  const ready = total > 0 && answered === criteria.length;
+  return { answered, rating: ready ? round(100) : null, percentage: ready ? round(2000) : null };
 }
 
 export default function EvaluationEditor({ isReevaluation = false }) {

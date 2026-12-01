@@ -63,7 +63,21 @@ it("uses four columns, blank numeric dropdowns and confirms the weighted score w
     expect(within(select).getAllByRole("option").map((opt) => opt.textContent)).toEqual(["Select rating", "1", "2", "3", "4", "5"]);
   }
   expect(within(table).getByText(criteria[0].description_en)).toBeTruthy();
-  completeRatings(table, [4, 5, 3, 4, 5, 4, 5]);
+  expect(screen.getAllByText("—")).toHaveLength(2);
+  const ratings = [4, 5, 3, 4, 5, 4, 5];
+  ratings.slice(0, -1).forEach((value, index) => {
+    fireEvent.change(dropdowns[index], { target: { value: String(value) } });
+  });
+  expect(screen.getAllByText("—")).toHaveLength(2);
+  fireEvent.change(dropdowns[6], { target: { value: "5" } });
+  expect(screen.getByText("4.29 / 5")).toBeTruthy();
+  expect(screen.getByText("85.71%")).toBeTruthy();
+  fireEvent.change(dropdowns[0], { target: { value: "5" } });
+  expect(screen.getByText("4.43 / 5")).toBeTruthy();
+  expect(screen.getByText("88.57%")).toBeTruthy();
+  expect(screen.queryByText("85.71%")).toBeNull();
+  fireEvent.change(dropdowns[0], { target: { value: "4" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "Potential for Hiring" }), { target: { value: "no" } });
   fireEvent.click(screen.getByRole("button", { name: "Submit Evaluation" }));
   const dialog = screen.getByRole("dialog");
   expect(within(dialog).getByText("Criteria completed: 7")).toBeTruthy();
@@ -75,7 +89,7 @@ it("uses four columns, blank numeric dropdowns and confirms the weighted score w
   await screen.findByText("Roster");
   expect(createEvaluationApi).toHaveBeenCalledWith("1", {
     catalog_token: "configuration",
-    answers: [4, 5, 3, 4, 5, 4, 5].map((rating, index) => ({ criterion_id: index + 1, rating, note: null })),
+    answers: ratings.map((rating, index) => ({ criterion_id: index + 1, rating, note: null })),
     general_notes: null,
     potential_for_hiring: false,
   }, "en");
