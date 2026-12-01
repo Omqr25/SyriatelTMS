@@ -3,6 +3,21 @@
   gap: 12px;
 }
 .fields[hidden] { display: none; }
+.ratingStep {
+  display: grid;
+  align-items: end;
+  gap: 8px 12px;
+}
+.ratingStepWithAction { grid-template-columns: minmax(0, 1fr) auto; }
+.openForm { min-height: 44px; }
+.ratingStep .error {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.875rem;
+}
+@media (max-width: 520px) {
+  .ratingStepWithAction { grid-template-columns: minmax(0, 1fr); }
+}
 .fields, .choice {
   min-width: 0;
   border: 0;
