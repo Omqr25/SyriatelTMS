@@ -32,7 +32,7 @@ beforeEach(async () => {
 
 afterEach(cleanup);
 
-it('reveals the form after rating and saves structured feedback without a notes field', async () => {
+it('opens the form with a valid typed rating and keeps it available after a save error', async () => {
   getMyInterview.mockResolvedValue({ data: [interview] });
   SetInterviewResult.mockRejectedValueOnce({ response: { data: { errors: { 'feedback.reason': ['Please review the reason.'] } } } });
   SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, application: { ...interview.application, status: 'interviewed' } } });
@@ -40,8 +40,19 @@ it('reveals the form after rating and saves structured feedback without a notes 
 
   fireEvent.click(await screen.findByRole('button', { name: 'Evaluate interview for Sample Applicant' }));
   const dialog = within(screen.getByRole('dialog'));
+  const rating = dialog.getByRole('textbox', { name: 'Rating (%)' });
+  expect(document.activeElement).toBe(rating);
+  const next = dialog.getByRole('button', { name: 'Open evaluation form' });
+  expect(dialog.queryByRole('spinbutton')).toBeNull();
+  expect(dialog.queryByRole('button', { name: 'Save' })).toBeNull();
+  fireEvent.change(rating, { target: { value: '101' } });
+  fireEvent.click(next);
+  expect(dialog.getByRole('alert').textContent).toMatch(/from 0 to 100/);
+  fireEvent.change(rating, { target: { value: '٨٨٫٥' } });
   expect(dialog.queryByRole('textbox', { name: 'Strengths' })).toBeNull();
-  fireEvent.change(dialog.getByRole('spinbutton', { name: 'Rating (%)' }), { target: { value: '88.5' } });
+  fireEvent.click(next);
+  expect(document.activeElement).toBe(dialog.getByRole('textbox', { name: 'Interviewer position' }));
+  expect(SetInterviewResult).not.toHaveBeenCalled();
   expect(dialog.getByText('Sample University')).toBeTruthy();
   expect(dialog.getByText('2026-12-01')).toBeTruthy();
   expect(dialog.queryByRole('textbox', { name: /notes/i })).toBeNull();
@@ -60,7 +71,7 @@ it('reveals the form after rating and saves structured feedback without a notes 
   fireEvent.change(dialog.getByRole('textbox', { name: 'Unit or section 1' }), { target: { value: 'Network Operations' } });
 
   fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
-  await dialog.findByRole('alert');
+  expect((await dialog.findByRole('alert')).textContent).toBe('Please review the reason.');
   expect(dialog.getByRole('textbox', { name: 'Strengths' }).value).toBe('Clear explanation');
   fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

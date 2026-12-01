@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ClipboardList } from 'lucide-react';
 import { SetInterviewResult } from '../../Api/SupervisorApi/supervisorApi';
 import Button from '../../components/ui/Button';
 import { Field, Input, Textarea } from '../../components/ui/Field';
@@ -9,22 +10,52 @@ import styles from './InterviewEvaluation.module.css';
 
 const MAX_ENTITIES = 5;
 
+function parseRating(value) {
+  const normalized = value.trim()
+    .replace(/[٠-٩]/g, (digit) => '٠١٢٣٤٥٦٧٨٩'.indexOf(digit))
+    .replace(/[۰-۹]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))
+    .replace(/[,٫]/g, '.');
+
+  if (!/^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(normalized)) return null;
+
+  const score = Number(normalized);
+  return score <= 100 ? score : null;
+}
+
 export default function InterviewEvaluationModal({ interview, onClose, onSaved }) {
   const { t, i18n } = useTranslation('interviewEvaluation');
   const [rating, setRating] = useState('');
+  const [ratingInvalid, setRatingInvalid] = useState(false);
+  const [showForm, setShowForm] = useState(false);
   const [recommendation, setRecommendation] = useState('');
   const [tour, setTour] = useState(false);
   const [entities, setEntities] = useState(['']);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const inFlight = useRef(false);
-  const score = Number(rating);
-  const showForm = rating !== '' && score >= 0 && score <= 100;
+  const form = useRef(null);
+  const ratingErrorId = useId();
   const recommend = recommendation === 'accepted';
+
+  useEffect(() => {
+    form.current.elements.namedItem(showForm ? 'interviewer_position' : 'evaluation').focus();
+  }, [showForm]);
 
   async function submit(event) {
     event.preventDefault();
-    if (inFlight.current || !showForm || !recommendation) return;
+    if (inFlight.current) return;
+
+    const score = parseRating(rating);
+    if (score === null) {
+      setRatingInvalid(true);
+      event.currentTarget.elements.namedItem('evaluation').focus();
+      return;
+    }
+    if (!showForm) {
+      setShowForm(true);
+      return;
+    }
+    if (!recommendation) return;
 
     const values = new FormData(event.currentTarget);
     const feedback = {
@@ -54,11 +85,19 @@ export default function InterviewEvaluationModal({ interview, onClose, onSaved }
 
   return (
     <Modal title={t('title')} onClose={() => !inFlight.current && onClose()}>
-      <form className={styles.form} onSubmit={submit}>
-        <Field label={t('rating')}>
-          <Input type="number" min="0" max="100" step="0.01" required value={rating} disabled={saving}
-            onChange={(event) => setRating(event.target.value)} />
-        </Field>
+      <form ref={form} className={styles.form} onSubmit={submit}>
+        <div className={showForm ? styles.ratingStep : `${styles.ratingStep} ${styles.ratingStepWithAction}`}>
+          <Field label={t('rating')}>
+            <Input type="text" inputMode="decimal" name="evaluation" autoComplete="off" value={rating} disabled={saving}
+              placeholder={t('ratingRange')} aria-required="true" aria-invalid={ratingInvalid}
+              aria-describedby={ratingInvalid ? ratingErrorId : undefined}
+              onChange={(event) => { setRating(event.target.value); setRatingInvalid(false); }} />
+          </Field>
+          {!showForm && <Button type="submit" icon={ClipboardList} className={styles.openForm}>
+            {t('openForm')}
+          </Button>}
+          {ratingInvalid && <p id={ratingErrorId} role="alert" className={styles.error}>{t('invalidRating')}</p>}
+        </div>
         <fieldset aria-label={t('title')} className={styles.fields} hidden={!showForm} disabled={!showForm || saving}>
           <InterviewParticipants details={interview.evaluation_context ?? { applicant_name: interview.application.full_name }}
             positionField={<Field label={t('position')}><Input name="interviewer_position" maxLength={150} required /></Field>} />
@@ -109,7 +148,7 @@ export default function InterviewEvaluationModal({ interview, onClose, onSaved }
           )}
         </fieldset>
         {error && <p role="alert" className={styles.error}>{error}</p>}
-        <Button type="submit" disabled={!showForm} loading={saving}>{t('action.save', { ns: 'common' })}</Button>
+        {showForm && <Button type="submit" loading={saving}>{t('action.save', { ns: 'common' })}</Button>}
       </form>
     </Modal>
   );
