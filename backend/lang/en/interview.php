@@ -3,6 +3,8 @@
 return [
     'saved' => 'Interview evaluation saved.',
     'feedback_pending' => 'Interview feedback is unavailable.',
+    'non_working_day' => 'Friday and Saturday are non-working days. Choose an interview date from Sunday to Thursday.',
+    'scheduling_hours' => 'The interview time must be between 08:30 and 15:00 Damascus time.',
     'notification_title' => 'Interview feedback ready',
     'notification_description' => 'A supervisor submitted an interview evaluation for HR review.',
     'attributes' => [
