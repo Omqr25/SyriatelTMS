@@ -46,7 +46,7 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, c
             <Button variant={open ? "soft" : "secondary"} className={styles.toggleButton}
               aria-label={count ? t("searchFilter.activeFilters", { count }) : t("searchFilter.filters")}
               aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
-              <SlidersHorizontal size={18} aria-hidden="true" />
+              <SlidersHorizontal size={24} aria-hidden="true" />
             </Button>
             {count > 0 && <span className={styles.count} aria-hidden="true"><Badge tone="red">{count}</Badge></span>}
           </div>
