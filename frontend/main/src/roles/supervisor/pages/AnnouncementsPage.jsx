@@ -6,7 +6,7 @@ import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
-import Modal from "../../../components/ui/Modal";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import PageHeader from "../../../components/ui/PageHeader";
 
 import styles from "./AnnouncementsPage.module.css";
@@ -14,21 +14,31 @@ import useAnnouncements from "../../../hooks/useAnnouncements.js";
 import Loading from "../../../components/ui/Loading.jsx";
 import { getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi } from "../../../Api/SupervisorApi/supervisorApi";
 
+const INITIAL_VALUES = { title: "", details: "" };
+
 export default function AnnouncementsPage() {
   const { t } = useTranslation("hr");
   const { announcements, loading, loadingCreate, sendAnnouncement } = useAnnouncements(
     getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi,
   );
   const [showAdd, setShowAdd] = useState(false);
+  const [values, setValues] = useState(INITIAL_VALUES);
 
-  const handleSubmit = async (e) => {
+  const closeAndReset = () => {
+    setValues(INITIAL_VALUES);
+    setShowAdd(false);
+  };
+
+  const handleSubmit = async (e, forceClose) => {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
     const sent = await sendAnnouncement({
-      title: data.get("title"),
-      description: data.get("details"),
+      title: values.title,
+      description: values.details,
     });
-    if (sent) setShowAdd(false);
+    if (sent) {
+      setValues(INITIAL_VALUES);
+      forceClose();
+    }
   };
 
   return loading ? (
@@ -38,7 +48,7 @@ export default function AnnouncementsPage() {
       <PageHeader
         title={t("announcements.listTitle")}
         action={
-          <Button icon={Megaphone} onClick={() => setShowAdd(true)}>
+          <Button icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
             {t("announcements.send")}
           </Button>
         }
@@ -60,22 +70,40 @@ export default function AnnouncementsPage() {
       </div>
 
       {showAdd && (
-        <Modal
+        <GuardedFormModal
           title={t("announcements.send")}
-          onClose={() => setShowAdd(false)}
+          initialValues={INITIAL_VALUES}
+          currentValues={values}
+          isSubmitting={loadingCreate}
+          onClose={closeAndReset}
+          onDiscard={() => setValues(INITIAL_VALUES)}
         >
-          <form className={form.form} onSubmit={handleSubmit}>
-            <Field label={t("announcements.title")}>
-              <Input name="title" required maxLength={100} />
-            </Field>
-            <Field label={t("announcements.details")}>
-              <Textarea name="details" required maxLength={2000} />
-            </Field>
-            <Button type="submit" loading={loadingCreate}>
-              {t("action.save", { ns: "common" })}
-            </Button>
-          </form>
-        </Modal>
+          {({ forceClose }) => (
+            <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+              <Field label={t("announcements.title")}>
+                <Input
+                  name="title"
+                  required
+                  maxLength={100}
+                  value={values.title}
+                  onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
+                />
+              </Field>
+              <Field label={t("announcements.details")}>
+                <Textarea
+                  name="details"
+                  required
+                  maxLength={2000}
+                  value={values.details}
+                  onChange={(e) => setValues((prev) => ({ ...prev, details: e.target.value }))}
+                />
+              </Field>
+              <Button type="submit" loading={loadingCreate}>
+                {t("action.save", { ns: "common" })}
+              </Button>
+            </form>
+          )}
+        </GuardedFormModal>
       )}
     </>
   );

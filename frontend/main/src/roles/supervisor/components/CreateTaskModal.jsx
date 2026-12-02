@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import Modal from "../../../components/ui/Modal";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
 import Button from "../../../components/ui/Button";
 
@@ -34,24 +34,8 @@ const initialForm = {
   priority: "2",
 };
 
-export default function CreateTaskModal({
-  onClose,
-  phase,
-  task = null,
-  onUpdated,
-  programId,
-  onStage,
-  recipients,
-}) {
-  const isEditMode = Boolean(task);
-  const fixedRecipients = !isEditMode && recipients !== undefined;
-  const { t } = useTranslation("common");
-
-  const [myTrainees, setMyTrainees] = useState([]);
-  const [candidateError, setCandidateError] = useState("");
-  const [loadingCandidates, setLoadingCandidates] = useState(!fixedRecipients);
-  const [candidateAttempt, setCandidateAttempt] = useState(0);
-  const [form, setForm] = useState(() => ({
+function buildInitialForm(task, recipients) {
+  return {
     ...initialForm,
     trainee_ids: recipients?.map(person => person.id) ?? [],
     ...(task
@@ -77,7 +61,28 @@ export default function CreateTaskModal({
           priority: String(task.priority ?? 2),
         }
       : {}),
-  }));
+  };
+}
+
+export default function CreateTaskModal({
+  onClose,
+  phase,
+  task = null,
+  onUpdated,
+  programId,
+  onStage,
+  recipients,
+}) {
+  const isEditMode = Boolean(task);
+  const fixedRecipients = !isEditMode && recipients !== undefined;
+  const { t } = useTranslation("common");
+
+  const [myTrainees, setMyTrainees] = useState([]);
+  const [candidateError, setCandidateError] = useState("");
+  const [loadingCandidates, setLoadingCandidates] = useState(!fixedRecipients);
+  const [candidateAttempt, setCandidateAttempt] = useState(0);
+  const [initialValues] = useState(() => buildInitialForm(task, recipients));
+  const [form, setForm] = useState(initialValues);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -114,7 +119,7 @@ export default function CreateTaskModal({
     }));
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, forceClose, markSubmitted) => {
     e.preventDefault();
     if (loading) return;
     setError("");
@@ -171,8 +176,9 @@ export default function CreateTaskModal({
         if (!fixedRecipients) toast.success(result.message);
       }
 
+      markSubmitted();
       await onUpdated?.(result);
-      onClose();
+      forceClose();
     } catch (err) {
       setError(
         Object.values(err?.response?.data?.errors || {}).flat().join(" ") ||
@@ -203,8 +209,16 @@ export default function CreateTaskModal({
   }, [programId, candidateAttempt, isEditMode, task?.can_assign, fixedRecipients, t]);
 
   return (
-    <Modal title={t(isEditMode ? "task.edit" : "task.create", { ns: "common" })} onClose={() => { if (!loading) onClose(); }}>
-      <form className={styles.form} onSubmit={handleSubmit}>
+    <GuardedFormModal
+      title={t(isEditMode ? "task.edit" : "task.create", { ns: "common" })}
+      initialValues={initialValues}
+      currentValues={form}
+      isSubmitting={loading}
+      onClose={onClose}
+      onDiscard={() => setForm(initialValues)}
+    >
+      {({ requestClose, forceClose, markSubmitted }) => (
+        <form className={styles.form} onSubmit={(e) => handleSubmit(e, forceClose, markSubmitted)}>
         {/* اسم المهمة */}
         <Field label={t("task.name", { ns: "common" })}>
           <Input
@@ -417,7 +431,7 @@ export default function CreateTaskModal({
 
         {/* أزرار النموذج */}
         <div className={styles.actions}>
-          <Button type="button" variant="" onClick={onClose} disabled={loading}>
+          <Button type="button" variant="" onClick={requestClose} disabled={loading}>
             {t("action.cancel", { ns: "common" })}
           </Button>
 
@@ -428,6 +442,7 @@ export default function CreateTaskModal({
           </Button>
         </div>
       </form>
-    </Modal>
+      )}
+    </GuardedFormModal>
   );
 }

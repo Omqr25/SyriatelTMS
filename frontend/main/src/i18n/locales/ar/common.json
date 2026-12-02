@@ -127,6 +127,12 @@
     "description":"هل انت متاكد انك تريد حذف هذا",
     "delete":"حذف"
   },
+  "unsavedChanges": {
+    "title": "تجاهل التغييرات غير المحفوظة؟",
+    "description": "ستفقد البيانات التي أدخلتها.",
+    "keepEditing": "متابعة التعديل",
+    "discard": "تجاهل"
+  },
    "program": {
     "backToPrograms": "العودة إلى البرامج",
     "phasesTitle": "مراحل البرنامج",

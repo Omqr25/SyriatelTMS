@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import EvaluationResult from "../../../../features/evaluation/EvaluationResult";
 import BlocArea from "../../../../components/ui/Bloc_Area.jsx";
 import Button from "../../../../components/ui/Button.jsx";
-import Modal from "../../../../components/ui/Modal.jsx";
+import GuardedFormModal from "../../../../components/ui/GuardedFormModal.jsx";
 import { Field, Input } from "../../../../components/ui/Field.jsx";
 import Loading from "../../../../components/ui/Loading";
 import evaluationHooks from "../../../../hooks/TraineeHooks/evaluationHooks.js";
@@ -68,13 +68,19 @@ export default function EvaluationPage() {
         </p>
       )}
       {reEvaluationForm && (
-        <Modal title={t("evaluation.reEvaluationRequest")} onClose={closeTheForm}>
+        <GuardedFormModal
+          title={t("evaluation.reEvaluationRequest")}
+          isDirty={reEvaluationReason !== ""}
+          isSubmitting={reEvaluationState}
+          onClose={closeTheForm}
+        >
           <form className={styles.modalContent} onSubmit={reEvaluationFunction}>
             <Field label={t("evaluation.reason")}>
               <Input
                 required
                 minLength={10}
                 maxLength={100}
+                disabled={reEvaluationState}
                 value={reEvaluationReason}
                 onChange={(event) => setReEvaluationReason(event.target.value)}
               />
@@ -83,7 +89,7 @@ export default function EvaluationPage() {
               {t("evaluation.send")}
             </Button>
           </form>
-        </Modal>
+        </GuardedFormModal>
       )}
     </div>
   );

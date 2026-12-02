@@ -37,20 +37,10 @@
 .empty p { margin-block-end: 12px; }
 .pagination { justify-content: center; }
 
-.dialog {
-  width: min(560px, 100% - 24px);
-  max-height: 90dvh;
-  padding: 0;
-  color: var(--ink-900);
-  border: 1px solid var(--ink-200);
-  border-radius: 14px;
-  background: var(--surface);
+.modalDialog {
+  max-width: 560px;
   overflow-wrap: anywhere;
 }
-.dialog::backdrop { background: #191e28b0; }
-.dialogHeading { padding: 14px 18px; border-block-end: 1px solid var(--ink-200); }
-.dialogHeading h2 { margin: 0; font-size: 18px; }
-.dialogBody { padding: 18px; }
 .form { display: grid; gap: 12px; }
 .form .muted { font-size: 13px; }
 .preview { max-height: 225px; object-fit: contain; border-radius: 9px; }

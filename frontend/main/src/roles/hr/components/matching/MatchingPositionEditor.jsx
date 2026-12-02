@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../../components/ui/Button";
 import { Field, Input, Select, Textarea } from "../../../../components/ui/Field";
-import Modal from "../../../../components/ui/Modal";
+import GuardedFormModal from "../../../../components/ui/GuardedFormModal";
+import { isFormDirty } from "../../../../utils/formEquality";
 import { matchingError } from "./MatchingFeedback";
 import styles from "./MatchingPlacements.module.css";
 
@@ -64,7 +65,8 @@ function positionPayload(fields) {
 
 export default function MatchingPositionEditor({ position, departments, readOnly, onSave, onClose }) {
   const { t } = useTranslation("matching");
-  const [fields, setFields] = useState(() => initialFields(position));
+  const initialValues = useMemo(() => initialFields(position), [position]);
+  const [fields, setFields] = useState(initialValues);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -85,7 +87,7 @@ export default function MatchingPositionEditor({ position, departments, readOnly
     }));
   }
 
-  async function submit(event) {
+  async function submit(event, markSubmitted) {
     event.preventDefault();
     if (busy || readOnly) return;
     const payload = positionPayload(fields);
@@ -97,6 +99,7 @@ export default function MatchingPositionEditor({ position, departments, readOnly
     setBusy(true);
     try {
       await onSave(payload);
+      markSubmitted();
     } catch (failure) {
       setError(matchingError(t, failure));
       setBusy(false);
@@ -109,64 +112,72 @@ export default function MatchingPositionEditor({ position, departments, readOnly
   }
 
   return (
-    <Modal title={t(readOnly ? "positions.view" : position ? "positions.edit" : "positions.add")} onClose={() => !busy && onClose()}>
-      <form className={styles.editor} onSubmit={submit}>
-        <fieldset className={styles.formGrid} disabled={readOnly || busy}>
-          <Field label={t("positions.title")}><Input {...control("title")} required maxLength={255} /></Field>
-          <Field label={t("positions.department")}>
-            <Select {...control("department_id")} required>
-              <option value="">{t("positions.chooseDepartment")}</option>
-              {options.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
-            </Select>
-          </Field>
-          <Field label={t("positions.min_seats")}><Input {...control("min_seats")} type="number" min="0" step="1" required /></Field>
-          <Field label={t("positions.max_seats")}><Input {...control("max_seats")} type="number" min="1" step="1" required /></Field>
-          <Field label={t("positions.description")}><Textarea {...control("description")} maxLength={16000} /></Field>
-          <Field label={t("positions.responsibilities")}><Textarea {...control("responsibilities")} maxLength={16000} /></Field>
-        </fieldset>
-
-        <fieldset className={styles.formGrid} disabled={readOnly || busy} aria-describedby="matching-requirement-hint">
-          <legend>{t("positions.matchingCriteria")}</legend>
-          <p id="matching-requirement-hint" className={styles.spanForm}>{t("positions.onePerLine")}</p>
-          {["required_skills", "preferred_skills", "target_majors"].map((name) => (
-            <Field key={name} label={t(`positions.${name}`)}><Textarea {...control(name)} rows={2} /></Field>
-          ))}
-          <Field label={t("positions.academic_level")}><Input {...control("academic_level")} maxLength={255} /></Field>
-          <Field label={t("positions.experience_level")}><Input {...control("experience_level")} maxLength={255} /></Field>
-        </fieldset>
-
-        <fieldset className={styles.formGrid} disabled={readOnly || busy} aria-describedby="matching-eligibility-hint">
-          <legend>{t("positions.hardRequirements")}</legend>
-          <p id="matching-eligibility-hint" className={styles.spanForm}>{t("positions.hardRequirementsHint")}</p>
-          <Field label={t("positions.min_gpa")}><Input {...control("min_gpa")} type="number" min="0" max="100" step="0.01" /></Field>
-          <Field label={t("positions.min_year_of_study")}><Input {...control("min_year_of_study")} type="number" min="1" step="1" /></Field>
-          {["required_majors", "must_have_keywords"].map((name) => (
-            <Field key={name} label={t(`positions.${name}`)}><Textarea {...control(name)} rows={2} /></Field>
-          ))}
-          <label className={styles.checkRow + " " + styles.spanForm}>
-            <input type="checkbox" checked={fields.requires_full_time_commitment} onChange={(event) => setField("requires_full_time_commitment", event.target.checked)} />
-            {t("positions.requires_full_time_commitment")}
-          </label>
-          <fieldset className={styles.cityList + " " + styles.spanForm}>
-            <legend>{t("positions.allowed_cities")}</legend>
-            <p>{t("positions.allCitiesIfEmpty")}</p>
-            <div>
-              {CITIES.map((city) => (
-                <label key={city} className={styles.checkRow}>
-                  <input type="checkbox" checked={fields.allowed_cities.includes(city)} onChange={(event) => cityChange(city, event.target.checked)} />
-                  {t(`common:city.${city === "dara" ? "daraa" : city}`)}
-                </label>
-              ))}
-            </div>
+    <GuardedFormModal
+      title={t(readOnly ? "positions.view" : position ? "positions.edit" : "positions.add")}
+      isDirty={!readOnly && isFormDirty(initialValues, fields)}
+      isSubmitting={busy}
+      onClose={onClose}
+      onDiscard={() => setFields(initialValues)}
+    >
+      {({ requestClose, markSubmitted }) => (
+        <form className={styles.editor} onSubmit={(event) => submit(event, markSubmitted)}>
+          <fieldset className={styles.formGrid} disabled={readOnly || busy}>
+            <Field label={t("positions.title")}><Input {...control("title")} required maxLength={255} /></Field>
+            <Field label={t("positions.department")}>
+              <Select {...control("department_id")} required>
+                <option value="">{t("positions.chooseDepartment")}</option>
+                {options.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+              </Select>
+            </Field>
+            <Field label={t("positions.min_seats")}><Input {...control("min_seats")} type="number" min="0" step="1" required /></Field>
+            <Field label={t("positions.max_seats")}><Input {...control("max_seats")} type="number" min="1" step="1" required /></Field>
+            <Field label={t("positions.description")}><Textarea {...control("description")} maxLength={16000} /></Field>
+            <Field label={t("positions.responsibilities")}><Textarea {...control("responsibilities")} maxLength={16000} /></Field>
           </fieldset>
-        </fieldset>
 
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-        <div className={styles.actions}>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>{t(readOnly ? "common:action.close" : "common:action.cancel")}</Button>
-          {!readOnly && <Button type="submit" loading={busy}>{t("common:action.save")}</Button>}
-        </div>
-      </form>
-    </Modal>
+          <fieldset className={styles.formGrid} disabled={readOnly || busy} aria-describedby="matching-requirement-hint">
+            <legend>{t("positions.matchingCriteria")}</legend>
+            <p id="matching-requirement-hint" className={styles.spanForm}>{t("positions.onePerLine")}</p>
+            {["required_skills", "preferred_skills", "target_majors"].map((name) => (
+              <Field key={name} label={t(`positions.${name}`)}><Textarea {...control(name)} rows={2} /></Field>
+            ))}
+            <Field label={t("positions.academic_level")}><Input {...control("academic_level")} maxLength={255} /></Field>
+            <Field label={t("positions.experience_level")}><Input {...control("experience_level")} maxLength={255} /></Field>
+          </fieldset>
+
+          <fieldset className={styles.formGrid} disabled={readOnly || busy} aria-describedby="matching-eligibility-hint">
+            <legend>{t("positions.hardRequirements")}</legend>
+            <p id="matching-eligibility-hint" className={styles.spanForm}>{t("positions.hardRequirementsHint")}</p>
+            <Field label={t("positions.min_gpa")}><Input {...control("min_gpa")} type="number" min="0" max="100" step="0.01" /></Field>
+            <Field label={t("positions.min_year_of_study")}><Input {...control("min_year_of_study")} type="number" min="1" step="1" /></Field>
+            {["required_majors", "must_have_keywords"].map((name) => (
+              <Field key={name} label={t(`positions.${name}`)}><Textarea {...control(name)} rows={2} /></Field>
+            ))}
+            <label className={styles.checkRow + " " + styles.spanForm}>
+              <input type="checkbox" checked={fields.requires_full_time_commitment} onChange={(event) => setField("requires_full_time_commitment", event.target.checked)} />
+              {t("positions.requires_full_time_commitment")}
+            </label>
+            <fieldset className={styles.cityList + " " + styles.spanForm}>
+              <legend>{t("positions.allowed_cities")}</legend>
+              <p>{t("positions.allCitiesIfEmpty")}</p>
+              <div>
+                {CITIES.map((city) => (
+                  <label key={city} className={styles.checkRow}>
+                    <input type="checkbox" checked={fields.allowed_cities.includes(city)} onChange={(event) => cityChange(city, event.target.checked)} />
+                    {t(`common:city.${city === "dara" ? "daraa" : city}`)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          </fieldset>
+
+          {error && <p role="alert" className={styles.error}>{error}</p>}
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={requestClose} disabled={busy}>{t(readOnly ? "common:action.close" : "common:action.cancel")}</Button>
+            {!readOnly && <Button type="submit" loading={busy}>{t("common:action.save")}</Button>}
+          </div>
+        </form>
+      )}
+    </GuardedFormModal>
   );
 }

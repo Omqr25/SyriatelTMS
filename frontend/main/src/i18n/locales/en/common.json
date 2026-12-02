@@ -229,10 +229,16 @@
     "footerNote": "Syriatel · Connecting People",
     "footer": "Syriatel — Together towards a better experience"
   },
-   "modal": {
+  "modal": {
     "deleteTitle": "Confirm Deletion",
     "description": "Are you sure you want to delete this?",
     "delete": "Delete"
+  },
+  "unsavedChanges": {
+    "title": "Discard unsaved changes?",
+    "description": "Your entered data will be lost.",
+    "keepEditing": "Keep Editing",
+    "discard": "Discard"
   },
   "notifications": {
     "title": "Notifications",

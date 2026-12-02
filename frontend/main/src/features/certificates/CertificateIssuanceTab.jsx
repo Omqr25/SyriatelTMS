@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field';
-import Modal from '../../components/ui/Modal';
+import GuardedFormModal from '../../components/ui/GuardedFormModal';
 import Pagination from '../../components/ui/Pagination';
 import Table from '../../components/ui/Table';
 import { getIssuanceOptions, getIssuanceRoster, postIssuance, updateIssuanceTrainee } from '../../Api/certificateApi';
@@ -101,7 +101,7 @@ export default function CertificateIssuanceTab() {
     return { mode: 'explicit', trainee_ids: [dialog.row.id],
       ...(dialog.kind === 'override' ? { override_reason: entry } : {}) };
   }
-  async function submit(event) {
+  async function submit(event, forceClose) {
     event.preventDefault();
     setBusy(true); setActionError('');
     try {
@@ -131,7 +131,7 @@ export default function CertificateIssuanceTab() {
           name ? { name: entry } : { reason: entry, excluded: dialog.kind === 'exclude' });
         setNotice(t('issuance.saved'));
       }
-      setDialog(null); setRefresh(value => value + 1);
+      setEntry(''); forceClose(); setRefresh(value => value + 1);
     } catch (error) {
       setActionError(errorMessage(error, t('failed')));
     } finally {
@@ -209,30 +209,40 @@ export default function CertificateIssuanceTab() {
       </section>}
     </>}
     {loadError && <p role="alert">{loadError} {program && <Button variant="soft" onClick={() => setRefresh(value => value + 1)}>{t('retry')}</Button>}</p>}
-    {dialog && <Modal title={dialogTitle} onClose={() => { if (!busy) setDialog(null); }}>
-      <form className={styles.form} onSubmit={submit}>
-        {dialog.row && <p><bdi>{dialog.row.name}</bdi></p>}
-        {dialog.plan ? <>
-          <p>{t('issuance.confirmCount', { count: dialog.plan.trainee_ids.length })}</p>
-          {dialog.plan.blocked.length > 0 && <>
-            <p>{t('issuance.blockedCount', { count: dialog.plan.blocked.length })}</p>
-            <ul className={styles.blocked}>{dialog.plan.blocked.map(item => <li key={item.id}><bdi>{item.name ?? `#${item.id}`}</bdi> — {item.reason}</li>)}</ul>
-          </>}
-        </> : <>
-          {dialog.kind === 'override' && <p>{t('issuance.overrideHelp')}</p>}
-          {needsReason && <Field label={t('issuance.reason')}><Textarea required maxLength={2000} value={entry} onChange={event => setEntry(event.target.value)} disabled={busy} /></Field>}
-          {needsName && <Field label={t('issuance.nameTitle')}><Input required dir="ltr" lang="en" maxLength={200}
-            value={entry} onChange={event => setEntry(event.target.value)} disabled={busy} /></Field>}
-          {!needsReason && !needsName && <p>{t('issuance.confirmAction', { action: dialogTitle })}</p>}
-        </>}
-        {actionError && <p role="alert">{actionError}</p>}
-        <div className={styles.actions}>
-          <Button type="button" variant="soft" disabled={busy} onClick={() => setDialog(null)}>{t('issuance.cancel')}</Button>
-          <Button type="submit" loading={busy} disabled={dialog.plan?.trainee_ids.length === 0}>
-            {dialog.plan || !['selected', 'all', 'individual', 'override'].includes(dialog.kind) ? t('issuance.confirm') : t('issuance.review')}
-          </Button>
-        </div>
-      </form>
-    </Modal>}
+    {dialog && (
+      <GuardedFormModal
+        title={dialogTitle}
+        isDirty={Boolean((needsReason || needsName) && entry !== '')}
+        isSubmitting={busy}
+        onClose={() => setDialog(null)}
+        onDiscard={() => setEntry('')}
+      >
+        {({ requestClose, forceClose }) => (
+          <form className={styles.form} onSubmit={event => submit(event, forceClose)}>
+            {dialog.row && <p><bdi>{dialog.row.name}</bdi></p>}
+            {dialog.plan ? <>
+              <p>{t('issuance.confirmCount', { count: dialog.plan.trainee_ids.length })}</p>
+              {dialog.plan.blocked.length > 0 && <>
+                <p>{t('issuance.blockedCount', { count: dialog.plan.blocked.length })}</p>
+                <ul className={styles.blocked}>{dialog.plan.blocked.map(item => <li key={item.id}><bdi>{item.name ?? `#${item.id}`}</bdi> — {item.reason}</li>)}</ul>
+              </>}
+            </> : <>
+              {dialog.kind === 'override' && <p>{t('issuance.overrideHelp')}</p>}
+              {needsReason && <Field label={t('issuance.reason')}><Textarea required maxLength={2000} value={entry} onChange={event => setEntry(event.target.value)} disabled={busy} /></Field>}
+              {needsName && <Field label={t('issuance.nameTitle')}><Input required dir="ltr" lang="en" maxLength={200}
+                value={entry} onChange={event => setEntry(event.target.value)} disabled={busy} /></Field>}
+              {!needsReason && !needsName && <p>{t('issuance.confirmAction', { action: dialogTitle })}</p>}
+            </>}
+            {actionError && <p role="alert">{actionError}</p>}
+            <div className={styles.actions}>
+              <Button type="button" variant="soft" disabled={busy} onClick={requestClose}>{t('issuance.cancel')}</Button>
+              <Button type="submit" loading={busy} disabled={dialog.plan?.trainee_ids.length === 0}>
+                {dialog.plan || !['selected', 'all', 'individual', 'override'].includes(dialog.kind) ? t('issuance.confirm') : t('issuance.review')}
+              </Button>
+            </div>
+          </form>
+        )}
+      </GuardedFormModal>
+    )}
   </section>;
 }

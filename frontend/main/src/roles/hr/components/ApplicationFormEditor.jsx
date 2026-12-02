@@ -1,13 +1,27 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { getApplicationForm, publishApplicationForm, saveApplicationForm } from "../../../Api/HrApi/registrationApi";
 import Button from "../../../components/ui/Button";
+import DiscardChangesDialog from "../../../components/ui/DiscardChangesDialog";
 import { Field, Input, Select } from "../../../components/ui/Field";
 import Modal from "../../../components/ui/Modal";
+import useModalCloseGuard from "../../../hooks/useModalCloseGuard";
+import { isFormDirty } from "../../../utils/formEquality";
 import styles from "./ApplicationFormEditor.module.css";
 
 const types = ["text", "number", "single_choice", "multiple_choice"];
 const isChoice = (type) => type === "single_choice" || type === "multiple_choice";
+
+function normalizeQuestions(questions) {
+  return questions.map(({ type, prompt, required, min_value, max_value, options }) => ({
+    type,
+    prompt,
+    required: Boolean(required),
+    min_value: min_value ?? "",
+    max_value: max_value ?? "",
+    options: (options ?? []).map(({ label }) => label),
+  }));
+}
 
 function move(items, index, offset) {
   const reordered = [...items];
@@ -32,10 +46,10 @@ export default function ApplicationFormEditor({ program, onClose, onPublished })
   const { t, i18n } = useTranslation("hr");
   const [info, setInfo] = useState(null);
   const [questions, setQuestions] = useState([]);
+  const [baseline, setBaseline] = useState([]);
   const [failure, setFailure] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [dirty, setDirty] = useState(false);
   const [confirmedUnopened, setConfirmedUnopened] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [reload, setReload] = useState(0);
@@ -44,12 +58,13 @@ export default function ApplicationFormEditor({ program, onClose, onPublished })
 
   function applyResponse(data) {
     setInfo(data);
-    setQuestions((data.form?.questions ?? []).map((question) => ({
+    const mapped = (data.form?.questions ?? []).map((question) => ({
       ...question,
       key: nextKey.current++,
       options: question.options.map((option) => ({ ...option, key: nextKey.current++ })),
-    })));
-    setDirty(false);
+    }));
+    setQuestions(mapped);
+    setBaseline(normalizeQuestions(mapped));
   }
 
   useEffect(() => {
@@ -71,7 +86,6 @@ export default function ApplicationFormEditor({ program, onClose, onPublished })
 
   function update(nextQuestions) {
     setQuestions(nextQuestions);
-    setDirty(true);
     setFailure(null);
     setConfirming(false);
   }
@@ -79,6 +93,20 @@ export default function ApplicationFormEditor({ program, onClose, onPublished })
   function updateQuestion(index, change) {
     update(questions.map((question, position) => position === index ? { ...question, ...change } : question));
   }
+
+  const errorMessages = Object.values(failure?.errors ?? {}).flat();
+  const canEdit = info?.can_edit;
+  const dirty = useMemo(
+    () => Boolean(info && canEdit && isFormDirty(baseline, normalizeQuestions(questions))),
+    [info, canEdit, baseline, questions],
+  );
+
+  const guard = useModalCloseGuard({
+    isOpen: true,
+    isDirty: dirty,
+    isSubmitting: busy,
+    onClose,
+  });
 
   async function persist(publish = false) {
     if (submitting.current) return;
@@ -101,7 +129,10 @@ export default function ApplicationFormEditor({ program, onClose, onPublished })
         }, locale);
       applyResponse(data);
       setConfirming(false);
-      if (publish) onPublished();
+      if (publish) {
+        guard.markSubmitted();
+        onPublished();
+      }
     } catch (err) {
       const body = err.response?.data;
       setFailure({ stale: err.response?.status === 409, errors: body?.errors, message: body?.message });
@@ -111,11 +142,9 @@ export default function ApplicationFormEditor({ program, onClose, onPublished })
     }
   }
 
-  const errorMessages = Object.values(failure?.errors ?? {}).flat();
-  const canEdit = info?.can_edit;
-
   return (
-    <Modal title={t("applicationForm.title", { name: program.name })} onClose={() => !submitting.current && onClose()}>
+    <>
+      <Modal title={t("applicationForm.title", { name: program.name })} {...guard.modalProps}>
       {loading && <p role="status">{t("applicationForm.loading")}</p>}
       {failure?.load && (
         <div role="alert">
@@ -224,6 +253,8 @@ export default function ApplicationFormEditor({ program, onClose, onPublished })
           )}
         </form>
       )}
-    </Modal>
+      </Modal>
+      <DiscardChangesDialog {...guard.dialogProps} />
+    </>
   );
 }

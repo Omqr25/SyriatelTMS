@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import Modal from "../../../components/ui/Modal";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Button from "../../../components/ui/Button";
 import { Field, Textarea } from "../../../components/ui/Field";
 
@@ -25,7 +25,7 @@ export default function TaskFeedbackModal({
     ? t("task.evaluate", "تقييم المهمة")
     : t("task.requestRevision", "طلب إصلاح المهمة");
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, markSubmitted) => {
     e.preventDefault();
     setError("");
 
@@ -39,7 +39,8 @@ export default function TaskFeedbackModal({
     }
 
     try {
-      await onSubmit(value);
+      const ok = await onSubmit(value);
+      if (ok !== false) markSubmitted();
     } catch (err) {
       setError(
         err?.response?.data?.message ||
@@ -50,56 +51,64 @@ export default function TaskFeedbackModal({
   };
 
   return (
-    <Modal title={title} onClose={onClose}>
-      <form className={styles.form} onSubmit={handleSubmit}>
-        <Field label={t("task.feedback", "الملاحظات")}>
-          <Textarea
-            value={feedback}
-            onChange={(e) => setFeedback(e.target.value)}
-            placeholder={
-              isEvaluation
-                ? t(
-                    "task.evaluationPlaceholder",
-                    "اكتب تقييمك وملاحظاتك حول أداء المتدرب..."
-                  )
-                : t(
-                    "task.revisionPlaceholder",
-                    "حدد التعديلات المطلوبة من المتدرب..."
-                  )
-            }
-            rows={5}
-            maxLength={3000}
-            required
-            disabled={loading}
-          />
-        </Field>
+    <GuardedFormModal
+      title={title}
+      isDirty={feedback !== ""}
+      isSubmitting={loading}
+      onClose={onClose}
+      onDiscard={() => setFeedback("")}
+    >
+      {({ requestClose, markSubmitted }) => (
+        <form className={styles.form} onSubmit={(e) => handleSubmit(e, markSubmitted)}>
+          <Field label={t("task.feedback", "الملاحظات")}>
+            <Textarea
+              value={feedback}
+              onChange={(e) => setFeedback(e.target.value)}
+              placeholder={
+                isEvaluation
+                  ? t(
+                      "task.evaluationPlaceholder",
+                      "اكتب تقييمك وملاحظاتك حول أداء المتدرب..."
+                    )
+                  : t(
+                      "task.revisionPlaceholder",
+                      "حدد التعديلات المطلوبة من المتدرب..."
+                    )
+              }
+              rows={5}
+              maxLength={3000}
+              required
+              disabled={loading}
+            />
+          </Field>
 
-        {error && (
-          <p className={styles.error} role="alert">
-            {Array.isArray(error) ? error.join(", ") : error}
-          </p>
-        )}
+          {error && (
+            <p className={styles.error} role="alert">
+              {Array.isArray(error) ? error.join(", ") : error}
+            </p>
+          )}
 
-        <div className={styles.actions}>
-          <Button
-            variant="secondary"
-            onClick={onClose}
-            disabled={loading}
-          >
-            {t("action.cancel", "إلغاء")}
-          </Button>
+          <div className={styles.actions}>
+            <Button
+              variant="secondary"
+              onClick={requestClose}
+              disabled={loading}
+            >
+              {t("action.cancel", "إلغاء")}
+            </Button>
 
-          <Button
-            type="submit"
-            variant="primary"
-            loading={loading}
-          >
-            {isEvaluation
-              ? t("task.confirmEvaluation", "تأكيد التقييم")
-              : t("task.confirmRevision", "إرسال طلب الإصلاح")}
-          </Button>
-        </div>
-      </form>
-    </Modal>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={loading}
+            >
+              {isEvaluation
+                ? t("task.confirmEvaluation", "تأكيد التقييم")
+                : t("task.confirmRevision", "إرسال طلب الإصلاح")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </GuardedFormModal>
   );
 }

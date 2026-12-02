@@ -7,7 +7,7 @@ import useTrainees from "../../../hooks/HrHooks/useTrainees";
 import Button from "../../../components/ui/Button";
 import { useState } from "react";
 import { toast } from "react-toastify";
-import Modal from "../../../components/ui/Modal";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import { Field, Input } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import Pagination from "../../../components/ui/Pagination";
@@ -31,31 +31,31 @@ export default function TraineesPage() {
   } = useTrainees();
   const [trainee, setTrainee] = useState("");
   const [fireTraineeModel, setFireTraineeModel] = useState(false);
+  const [reason, setReason] = useState("");
   const [loadingFire, setLoadingFire] = useState("");
 
   const handelFire = (tr) => {
     setTrainee(tr);
+    setReason("");
     setFireTraineeModel(true);
   };
 
-  const closeModal=()=>{
-     setTrainee("");
+  const closeModal = () => {
+    setTrainee("");
+    setReason("");
     setFireTraineeModel(false);
-  }
+  };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, forceClose) => {
      e.preventDefault();
     setLoadingFire(true);
     console.log("tr", trainee);
     try {
-      const formData = new FormData(e.currentTarget);
-
-      const reason = formData.get("reason");
-      console.log(reason);
       const data = await fireTrainee(trainee.id, reason);
       console.log("fireData", data);
       toast.success(data.message);
-      setFireTraineeModel(false);
+      setReason("");
+      forceClose();
     } catch (error) {
       const message =
         error.response?.data?.message || error.message || "error in interview";
@@ -147,17 +147,32 @@ export default function TraineesPage() {
 
 
       {fireTraineeModel && (
-        <Modal  title={t("label.fire", { ns: "common" })+"-"+trainee.name} onClose={closeModal}>
-          <form className={form.form} onSubmit={handleSubmit}>
-            <Field label={t("label.reason", { ns: "common" })}>
-              <Input type="textarea" row={3} name="reason" max={100} />
-            </Field>
+        <GuardedFormModal
+          title={t("label.fire", { ns: "common" }) + "-" + trainee.name}
+          isDirty={reason !== ""}
+          isSubmitting={Boolean(loadingFire)}
+          onClose={closeModal}
+          onDiscard={() => setReason("")}
+        >
+          {({ forceClose }) => (
+            <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+              <Field label={t("label.reason", { ns: "common" })}>
+                <Input
+                  type="textarea"
+                  row={3}
+                  name="reason"
+                  max={100}
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </Field>
 
-            <Button type="submit" loading={loadingFire}>
-              {t("action.save", { ns: "common" })}
-            </Button>
-          </form>
-        </Modal>
+              <Button type="submit" loading={loadingFire}>
+                {t("action.save", { ns: "common" })}
+              </Button>
+            </form>
+          )}
+        </GuardedFormModal>
       )}
     </>
   );

@@ -8,8 +8,10 @@ import Card from "../../../components/ui/Card";
 import { Field, Input, Select } from "../../../components/ui/Field";
 import fieldStyles from "../../../components/ui/Field.module.css";
 import form from "../../../components/ui/Form.module.css";
+import DiscardChangesDialog from "../../../components/ui/DiscardChangesDialog";
 import Loading from "../../../components/ui/Loading";
 import Modal from "../../../components/ui/Modal";
+import useModalCloseGuard from "../../../hooks/useModalCloseGuard";
 import HrPageActions from "../components/HrPageActions";
 import ProgramActions from "../components/ProgramActions";
 import ApplicantExportModal from "../components/ApplicantExportModal";
@@ -114,9 +116,10 @@ function validateDates(fields, t) {
 
 function ProgramEditor({ program, onClose, onSave, reload }) {
   const { t } = useTranslation("hr");
-  const [fields, setFields] = useState(() => Object.fromEntries(
+  const [initialFields] = useState(() => Object.fromEntries(
     ["name", ...Object.keys(dateLabels)].map((key) => [key, program?.[key] ?? ""])
   ));
+  const [fields, setFields] = useState(initialFields);
   const [errors, setErrors] = useState({});
   const [saveError, setSaveError] = useState(null);
   const [confirmed, setConfirmed] = useState(false);
@@ -124,8 +127,19 @@ function ProgramEditor({ program, onClose, onSave, reload }) {
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
   const dates = Object.fromEntries(Object.keys(dateLabels).map((key) => [key, parseDate(fields[key])]));
+  const initialDates = Object.fromEntries(Object.keys(dateLabels).map((key) => [key, parseDate(initialFields[key])]));
   const changedDates = program && Object.keys(dateLabels).some((key) => dates[key] !== program[key]);
   const needsConfirmation = hasApplicants && changedDates;
+  const dirty = fields.name !== initialFields.name
+    || confirmed
+    || Object.keys(dateLabels).some((key) => fields[key] !== initialFields[key] && !(dates[key] && dates[key] === initialDates[key]));
+
+  const guard = useModalCloseGuard({
+    isOpen: true,
+    isDirty: dirty,
+    isSubmitting: saving,
+    onClose,
+  });
 
   function change(key, value) {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -155,7 +169,7 @@ function ProgramEditor({ program, onClose, onSave, reload }) {
       }
       await onSave(program, payload);
       toast.success(t(program ? "registration.updated" : draft ? "registration.draftSaved" : "registration.created"));
-      onClose();
+      guard.forceClose();
     } catch (err) {
       const body = err.response?.data;
       const reason = body?.data?.reason;
@@ -164,7 +178,7 @@ function ProgramEditor({ program, onClose, onSave, reload }) {
         setConfirmed(false);
       } else if (reason === "stale" || [403, 404].includes(err.response?.status)) {
         toast.error(reason === "stale" ? t("registration.stale") : body?.message);
-        onClose();
+        guard.forceClose();
         reload();
       } else {
         const fieldErrors = Object.fromEntries(
@@ -180,36 +194,39 @@ function ProgramEditor({ program, onClose, onSave, reload }) {
   }
 
   return (
-    <Modal title={t(program ? "registration.edit" : "registration.add")} onClose={() => !submitting.current && onClose()}>
-      <form className={`${form.form} ${styles.editor}`} onSubmit={submit} noValidate>
-        <div className={fieldStyles.field}>
-          <Field label={t("registration.name")}>
-            <Input name="name" value={fields.name} maxLength={program ? 255 : 30} required
-              disabled={saving} aria-invalid={!!errors.name}
-              aria-describedby={errors.name ? "registration-name-error" : undefined}
-              onChange={(event) => change("name", event.target.value)} />
-          </Field>
-          {errors.name && <ErrorMessage id="registration-name-error">{errors.name}</ErrorMessage>}
-        </div>
-        {Object.entries(dateLabels).map(([key, label]) => (
-          <ProgramDateField key={key} name={key} label={t(`registration.${label}`)}
-            value={fields[key]} onChange={(value) => change(key, value)}
-            disabled={saving} error={errors[key]} />
-        ))}
-        {needsConfirmation && (
-          <label className={styles.warning}>
-            <input type="checkbox" checked={confirmed} disabled={saving}
-              onChange={(event) => setConfirmed(event.target.checked)} />
-            {t("registration.confirmDates")}
-          </label>
-        )}
-        {saveError && <ErrorMessage>{saveError}</ErrorMessage>}
-        <Button type="submit" loading={saving} disabled={needsConfirmation && !confirmed}>
-          {t(program ? "common:action.save" : "registration.publishNow")}
-        </Button>
-        {!program && <Button variant="secondary" type="submit" value="draft" disabled={saving}>{t("registration.saveDraft")}</Button>}
-      </form>
-    </Modal>
+    <>
+      <Modal title={t(program ? "registration.edit" : "registration.add")} {...guard.modalProps}>
+        <form className={`${form.form} ${styles.editor}`} onSubmit={submit} noValidate>
+          <div className={fieldStyles.field}>
+            <Field label={t("registration.name")}>
+              <Input name="name" value={fields.name} maxLength={program ? 255 : 30} required
+                disabled={saving} aria-invalid={!!errors.name}
+                aria-describedby={errors.name ? "registration-name-error" : undefined}
+                onChange={(event) => change("name", event.target.value)} />
+            </Field>
+            {errors.name && <ErrorMessage id="registration-name-error">{errors.name}</ErrorMessage>}
+          </div>
+          {Object.entries(dateLabels).map(([key, label]) => (
+            <ProgramDateField key={key} name={key} label={t(`registration.${label}`)}
+              value={fields[key]} onChange={(value) => change(key, value)}
+              disabled={saving} error={errors[key]} />
+          ))}
+          {needsConfirmation && (
+            <label className={styles.warning}>
+              <input type="checkbox" checked={confirmed} disabled={saving}
+                onChange={(event) => setConfirmed(event.target.checked)} />
+              {t("registration.confirmDates")}
+            </label>
+          )}
+          {saveError && <ErrorMessage>{saveError}</ErrorMessage>}
+          <Button type="submit" loading={saving} disabled={needsConfirmation && !confirmed}>
+            {t(program ? "common:action.save" : "registration.publishNow")}
+          </Button>
+          {!program && <Button variant="secondary" type="submit" value="draft" disabled={saving}>{t("registration.saveDraft")}</Button>}
+        </form>
+      </Modal>
+      <DiscardChangesDialog {...guard.dialogProps} />
+    </>
   );
 }
 
