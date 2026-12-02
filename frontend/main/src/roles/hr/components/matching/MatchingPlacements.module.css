@@ -30,7 +30,6 @@
   gap: 20px;
 }
 
-.pageHeader h1 { font-size: 26px; }
 .pageHeader > label { min-width: min(100%, 250px); }
 .page h2 { font-size: 17px; }
 .page h3 { font-size: 15px; }

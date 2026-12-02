@@ -251,7 +251,7 @@ export function AttendancePage({ role }) {
 
   return (
     <div className={styles.page}>
-      <PageHeader title={t("title")} />
+      {role !== "HR" && <PageHeader title={t("title")} />}
       {role !== "HR" && <RoleTabs role={role} active={tab} onChange={(next) => {
         if (tab !== next) setQuery({ tab: next });
         else if (recordId) configure({ trainee: "" });

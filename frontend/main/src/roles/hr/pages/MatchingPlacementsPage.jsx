@@ -201,10 +201,7 @@ export default function MatchingPlacementsPage() {
   return (
     <div className={styles.page}>
       <header className={styles.pageHeader}>
-        <div>
-          <h1>{t("title")}</h1>
-          <p className={styles.muted}>{t("description")}</p>
-        </div>
+        <p className={styles.muted}>{t("description")}</p>
         {program && (
           <Field label={t("program")}>
             <Select value={program.id} onChange={(event) => {

@@ -8,7 +8,7 @@ import { acceptApplicant } from '../../../Api/HrApi/applicantsApi';
 import { activeTraineeAccountApi } from '../../../Api/HrApi/traineesApi';
 import Button from '../../../components/ui/Button';
 import Loading from '../../../components/ui/Loading';
-import PageHeader from '../../../components/ui/PageHeader';
+import HrPageActions from '../components/HrPageActions';
 import Table from '../../../components/ui/Table';
 import InterviewFeedbackModal from '../../../features/interviews/InterviewFeedbackModal';
 import evaluationStyles from '../../../features/interviews/InterviewEvaluation.module.css';
@@ -102,7 +102,7 @@ export default function InterviewsPage() {
     <>
       {loading ? <Loading /> : (
         <>
-          <PageHeader title={t('nav.interviews')} update={refreshing} />
+          <HrPageActions update={refreshing} />
           <Table columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
         </>
       )}

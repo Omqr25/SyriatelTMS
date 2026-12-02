@@ -10,7 +10,7 @@ import fieldStyles from "../../../components/ui/Field.module.css";
 import form from "../../../components/ui/Form.module.css";
 import Loading from "../../../components/ui/Loading";
 import Modal from "../../../components/ui/Modal";
-import PageHeader from "../../../components/ui/PageHeader";
+import HrPageActions from "../components/HrPageActions";
 import ProgramActions from "../components/ProgramActions";
 import ApplicantExportModal from "../components/ApplicantExportModal";
 import ApplicationFormEditor from "../components/ApplicationFormEditor";
@@ -265,7 +265,7 @@ export default function Registration() {
 
   return (
     <>
-      <PageHeader title={t("navigation.trainingPrograms")} action={
+      <HrPageActions action={
         <Button icon={Plus} onClick={() => setEditor({ program: null })}>{t("registration.add")}</Button>
       } />
       <div className={styles.filters}>

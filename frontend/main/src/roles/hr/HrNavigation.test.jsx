@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { getInbox, getUnreadCount, markNotificationRead } from "../../Api/notificationApi";
@@ -29,17 +30,29 @@ vi.mock("./pages/SupervisorsPage", () => ({ default: () => <p>Supervisors conten
 vi.mock("./pages/DepartmentsPage", () => ({ default: () => <p>Departments content</p> }));
 vi.mock("./pages/Registration", () => ({ default: () => <p>Registration content</p> }));
 vi.mock("./pages/ReportsPage", () => ({ default: () => <p>Reports content</p> }));
-vi.mock("../../features/certificates/CertificatesPage", async (original) => ({ ...await original(), HrCertificatesPage: () => <p>Certificates content</p> }));
+const confirmTemplateSwitch = vi.hoisted(() => vi.fn());
+vi.mock("../../features/certificates/templates/CertificateTemplatesTab", () => ({
+  default: function CertificateTemplatesTab({ guard }) {
+    useEffect(() => {
+      guard.current = confirmTemplateSwitch;
+      return () => { guard.current = null; };
+    }, [guard]);
+    return <p>Templates content</p>;
+  },
+}));
+vi.mock("../../features/certificates/CertificateIssuanceTab", () => ({ default: () => <p>Issuance content</p> }));
+vi.mock("../../features/certificates/CertificateArchiveTab", () => ({ default: () => <p>Archive content</p> }));
 
 afterEach(() => {
   cleanup();
+  sessionStorage.clear();
   vi.resetAllMocks();
 });
 
 const sidebar = [
   ["Dashboard", "لوحة التحكم", "dashboard", []],
-  ["Applicants", "المتقدمون", "applicants", [
-    ["Applicant List", "قائمة المتقدمين", "Applicant list"],
+  ["Applicant Management", "إدارة المتقدمين", "applicants", [
+    ["Applicants", "المتقدمين", "Applicant list"],
     ["Vacancy Matching", "مطابقة الشواغر", "Matching"],
     ["Import English Scores", "استيراد درجات الإنجليزية", "Imports"],
   ]],
@@ -47,8 +60,8 @@ const sidebar = [
     ["Assigned Applications", "الطلبات المسندة", "Assigned"],
     ["Interviews", "المقابلات", "Interview"],
   ]],
-  ["Trainees", "المتدربون", "trainees", [
-    ["Trainee List", "قائمة المتدربين", "Trainee list"],
+  ["Trainee Management", "إدارة المتدربين", "trainees", [
+    ["Trainees", "المتدربين", "Trainee list"],
     ["Evaluations", "التقييمات", "Evaluation"],
     ["Absences & Leaves", "الغياب والإجازات", "Attendance"],
   ]],
@@ -60,7 +73,7 @@ const sidebar = [
   ]],
   ["Training Programs", "البرامج التدريبية", "training-programs", [], "Registration"],
   ["Reports", "التقارير", "reports", []],
-  ["Certificates", "الشهادات", "certificates", []],
+  ["Certificates", "الشهادات", "certificates", [], "Templates"],
 ];
 
 function Location() {
@@ -105,20 +118,72 @@ it.each(["en", "ar"])("renders exactly nine sidebar entries and each tab in %s",
   }
 });
 
-it("restores selected tabs on Back, Forward and direct reload", async () => {
+it("keeps independent tab URLs through switches, Back, Forward and refresh", async () => {
   getUnreadCount.mockResolvedValue(0);
-  const page = await open("/hr/applicants");
-  fireEvent.keyDown(screen.getByRole("tab", { name: "Applicant List" }), { key: "ArrowRight" });
+  const page = await open("/hr/placements?program=5&run=91&tab=positions#record");
+  const address = () => screen.getByTestId("location").textContent;
+  const matching = address();
+  const url = new URL(matching, "http://localhost");
+  expect(url.pathname).toBe("/hr/applicants");
+  expect(url.hash).toBe("#record");
+  expect(Object.fromEntries(url.searchParams)).toEqual({ tab: "matching", program: "5", run: "91", section: "positions" });
+  fireEvent.click(screen.getByRole("tab", { name: "Applicants" }));
+  expect(address()).toBe("/hr/applicants?tab=list");
+  fireEvent.keyDown(screen.getByRole("tab", { name: "Applicants" }), { key: "ArrowRight" });
   expect(screen.getByRole("tab", { name: "Vacancy Matching" }).getAttribute("aria-selected")).toBe("true");
+  expect(address()).toBe(matching);
   fireEvent.click(screen.getByRole("tab", { name: "Import English Scores" }));
+  expect(address()).toBe("/hr/applicants?tab=english-scores");
   fireEvent.click(screen.getByRole("button", { name: "Browser Back" }));
-  expect(screen.getByText("Matching content")).toBeTruthy();
+  expect(address()).toBe(matching);
   fireEvent.click(screen.getByRole("button", { name: "Browser Forward" }));
-  expect(screen.getByText("Imports content")).toBeTruthy();
-  const url = screen.getByTestId("location").textContent;
+  expect(address()).toBe("/hr/applicants?tab=english-scores");
+  const refreshed = address();
   page.unmount();
-  await open(url);
+  await open(refreshed);
   expect(screen.getByText("Imports content")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Vacancy Matching" }));
+  expect(address()).toBe(matching);
+});
+
+it("restores attendance filters and record context while prioritizing a fresh deep link", async () => {
+  getUnreadCount.mockResolvedValue(0);
+  const attendance = "/hr/trainees?tab=attendance&search=Leen&page=3&trainee=42&record_type=leave";
+  const page = await open(attendance);
+  fireEvent.click(screen.getByRole("tab", { name: "Evaluations" }));
+  expect(screen.getByTestId("location").textContent).toBe("/hr/trainees?tab=evaluations");
+  fireEvent.click(screen.getByRole("tab", { name: "Absences & Leaves" }));
+  expect(screen.getByTestId("location").textContent).toBe(attendance);
+  page.unmount();
+  const deepLink = "/hr/trainees?tab=attendance&trainee=8";
+  await open(deepLink);
+  fireEvent.click(screen.getByRole("tab", { name: "Trainees" }));
+  fireEvent.click(screen.getByRole("tab", { name: "Absences & Leaves" }));
+  expect(screen.getByTestId("location").textContent).toBe(deepLink);
+});
+
+it("keeps Certificates tab context separate and respects the unsaved-template guard", async () => {
+  getUnreadCount.mockResolvedValue(0);
+  const archive = "/hr/certificates?tab=archive&archiveProgram=9";
+  await open(archive);
+  const tabList = within(screen.getByRole("tablist"));
+  const templates = tabList.getAllByRole("tab")[0];
+  const issuance = tabList.getAllByRole("tab")[1];
+  const archiveTab = tabList.getAllByRole("tab")[2];
+  expect(screen.getByText("Archive content")).toBeTruthy();
+  fireEvent.click(templates);
+  expect(screen.getByTestId("location").textContent).toBe("/hr/certificates?tab=templates");
+  templates.focus();
+  confirmTemplateSwitch.mockReturnValueOnce(false);
+  fireEvent.keyDown(templates, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(templates);
+  expect(screen.getByText("Templates content")).toBeTruthy();
+  confirmTemplateSwitch.mockReturnValueOnce(true);
+  fireEvent.keyDown(templates, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(issuance);
+  expect(screen.getByTestId("location").textContent).toBe("/hr/certificates?tab=issuance");
+  fireEvent.click(archiveTab);
+  expect(screen.getByTestId("location").textContent).toBe(archive);
 });
 
 it.each([

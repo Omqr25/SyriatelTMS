@@ -5,7 +5,7 @@ import Button from "../../../components/ui/Button";
 import { Field, Input, Select } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import Modal from "../../../components/ui/Modal";
-import PageHeader from "../../../components/ui/PageHeader";
+import HrPageActions from "../components/HrPageActions";
 import Table from "../../../components/ui/Table";
 
 import styles from "./Pages.module.css";
@@ -58,8 +58,7 @@ export default function SupervisorsPage() {
     <Loading />
   ) : (
     <>
-      <PageHeader
-        title={t("supervisors.listTitle")}
+      <HrPageActions
         update={refreshing}
         action={
           <Button icon={Plus} onClick={() => setShowAdd(true)}>

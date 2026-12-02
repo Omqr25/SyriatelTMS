@@ -1,16 +1,16 @@
 {
   "navigation": {
-    "applicants": "المتقدمون",
+    "applicants": "إدارة المتقدمين",
     "admissions": "إجراءات القبول",
-    "trainees": "المتدربون",
+    "trainees": "إدارة المتدربين",
     "content": "المحتوى",
     "organization": "الهيكل التنظيمي",
     "trainingPrograms": "البرامج التدريبية",
-    "applicantList": "قائمة المتقدمين",
+    "applicantList": "المتقدمين",
     "matching": "مطابقة الشواغر",
     "englishScores": "استيراد درجات الإنجليزية",
     "assigned": "الطلبات المسندة",
-    "traineeList": "قائمة المتدربين",
+    "traineeList": "المتدربين",
     "attendance": "الغياب والإجازات",
     "photoGallery": "معرض الصور"
   },
