@@ -11,6 +11,10 @@ import EvaluationResult from "../../../features/evaluation/EvaluationResult";
 import resultStyles from "../../../features/evaluation/Evaluation.module.css";
 import { rejectReevaluationApi } from "../../../Api/SupervisorApi/supervisorApi";
 import { useNavigate } from "react-router-dom";
+function reviewable(request) {
+  return request?.status === "pending" && !request.historical;
+}
+
 export default function Revaluation({ requests, refresh }) {
   const { t, i18n } = useTranslation("hr");
 
@@ -20,7 +24,7 @@ export default function Revaluation({ requests, refresh }) {
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const pending = selected?.status === "pending" && selected.actionable === true && !selected.historical;
+  const pending = reviewable(selected) && selected.actionable === true;
 
   function review(request) {
     setSelected(request);
@@ -50,6 +54,7 @@ export default function Revaluation({ requests, refresh }) {
     ? <time dateTime={request.created_at}>{date.format(new Date(request.created_at))}</time>
     : "—";
   const requestStatus = { pending: "pendingRequest", accepted: "acceptedRequest", rejected: "rejectedRequest", expired: "expiredRequest" };
+  const actionLabel = (request) => t(reviewable(request) ? "evaluation:reviewRequest" : "common:action.viewDetails");
   const columns = [
     {
       key: "id",
@@ -85,8 +90,8 @@ export default function Revaluation({ requests, refresh }) {
       key: "action",
       header: t("label.actions", { ns: "common" }),
       render: (tr) => (
-        <Button size="sm" onClick={() => review(tr)}>
-          {t("evaluation:reviewRequest")}
+        <Button size="sm" variant={reviewable(tr) ? "primary" : "secondary"} onClick={() => review(tr)}>
+          {actionLabel(tr)}
         </Button>
       ),
     },
@@ -98,7 +103,7 @@ export default function Revaluation({ requests, refresh }) {
       <EvaluationHistory requests columns={columns} rows={requests.filter((request) => request.historical)}
         emptyText={t("trainees.empty")} />
       {selected && (
-        <Modal title={t("evaluation:reviewRequest")} onClose={() => !busy && setSelected(null)}>
+        <Modal title={actionLabel(selected)} onClose={() => !busy && setSelected(null)}>
           <div className={resultStyles.page}>
             <dl className={resultStyles.profile}>
               <div><dt>{t("common:label.name")}</dt><dd>{selected.trainee.name} (#{selected.trainee.id})</dd></div>
