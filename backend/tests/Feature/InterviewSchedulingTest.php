@@ -13,7 +13,11 @@ use App\Models\User;
 use App\Jobs\DeliverInboxPush;
 use App\Models\Notification;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
+use Mockery;
+use RuntimeException;
 use Tests\Support\UsesIsolatedForwardMigrations;
 use Tests\TestCase;
 
@@ -328,5 +332,86 @@ class InterviewSchedulingTest extends TestCase
         $this->postJson("/api/v1/application/{$application->id}/interview", [
             'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'HQ',
         ])->assertOk();
+    }
+
+    public function test_evaluated_interview_releases_the_supervisors_time_slot(): void
+    {
+        $hr = auth('api')->user();
+        $trainer = $this->trainer();
+        $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        $first = $this->application($trainer);
+        $second = $this->application($trainer);
+        $slot = now()->addDay()->setTime(10, 0);
+
+        $this->postJson("/api/v1/application/{$first->id}/interview", [
+            'trainer_id' => $trainer->id, 'time' => $slot->toDateTimeString(), 'location' => 'HQ',
+        ])->assertOk();
+        $interview = $first->interviews()->sole();
+
+        $this->postJson("/api/v1/application/{$second->id}/interview", [
+            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'location' => 'HQ',
+        ])->assertStatus(400);
+        $this->assertSame('qualified', $second->fresh()->status->value);
+
+        $this->actingAs($trainer->user, 'api');
+        $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
+            'evaluation' => 85,
+            'feedback' => $this->feedback(),
+        ])->assertOk();
+
+        $this->actingAs($hr, 'api');
+        $this->postJson("/api/v1/application/{$second->id}/interview", [
+            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'location' => 'HQ',
+        ])->assertOk();
+        $this->assertSame('for interview', $second->fresh()->status->value);
+        $this->assertSame(1, $second->interviews()->count());
+    }
+
+    public function test_rejected_application_releases_the_supervisors_time_slot(): void
+    {
+        Mail::fake();
+        $trainer = $this->trainer();
+        $first = $this->application($trainer);
+        $second = $this->application($trainer);
+        $slot = now()->addDay()->setTime(10, 0);
+
+        $this->postJson("/api/v1/application/{$first->id}/interview", [
+            'trainer_id' => $trainer->id, 'time' => $slot->toDateTimeString(), 'location' => 'HQ',
+        ])->assertOk();
+
+        $this->getJson("/api/v1/application/acceptOrRejectApplicant/{$first->id}/rejected")->assertOk();
+        $this->assertSame('rejected', $first->fresh()->status->value);
+
+        $this->postJson("/api/v1/application/{$second->id}/interview", [
+            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'location' => 'HQ',
+        ])->assertOk();
+        $this->assertSame('for interview', $second->fresh()->status->value);
+        $this->assertSame(1, $second->interviews()->count());
+    }
+
+    public function test_interview_email_dispatch_failure_does_not_undo_appointment_or_skip_other_recipient(): void
+    {
+        Bus::shouldReceive('dispatch')
+            ->once()
+            ->with(Mockery::on(fn ($job) => $job instanceof SendInterviewEmailJob && $job->recipient === 'applicant'))
+            ->andThrow(new RuntimeException('Queue unavailable'));
+        Bus::shouldReceive('dispatch')
+            ->once()
+            ->with(Mockery::on(fn ($job) => $job instanceof SendInterviewEmailJob && $job->recipient === 'supervisor'));
+        Bus::shouldReceive('dispatch')
+            ->zeroOrMoreTimes()
+            ->with(Mockery::type(DeliverInboxPush::class));
+
+        $trainer = $this->trainer();
+        $application = $this->application($trainer);
+        $this->postJson("/api/v1/application/{$application->id}/interview", [
+            'trainer_id' => $trainer->id,
+            'time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
+            'location' => 'HQ meeting room',
+        ])->assertOk();
+
+        $this->assertSame('for interview', $application->fresh()->status->value);
+        $this->assertSame(1, $application->interviews()->count());
+        $this->assertDatabaseHas('notifications', ['type' => 'interview']);
     }
 }

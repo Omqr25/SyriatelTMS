@@ -375,7 +375,9 @@ class ApplicationService
 
             // Only the current assignment may receive the interview, not an arbitrary
             // trainer or a trainer from a previous assignment.
-            $assignment = $application->latestAssignment;
+            // Lock the assignment row so InnoDB does not open a stale snapshot before
+            // serializing on the supervisor lock.
+            $assignment = $application->assigns()->latest('id')->lockForUpdate()->first();
             if (! $assignment || (int) $assignment->trainer_id !== (int) $data['trainer_id']) {
                 throw new ErrorException(
                     __('application.application_not_assigned_to_trainer'),
@@ -386,10 +388,17 @@ class ApplicationService
             // Serialize appointments for this supervisor before checking conflicts.
             $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
             $interview_time = Carbon::parse($data['time'])->setTimezone(config('app.timezone'));
-            $has_conflict = Interview::where('trainer_id', $data['trainer_id'])
+            $pending_interviews = Interview::where('trainer_id', $data['trainer_id'])
+                ->whereNull('evaluation')
                 ->where('time', '>', $interview_time->copy()->subHour())
                 ->where('time', '<', $interview_time->copy()->addHour())
-                ->exists();
+                ->lockForUpdate()
+                ->get(['id', 'application_id']);
+
+            $has_conflict = $pending_interviews->isNotEmpty()
+                && Application::whereIn('id', $pending_interviews->pluck('application_id'))
+                    ->where('status', '!=', ApplicationStatus::REJECTED->value)
+                    ->exists();
 
             if ($has_conflict) {
                 throw new ErrorException(
@@ -411,9 +420,20 @@ class ApplicationService
 
             // Each recipient retries independently: supervisor mail failure cannot
             // prevent the applicant from receiving their appointment details.
-            foreach (['applicant', 'supervisor'] as $recipient) {
-                SendInterviewEmailJob::dispatch($application, $interview, $recipient)->afterCommit();
-            }
+            DB::afterCommit(static function () use ($application, $interview): void {
+                foreach (['applicant', 'supervisor'] as $recipient) {
+                    try {
+                        Bus::dispatch(new SendInterviewEmailJob($application, $interview, $recipient));
+                    } catch (Throwable $error) {
+                        Log::warning('Could not queue interview email.', [
+                            'application_id' => $application->id,
+                            'interview_id' => $interview->id,
+                            'recipient' => $recipient,
+                            'exception' => $error::class,
+                        ]);
+                    }
+                }
+            });
             $trainer = $supervisor->user;
 
             $this->inbox->publish(
