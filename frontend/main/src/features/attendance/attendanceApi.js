@@ -8,6 +8,7 @@ export const getAttendance = (path, query, signal) =>
 export const attendanceLists = {
   absence: "attendance/absences",
   records: "attendance/trainees",
+  summary: "attendance/summary",
   HR: "attendance/leaves",
   SUPERVISOR: "vacation_request/listForTrainer",
   TRAINEE: "vacation_request/listForTrainee",

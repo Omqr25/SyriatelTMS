@@ -1,0 +1,60 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+.tabs {
+  border-block-end: 1px solid var(--ink-200);
+  margin-block: 16px;
+}
+
+.track {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  inline-size: max-content;
+  max-inline-size: 100%;
+}
+
+.tab {
+  display: grid;
+  place-items: center;
+  min-inline-size: 0;
+  padding: 12px clamp(8px, 2vw, 16px);
+  border: 0;
+  border-block-end: 2px solid transparent;
+  background: transparent;
+  color: var(--ink-700);
+  font: inherit;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.tab::before,
+.tab span { grid-area: 1 / 1; }
+
+.tab::before {
+  content: attr(data-label);
+  visibility: hidden;
+  font-weight: 700;
+}
+
+.tab[aria-selected="true"] {
+  color: var(--red-700);
+  border-block-end-color: currentColor;
+  font-weight: 700;
+}
+
+.panel { min-width: 0; }
+
+.pageActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.action { margin-inline-start: auto; }

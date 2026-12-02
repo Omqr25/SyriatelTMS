@@ -12,6 +12,7 @@ class TraineeAttendanceResource extends JsonResource
     {
         return [
             'id' => $this->id,
+            'approved_leaves' => $this->whenHas('approved_leaves', fn () => (int) $this->approved_leaves),
             'name' => $this->user?->name,
             'email' => $this->when($this->relationLoaded('application'), fn () => $this->user?->email),
             'training_program' => $this->when($this->relationLoaded('application'), fn () => $this->application?->trainingProgram?->name),

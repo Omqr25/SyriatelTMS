@@ -22,6 +22,13 @@ class AttendanceRecordsController extends Controller
         return $this->successWithPagination(TraineeAttendanceResource::collection($this->lists->records($request)));
     }
 
+    public function summary(Request $request)
+    {
+        abort_unless(AttendanceAccess::isHr($request->user('api')), 403);
+
+        return $this->successWithPagination(TraineeAttendanceResource::collection($this->lists->summary($request)));
+    }
+
     public function show(Request $request, int $trainee)
     {
         $this->authorizeStaff($request);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import HrTabBar, { useHrTabs } from '../../roles/hr/components/HrTabs';
 import { useTranslation } from 'react-i18next';
 import Button from '../../components/ui/Button';
 import Table from '../../components/ui/Table';
@@ -56,35 +56,13 @@ export default function CertificatesPage() {
 const tabs = ['templates', 'issuance', 'archive'];
 
 export function HrCertificatesPage() {
-  const { t, i18n } = useTranslation('certificates');
-  const [params, setParams] = useSearchParams();
-  const tab = tabs.includes(params.get('tab')) ? params.get('tab') : 'templates';
+  const { t } = useTranslation('certificates');
   const guard = useRef(null);
-  const controls = useRef({});
-  function activate(next) {
-    if (next === tab || (guard.current && !guard.current())) return false;
-    setParams(current => { current.set('tab', next); return current; }, { replace: true });
-    return true;
-  }
-  function key(event) {
-    const movement = i18n.dir() === 'rtl' ? -1 : 1;
-    const current = tabs.indexOf(tab);
-    const offset = { ArrowLeft: -movement, ArrowRight: movement }[event.key];
-    const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1)
-      : offset ? tabs[(current + offset + tabs.length) % tabs.length] : null;
-    if (next) {
-      event.preventDefault();
-      if (activate(next)) controls.current[next]?.focus();
-    }
-  }
+  const { selected: tab, select } = useHrTabs(tabs, () => !guard.current || guard.current());
+
   return <section>
-    <h1>{t('title')}</h1>
-    <div role="tablist" aria-label={t('title')} onKeyDown={key} className={styles.tabs}>
-      {tabs.map(id => <button key={id} ref={element => { controls.current[id] = element; }}
-        type="button" role="tab" id={`certificates-tab-${id}`} aria-controls="certificates-panel"
-        aria-selected={tab === id} tabIndex={tab === id ? 0 : -1}
-        onClick={() => activate(id)}>{t(`tabs.${id}`)}</button>)}
-    </div>
+    <HrTabBar label={t('title')} tabs={tabs.map(id => ({ id, text: t(`tabs.${id}`) }))}
+      prefix="certificates" panelId="certificates-panel" selected={tab} select={select} />
     <section id="certificates-panel" role="tabpanel" aria-labelledby={`certificates-tab-${tab}`}>
       {tab === 'templates' ? <CertificateTemplatesTab guard={guard} />
         : tab === 'issuance' ? <CertificateIssuanceTab /> : <CertificateArchiveTab />}

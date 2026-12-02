@@ -6,7 +6,7 @@ import Card from '../../../components/ui/Card';
 import { Field, Input } from '../../../components/ui/Field';
 import form from '../../../components/ui/Form.module.css';
 import Modal from '../../../components/ui/Modal';
-import PageHeader from '../../../components/ui/PageHeader';
+import HrPageActions from '../components/HrPageActions';
 
 
 import styles from './DepartmentsPage.module.css';
@@ -50,8 +50,7 @@ export default function DepartmentsPage() {
 
   return loading ?(<Loading/>): (
     <>
-      <PageHeader
-        title={t('departments.listTitle')}
+      <HrPageActions
         update={refreshing}
         action={<Button icon={Plus} onClick={() => setShowAdd(true)}>{t('departments.add')}</Button>}
       />

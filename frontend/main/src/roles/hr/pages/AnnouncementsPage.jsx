@@ -7,7 +7,7 @@ import Card from "../../../components/ui/Card";
 import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import Modal from "../../../components/ui/Modal";
-import PageHeader from "../../../components/ui/PageHeader";
+import HrPageActions from "../components/HrPageActions";
 import Loading from "../../../components/ui/Loading";
 import useAnnouncements from "../../../hooks/useAnnouncements";
 import { getDepartmentsApi } from "../../../Api/HrApi/departmentsApi";
@@ -86,8 +86,7 @@ export default function AnnouncementsPage() {
 
   return (
     <>
-      <PageHeader
-        title={t("announcements.listTitle")}
+      <HrPageActions
         action={<Button icon={Megaphone} onClick={() => openDialog("create")}>{t("announcements.send")}</Button>}
       />
       <div className={styles.list}>

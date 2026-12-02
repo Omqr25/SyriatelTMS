@@ -43,7 +43,7 @@ export default function AttendanceTable({
   kind, role, data, onPage, sort, onSort, openRecord, act, busy, inRecord = false,
 }) {
   const { t, i18n } = useTranslation("attendance");
-  const defaultSort = { absence: ["date", "desc"], leave: ["created_at", "desc"], records: ["name", "asc"] }[kind];
+  const defaultSort = { absence: ["date", "desc"], leave: ["created_at", "desc"], records: ["name", "asc"], summary: ["name", "asc"] }[kind];
   const activeSort = sort?.key || defaultSort[0];
   const direction = sort?.direction || defaultSort[1];
 
@@ -123,6 +123,12 @@ export default function AttendanceTable({
       column("reason", null),
       column("submitted_at", "created_at", (row) => row.submitted_at ? submitted.format(new Date(row.submitted_at)) : "—"),
       ...actionsColumn((row) => row.trainee.id),
+    ],
+    summary: () => [
+      column("name", "name", (row) => <strong>{row.name}</strong>),
+      column("total_absences"),
+      column("approved_leaves"),
+      column("actions", null, (row) => recordButton(row.id)),
     ],
     records: () => [
       column("name", "name", (row) => <strong>{row.name}</strong>),

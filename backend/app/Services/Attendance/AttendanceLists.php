@@ -3,6 +3,7 @@
 namespace App\Services\Attendance;
 
 use App\Enums\TraineeStatus;
+use App\Enums\VacationRequestStatus;
 use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\TrainingProgram;
@@ -90,6 +91,51 @@ class AttendanceLists
         };
 
         return self::sort(self::withCounts($query), $filters, 'name', 'asc')->paginate(25)->withQueryString();
+    }
+
+    public function summary(Request $request)
+    {
+        $user = $request->user('api');
+        $filters = self::filters($request, ['name', 'total_absences', 'excused_absences', 'unexcused_absences', 'approved_leaves'], [
+            'recorded' => ['nullable', Rule::in(['with', 'without', 'unexcused'])],
+            'record_type' => ['nullable', Rule::in(['absence', 'leave'])],
+            'classification' => ['nullable', Rule::in(['excused', 'unexcused'])],
+            'date' => ['nullable', 'date_format:Y-m-d'],
+        ]);
+
+        $approved = fn (Builder $query) => $query->where('status', VacationRequestStatus::ACCEPTED);
+        $date = $filters['date'] ?? null;
+        $classification = $filters['classification'] ?? null;
+        $matchingAbsence = fn (Builder $query) => $query
+            ->when($date, fn (Builder $q) => $q->whereDate('date', $date))
+            ->when($classification, fn (Builder $q) => $q->classification($classification === 'excused'));
+        $matchingLeave = fn (Builder $query) => $approved($query)
+            ->when($date, fn (Builder $q) => $q->overlapping($date, $date));
+
+        // Keep active trainees and historical trainees who were visible in the previous record lists.
+        $query = self::filterTrainees(AttendanceAccess::trainees($user), $user, $filters)
+            ->with('user:id,name,email')
+            ->where(fn (Builder $q) => $q->where('trainees.status', TraineeStatus::ACTIVE)
+                ->orWhereHas('absences')->orWhereHas('vacationRequests', $approved));
+
+        match ($filters['record_type'] ?? null) {
+            'absence' => $query->whereHas('absences', $matchingAbsence),
+            'leave' => $query->whereHas('vacationRequests', $matchingLeave),
+            default => $classification
+                ? $query->whereHas('absences', $matchingAbsence)
+                : $query->when($date, fn (Builder $q) => $q->where(fn (Builder $records) => $records
+                    ->whereHas('absences', $matchingAbsence)->orWhereHas('vacationRequests', $matchingLeave))),
+        };
+
+        match ($filters['recorded'] ?? null) {
+            'with' => $query->has('absences'),
+            'without' => $query->doesntHave('absences'),
+            'unexcused' => $query->whereHas('absences', fn (Builder $q) => $q->classification(false)),
+            default => null,
+        };
+
+        return self::sort(self::withCounts($query)->withCount(['vacationRequests as approved_leaves' => $approved]),
+            $filters, 'name', 'asc')->paginate(25)->withQueryString();
     }
 
     public function record(User $user, int $id): Trainee

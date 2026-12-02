@@ -6,7 +6,6 @@
   flex-wrap: wrap;
 }
 .heading, .dialogHeading { justify-content: space-between; }
-.heading h1 { margin: 0; font-size: clamp(24px, 4vw, 32px); }
 .heading p, .details p, .muted, .empty p, .pagination span { color: var(--ink-500); }
 .heading p { margin-block-start: 6px; }
 .headerActions a { display: inline-flex; gap: 6px; align-items: center; color: var(--red-700); }

@@ -18,7 +18,7 @@ vi.mock("./attendanceApi", async (original) => ({
 vi.mock("react-toastify", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const counts = { total_absences: 2, excused_absences: 1, unexcused_absences: 1 };
-const zero = { id: 42, name: "Zero Trainee", total_absences: 0, excused_absences: 0, unexcused_absences: 0 };
+const zero = { id: 42, name: "Zero Trainee", approved_leaves: 3, total_absences: 0, excused_absences: 0, unexcused_absences: 0 };
 const absence = {
   id: 71, trainee_name: "Test Trainee", trainee_id: 31, reason: "Reported absence", date: "25-11-2026",
   classification: "unexcused", can_manage: true,
@@ -52,9 +52,9 @@ beforeEach(async () => {
   getAttendance.mockImplementation(async (path) => {
     if (path === "attendance/options") return { data: { programs: [{ id: 19, name: "Test program" }], supervisors: [] } };
     if (path === "attendance/absences") return packet([absence], { counts });
-    if (path === "attendance/trainees") return packet([zero]);
+    if (path === "attendance/summary") return packet([zero], null, 1, 2);
     if (path === "attendance/trainees/42") return { data: zero };
-    if (path === "attendance/leaves") return packet([]);
+    if (path === "attendance/leaves") return packet([{ ...leave, status: "accepted" }]);
     if (path === "vacation_request/listForTrainer") return packet([leave]);
     if (path === "vacation_request/listForTrainee") return packet([leave], bounds);
     if (path === "absence/eligible-trainees") return { data: [{ id: 31, name: "Test Trainee" }] };
@@ -65,7 +65,6 @@ afterEach(cleanup);
 
 test.each([
   ["SUPERVISOR", ["Absences", "Leave Requests", "Trainee Records"], true],
-  ["HR", ["Absences", "Approved Leaves", "Trainee Records"], false],
   ["TRAINEE", ["My Absences", "My Leave Requests"], false],
 ])("loads just the active tab and shows the approved sections for %s", async (role, tabs, canRecord) => {
   mount(role);
@@ -81,21 +80,31 @@ test.each([
 
 test("HR sees only read actions and loads an individual trainee's accepted-leave history on demand", async () => {
   mount("HR");
-  await screen.findByText("Reported absence");
-  clickedTab("Trainee Records");
   await screen.findByText(zero.name);
-  expect(screen.getAllByText("0")).toHaveLength(3);
+  expect(screen.queryByRole("tab")).toBeNull();
+  const summary = screen.getByRole("table");
+  expect(within(summary).getByRole("columnheader", { name: "Approved leave requests" })).toBeTruthy();
+  expect(within(summary).getByRole("cell", { name: "3" })).toBeTruthy();
+  expect(within(summary).getByRole("cell", { name: "0" })).toBeTruthy();
   expect(screen.getByLabelText("All supervisors")).toBeTruthy();
   fireEvent.change(screen.getByLabelText("All training programs"), { target: { value: "19" } });
+  fireEvent.change(screen.getByLabelText("All record types"), { target: { value: "leave" } });
+  fireEvent.change(screen.getByLabelText("Filter by date"), { target: { value: "2026-11-27" } });
   fireEvent.click(screen.getByRole("button", { name: "Total recorded absences" }));
-  await waitFor(() => expect(getAttendance.mock.calls.some(([path, query]) => path === "attendance/trainees"
+  fireEvent.click(screen.getByRole("button", { name: "2" }));
+  await waitFor(() => expect(getAttendance.mock.calls.some(([path, query]) => path === "attendance/summary"
     && new URLSearchParams(query).get("program_id") === "19"
+    && new URLSearchParams(query).get("record_type") === "leave"
+    && new URLSearchParams(query).get("date") === "2026-11-27"
+    && new URLSearchParams(query).get("page") === "2"
     && new URLSearchParams(query).get("sort") === "total_absences")).toBe(true));
 
   fireEvent.click(screen.getByRole("button", { name: "View record" }));
   await screen.findByText("Email address");
   await waitFor(() => expect(getAttendance.mock.calls.some(([path, query]) =>
     path === "attendance/leaves" && query.includes("trainee_id=42"))).toBe(true));
+  expect(await screen.findByText("Appointment")).toBeTruthy();
+  expect(await screen.findByText("Reported absence")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Edit reason" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Cancel approved leave" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Back to list" }));
@@ -110,11 +119,11 @@ test("keeps focus during debounced HR search and discards an out-of-order respon
   getAttendance.mockImplementation((path, query, signal) => {
     const search = new URLSearchParams(query).get("search");
     if (search === "slow") return new Promise((resolve) => { finishSlow = resolve; });
-    if (search === "fast") return Promise.resolve(packet([{ ...absence, reason: "Latest match" }]));
+    if (search === "fast") return Promise.resolve(packet([{ ...zero, name: "Latest match" }]));
     return defaultGet(path, query, signal);
   });
   mount("HR");
-  await screen.findByText("Reported absence");
+  await screen.findByText(zero.name);
   const field = screen.getByRole("searchbox");
   field.focus();
   fireEvent.change(field, { target: { value: "slow" } });
@@ -122,11 +131,11 @@ test("keeps focus during debounced HR search and discards an out-of-order respon
   await waitFor(() => expect(finishSlow).toBeTypeOf("function"));
   fireEvent.change(field, { target: { value: "fast" } });
   await screen.findByText("Latest match");
-  await act(async () => finishSlow(packet([{ ...absence, reason: "Stale match" }])));
+  await act(async () => finishSlow(packet([{ ...zero, name: "Stale match" }])));
   expect(screen.queryByText("Stale match")).toBeNull();
   expect(document.activeElement).toBe(field);
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-  await screen.findByText("Reported absence");
+  await screen.findByText(zero.name);
   expect(field.value).toBe("");
 });
 
