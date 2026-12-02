@@ -1,6 +1,7 @@
 import React from "react";
 import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import {
+  act,
   render,
   screen,
   cleanup,
@@ -11,9 +12,15 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import ApplicantsPage from "./ApplicantsPage";
 import useApplicants from "../../../hooks/HrHooks/useApplicants";
+import { searchApplicants } from "../../../Api/HrApi/applicantsApi";
+
+vi.mock("../../../Api/HrApi/applicantsApi", async (original) => ({
+  ...await original(),
+  searchApplicants: vi.fn(),
+}));
 vi.mock("../../../hooks/HrHooks/useApplicants");
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({ t: (key) => key, i18n: { dir: () => "ltr" } }),
+  useTranslation: () => ({ t: (key, options) => options?.count ? `${key} (${options.count})` : key, i18n: { dir: () => "ltr" } }),
 }));
 vi.mock("../components/ApplicantDetailsModal", () => ({
   default: ({ onSchedule }) => (
@@ -151,8 +158,8 @@ it("uses separate admission radio groups and marks only the active sortable head
   });
   render(<MemoryRouter><ApplicantsPage /></MemoryRouter>);
 
-  const admission = screen.getByRole("button", { name: /applicants.admission.label/ });
-  expect(admission.textContent).toContain("2");
+  const admission = screen.getByRole("button", { name: "searchFilter.activeFilters (2)" });
+  expect(admission.getAttribute("aria-expanded")).toBe("false");
   fireEvent.click(admission);
   const gpa = within(screen.getByRole("group", { name: "common:label.gpa" }));
   const english = within(screen.getByRole("group", { name: "englishScores:score" }));
@@ -160,7 +167,7 @@ it("uses separate admission radio groups and marks only the active sortable head
   expect(english.getByRole("radio", { name: "applicants.admission.pending" }).checked).toBe(true);
   fireEvent.click(gpa.getByRole("radio", { name: "applicants.admission.notEligible" }));
   expect(updateFilter).toHaveBeenCalledWith("gpa_eligibility", "not_eligible");
-  fireEvent.pointerDown(screen.getByRole("table"));
+  fireEvent.keyDown(gpa.getByRole("radio", { name: "applicants.admission.notEligible" }), { key: "Escape" });
   expect(admission.getAttribute("aria-expanded")).toBe("false");
 
   const header = screen.getByRole("columnheader", { name: "label.gpa" });
@@ -170,6 +177,52 @@ it("uses separate admission radio groups and marks only the active sortable head
   for (const label of ["label.email", "label.actions"]) {
     expect(within(screen.getByRole("columnheader", { name: label })).queryByRole("button")).toBeNull();
   }
+  fireEvent.click(admission);
   fireEvent.click(screen.getByRole("button", { name: "action.reset" }));
   expect(resetFilters).toHaveBeenCalledTimes(1);
+});
+
+it("connects the filter bar to live search, filters, chips, pagination and reset", async () => {
+  const { default: realUseApplicants } = await vi.importActual("../../../hooks/HrHooks/useApplicants");
+  useApplicants.mockImplementation(realUseApplicants);
+  searchApplicants.mockResolvedValue({ data: [], meta: { total: 20, total_pages: 2 } });
+  vi.useFakeTimers();
+
+  try {
+    await act(async () => render(<MemoryRouter><ApplicantsPage /></MemoryRouter>));
+    const search = screen.getByRole("searchbox", { name: "label.search" });
+    fireEvent.change(search, { target: { value: "Alice" } });
+    await act(async () => vi.advanceTimersByTime(299));
+    expect(searchApplicants).toHaveBeenCalledTimes(1);
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(searchApplicants.mock.lastCall[0].filters.search).toBe("Alice");
+
+    fireEvent.click(screen.getByRole("button", { name: "searchFilter.filters" }));
+    const status = screen.getByRole("combobox", { name: "label.status" });
+    await act(async () => fireEvent.change(status, { target: { value: "pending" } }));
+    expect(searchApplicants.mock.lastCall[0].filters).toMatchObject({ status: "pending", search: "Alice" });
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "2" })));
+    expect(searchApplicants.mock.lastCall[0]).toMatchObject({ page: 2, filters: { status: "pending" } });
+
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "searchFilter.removeFilter" })));
+    expect(searchApplicants.mock.lastCall[0]).toMatchObject({ page: 1, filters: { status: "", search: "Alice" } });
+    expect(status.value).toBe("");
+    expect(screen.queryByRole("button", { name: "searchFilter.removeFilter" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "searchFilter.clearSearch" }));
+    expect(search.value).toBe("");
+    expect(document.activeElement).toBe(search);
+    fireEvent.change(search, { target: { value: "Cancelled draft" } });
+    await act(async () => fireEvent.click(screen.getByRole("button", { name: "action.reset" })));
+    const requestsAfterReset = searchApplicants.mock.calls.length;
+    expect(searchApplicants.mock.lastCall[0]).toMatchObject({ page: 1, sort: null, filters: { search: "" } });
+    await act(async () => vi.advanceTimersByTime(300));
+    expect(searchApplicants).toHaveBeenCalledTimes(requestsAfterReset);
+    expect(search.value).toBe("");
+  } finally {
+    cleanup();
+    vi.useRealTimers();
+    searchApplicants.mockReset();
+  }
 });

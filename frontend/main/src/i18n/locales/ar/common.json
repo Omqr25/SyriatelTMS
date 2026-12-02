@@ -1,4 +1,10 @@
 {
+  "searchFilter": {
+    "filters": "عوامل التصفية",
+    "activeFilters": "عوامل التصفية ({{count}} نشطة)",
+    "clearSearch": "مسح البحث",
+    "removeFilter": "إزالة عامل التصفية: {{label}}"
+  },
   "attachmentDownloadFailed": "تعذر تنزيل المرفق. حاول مرة أخرى.",
   "appName": "سيريتل",
   "appTitle": "نظام إدارة التدريب",
