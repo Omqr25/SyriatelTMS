@@ -1,0 +1,82 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import api, { ACCESS_TOKEN_KEY } from '../Api/axios';
+import { AuthProvider } from '../context/AuthContext';
+import i18n from '../i18n';
+import AppRouter from './AppRouter';
+
+vi.mock('../firebase/registration', () => ({
+  pushOptOutKey: (id) => `push-disabled:${id}`,
+  registerBrowser: vi.fn(),
+  revokeBrowserRegistration: vi.fn().mockResolvedValue(true),
+}));
+
+beforeEach(() => i18n.changeLanguage('en'));
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+});
+
+function restrictedToken(role) {
+  const exp = Math.floor(Date.now() / 1000) + 600;
+  return `header.${btoa(JSON.stringify({ sub: 42, exp, roles: [role], must_change_password: true, session_version: 2 }))}.signature`;
+}
+
+function open(path) {
+  function CurrentPath() {
+    return <output aria-label="Current path">{useLocation().pathname}</output>;
+  }
+
+  render(<AuthProvider><MemoryRouter initialEntries={[path]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <AppRouter />
+    <CurrentPath />
+  </MemoryRouter></AuthProvider>);
+}
+
+it.each([
+  ['SUPERVISOR', '/supervisor/evaluations', '/supervisor/settings/password'],
+  ['TRAINEE', '/hr/interviews', '/trainee/settings/password'],
+])('limits a %s with a temporary password to the password settings page', async (role, requested, expected) => {
+  localStorage.setItem(ACCESS_TOKEN_KEY, restrictedToken(role));
+  const get = vi.spyOn(api, 'get').mockResolvedValue({ status: 200 });
+  open(requested);
+
+  expect(await screen.findByRole('heading', { name: 'Change password', level: 1 })).toBeTruthy();
+  expect(screen.getByLabelText('Current path').textContent).toBe(expected);
+  expect(screen.getByText('Change your temporary password to continue, then sign in again with your new password.')).toBeTruthy();
+  expect(screen.queryByRole('navigation')).toBeNull();
+  expect(get).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+  await screen.findByRole('button', { name: 'Log in' });
+  expect(screen.getByLabelText('Current path').textContent).toBe('/login');
+});
+
+it('opens password settings right after login with a temporary password', async () => {
+  vi.spyOn(api, 'post')
+    .mockResolvedValueOnce({ data: { data: { token: restrictedToken('SUPERVISOR') } } })
+    .mockResolvedValueOnce({ data: {} });
+  open('/login');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+  expect(await screen.findByRole('heading', { name: 'Change password', level: 1 })).toBeTruthy();
+  expect(screen.getByLabelText('Current path').textContent).toBe('/supervisor/settings/password');
+
+  for (const [label, value] of [
+    ['Current password', 'temporary-fixture-password'],
+    ['New password', 'updated-fixture-password'],
+    ['Confirm new password', 'updated-fixture-password'],
+  ]) {
+    fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Update password' }));
+
+  await screen.findByRole('button', { name: 'Log in' });
+  expect(screen.getByLabelText('Current path').textContent).toBe('/login');
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+});

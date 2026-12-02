@@ -28,6 +28,7 @@ class User extends Authenticatable implements JWTSubject
         'password',
         'status',
         'phone_number',
+        'must_change_password',
     ];
 
     /**
@@ -40,6 +41,7 @@ class User extends Authenticatable implements JWTSubject
         'remember_token',
         'training_program_admin',
         'session_version',
+        'must_change_password',
     ];
 
     /**
@@ -53,6 +55,7 @@ class User extends Authenticatable implements JWTSubject
             'email_verified_at' => 'datetime',
             'training_program_admin' => 'boolean',
             'session_version' => 'integer',
+            'must_change_password' => 'boolean',
             'password' => 'hashed',
             'status'=>UserStatus::class,
         ];
@@ -66,7 +69,10 @@ class User extends Authenticatable implements JWTSubject
 
     public function getJWTCustomClaims(): array
     {
-        return ['session_version' => (int) $this->session_version];
+        return [
+            'session_version' => (int) $this->session_version,
+            'must_change_password' => (bool) $this->must_change_password,
+        ];
     }
 
     public function trainer()

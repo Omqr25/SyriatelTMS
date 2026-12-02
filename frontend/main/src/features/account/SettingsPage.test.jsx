@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { MemoryRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import api, { ACCESS_TOKEN_KEY } from '../../Api/axios';
 import { AuthProvider, useAuth } from '../../context/AuthContext';
@@ -15,21 +16,32 @@ vi.mock('../../firebase/registration', () => ({
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  sessionStorage.clear();
   vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
-function showSettings(role, userId = 42) {
+function session(role, userId = 42, sessionVersion = 2, key = 'original') {
   const expires = Math.floor(Date.now() / 1000) + 600;
-  const token = `header.${btoa(JSON.stringify({ sub: userId, exp: expires, roles: [role] }))}.signature`;
+  return `header.${btoa(JSON.stringify({ sub: userId, exp: expires, roles: [role], session_version: sessionVersion }))}.${key}`;
+}
+
+function showSettings(role) {
+  const token = session(role);
   localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
 
   function ProtectedSettings() {
     const { user } = useAuth();
-    return user ? <SettingsPage /> : <h1>Sign in</h1>;
+    return user ? <SettingsPage /> : <Navigate to="/login" replace />;
   }
 
-  render(<AuthProvider><ProtectedSettings /></AuthProvider>);
+  render(<AuthProvider><MemoryRouter initialEntries={['/settings/password']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Routes>
+      <Route path="/settings/password" element={<ProtectedSettings />} />
+      <Route path="/login" element={<h1>Sign in</h1>} />
+    </Routes>
+  </MemoryRouter></AuthProvider>);
   return token;
 }
 
@@ -64,11 +76,10 @@ it.each(['HR', 'SUPERVISOR', 'TRAINEE'])('signs out %s only after the password c
 
   expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
   expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
   expect(toast.success).toHaveBeenCalledWith('settings.success');
-  expect(revokeBrowserRegistration).toHaveBeenCalledWith(token);
-  expect(revoke).toHaveBeenCalledWith('auth/logout', {
-    headers: { Authorization: `Bearer ${token}` }, timeout: 8000,
-  });
+  expect(revokeBrowserRegistration).toHaveBeenCalledWith(token, { serverRevoked: true });
+  expect(revoke).not.toHaveBeenCalled();
 });
 
 it('keeps the session when the current password is rejected', async () => {
@@ -80,21 +91,40 @@ it('keeps the session when the current password is rejected', async () => {
 
   await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('settings.validation.currentIncorrect'));
   expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
   expect(revoke).not.toHaveBeenCalled();
   expect(toast.success).not.toHaveBeenCalled();
 });
 
-it('preserves a replacement session when an earlier password request succeeds', async () => {
+it.each([['another account', 10, 2], ['a new login for the same account', 42, 3]])('preserves %s after the earlier password change succeeds', async (_label, userId, version) => {
   showSettings('HR');
+  const replacement = session('HR', userId, version, 'replacement');
   let finish;
   vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => { finish = resolve; }));
   const revoke = vi.spyOn(api, 'get');
   submitPassword();
-  localStorage.setItem(ACCESS_TOKEN_KEY, 'replacement-session');
+  localStorage.setItem(ACCESS_TOKEN_KEY, replacement);
 
   await act(async () => { finish({ data: {} }); });
 
-  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe('replacement-session');
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(replacement);
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
   expect(revoke).not.toHaveBeenCalled();
   expect(toast.success).not.toHaveBeenCalled();
+});
+
+it('clears a replacement token issued for the same account before the password change', async () => {
+  const original = showSettings('HR');
+  const replacement = session('HR', 42, 2, 'replacement');
+  let finish;
+  vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+  submitPassword();
+  localStorage.setItem(ACCESS_TOKEN_KEY, replacement);
+  fireEvent(window, new StorageEvent('storage', { key: ACCESS_TOKEN_KEY, oldValue: original, newValue: replacement, storageArea: localStorage }));
+
+  await act(async () => { finish({ data: {} }); });
+
+  expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  expect(revokeBrowserRegistration).toHaveBeenCalledWith(replacement, { serverRevoked: true });
 });

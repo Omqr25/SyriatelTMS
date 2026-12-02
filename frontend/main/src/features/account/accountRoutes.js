@@ -1,5 +1,6 @@
 import SettingsPage from './SettingsPage';
 import SettingsHubPage from './SettingsHubPage';
+import { PASSWORD_SETTINGS_PATH } from '../auth/auth.utils';
 
 export function accountRoutes(ProfilePage) {
   return [
@@ -9,7 +10,7 @@ export function accountRoutes(ProfilePage) {
       Component: ProfilePage,
     },
     {
-      path: 'settings/password',
+      path: PASSWORD_SETTINGS_PATH,
       labelKey: 'account:settings.changePassword',
       Component: SettingsPage,
     },

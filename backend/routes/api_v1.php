@@ -67,8 +67,8 @@ Route::prefix('v1')->group(function () {
 
 
         Route::prefix('auth')->group(function () {
-            Route::get('logout', [AuthController::class, 'logout']);
-            Route::post('changePassword', [AuthController::class, 'changePassword']);
+            Route::get('logout', [AuthController::class, 'logout'])->name('auth.logout');
+            Route::post('changePassword', [AuthController::class, 'changePassword'])->name('auth.change-password');
         });
 
         Route::prefix('profile/photo')->middleware('role:HR,SUPERVISOR,TRAINEE')

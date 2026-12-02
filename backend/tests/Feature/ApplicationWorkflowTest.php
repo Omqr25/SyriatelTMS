@@ -170,6 +170,7 @@ class ApplicationWorkflowTest extends TestCase
             "/api/v1/application/activateTrainee/{$application->id}",
         )->assertStatus(400);
         $trainee = $application->trainee()->firstOrFail();
+        $this->assertTrue($trainee->user->must_change_password);
         $this->assertSame(1, $application->trainee()->count());
         $this->getJson(
             "/api/v1/application/acceptOrRejectApplicant/{$application->id}/rejected",

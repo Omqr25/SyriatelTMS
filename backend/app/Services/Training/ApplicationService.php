@@ -552,6 +552,7 @@ class ApplicationService
                 'email' => $application->email,
                 'phone_number' => $application->phone_number,
                 'password' => $password,
+                'must_change_password' => true,
                 'status' => UserStatus::ACTIVE,
             ]);
 

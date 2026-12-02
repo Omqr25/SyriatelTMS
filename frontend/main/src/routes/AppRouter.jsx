@@ -1,21 +1,25 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppShell from '../components/layout/AppShell';
 import { useAuth } from '../context/AuthContext';
 import LoginPage from '../features/auth/LoginPage';
 import PasswordRecoveryPage from '../features/auth/PasswordRecoveryPage';
+import { roleEntryPath } from '../features/auth/auth.utils';
 import { roleRegistry } from '../roles';
 
 /** يمنع الوصول إلا لمن يملك الدور المطلوب */
 function RequireRole({ role, children }) {
   const { user } = useAuth();
+  const { pathname } = useLocation();
   if (!user) return <Navigate to="/login" replace />;
-  if (user.roles[0] !== role) return <Navigate to={roleRegistry[user.roles[0]]?.basePath ?? '/login'} replace />;
+  const destination = roleEntryPath(roleRegistry[user.roles[0]]?.basePath, user);
+  if (user.roles[0] !== role) return <Navigate to={destination ?? '/login'} replace />;
+  if (user.must_change_password === true && pathname !== destination) return <Navigate to={destination} replace />;
   return children;
 }
 
 function HomeRedirect() {
   const { user } = useAuth();
-  const target = user ? roleRegistry[user.roles[0]]?.basePath : '/login';
+  const target = roleEntryPath(roleRegistry[user?.roles?.[0]]?.basePath, user);
   return <Navigate to={target ?? '/login'} replace />;
 }
 

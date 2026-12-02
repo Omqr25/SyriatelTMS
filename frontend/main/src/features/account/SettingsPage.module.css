@@ -36,6 +36,16 @@
   font-size: 14px;
 }
 
+.required {
+  margin-block-start: 16px;
+  padding: 10px 12px;
+  border-inline-start: 3px solid var(--red-700);
+  border-radius: var(--radius-sm);
+  background: var(--red-50);
+  color: var(--ink-900);
+  font-size: 14px;
+}
+
 .form {
   display: grid;
   gap: 17px;

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider, useNotifications } from '../../context/NotificationContext';
 import Badge from '../ui/Badge';
+import { PASSWORD_SETTINGS_PATH } from '../../features/auth/auth.utils';
 import Logo from './Logo';
 import styles from './AppShell.module.css';
 
@@ -14,6 +15,7 @@ import styles from './AppShell.module.css';
  */
 export default function AppShell({ module }) {
   const { token, user } = useAuth();
+  if (user?.must_change_password === true) return <ShellContent module={module} passwordChangeRequired />;
   return (
     <NotificationProvider key={token} accessToken={token} userId={user?.sub} role={module.role}>
       <ShellContent module={module} />
@@ -21,10 +23,10 @@ export default function AppShell({ module }) {
   );
 }
 
-function ShellContent({ module }) {
+function ShellContent({ module, passwordChangeRequired = false }) {
   const { t } = useTranslation();
   const { logout } = useAuth();
-  const { unreadCount, countUnavailable } = useNotifications();
+  const { unreadCount, countUnavailable } = useNotifications() ?? {};
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setMenuOpen(false), [pathname]);
@@ -42,8 +44,8 @@ function ShellContent({ module }) {
         <div className={styles.brand}>
           <Link
             className={styles.logoLink}
-            to={`${module.basePath}/dashboard`}
-            aria-label={`${t('appTitle')} · ${t('hr:nav.dashboard')}`}
+            to={`${module.basePath}/${passwordChangeRequired ? PASSWORD_SETTINGS_PATH : 'dashboard'}`}
+            aria-label={passwordChangeRequired ? t('appTitle') : `${t('appTitle')} · ${t('hr:nav.dashboard')}`}
             onClick={() => setMenuOpen(false)}
           >
             <Logo height={50} />
@@ -51,7 +53,7 @@ function ShellContent({ module }) {
           <span className={styles.brandName}>{t('appTitle')}</span>
         </div>
 
-        <nav className={styles.nav}>
+        {!passwordChangeRequired && <nav className={styles.nav}>
           {module.nav.map(({ path, icon: Icon, labelKey }) => (
             <NavLink
               key={path}
@@ -62,7 +64,7 @@ function ShellContent({ module }) {
               <span>{t(labelKey)}</span>
             </NavLink>
           ))}
-        </nav>
+        </nav>}
 
         <button type="button" className={styles.logout} onClick={logout}>
           <LogOut size={19} />
@@ -91,7 +93,7 @@ function ShellContent({ module }) {
             )}
           </div>
 
-          <div className={styles.tools}>
+          {!passwordChangeRequired && <div className={styles.tools}>
             <NavLink
               to={`${module.basePath}/notification`}
               className="headerControl"
@@ -115,7 +117,7 @@ function ShellContent({ module }) {
             >
               <Settings size={21} aria-hidden="true" />
             </NavLink>
-          </div>
+          </div>}
         </header>
 
         <main className={styles.content}>

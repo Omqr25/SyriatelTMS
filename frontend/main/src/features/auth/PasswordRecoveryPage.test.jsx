@@ -1,0 +1,80 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, expect, it, vi } from 'vitest';
+import api, { ACCESS_TOKEN_KEY } from '../../Api/axios';
+import { AuthProvider, useAuth } from '../../context/AuthContext';
+import { revokeBrowserRegistration } from '../../firebase/registration';
+import PasswordRecoveryPage from './PasswordRecoveryPage';
+
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }));
+vi.mock('react-toastify', () => ({ toast: { success: vi.fn() } }));
+vi.mock('../../firebase/registration', () => ({ revokeBrowserRegistration: vi.fn() }));
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  sessionStorage.clear();
+  vi.restoreAllMocks();
+  vi.clearAllMocks();
+});
+
+function showRecovery(userId = 42) {
+  const exp = Math.floor(Date.now() / 1000) + 600;
+  const token = `header.${btoa(JSON.stringify({ sub: userId, exp, roles: ['HR'], session_version: 2 }))}.signature`;
+  localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+
+  function Login() {
+    const { user } = useAuth();
+    return <h1>{user ? 'Active session' : 'Sign in'}</h1>;
+  }
+
+  render(<AuthProvider><MemoryRouter initialEntries={['/reset-password?token=reset-fixture&email=person%40example.test']}
+    future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Routes>
+      <Route path="/reset-password" element={<PasswordRecoveryPage reset />} />
+      <Route path="/login" element={<Login />} />
+    </Routes>
+  </MemoryRouter></AuthProvider>);
+  return token;
+}
+
+function submitReset() {
+  for (const label of ['recovery.newPassword', 'recovery.confirmPassword']) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value: 'updated-fixture-password' } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'recovery.resetSubmit' }));
+}
+
+it('clears the reset account and redirects to login after the reset succeeds', async () => {
+  const token = showRecovery();
+  vi.spyOn(api, 'post').mockResolvedValue({ data: { data: { user_id: 42, session_version: 3 } } });
+  submitReset();
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  expect(revokeBrowserRegistration).toHaveBeenCalledWith(token, { serverRevoked: true });
+});
+
+it('preserves the current session when resetting a different account', async () => {
+  const token = showRecovery(10);
+  vi.spyOn(api, 'post').mockResolvedValue({ data: { data: { user_id: 42, session_version: 3 } } });
+  submitReset();
+
+  expect(await screen.findByRole('heading', { name: 'Active session' })).toBeTruthy();
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
+  expect(revokeBrowserRegistration).not.toHaveBeenCalled();
+});
+
+it('keeps the active session and the reset form when the reset fails', async () => {
+  const token = showRecovery();
+  vi.spyOn(api, 'post').mockRejectedValue({ response: { data: { message: 'Invalid reset token' } } });
+  submitReset();
+
+  expect((await screen.findByRole('alert')).textContent).toBe('Invalid reset token');
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
+  expect(revokeBrowserRegistration).not.toHaveBeenCalled();
+});

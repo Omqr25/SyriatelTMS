@@ -17,6 +17,11 @@ import { decodeJwt, isTokenExpired } from "../features/auth/auth.utils";
 
 const AuthContext = createContext(null);
 
+function belongsToRevokedSession(token, userId, sessionVersion) {
+  const claims = token && decodeJwt(token);
+  return claims && String(claims.sub) === String(userId) && (claims.session_version ?? 0) < sessionVersion;
+}
+
 
 /*
  * قراءة JWT من localStorage عند تشغيل التطبيق
@@ -32,6 +37,7 @@ function getStoredToken() {
   if (isTokenExpired(token)) {
     void revokeBrowserRegistration(token);
     localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
     return null;
   }
 
@@ -128,6 +134,7 @@ export function AuthProvider({ children }) {
   const clearSession = useCallback(() => {
     const previous = localStorage.getItem(STORAGE_KEY);
     localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
     setToken(null);
     return previous;
   }, []);
@@ -137,17 +144,32 @@ export function AuthProvider({ children }) {
     if (previous) return revokeSession(previous);
   }, [clearSession]);
 
+  const invalidateAccountSessions = useCallback((userId, sessionVersion) => {
+    if (belongsToRevokedSession(sessionStorage.getItem(STORAGE_KEY), userId, sessionVersion)) {
+      sessionStorage.removeItem(STORAGE_KEY);
+    }
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (!belongsToRevokedSession(current, userId, sessionVersion)) return false;
+
+    clearSession();
+    void revokeBrowserRegistration(current, { serverRevoked: true });
+    return true;
+  }, [clearSession]);
+
   useEffect(() => {
     const handleUnauthorized = () => {
       const previous = clearSession();
-      if (previous) void revokeBrowserRegistration(previous);
+      if (previous) void revokeBrowserRegistration(previous, { serverRevoked: true });
     };
     const handleForbidden = () => {
       const current = localStorage.getItem(STORAGE_KEY);
       if (!current || isTokenExpired(current) || !decodeJwt(current)?.roles?.[0]) handleUnauthorized();
     };
     const syncSession = (event) => {
-      if (event.key === STORAGE_KEY || event.key === null) setToken(getStoredToken());
+      if (event.storageArea === localStorage && (event.key === STORAGE_KEY || event.key === null)) {
+        sessionStorage.removeItem(STORAGE_KEY);
+        setToken(getStoredToken());
+      }
     };
 
     window.addEventListener("auth:unauthorized", handleUnauthorized);
@@ -168,8 +190,9 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(token && user),
       login,
       logout,
+      invalidateAccountSessions,
     }),
-    [token, user, login, logout],
+    [token, user, login, logout, invalidateAccountSessions],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

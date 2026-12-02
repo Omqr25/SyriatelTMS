@@ -36,6 +36,7 @@ class TrainerService
                 'email' => $data['email'],
                 'phone_number' => $data['phone_number'],
                 'password' => $password,
+                'must_change_password' => true,
                 'status' => UserStatus::ACTIVE,
             ]);
 

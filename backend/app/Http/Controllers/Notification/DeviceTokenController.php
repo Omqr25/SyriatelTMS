@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers\Notification;
 
+use App\Enums\UserStatus;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Notification\StoreDeviceTokenRequest;
 use App\Models\DeviceToken;
+use App\Models\User;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class DeviceTokenController extends Controller
 {
@@ -14,12 +18,20 @@ class DeviceTokenController extends Controller
     public function storeToken(StoreDeviceTokenRequest $request)
     {
         $data = $request->validated();
-        $user = $request->user('api');
+        $authenticated = $request->user('api');
 
-        $device = DeviceToken::updateOrCreate(
-            ['token' => $data['token']],
-            ['user_id' => $user->id, 'platform' => $data['platform'] ?? 'web', 'last_used_at' => now()],
-        );
+        $device = DB::transaction(function () use ($authenticated, $data) {
+            // A request admitted before revocation must not restore a deleted push registration.
+            $user = User::lockForUpdate()->find($authenticated->id);
+            if (! $user || $user->status !== UserStatus::ACTIVE || (int) $user->session_version !== (int) $authenticated->session_version) {
+                throw new AuthenticationException(guards: ['api']);
+            }
+
+            return DeviceToken::updateOrCreate(
+                ['token' => $data['token']],
+                ['user_id' => $user->id, 'platform' => $data['platform'] ?? 'web', 'last_used_at' => now()],
+            );
+        }, 3);
 
         return $this->success($device);
     }
