@@ -82,6 +82,7 @@
 }
 
 .chip > span,
+.row > button > span,
 .actions button > span {
   display: inline-flex;
   align-items: center;

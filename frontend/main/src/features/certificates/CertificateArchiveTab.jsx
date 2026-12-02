@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import Button from '../../components/ui/Button';
-import { Field, Input } from '../../components/ui/Field';
+import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import Loading from '../../components/ui/Loading';
 import Pagination from '../../components/ui/Pagination';
 import Table from '../../components/ui/Table';
@@ -101,11 +101,8 @@ function ArchiveProgram({ program }) {
   return <CertificateFileProvider>
     <div className={styles.issuance}>
       {archive && <h2>{archive.program.name}</h2>}
-      <div className={styles.filters}>
-        <Field label={t('archive.search')}><Input type="search" maxLength={200} value={search}
-          onChange={event => setSearch(event.target.value)} /></Field>
-        <Button variant="soft" onClick={() => { setSearch(''); setQuery(''); setPage(1); }}>{t('issuance.reset')}</Button>
-      </div>
+      <SearchFilterBar search={{ label: t('archive.search'), value: search, maxLength: 200, onChange: setSearch }}
+        onReset={() => { setSearch(''); setQuery(''); setPage(1); }} />
       {error && <p role="alert">{error} <Button variant="soft" onClick={() => setReload(value => value + 1)}>{t('retry')}</Button></p>}
       {!archive && !error && <Loading />}
       {archive && <>

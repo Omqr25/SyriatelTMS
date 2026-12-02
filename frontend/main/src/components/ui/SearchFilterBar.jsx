@@ -14,6 +14,11 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, c
   const toggle = useRef(null);
   const [open, setOpen] = useState(false);
   const count = activeFilters.length;
+  const reset = onReset && (
+    <Button variant="secondary" size="sm" onClick={onReset}>
+      <RotateCcw size={16} aria-hidden="true" /> {t("action.reset")}
+    </Button>
+  );
 
   function closePanel(event) {
     if (!children || !open || event.key !== "Escape") return;
@@ -29,7 +34,7 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, c
           <div className={styles.search} ref={searchField}>
             <Search size={18} className={styles.searchIcon} aria-hidden="true" />
             <Input type="search" aria-label={search.label} placeholder={search.placeholder ?? search.label}
-              value={search.value} onChange={(event) => search.onChange(event.target.value)} />
+              value={search.value} maxLength={search.maxLength} onChange={(event) => search.onChange(event.target.value)} />
             {search.value && (
               <Button variant="secondary" className={styles.clear} aria-label={t("searchFilter.clearSearch")}
                 onClick={() => {
@@ -51,6 +56,7 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, c
             {count > 0 && <span className={styles.count} aria-hidden="true"><Badge tone="red">{count}</Badge></span>}
           </div>
         )}
+        {!children && reset}
       </div>
       {count > 0 && (
         <div className={styles.chips}>
@@ -69,13 +75,7 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, c
       {children && (
         <div id={panelId} className={styles.panel} hidden={!open}>
           {children}
-          {onReset && (
-            <div className={styles.actions}>
-              <Button variant="secondary" size="sm" onClick={onReset}>
-                <RotateCcw size={16} aria-hidden="true" /> {t("action.reset")}
-              </Button>
-            </div>
-          )}
+          {reset && <div className={styles.actions}>{reset}</div>}
         </div>
       )}
     </Card>

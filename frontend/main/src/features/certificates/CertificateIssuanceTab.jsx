@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import Button from '../../components/ui/Button';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field';
+import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import Modal from '../../components/ui/Modal';
 import Pagination from '../../components/ui/Pagination';
 import Table from '../../components/ui/Table';
@@ -90,6 +91,12 @@ export default function CertificateIssuanceTab() {
     selection.clear(); setRoster(null); setLoadError(''); setNotice('');
     setStatus(''); setSearch(''); setQuery(''); setPage(1);
   }
+  function changeStatus(value) {
+    setStatus(value); setQuery(search); setPage(1);
+  }
+  function resetFilters() {
+    setSearch(''); setQuery(''); setStatus(''); setPage(1);
+  }
   function open(kind, row) {
     setActionError(''); setNotice(''); setEntry(''); setDialog({ kind, row });
   }
@@ -169,14 +176,15 @@ export default function CertificateIssuanceTab() {
       {roster && <div className={styles.counters}>
         {statuses.map(key => <span key={key}>{t(`issuance.statuses.${key}`)} <strong>{counts[key] ?? 0}</strong></span>)}
       </div>}
-      <div className={styles.filters}>
-        <Field label={t('issuance.search')}><Input type="search" value={search} maxLength={200} onChange={event => setSearch(event.target.value)} /></Field>
-        <Field label={t('issuance.status')}><Select value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>
+      <SearchFilterBar search={{ label: t('issuance.search'), value: search, maxLength: 200, onChange: setSearch }}
+        activeFilters={status ? [{
+          key: 'status', label: t(`issuance.statuses.${status}`), onRemove: () => changeStatus(''),
+        }] : []} onReset={resetFilters}>
+        <Field label={t('issuance.status')}><Select value={status} onChange={event => changeStatus(event.target.value)}>
           <option value="">{t('issuance.allStatuses')}</option>
           {statuses.map(key => <option value={key} key={key}>{t(`issuance.statuses.${key}`)}</option>)}
         </Select></Field>
-        <Button variant="soft" onClick={() => { setSearch(''); setQuery(''); setStatus(''); setPage(1); }}>{t('issuance.reset')}</Button>
-      </div>
+      </SearchFilterBar>
       <div className={styles.actions}>
         <Button variant="soft" disabled={!selected} onClick={selection.clear}>{t('archive.deselectAll')}</Button>
         <Button disabled={!version || !selected} onClick={() => open('selected')}>{t('issuance.selected')} ({selected})</Button>

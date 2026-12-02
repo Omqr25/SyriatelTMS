@@ -134,6 +134,7 @@ test("keeps focus during debounced HR search and discards an out-of-order respon
   await act(async () => finishSlow(packet([{ ...zero, name: "Stale match" }])));
   expect(screen.queryByText("Stale match")).toBeNull();
   expect(document.activeElement).toBe(field);
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
   fireEvent.click(screen.getByRole("button", { name: "Reset" }));
   await screen.findByText(zero.name);
   expect(field.value).toBe("");
@@ -236,4 +237,18 @@ test("can retry a failed request and displays the empty state", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("Records could not be loaded");
   fireEvent.click(screen.getByRole("button", { name: "Try again" }));
   await screen.findByText("No recorded absences found.");
+});
+
+test("keeps the trainee leave filter URL-backed and removes it without adding staff controls", async () => {
+  mount("TRAINEE", "/attendance?tab=leave&status=pending");
+  await screen.findByText("Appointment");
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Filters (1 active)" }));
+  const status = screen.getByRole("combobox");
+  expect(status.value).toBe("pending");
+  fireEvent.change(status, { target: { value: "accepted" } });
+  await waitFor(() => expect(getAttendance.mock.lastCall[1]).toBe("status=accepted"));
+  fireEvent.click(screen.getByRole("button", { name: /^Remove filter:/ }));
+  await waitFor(() => expect(getAttendance.mock.lastCall[1]).toBe(""));
+  expect(status.value).toBe("");
 });

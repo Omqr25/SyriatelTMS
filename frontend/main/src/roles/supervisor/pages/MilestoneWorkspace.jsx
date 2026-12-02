@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ChevronDown, ClipboardList, Layers3, Plus, Search, UserRound, UsersRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, ClipboardList, Layers3, Plus, UserRound, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
+import SearchFilterBar from "../../../components/ui/SearchFilterBar";
+import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import Loading from "../../../components/ui/Loading";
 import { getProgramApi, getTaskCandidatesApi } from "../../../Api/SupervisorApi/supervisorApi";
 import CreateTaskModal from "../components/CreateTaskModal";
@@ -25,6 +27,7 @@ function Workspace({ programId, milestoneId }) {
   const [recipients, setRecipients] = useState(null);
   const [announcement, setAnnouncement] = useState("");
   const [filter, setFilter] = useState("");
+  const appliedFilter = useDebouncedValue(filter).trim().toLocaleLowerCase(i18n.language);
   const view = params.get("view") === "groups" ? "groups" : "trainees";
   const traineeId = view === "trainees" ? params.get("trainee") : null;
   const phase = program.data?.phases?.find(item => String(item.id) === milestoneId);
@@ -52,7 +55,7 @@ function Workspace({ programId, milestoneId }) {
   const people = [...roster.values()].sort((a, b) => Number(b.eligible) - Number(a.eligible) || a.name.localeCompare(b.name, i18n.language));
   const activePerson = roster.get(traineeId);
   const selectedPeople = people.filter(person => person.eligible && selected.includes(String(person.id)));
-  const matching = people.filter(person => person.name.toLocaleLowerCase(i18n.language).includes(filter.trim().toLocaleLowerCase(i18n.language)));
+  const matching = people.filter(person => person.name.toLocaleLowerCase(i18n.language).includes(appliedFilter));
   const batches = [...groups.values()].sort((a, b) => Math.max(...b.map(task => task.id)) - Math.max(...a.map(task => task.id)));
 
   function changeView(next) {
@@ -147,10 +150,10 @@ function Workspace({ programId, milestoneId }) {
               </div>}
               <div className={styles.rosterHeading}>
                 <div><h2>{t("trainees")}</h2><p>{t("selectHint")}</p></div>
-                <label className={styles.search}>
-                  <Search size={18} aria-hidden="true" />
-                  <input type="search" aria-label={t("searchTrainees")} placeholder={t("searchTrainees")} value={filter} onChange={event => setFilter(event.target.value)} />
-                </label>
+              </div>
+
+              <div className={styles.rosterSearch}>
+                <SearchFilterBar search={{ label: t("searchTrainees"), value: filter, onChange: setFilter }} />
               </div>
 
               {selectedPeople.length > 0 && <div className={styles.selection}>
@@ -188,7 +191,7 @@ function Workspace({ programId, milestoneId }) {
                     );
                   })}
                 </ul>
-              ) : <div className={styles.empty}><p>{t(filter ? "noMatches" : "noTrainees")}</p></div>}
+              ) : <div className={styles.empty}><p>{t(appliedFilter ? "noMatches" : "noTrainees")}</p></div>}
             </section>
           )}
 
