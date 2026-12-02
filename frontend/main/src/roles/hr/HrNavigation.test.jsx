@@ -65,11 +65,11 @@ const sidebar = [
     ["Evaluations", "التقييمات", "Evaluation"],
     ["Absences & Leaves", "الغياب والإجازات", "Attendance"],
   ]],
-  ["Content", "المحتوى", "content", [
+  ["Content Management", "إدارة المحتوى", "content", [
     ["Announcements", "الإعلانات", "Announcements"], ["Photo Gallery", "معرض الصور", "Gallery"],
   ]],
   ["Organizational Structure", "الهيكل التنظيمي", "organization", [
-    ["Supervisors", "المشرفون", "Supervisors"], ["Departments", "الأقسام", "Departments"],
+    ["Departments", "الأقسام", "Departments"], ["Supervisors", "المشرفون", "Supervisors"],
   ]],
   ["Training Programs", "البرامج التدريبية", "training-programs", [], "Registration"],
   ["Reports", "التقارير", "reports", []],
@@ -231,4 +231,24 @@ it("opens the inbox from the bell, keeps the unread badge and follows a notifica
   fireEvent.click(screen.getByRole("link", { name: "View details" }));
   expect(screen.getByText("Interview content")).toBeTruthy();
   expect(screen.getByTestId("location").textContent).toBe("/hr/admissions?feedback=21&tab=interviews");
+});
+
+it("defaults to Departments and preserves explicit Supervisor context and history", async () => {
+  getUnreadCount.mockResolvedValue(0);
+  const page = await open("/hr/organization");
+  expect(screen.getByRole("tab", { name: "Departments" }).getAttribute("aria-selected")).toBe("true");
+  page.unmount();
+
+  const supervisors = "/hr/organization?tab=supervisors&page=2#record";
+  await open(supervisors);
+  const address = () => screen.getByTestId("location").textContent;
+  expect(screen.getByText("Supervisors content")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Departments" }));
+  expect(address()).toBe("/hr/organization?tab=departments");
+  fireEvent.click(screen.getByRole("tab", { name: "Supervisors" }));
+  expect(address()).toBe(supervisors);
+  fireEvent.click(screen.getByRole("button", { name: "Browser Back" }));
+  expect(address()).toBe("/hr/organization?tab=departments");
+  fireEvent.click(screen.getByRole("button", { name: "Browser Forward" }));
+  expect(address()).toBe(supervisors);
 });

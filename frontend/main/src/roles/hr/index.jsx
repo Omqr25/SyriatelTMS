@@ -41,8 +41,8 @@ const contentTabs = [
   { id: "gallery", label: "navigation.photoGallery", Component: GalleryPage },
 ];
 const organizationTabs = [
-  { id: "supervisors", label: "nav.supervisors", Component: SupervisorsPage },
   { id: "departments", label: "nav.departments", Component: DepartmentsPage },
+  { id: "supervisors", label: "nav.supervisors", Component: SupervisorsPage },
 ];
 
 const legacyRoutes = [
