@@ -1,3 +1,4 @@
+import buttonStyles from "../../../components/ui/Button.module.css";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -75,7 +76,9 @@ it("shows the pending count and request details, and returns to the re-evaluatio
   expect(panel.querySelector("time").dateTime).toBe(request.created_at);
   expect(within(panel).queryByRole("button", { name: /reject/i })).toBeNull();
   expect(within(panel).getByText("4.00 / 5")).toBeTruthy();
-  fireEvent.click(within(panel).getByRole("button", { name: "Review Request" }));
+  const reviewButton = within(panel).getByRole("button", { name: "Review Request" });
+  expect(reviewButton.classList.contains(buttonStyles.primary)).toBe(true);
+  fireEvent.click(reviewButton);
   const review = screen.getByRole("dialog", { name: "Review Request" });
   expect(within(review).getByText(request.reason)).toBeTruthy();
   expect(within(review).getByText("Saved notes")).toBeTruthy();
@@ -129,8 +132,10 @@ it("requires a reason to reject, refreshes the count, and reviews resolved reque
   expect(getReevaluationRequestsApi).toHaveBeenCalledTimes(2);
   expect(screen.getByRole("tab", { name: "Re-evaluation", exact: true })).toBeTruthy();
   for (const [index, notes] of [[0, "Saved notes"], [1, "Current saved result"], [2, "Saved notes"]]) {
-    fireEvent.click(screen.getAllByRole("button", { name: "Review Request" })[index]);
-    const resolved = screen.getByRole("dialog");
+    const details = screen.getAllByRole("button", { name: "View details", exact: true })[index];
+    expect(details.classList.contains(buttonStyles.secondary)).toBe(true);
+    fireEvent.click(details);
+    const resolved = screen.getByRole("dialog", { name: "View details" });
     expect(within(resolved).getByText(notes)).toBeTruthy();
     expect(within(resolved).queryByRole("button", { name: /reject|approve/i })).toBeNull();
     if (index === 2) expect(within(resolved).getByText("68.50%")).toBeTruthy();
@@ -156,11 +161,12 @@ it("shows eligibility reasons and keeps historical evaluations separate and coll
   expect(within(history).getByRole("button", { name: "View details: Former Intern" })).toBeTruthy();
 });
 
-it("shows historical expired requests as read-only and excludes them from the pending count", async () => {
+it("shows historical expired and pending requests as read-only and excludes them from the pending count", async () => {
   await open("/supervisor/evaluations", {
     requests: [
       { ...request, actionable: false },
       { ...request, id: 11, status: "expired", actionable: false, historical: true, training_program_id: 805 },
+      { ...request, id: 12, historical: true, training_program_id: 806 },
     ],
   });
   // Navigate after the mount effect has applied the response.
@@ -170,7 +176,14 @@ it("shows historical expired requests as read-only and excludes them from the pe
   history.open = true;
   expect(within(history).getByText("805")).toBeTruthy();
   expect(within(history).getByText("Expired")).toBeTruthy();
-  fireEvent.click(within(history).getByRole("button", { name: "Review Request" }));
-  const review = screen.getByRole("dialog");
-  expect(within(review).queryByRole("button", { name: /reject|approve/i })).toBeNull();
+  expect(within(history).queryByRole("button", { name: "Review Request" })).toBeNull();
+  const buttons = within(history).getAllByRole("button", { name: "View details", exact: true });
+  expect(buttons).toHaveLength(2);
+  for (const button of buttons) {
+    expect(button.classList.contains(buttonStyles.secondary)).toBe(true);
+    fireEvent.click(button);
+    const review = screen.getByRole("dialog", { name: "View details" });
+    expect(within(review).queryByRole("button", { name: /reject|approve/i })).toBeNull();
+    fireEvent.click(within(review).getByRole("button", { name: "Close" }));
+  }
 });
