@@ -31,8 +31,8 @@ function ShellContent({ module, passwordChangeRequired = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => setMenuOpen(false), [pathname]);
 
-  const current = [...module.nav, ...(module.accountNav ?? [])].find(
-    ({ path }) => matchPath({ path: `${module.basePath}/${path}`, end: false }, pathname),
+  const current = [...module.nav, ...(module.accountNav ?? []), ...(module.extraRoutes ?? [])].find(
+    ({ path, labelKey }) => labelKey && matchPath({ path: `${module.basePath}/${path}`, end: false }, pathname),
   );
   const roleName = t(`role.${module.role}`);
 

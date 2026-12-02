@@ -138,7 +138,7 @@ it("opens an archived run deep link and requests the next results page", async (
 it("keeps position setup available with matching disabled and sends typed eligibility rules", async () => {
   matching.getMatchingRuns.mockResolvedValue({ ...overview, enabled: false });
   matching.saveMatchingPosition.mockResolvedValue({ id: 83 });
-  showPage("/hr/placements?program=5&tab=positions");
+  showPage("/hr/applicants?tab=matching&program=5&section=positions");
 
   const add = await screen.findByRole("button", { name: "Add position" });
   await waitFor(() => expect(add.disabled).toBe(false));

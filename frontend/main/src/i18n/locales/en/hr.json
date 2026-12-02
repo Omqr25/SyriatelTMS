@@ -1,4 +1,19 @@
 {
+  "navigation": {
+    "applicants": "Applicants",
+    "admissions": "Admissions",
+    "trainees": "Trainees",
+    "content": "Content",
+    "organization": "Organizational Structure",
+    "trainingPrograms": "Training Programs",
+    "applicantList": "Applicant List",
+    "matching": "Vacancy Matching",
+    "englishScores": "Import English Scores",
+    "assigned": "Assigned Applications",
+    "traineeList": "Trainee List",
+    "attendance": "Absences & Leaves",
+    "photoGallery": "Photo Gallery"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "applicants": "Applicants",

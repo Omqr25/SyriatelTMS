@@ -141,6 +141,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('attendance')->middleware(UseRequestLocale::class)->group(function () {
             Route::get('absences', [AbsenceController::class, 'index'])->middleware('role:HR,SUPERVISOR,TRAINEE');
             Route::get('leaves', [VacationRequestController::class, 'approved'])->middleware('role:HR');
+            Route::get('summary', [AttendanceRecordsController::class, 'summary'])->middleware('role:HR');
             Route::middleware('role:HR,SUPERVISOR')->group(function () {
                 Route::get('options', [AttendanceRecordsController::class, 'options']);
                 Route::get('trainees', [AttendanceRecordsController::class, 'index']);

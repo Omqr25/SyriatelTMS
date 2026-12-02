@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, Workflow } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { generatePlacements, getMatchingPositions, getMatchingRuns } from "../../../Api/HrApi/matchingApi";
 import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
@@ -72,7 +72,7 @@ function RunPicker({ runs, run, onSelect }) {
   );
 }
 
-function MatchingProgram({ program, tab, requestedRun, onSelectRun }) {
+function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelectSection }) {
   const { t, i18n } = useTranslation("matching");
   const loadOverview = useCallback((signal) => getMatchingRuns(program.id, signal), [program.id]);
   const overview = useMatchingQuery(loadOverview, pendingOverview);
@@ -137,12 +137,16 @@ function MatchingProgram({ program, tab, requestedRun, onSelectRun }) {
       {overview.data && !enabled && <p role="status" className={styles.banner}>{t("errors.matching_disabled")}</p>}
       {archived && <p className={styles.banner}>{t("archivedNotice")}</p>}
       {readiness && <Readiness readiness={readiness} />}
-      <nav className={styles.tabs} aria-label={t("sectionNavigation")}>
-        <Link to={`?program=${program.id}${requestedRun ? `&run=${requestedRun}` : ""}`} aria-current={tab === "runs" ? "page" : undefined}>{t("runs")}</Link>
-        <Link to={`?program=${program.id}&tab=positions${requestedRun ? `&run=${requestedRun}` : ""}`} aria-current={tab === "positions" ? "page" : undefined}>{t("positions.heading")}</Link>
+      <div className={styles.controls}>
+        <Field label={t("sectionNavigation")}>
+          <Select value={section} onChange={(event) => onSelectSection(event.target.value)}>
+            <option value="runs">{t("runs")}</option>
+            <option value="positions">{t("positions.heading")}</option>
+          </Select>
+        </Field>
         <Button className={styles.refresh} variant="secondary" size="sm" icon={RefreshCw} onClick={refresh}>{t("refresh")}</Button>
-      </nav>
-      {tab === "positions" ? (
+      </div>
+      {section === "positions" ? (
         <MatchingPositions program={program.id} query={positions} enabled={enabled} readOnly={archived} onChange={refresh} />
       ) : (
         <>
@@ -181,7 +185,18 @@ export default function MatchingPlacementsPage() {
   const requestedProgram = programs.find((entry) => String(entry.id) === params.get("program"));
   const program = requestedProgram ?? preferredProgram;
   const run = requestedProgram && /^[1-9]\d*$/.test(params.get("run") ?? "") ? params.get("run") : null;
-  const tab = params.get("tab") === "positions" ? "positions" : "runs";
+  const section = params.get("section") === "positions" ? "positions" : "runs";
+
+  function updateParams(changes) {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value == null) next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    });
+  }
 
   return (
     <div className={styles.page}>
@@ -193,9 +208,7 @@ export default function MatchingPlacementsPage() {
         {program && (
           <Field label={t("program")}>
             <Select value={program.id} onChange={(event) => {
-              const next = { program: event.target.value };
-              if (tab === "positions") next.tab = tab;
-              setParams(next);
+              updateParams({ program: event.target.value, run: null });
             }}>
               {programs.map((entry) => (
                 <option key={entry.id} value={entry.id}>
@@ -213,9 +226,10 @@ export default function MatchingPlacementsPage() {
         <MatchingProgram
           key={program.id}
           program={program}
-          tab={tab}
+          section={section}
           requestedRun={run}
-          onSelectRun={(id) => setParams({ program: program.id, run: id })}
+          onSelectRun={(id) => updateParams({ program: program.id, run: id })}
+          onSelectSection={(value) => updateParams({ program: program.id, section: value === "positions" ? value : null })}
         />
       )}
     </div>

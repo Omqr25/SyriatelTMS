@@ -12,8 +12,7 @@
 .sectionHeader,
 .controls,
 .actions,
-.banner,
-.tabs {
+.banner {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -58,17 +57,6 @@
 }
 
 .readiness h2 { margin-block-end: 7px; }
-.tabs { gap: 8px; }
-.tabs a {
-  padding: 7px 12px;
-  border-radius: var(--radius-sm);
-  color: var(--ink-700);
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.tabs a:hover { background: var(--ink-100); }
-.tabs a[aria-current] { background: var(--red-50); color: var(--red-800); }
 .refresh { margin-inline-start: auto; }
 .actions { justify-content: flex-end; margin-block-start: 12px; }
 

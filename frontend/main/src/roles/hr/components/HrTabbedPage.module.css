@@ -1,0 +1,23 @@
+.page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+}
+
+.tabs {
+  display: grid;
+  gap: 8px;
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--ink-200);
+}
+
+.tabs .tab {
+  min-height: 44px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: clamp(6px, 2vw, 18px);
+}
+
+.panel { min-width: 0; }

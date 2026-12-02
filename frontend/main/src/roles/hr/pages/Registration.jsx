@@ -265,7 +265,7 @@ export default function Registration() {
 
   return (
     <>
-      <PageHeader title={t("registration.title")} action={
+      <PageHeader title={t("navigation.trainingPrograms")} action={
         <Button icon={Plus} onClick={() => setEditor({ program: null })}>{t("registration.add")}</Button>
       } />
       <div className={styles.filters}>

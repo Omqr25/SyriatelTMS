@@ -19,6 +19,7 @@
     "myLeave": "My Leave Requests"
   },
   "field": {
+    "approved_leaves": "Approved leave requests",
     "name": "Trainee name",
     "date": "Absence date",
     "reason": "Reason",
@@ -38,6 +39,7 @@
     "supervisor_id": "Supervisor"
   },
   "filter": {
+    "recordType": "All record types",
     "program_id": "All training programs",
     "supervisor_id": "All supervisors",
     "date": "Filter by date",
@@ -77,6 +79,7 @@
     "cancelApproved": "Cancel this approved leave? Absences covered only by this leave will become unexcused."
   },
   "empty": {
+    "summary": "No trainees match these filters.",
     "absence": "No recorded absences found.",
     "leave": "No leave requests found.",
     "records": "No trainees found."
