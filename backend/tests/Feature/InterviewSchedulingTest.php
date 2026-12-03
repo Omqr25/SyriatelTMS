@@ -71,11 +71,13 @@ class InterviewSchedulingTest extends TestCase
         $application = $this->application($trainer);
         $time = now()->addDay()->setTime(10, 0)->toDateTimeString();
         $this->postJson("/api/v1/application/{$application->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'HQ meeting room',
+            'trainer_id' => $trainer->id, 'time' => $time, 'duration_minutes' => 60, 'location' => 'HQ meeting room',
         ])->assertOk();
         $interview = $application->interviews()->firstOrFail();
         $this->assertSame($trainer->id, $interview->trainer_id);
         $this->assertSame($time, $interview->time->toDateTimeString());
+        $this->assertSame(60, $interview->duration_minutes);
+        $this->assertSame(Carbon::parse($time)->addHour()->toDateTimeString(), $interview->end_time->toDateTimeString());
         $this->assertSame('HQ meeting room', $interview->location);
         $this->assertSame('for interview', $application->fresh()->status->value);
         Queue::assertPushed(SendInterviewEmailJob::class, 2);
@@ -87,6 +89,52 @@ class InterviewSchedulingTest extends TestCase
         $recipient = $notification->notified()->where('notified_id', $trainer->user_id)->firstOrFail();
         $this->assertDatabaseHas('notification_deliveries', ['notified_id' => $recipient->id]);
         Queue::assertPushed(DeliverInboxPush::class);
+    }
+
+    public function test_interview_duration_is_validated_and_persisted(): void
+    {
+        $trainer = $this->trainer();
+        $application = $this->application($trainer);
+        $payload = ['trainer_id' => $trainer->id, 'time' => '2026-12-02 09:00', 'location' => 'HQ'];
+        $url = "/api/v1/application/{$application->id}/interview";
+
+        $this->postJson($url, $payload, ['Accept-Language' => 'ar'])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.duration_minutes.0', __('interview.duration_range', [], 'ar'));
+
+        foreach ([14, 181, 30.5, null] as $duration) {
+            $this->postJson($url, $payload + ['duration_minutes' => $duration], ['Accept-Language' => 'ar'])
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.duration_minutes.0', __('interview.duration_range', [], 'ar'));
+        }
+        $this->assertSame('qualified', $application->fresh()->status->value);
+        $this->assertDatabaseCount('interviews', 0);
+
+        $this->postJson($url, $payload + ['duration_minutes' => 180])
+            ->assertOk()->assertJsonPath('data.duration_minutes', 180);
+        $this->assertSame('2026-12-02 12:00:00', $application->interviews()->sole()->end_time->toDateTimeString());
+    }
+
+    public function test_overlap_uses_both_durations_and_permits_adjacent_interviews(): void
+    {
+        $trainer = $this->trainer();
+        $existing = $this->application($trainer);
+        $base = ['trainer_id' => $trainer->id, 'location' => 'HQ'];
+        $this->postJson("/api/v1/application/{$existing->id}/interview", $base + [
+            'time' => '2026-12-02 10:00', 'duration_minutes' => 180,
+        ])->assertOk();
+
+        $candidate = $this->application($trainer);
+        $url = "/api/v1/application/{$candidate->id}/interview";
+        $this->postJson($url, $base + ['time' => '2026-12-02 12:45', 'duration_minutes' => 15])->assertStatus(400);
+        $this->postJson($url, $base + ['time' => '2026-12-02 08:30', 'duration_minutes' => 120])->assertStatus(400);
+        $this->postJson($url, $base + ['time' => '2026-12-02 13:00', 'duration_minutes' => 15])
+            ->assertOk()->assertJsonPath('data.duration_minutes', 15);
+
+        $next = $this->application($trainer);
+        $this->postJson("/api/v1/application/{$next->id}/interview", $base + [
+            'time' => '2026-12-02 13:15', 'duration_minutes' => 37,
+        ])->assertOk()->assertJsonPath('data.duration_minutes', 37);
     }
 
     public function test_unassigned_supervisor_cannot_receive_an_interview(): void
@@ -104,7 +152,7 @@ class InterviewSchedulingTest extends TestCase
 
         foreach (['2026-12-04 10:00:00', '2026-12-05 10:00:00', '2026-12-06T08:30:00+14:00'] as $time) {
             $this->postJson("/api/v1/application/{$application->id}/interview", [
-                'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'HQ',
+                'trainer_id' => $trainer->id, 'time' => $time, 'duration_minutes' => 60, 'location' => 'HQ',
             ], ['Accept-Language' => 'ar'])->assertUnprocessable()
                 ->assertJsonPath('errors.time.0', __('interview.non_working_day', [], 'ar'));
         }
@@ -122,7 +170,7 @@ class InterviewSchedulingTest extends TestCase
         foreach (['2026-12-03 15:00:00' => '2026-12-03 15:00:00', '2026-12-06T05:30:00Z' => '2026-12-06 08:30:00'] as $time => $expected) {
             $application = $this->application($trainer);
             $this->postJson("/api/v1/application/{$application->id}/interview", [
-                'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'HQ',
+                'trainer_id' => $trainer->id, 'time' => $time, 'duration_minutes' => 60, 'location' => 'HQ',
             ])->assertOk();
 
             $this->assertSame($expected, $application->interviews()->sole()->time->toDateTimeString());
@@ -142,6 +190,7 @@ class InterviewSchedulingTest extends TestCase
         $this->postJson("/api/v1/application/{$application->id}/interview", [
             'trainer_id' => (string) $current->id,
             'time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
+            'duration_minutes' => 60,
             'location' => 'HQ',
         ])->assertOk();
         $this->assertSame($current->id, $application->interviews()->firstOrFail()->trainer_id);
@@ -163,6 +212,7 @@ class InterviewSchedulingTest extends TestCase
         $this->postJson("/api/v1/application/{$application->id}/interview", [
             'trainer_id' => $trainer->id,
             'time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
+            'duration_minutes' => 60,
             'location' => 'HQ',
         ])->assertStatus(400)->assertJsonPath('message', __('application.application_not_assigned_to_trainer'));
 
@@ -181,7 +231,7 @@ class InterviewSchedulingTest extends TestCase
         $time = now()->addDay()->setTime(10, 0);
         Interview::create(['application_id' => $other->id, 'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'Other room']);
         $this->postJson("/api/v1/application/{$application->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $time->copy()->addMinutes(30)->utc()->toIso8601String(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $time->copy()->addMinutes(30)->utc()->toIso8601String(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertStatus(400);
         $this->assertSame('qualified', $application->fresh()->status->value);
         $this->assertSame(0, $application->interviews()->count());
@@ -197,6 +247,7 @@ class InterviewSchedulingTest extends TestCase
         $this->postJson("/api/v1/application/{$application->id}/interview", [
             'trainer_id' => $trainer->id,
             'time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
+            'duration_minutes' => 60,
             'location' => 'HQ meeting room',
         ])->assertOk();
         $interview = $application->interviews()->firstOrFail();
@@ -229,7 +280,7 @@ class InterviewSchedulingTest extends TestCase
         $application = $this->application($trainer);
         $time = now()->addDay()->setTime(10, 0);
         $this->postJson("/api/v1/application/{$application->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $time->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $time->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertOk();
         $interview = $application->interviews()->firstOrFail();
         $read = "/api/v1/application/interviews/{$interview->id}/feedback";
@@ -297,7 +348,7 @@ class InterviewSchedulingTest extends TestCase
         $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
         $application = $this->application($trainer);
         $this->postJson("/api/v1/application/{$application->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => now()->addDay()->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => now()->addDay()->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertOk();
         $interview = $application->interviews()->firstOrFail();
         $write = "/api/v1/application/trainer/{$interview->id}/interview/result";
@@ -330,7 +381,7 @@ class InterviewSchedulingTest extends TestCase
         $time = now()->addDay()->setTime(10, 0)->toDateTimeString();
         Interview::create(['application_id' => $other->id, 'trainer_id' => $otherTrainer->id, 'time' => $time, 'location' => 'Other room']);
         $this->postJson("/api/v1/application/{$application->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $time, 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertOk();
     }
 
@@ -344,12 +395,12 @@ class InterviewSchedulingTest extends TestCase
         $slot = now()->addDay()->setTime(10, 0);
 
         $this->postJson("/api/v1/application/{$first->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $slot->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $slot->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertOk();
         $interview = $first->interviews()->sole();
 
         $this->postJson("/api/v1/application/{$second->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertStatus(400);
         $this->assertSame('qualified', $second->fresh()->status->value);
 
@@ -361,7 +412,7 @@ class InterviewSchedulingTest extends TestCase
 
         $this->actingAs($hr, 'api');
         $this->postJson("/api/v1/application/{$second->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertOk();
         $this->assertSame('for interview', $second->fresh()->status->value);
         $this->assertSame(1, $second->interviews()->count());
@@ -376,14 +427,14 @@ class InterviewSchedulingTest extends TestCase
         $slot = now()->addDay()->setTime(10, 0);
 
         $this->postJson("/api/v1/application/{$first->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $slot->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $slot->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertOk();
 
         $this->getJson("/api/v1/application/acceptOrRejectApplicant/{$first->id}/rejected")->assertOk();
         $this->assertSame('rejected', $first->fresh()->status->value);
 
         $this->postJson("/api/v1/application/{$second->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $slot->copy()->addMinutes(30)->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertOk();
         $this->assertSame('for interview', $second->fresh()->status->value);
         $this->assertSame(1, $second->interviews()->count());
@@ -407,6 +458,7 @@ class InterviewSchedulingTest extends TestCase
         $this->postJson("/api/v1/application/{$application->id}/interview", [
             'trainer_id' => $trainer->id,
             'time' => now()->addDay()->setTime(10, 0)->toDateTimeString(),
+            'duration_minutes' => 60,
             'location' => 'HQ meeting room',
         ])->assertOk();
 

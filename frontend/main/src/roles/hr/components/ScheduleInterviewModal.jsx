@@ -1,127 +1,259 @@
+import { useEffect, useId, useRef, useState } from "react";
+import { CalendarCheck, Hourglass, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import Button from "../../../components/ui/Button";
-import { Field, Input, Select } from "../../../components/ui/Field";
-import GuardedFormModal from "../../../components/ui/GuardedFormModal";
-import form from "../../../components/ui/Form.module.css";
-
-import { useId, useState } from "react";
-import { createInterviewApi } from "../../../Api/HrApi/interviewApi";
 import { toast } from "react-toastify";
+import { createInterviewApi } from "../../../Api/HrApi/interviewApi";
+import Button from "../../../components/ui/Button";
+import { Input } from "../../../components/ui/Field";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
+import InterviewListbox from "./InterviewListbox";
+import styles from "./ScheduleInterviewModal.module.css";
+
+const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180];
+const FIELD_NAMES = ["trainer_id", "date", "time", "duration_minutes", "location"];
+const OPENING_TIME = "08:30";
+const LAST_START_TIME = "15:00";
+const damascusClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Damascus", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
+function schedulingClock() {
+  const now = new Date();
+  const parts = (date) => Object.fromEntries(damascusClock.formatToParts(date).map(({ type, value }) => [type, value]));
+  const today = parts(now);
+  const next = parts(new Date(now.getTime() + 60_000));
+  const date = `${today.year}-${today.month}-${today.day}`;
+  const tomorrowAtNextMinute = today.day !== next.day;
+  const nextStart = tomorrowAtNextMinute ? "23:59" : `${next.hour}:${next.minute}`;
+  return { date, minTimeToday: nextStart > OPENING_TIME ? nextStart : OPENING_TIME };
+}
+
+function validationKeys(values, clock) {
+  const weekday = new Date(`${values.date}T00:00:00Z`).getUTCDay();
+  const outsideHours = values.time < OPENING_TIME || values.time > LAST_START_TIME;
+  const pastTime = values.date === clock.date && values.time < clock.minTimeToday;
+  return {
+    trainer_id: !values.trainer_id ? "supervisor" : null,
+    date: !values.date ? "date" : values.date < clock.date ? "pastDate"
+      : weekday === 5 || weekday === 6 ? "nonWorkingDay" : null,
+    time: !values.time ? "time" : outsideHours ? "outsideHours" : pastTime ? "pastTime" : null,
+    duration_minutes: !DURATIONS.includes(values.duration_minutes) ? "duration" : null,
+    location: !values.location.trim() ? "location" : values.location.length > 255 ? "locationLength" : null,
+  };
+}
+
+function AppointmentSummary({ date, time, duration, name, locale }) {
+  // Format Damascus wall-clock fields consistently regardless of the browser's timezone.
+  const start = new Date(`${date}T${time}:00Z`);
+  const end = new Date(start.getTime() + duration * 60_000);
+  const dateLabel = new Intl.DateTimeFormat(locale, {
+    weekday: "long", month: "short", day: "numeric", timeZone: "UTC",
+  }).format(start);
+  const clock = new Intl.DateTimeFormat(locale, {
+    hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC",
+  });
+  const timeRange = clock.formatRange(start, end);
+  return (
+    <div className={styles.summary}>
+      <CalendarCheck size={19} aria-hidden="true" />
+      <p><bdi>{dateLabel}</bdi> · <bdi>{timeRange}</bdi> · <bdi>{name}</bdi></p>
+    </div>
+  );
+}
 
 export default function ScheduleInterviewModal({ applicant, onClose, update }) {
   const { t, i18n } = useTranslation("hr");
-  const supervisors = Array.isArray(applicant.supervisors)
-    ? applicant.supervisors
-    : applicant.supervisors
-      ? [applicant.supervisors]
-      : [];
+  const prefix = useId();
+  const submitting = useRef(false);
+  const supervisors = (Array.isArray(applicant.supervisors) ? applicant.supervisors : [applicant.supervisors])
+    .filter((supervisor) => supervisor?.id != null && supervisor.name)
+    .map((supervisor) => ({
+      value: String(supervisor.id),
+      label: supervisor.name,
+      detail: supervisor.specialty || supervisor.department?.name,
+      initials: supervisor.name.trim().split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toLocaleUpperCase(),
+    }));
   const [initialValues] = useState(() => ({
-    trainer_id: supervisors.length === 1 ? String(supervisors[0].id) : "",
+    trainer_id: supervisors.length === 1 ? supervisors[0].value : "",
     date: "",
     time: "",
-    location: t("applicants.defaultLocation"),
+    duration_minutes: 30,
+    location: t("applicants.defaultLocation").trim(),
   }));
   const [values, setValues] = useState(initialValues);
+  const [clock, setClock] = useState(schedulingClock);
+  const [touched, setTouched] = useState({});
+  const [serverErrors, setServerErrors] = useState({});
+  const [submitError, setSubmitError] = useState("");
   const [loading, setLoading] = useState(false);
-  const dateErrorId = useId();
-  const weekday = new Date(`${values.date}T00:00:00Z`).getUTCDay();
-  const nonWorkingDay = weekday === 5 || weekday === 6;
+  const localErrors = validationKeys(values, clock);
+  const canSubmit = !Object.values(localErrors).some(Boolean);
+  const supervisor = supervisors.find(({ value }) => value === values.trainer_id);
+  const language = i18n.resolvedLanguage ?? i18n.language;
+  const locale = language?.startsWith("ar") ? "ar-SY" : "en-US";
+  const durations = DURATIONS.map((value) => ({ value, label: t(`applicants.interviewDurations.${value}`) }));
 
-  const updateField = (key, value) => {
-    setValues((prev) => ({ ...prev, [key]: value }));
-  };
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(schedulingClock()), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
-  const handleSubmit = async (e, forceClose) => {
-    e.preventDefault();
-    if (loading || nonWorkingDay) return;
+  function updateField(key, value) {
+    setValues((previous) => ({ ...previous, [key]: value }));
+    setServerErrors((previous) => ({ ...previous, [key]: undefined, ...(key === "date" ? { time: undefined } : {}) }));
+    setSubmitError("");
+  }
+
+  function touch(key) {
+    setTouched((previous) => ({ ...previous, [key]: true }));
+    if (key === "time" || key === "date") setClock(schedulingClock());
+  }
+
+  function errorFor(key) {
+    const localError = localErrors[key];
+    if (touched[key] && localError) {
+      return localError === "nonWorkingDay" ? t("applicants.interviewNonWorkingDay")
+        : t(`applicants.interviewValidation.${localError}`);
+    }
+    return serverErrors[key];
+  }
+
+  function fieldId(key) {
+    return `${prefix}-${key}`;
+  }
+
+  function errorId(key) {
+    return errorFor(key) ? `${fieldId(key)}-error` : undefined;
+  }
+
+  function fieldError(key) {
+    const message = errorFor(key);
+    return message && <p className={styles.error} id={errorId(key)} role="alert">{message}</p>;
+  }
+
+  function inputProps(key) {
+    return {
+      id: fieldId(key), name: key, value: values[key], required: true,
+      disabled: loading, className: styles.control,
+      "aria-invalid": Boolean(errorId(key)), "aria-describedby": errorId(key),
+      onChange: (event) => updateField(key, event.target.value), onBlur: () => touch(key),
+    };
+  }
+
+  async function handleSubmit(event, forceClose) {
+    event.preventDefault();
+    if (submitting.current) return;
+    const currentClock = schedulingClock();
+    setClock(currentClock);
+    setTouched(Object.fromEntries(FIELD_NAMES.map((key) => [key, true])));
+    if (Object.values(validationKeys(values, currentClock)).some(Boolean)) return;
+
+    submitting.current = true;
     setLoading(true);
+    setServerErrors({});
+    setSubmitError("");
     try {
-      const body = {
+      await createInterviewApi(applicant.id, {
         trainer_id: values.trainer_id,
         time: `${values.date} ${values.time}`,
-        location: values.location,
-      };
-
-      const data = await createInterviewApi(applicant.id, body, i18n.language);
-      toast.success(data.message || "success");
-      if (update) {
-        await update(true);
-      }
-      forceClose();
+        duration_minutes: values.duration_minutes,
+        location: values.location.trim(),
+      }, language);
     } catch (error) {
-      const message =
-        error.response?.data?.message || error.message || "error in interview";
-
-      toast.error(Array.isArray(message) ? message.join("، ") : message);
-    } finally {
+      const response = error.response?.data;
+      const fields = Object.fromEntries(FIELD_NAMES.flatMap((key) => {
+        const messages = response?.errors?.[key];
+        const message = Array.isArray(messages) ? messages[0] : messages;
+        return typeof message === "string" && message ? [[key, message]] : [];
+      }));
+      setServerErrors(fields);
+      if (!Object.keys(fields).length) {
+        setSubmitError(typeof response?.message === "string" && response.message
+          ? response.message : t("applicants.interviewSaveError"));
+      }
+      submitting.current = false;
       setLoading(false);
+      return;
     }
-  };
+    toast.success(t("applicants.toast.interviewScheduled"));
+    forceClose();
+    void update?.(true);
+  }
 
   return (
     <GuardedFormModal
-      title={t("applicants.interviewTitle", {
-        name: applicant.full_name || applicant.name,
-      })}
+      title={t("applicants.interviewTitle", { name: applicant.full_name || applicant.name })}
       initialValues={initialValues}
       currentValues={values}
       isSubmitting={loading}
       onClose={onClose}
       onDiscard={() => setValues(initialValues)}
+      confirmOnBackdrop
+      overlayClassName={styles.overlay}
+      dialogClassName={styles.dialog}
     >
       {({ forceClose }) => (
-        <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
-          <Field label={t("applicants.supervisorName")}>
-            <Select
-              name="trainer_id"
-              required
+        <form className={styles.form} noValidate aria-busy={loading} onSubmit={(event) => handleSubmit(event, forceClose)}>
+          <div className={styles.fieldGroup}>
+            <InterviewListbox
+              id={fieldId("trainer_id")}
+              label={t("applicants.supervisorName")}
+              placeholder={t("applicants.chooseSupervisor")}
               value={values.trainer_id}
-              onChange={(event) => updateField("trainer_id", event.target.value)}
-            >
-              <option value="">{t("applicants.chooseSupervisor")}</option>
-              {supervisors.map((supervisor) => (
-                <option key={supervisor.id} value={supervisor.id}>
-                  {supervisor.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <div className={form.row}>
-            <Field label={t("applicants.interviewDate")}>
-              <Input
-                type="date"
-                name="date"
-                value={values.date}
-                required
-                aria-invalid={nonWorkingDay}
-                aria-describedby={nonWorkingDay ? dateErrorId : undefined}
-                onChange={(event) => updateField("date", event.target.value)}
-              />
-            </Field>
-            <Field label={t("applicants.interviewTime")}>
-              <Input
-                type="time"
-                name="time"
-                value={values.time}
-                required
-                onChange={(event) => updateField("time", event.target.value)}
-              />
-            </Field>
-          </div>
-          {nonWorkingDay && <p className={form.error} id={dateErrorId} role="alert">
-            {t("applicants.interviewNonWorkingDay")}
-          </p>}
-          <Field label={t("applicants.interviewLocation")}>
-            <Input
-              type="text"
-              name="location"
-              required
-              value={values.location}
-              onChange={(event) => updateField("location", event.target.value)}
+              options={supervisors}
+              onChange={(value) => updateField("trainer_id", value)}
+              onBlur={() => touch("trainer_id")}
+              disabled={loading}
+              errorId={errorId("trainer_id")}
+              searchLabel={supervisors.length > 6 ? t("applicants.searchInterviewSupervisors") : undefined}
+              emptyLabel={t("applicants.noInterviewSupervisors")}
             />
-          </Field>
-          <Button type="submit" loading={loading} disabled={nonWorkingDay}>
-            {t("action.save", { ns: "common" })}
+            {fieldError("trainer_id")}
+          </div>
+          <div className={styles.dateTime}>
+            <div className={styles.field}>
+              <label htmlFor={fieldId("date")}>{t("applicants.interviewDate")}</label>
+              <Input type="date" min={clock.date} {...inputProps("date")} />
+              {fieldError("date")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor={fieldId("time")}>{t("applicants.interviewTime")}</label>
+              <Input type="time" min={values.date === clock.date ? clock.minTimeToday : OPENING_TIME}
+                max={LAST_START_TIME} {...inputProps("time")} />
+              {fieldError("time")}
+            </div>
+          </div>
+          <div className={styles.fieldGroup}>
+            <InterviewListbox
+              id={fieldId("duration_minutes")}
+              label={t("applicants.interviewDuration")}
+              value={values.duration_minutes}
+              options={durations}
+              icon={Hourglass}
+              onChange={(value) => updateField("duration_minutes", value)}
+              onBlur={() => touch("duration_minutes")}
+              disabled={loading}
+              errorId={errorId("duration_minutes")}
+            />
+            {fieldError("duration_minutes")}
+          </div>
+          <div className={styles.field}>
+            <label htmlFor={fieldId("location")}>{t("applicants.interviewLocation")}</label>
+            <div className={styles.inputIcon}>
+              <MapPin size={18} className={styles.fieldIcon} aria-hidden="true" />
+              <Input type="text" maxLength={255} {...inputProps("location")} />
+            </div>
+            {fieldError("location")}
+          </div>
+          <div className={styles.liveRegion} aria-live="polite">
+            {supervisor && !localErrors.date && !localErrors.time &&
+              <AppointmentSummary date={values.date} time={values.time} duration={values.duration_minutes}
+                name={supervisor.label} locale={locale} />}
+          </div>
+          {submitError && <p className={styles.submitError} role="alert">{submitError}</p>}
+          <Button type="submit" className={styles.confirm} loading={loading} disabled={!canSubmit}>
+            {t("applicants.confirmInterview")}
           </Button>
         </form>
       )}

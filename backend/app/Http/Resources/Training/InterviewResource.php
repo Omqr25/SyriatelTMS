@@ -20,6 +20,7 @@ class InterviewResource extends JsonResource
           'id'=>$this->id,
             'application' => ApplicationSummaryResource::make($this->application),
             'time'=>$this->time->format('y-m-d H:i'),
+            'duration_minutes' => $this->durationMinutes(),
             'location'=>$this->location,
             'supervisor' =>TrainerResource::make($this->trainer),
             'evaluation' => $this->evaluation,

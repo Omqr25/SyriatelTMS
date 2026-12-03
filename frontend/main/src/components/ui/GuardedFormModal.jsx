@@ -33,6 +33,7 @@ export default function GuardedFormModal({
   discardLabel,
   dialogClassName = "",
   overlayClassName = "",
+  confirmOnBackdrop = false,
   zIndex,
   initialFocusRef,
   showCloseButton = true,
@@ -66,6 +67,7 @@ export default function GuardedFormModal({
       <Modal
         title={title}
         {...guard.modalProps}
+        onBackdropClick={confirmOnBackdrop ? guard.handleCloseRequest : guard.modalProps.onBackdropClick}
         zIndex={zIndex}
         initialFocusRef={initialFocusRef}
         showCloseButton={showCloseButton}
