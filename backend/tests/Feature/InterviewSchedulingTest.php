@@ -116,81 +116,18 @@ class InterviewSchedulingTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_working_days_accept_opening_start_and_closing_end(): void
+    public function test_working_days_accept_both_inclusive_scheduling_hour_boundaries(): void
     {
         $trainer = $this->trainer();
-        foreach (['2026-12-03 14:30:00' => '2026-12-03 14:30:00', '2026-12-06T05:30:00Z' => '2026-12-06 08:30:00'] as $time => $expected) {
+        foreach (['2026-12-03 15:00:00' => '2026-12-03 15:00:00', '2026-12-06T05:30:00Z' => '2026-12-06 08:30:00'] as $time => $expected) {
             $application = $this->application($trainer);
             $this->postJson("/api/v1/application/{$application->id}/interview", [
                 'trainer_id' => $trainer->id, 'time' => $time, 'location' => 'HQ',
             ])->assertOk();
 
             $this->assertSame($expected, $application->interviews()->sole()->time->toDateTimeString());
-            $this->assertSame(30, $application->interviews()->sole()->duration_minutes);
             $this->assertSame('for interview', $application->fresh()->status->value);
         }
-    }
-
-    public function test_duration_availability_and_booking_use_the_same_half_open_intervals(): void
-    {
-        $trainer = $this->trainer();
-        $first = $this->application($trainer);
-        $second = $this->application($trainer);
-        $body = ['trainer_id' => $trainer->id, 'location' => 'HQ'];
-        $this->postJson("/api/v1/application/{$first->id}/interview", $body + [
-            'time' => '2026-12-02 09:00:00', 'duration_minutes' => 45,
-        ])->assertOk()->assertJsonPath('data.duration_minutes', 45)
-            ->assertJsonPath('data.end_time', '2026-12-02T09:45:00+03:00');
-
-        $availability = "/api/v1/application/{$second->id}/interview/availability?".http_build_query([
-            'trainer_id' => $trainer->id, 'date' => '2026-12-02', 'duration_minutes' => 15,
-        ]);
-        $slots = collect($this->getJson($availability)->assertOk()->json('data.slots'))->keyBy('time');
-        $this->assertTrue($slots['08:45']['available']);
-        $this->assertFalse($slots['09:30']['available']);
-        $this->assertTrue($slots['09:45']['available']);
-        $this->assertSame('15:00', $slots['14:45']['end_time']);
-        $this->assertFalse($slots->has('15:00'));
-
-        $this->postJson("/api/v1/application/{$second->id}/interview", $body + [
-            'time' => '2026-12-02 08:45:00', 'duration_minutes' => 30,
-        ])->assertStatus(400)->assertJsonPath('data.reason', 'interview_conflict');
-        $this->postJson("/api/v1/application/{$second->id}/interview", $body + [
-            'time' => '2026-12-02 09:45:00', 'duration_minutes' => 15,
-        ])->assertOk()->assertJsonPath('data.end_time', '2026-12-02T10:00:00+03:00');
-    }
-
-    public function test_scheduling_rejects_invalid_duration_and_slots_outside_working_hours(): void
-    {
-        $trainer = $this->trainer();
-        $application = $this->application($trainer);
-        $path = "/api/v1/application/{$application->id}/interview";
-        $body = ['trainer_id' => $trainer->id, 'location' => 'HQ'];
-        $this->postJson($path, $body + ['time' => '2026-12-02 10:00:00', 'duration_minutes' => 90])
-            ->assertUnprocessable()->assertJsonValidationErrors('duration_minutes');
-        $this->postJson($path, $body + ['time' => '2026-12-02 10:07:00', 'duration_minutes' => 15])
-            ->assertUnprocessable()->assertJsonValidationErrors('time');
-        $this->postJson($path, $body + ['time' => '2026-12-02 14:30:00', 'duration_minutes' => 45])
-            ->assertUnprocessable()->assertJsonValidationErrors('time');
-        $this->assertDatabaseCount('interviews', 0);
-    }
-
-    public function test_availability_is_assignment_scoped_and_offers_the_next_working_day(): void
-    {
-        $trainer = $this->trainer();
-        $other = $this->trainer();
-        $application = $this->application($trainer);
-        $path = "/api/v1/application/{$application->id}/interview/availability?";
-        $params = ['date' => '2026-12-04', 'duration_minutes' => 30];
-        $query = fn (int $id) => http_build_query($params + ['trainer_id' => $id]);
-
-        $this->getJson($path.$query($other->id))->assertStatus(400);
-        $this->getJson($path.$query($trainer->id))->assertOk()->assertJsonCount(0, 'data.slots')
-            ->assertJsonPath('data.alternatives.0.date', '2026-12-06')
-            ->assertJsonPath('data.alternatives.0.time', '08:30');
-
-        $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
-        $this->actingAs($trainer->user, 'api')->getJson($path.$query($trainer->id))->assertForbidden();
     }
 
     public function test_previous_supervisor_cannot_receive_an_interview_after_reassignment(): void
@@ -407,7 +344,7 @@ class InterviewSchedulingTest extends TestCase
         $slot = now()->addDay()->setTime(10, 0);
 
         $this->postJson("/api/v1/application/{$first->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $slot->toDateTimeString(), 'location' => 'HQ', 'duration_minutes' => 60,
+            'trainer_id' => $trainer->id, 'time' => $slot->toDateTimeString(), 'location' => 'HQ',
         ])->assertOk();
         $interview = $first->interviews()->sole();
 

@@ -228,8 +228,6 @@ Route::prefix('v1')->group(function () {
                 Route::get('{application_id}/assign/{trainer_id}', [ApplicationController::class, 'assignApplication']);
                 Route::post('{application_id}/interview', [ApplicationController::class, 'scheduleInterview'])
                     ->middleware(UseRequestLocale::class);
-                Route::get('{application_id}/interview/availability', [ApplicationController::class, 'interviewAvailability'])
-                    ->whereNumber('application_id')->middleware(UseRequestLocale::class);
                 Route::get('acceptOrRejectApplicant/{application_id}/{type}', [ApplicationController::class, 'acceptOrRejectApplicant']);
                 Route::delete('{application_id}', [ApplicationController::class, 'delete']);
             });

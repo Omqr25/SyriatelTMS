@@ -8,7 +8,6 @@ import Loading from '../../../components/ui/Loading';
 import PageHeader from '../../../components/ui/PageHeader';
 import Table from '../../../components/ui/Table';
 import InterviewEvaluationModal from '../../../features/interviews/InterviewEvaluationModal';
-import InterviewWindow from '../../../features/interviews/InterviewWindow';
 import styles from './Pages.module.css';
 
 export default function InterviewsPage() {
@@ -34,7 +33,7 @@ export default function InterviewsPage() {
       key: 'applicant', header: t('interviews.applicant'),
       render: (row) => <strong className={styles.strong}>{row.application.full_name}</strong>,
     },
-    { key: 'time', header: t('interviews.dateTime'), render: (row) => <InterviewWindow interview={row} showDate /> },
+    { key: 'time', header: t('interviews.dateTime') },
     { key: 'location', header: t('interviews.location') },
     {
       key: 'actions', header: t('common:label.actions'),
