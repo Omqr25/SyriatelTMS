@@ -6,6 +6,7 @@ import Card from '../../../components/ui/Card';
 import { Field, Input } from '../../../components/ui/Field';
 import form from '../../../components/ui/Form.module.css';
 import GuardedFormModal from '../../../components/ui/GuardedFormModal';
+import FloatingActionButton from '../../../components/ui/FloatingActionButton';
 import HrPageActions from '../components/HrPageActions';
 
 
@@ -60,10 +61,10 @@ export default function DepartmentsPage() {
 
   return loading ?(<Loading/>): (
     <>
-      <HrPageActions
-        update={refreshing}
-        action={<Button icon={Plus} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>{t('departments.add')}</Button>}
-      />
+      <FloatingActionButton icon={Plus} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
+        {t('departments.add')}
+      </FloatingActionButton>
+      <HrPageActions update={refreshing} />
 
       <div className={styles.grid}>
         {Departments.map((d) => (

@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Images, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
+import layout from "../../../components/layout/PageLayout.module.css";
 import Button from "../../../components/ui/Button";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
@@ -174,7 +176,7 @@ export default function GalleryPage() {
   const photos = result?.data ?? [];
 
   return (
-    <div className={styles.page}>
+    <div className={layout.stack}>
       <header className={styles.heading}>
         <p>{t("intro")}</p>
         <div className={styles.headerActions}>
@@ -183,9 +185,9 @@ export default function GalleryPage() {
               {t("openPublic")} <ExternalLink size={15} aria-hidden="true" />
             </a>
           )}
-          <Button icon={Plus} onClick={() => setDialog({ action: "edit" })}>{t("add")}</Button>
         </div>
       </header>
+      <FloatingActionButton icon={Plus} onClick={() => setDialog({ action: "edit" })}>{t("add")}</FloatingActionButton>
       {failed ? (
         <div className={styles.empty} role="alert">
           <p>{t("loadError")}</p>

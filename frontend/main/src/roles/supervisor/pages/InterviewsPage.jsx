@@ -1,3 +1,4 @@
+import layout from "../../../components/layout/PageLayout.module.css";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
@@ -5,7 +6,6 @@ import { Check } from 'lucide-react';
 import { getMyInterview } from '../../../Api/SupervisorApi/supervisorApi';
 import Button from '../../../components/ui/Button';
 import Loading from '../../../components/ui/Loading';
-import PageHeader from '../../../components/ui/PageHeader';
 import Table from '../../../components/ui/Table';
 import InterviewEvaluationModal from '../../../features/interviews/InterviewEvaluationModal';
 import styles from './Pages.module.css';
@@ -44,11 +44,10 @@ export default function InterviewsPage() {
     },
   ];
 
-  if (loading) return <Loading />;
+  if (loading) return <div data-page-scroll=""><Loading /></div>;
 
   return (
-    <>
-      <PageHeader title={t('nav.interviews')} />
+    <div className={layout.stack} data-page-scroll="">
       <Table columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
       {interview && <InterviewEvaluationModal key={interview.id} interview={interview}
         onClose={() => setInterview(null)} onSaved={(saved) => {
@@ -56,6 +55,6 @@ export default function InterviewsPage() {
           setInterview(null);
           toast.success(t('interviewEvaluation:saved'));
         }} />}
-    </>
+    </div>
   );
 }

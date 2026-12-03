@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Archive, Copy, FileText, Plus } from 'lucide-react';
+import layout from "../../../components/layout/PageLayout.module.css";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import Button from '../../../components/ui/Button';
 import GuardedFormModal from '../../../components/ui/GuardedFormModal';
 import Loading from '../../../components/ui/Loading';
@@ -70,10 +72,8 @@ export default function CertificateTemplatesTab({ guard }) {
   if (editor) return <TemplateEditor key={editor.template?.id ?? 'new'} {...editor} guard={guard}
     onClose={() => { setEditor(null); setPage(1); }} onSaved={reload} />;
 
-  return <div className={styles.stack}>
-    <div className={styles.toolbar}>
-      <Button icon={Plus} onClick={() => setEditor({ mode: 'create', template: null })}>{t('create')}</Button>
-    </div>
+  return <div className={layout.stack} data-page-scroll="">
+    <FloatingActionButton icon={Plus} onClick={() => setEditor({ mode: 'create', template: null })}>{t('create')}</FloatingActionButton>
     <SearchFilterBar search={{ label: t('search'), value: search, maxLength: 255, onChange: changeSearch }}
       activeFilters={archived ? [{ key: 'archived', label: t('showArchived'), onRemove: () => changeArchived(false) }] : []}>
       <label className={styles.check}><input type="checkbox" checked={archived}

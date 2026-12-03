@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { LogOut, Menu, PanelLeftClose, PanelRightClose, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -39,7 +39,8 @@ function ShellContent({ module, passwordChangeRequired = false }) {
   const { t, i18n } = useTranslation();
   const ClosePanel = i18n.dir() === "rtl" ? PanelRightClose : PanelLeftClose;
   const { logout } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const pageTab = new URLSearchParams(search).get("tab");
   const [isMobile, setIsMobile] = useState(() => window.matchMedia?.(MOBILE_SIDEBAR)?.matches ?? false);
   const [desktopHidden, setDesktopHidden] = useState(readDesktopSidebarPreference);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -84,8 +85,11 @@ function ShellContent({ module, passwordChangeRequired = false }) {
   useEffect(() => {
     setMenuOpen(false);
     setBellOpen(false);
-    main.current.scrollTop = 0;
   }, [pathname]);
+
+  useLayoutEffect(() => {
+    main.current.scrollTop = 0;
+  }, [pathname, pageTab]);
 
   const current = [...module.nav, ...(module.accountNav ?? []), ...(module.extraRoutes ?? [])].find(
     ({ path, labelKey }) => labelKey && matchPath({ path: `${module.basePath}/${path}`, end: false }, pathname),

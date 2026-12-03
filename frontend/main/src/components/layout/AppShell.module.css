@@ -171,18 +171,18 @@
 }
 
 /* Opt-in pages share one scrollbar for the sticky header and page content. */
-.shell:has(> .main > .content > [data-page-scroll]) {
+.shell:has(> .main > .content [data-page-scroll]) {
   min-block-size: 100dvh;
 }
 
-.main:has(> .content > [data-page-scroll]) {
+.main:has(> .content [data-page-scroll]) {
   block-size: calc(100dvh - var(--page-action-space, 0px));
   min-block-size: 0;
   overflow: auto;
   scrollbar-gutter: stable;
 }
 
-.main:has(> .content > [data-page-scroll]) > .topbar {
+.main:has(> .content [data-page-scroll]) > .topbar {
   flex-shrink: 0;
   padding-inline: var(--page-gutter);
 }

@@ -1,3 +1,4 @@
+import layout from "../../../components/layout/PageLayout.module.css";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
 import Table from "../../../components/ui/Table";
@@ -129,28 +130,28 @@ export default function AssignedRequestsPage() {
     },
   ];
 
-  return loading ? (
-    <Loading />
-  ) : (
-    <>
-      <Table columns={columns} rows={rows} emptyText={t("assigned.empty")} />
+  return (
+    <div className={layout.stack} data-page-scroll="">
+      {loading ? <Loading /> : <>
+        <Table columns={columns} rows={rows} emptyText={t("assigned.empty")} />
 
-      {/* {modal?.type === "schedule" && applicant && (
-            <ScheduleInterviewModal applicant={applicant} onClose={closeModal} />
-          )} */}
+        {/* {modal?.type === "schedule" && applicant && (
+              <ScheduleInterviewModal applicant={applicant} onClose={closeModal} />
+            )} */}
 
-      {modal?.type === "details" && applicant && (
-        <ApplicantDetailsModal
-          // applicant={modal.applicant}
-          applicant={applicant}
-          extraDetails={<ApplicantAnswers key={applicant.id} applicationId={applicant.id} />}
-          onClose={closeModal}
-          // onAssign={() => open("assign", modal.applicant)}
-          // onSchedule={() => open("schedule", modal.applicant)}
-          // onAssign={() => openModal("assign")}
-          onSchedule={() => openModal("schedule")}
-        />
-      )}
-    </>
+        {modal?.type === "details" && applicant && (
+          <ApplicantDetailsModal
+            // applicant={modal.applicant}
+            applicant={applicant}
+            extraDetails={<ApplicantAnswers key={applicant.id} applicationId={applicant.id} />}
+            onClose={closeModal}
+            // onAssign={() => open("assign", modal.applicant)}
+            // onSchedule={() => open("schedule", modal.applicant)}
+            // onAssign={() => openModal("assign")}
+            onSchedule={() => openModal("schedule")}
+          />
+        )}
+      </>}
+    </div>
   );
 }

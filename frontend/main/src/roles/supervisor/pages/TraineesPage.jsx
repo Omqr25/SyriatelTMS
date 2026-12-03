@@ -1,3 +1,4 @@
+import layout from "../../../components/layout/PageLayout.module.css";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
 import styles from "./Pages.module.css";
@@ -37,5 +38,9 @@ export default function TraineesPage() {
     },
   ];
 
-  return loading ? <Loading /> : <Table columns={columns} rows={myTrainees} emptyText={t("trainees.empty")} />;
+  return (
+    <div className={layout.stack} data-page-scroll="">
+      {loading ? <Loading /> : <Table columns={columns} rows={myTrainees} emptyText={t("trainees.empty")} />}
+    </div>
+  );
 }

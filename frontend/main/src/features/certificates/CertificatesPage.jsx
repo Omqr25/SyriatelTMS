@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import HrTabBar, { useHrTabs } from '../../roles/hr/components/HrTabs';
 import { useTranslation } from 'react-i18next';
+import layout from "../../components/layout/PageLayout.module.css";
 import Button from '../../components/ui/Button';
 import Table from '../../components/ui/Table';
 import Loading from '../../components/ui/Loading';
@@ -44,8 +45,7 @@ export default function CertificatesPage() {
     { key: 'actions', header: t('actions'), render: certificate => <CertificateFileButtons certificate={certificate} /> },
   ];
 
-  return <CertificateFileProvider><section>
-    <h1>{t('title')}</h1>
+  return <CertificateFileProvider><section className={layout.stack} data-page-scroll="">
     <p className={styles.description}>{t('description')}</p>
     <CertificateNameForm />
     {loading ? <Loading /> : error ? <div role="alert">{error} <Button onClick={load}>{t('retry')}</Button></div> :
@@ -60,7 +60,7 @@ export function HrCertificatesPage() {
   const guard = useRef(null);
   const { selected: tab, select } = useHrTabs(tabs, () => !guard.current || guard.current());
 
-  return <section>
+  return <section className={layout.tabbed}>
     <HrTabBar label={t('title')} tabs={tabs.map(id => ({ id, text: t(`tabs.${id}`) }))}
       prefix="certificates" panelId="certificates-panel" selected={tab} select={select} />
     <section id="certificates-panel" role="tabpanel" aria-labelledby={`certificates-tab-${tab}`}>

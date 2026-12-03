@@ -1,3 +1,5 @@
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
+import layout from "../../../components/layout/PageLayout.module.css";
 import { Clock, Megaphone } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,7 +9,6 @@ import Card from "../../../components/ui/Card";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
-import PageHeader from "../../../components/ui/PageHeader";
 
 import styles from "./AnnouncementsPage.module.css";
 import useAnnouncements from "../../../hooks/useAnnouncements.js";
@@ -41,70 +42,65 @@ export default function AnnouncementsPage() {
     }
   };
 
-  return loading ? (
-    <Loading />
-  ) : (
-    <>
-      <PageHeader
-        title={t("announcements.listTitle")}
-        action={
-          <Button icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
-            {t("announcements.send")}
-          </Button>
-        }
-      />
+  return (
+    <div className={layout.stack} data-page-scroll="">
+      {loading ? <Loading /> : <>
+        <FloatingActionButton icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
+          {t("announcements.send")}
+        </FloatingActionButton>
 
-      <div className={styles.list}>
-        {announcements.map((a) => (
-          <Card key={a.id}>
-            <div className={styles.top}>
-              <h4>{a.title}</h4>
-              <Badge>{t("announcements.assignedTrainees")}</Badge>
-            </div>
-            <p className={styles.details}>{a.description}</p>
-            <span className={styles.date}>
-              <Clock size={14} /> {a.announced_at}
-            </span>
-          </Card>
-        ))}
-      </div>
+        <div className={styles.list}>
+          {announcements.map((a) => (
+            <Card key={a.id}>
+              <div className={styles.top}>
+                <h4>{a.title}</h4>
+                <Badge>{t("announcements.assignedTrainees")}</Badge>
+              </div>
+              <p className={styles.details}>{a.description}</p>
+              <span className={styles.date}>
+                <Clock size={14} /> {a.announced_at}
+              </span>
+            </Card>
+          ))}
+        </div>
 
-      {showAdd && (
-        <GuardedFormModal
-          title={t("announcements.send")}
-          initialValues={INITIAL_VALUES}
-          currentValues={values}
-          isSubmitting={loadingCreate}
-          onClose={closeAndReset}
-          onDiscard={() => setValues(INITIAL_VALUES)}
-        >
-          {({ forceClose }) => (
-            <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
-              <Field label={t("announcements.title")}>
-                <Input
-                  name="title"
-                  required
-                  maxLength={100}
-                  value={values.title}
-                  onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
-                />
-              </Field>
-              <Field label={t("announcements.details")}>
-                <Textarea
-                  name="details"
-                  required
-                  maxLength={2000}
-                  value={values.details}
-                  onChange={(e) => setValues((prev) => ({ ...prev, details: e.target.value }))}
-                />
-              </Field>
-              <Button type="submit" loading={loadingCreate}>
-                {t("action.save", { ns: "common" })}
-              </Button>
-            </form>
-          )}
-        </GuardedFormModal>
-      )}
-    </>
+        {showAdd && (
+          <GuardedFormModal
+            title={t("announcements.send")}
+            initialValues={INITIAL_VALUES}
+            currentValues={values}
+            isSubmitting={loadingCreate}
+            onClose={closeAndReset}
+            onDiscard={() => setValues(INITIAL_VALUES)}
+          >
+            {({ forceClose }) => (
+              <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+                <Field label={t("announcements.title")}>
+                  <Input
+                    name="title"
+                    required
+                    maxLength={100}
+                    value={values.title}
+                    onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
+                  />
+                </Field>
+                <Field label={t("announcements.details")}>
+                  <Textarea
+                    name="details"
+                    required
+                    maxLength={2000}
+                    value={values.details}
+                    onChange={(e) => setValues((prev) => ({ ...prev, details: e.target.value }))}
+                  />
+                </Field>
+                <Button type="submit" loading={loadingCreate}>
+                  {t("action.save", { ns: "common" })}
+                </Button>
+              </form>
+            )}
+          </GuardedFormModal>
+        )}
+      </>}
+    </div>
   );
 }

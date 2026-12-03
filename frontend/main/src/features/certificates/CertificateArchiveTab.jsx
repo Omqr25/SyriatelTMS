@@ -38,7 +38,7 @@ export default function CertificateArchiveTab() {
     </section>;
   }
 
-  return <ArchivePrograms open={open} />;
+  return <div data-page-scroll=""><ArchivePrograms open={open} /></div>;
 }
 
 function ArchivePrograms({ open }) {

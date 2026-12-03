@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation } from "react-router-dom";
 import HrTabBar, { useHrTabs } from "./HrTabs";
+import layout from "../../../components/layout/PageLayout.module.css";
 import styles from "./HrTabbedPage.module.css";
 
 export function LegacyHrRoute({ path, tab, legacy }) {
@@ -16,17 +17,16 @@ export function LegacyHrRoute({ path, tab, legacy }) {
   return <Navigate replace to={{ pathname: `/hr/${path}`, search: next.toString(), hash }} />;
 }
 
-export default function HrTabbedPage({ title, tabs, compactTab }) {
+export default function HrTabbedPage({ title, tabs }) {
   const { t } = useTranslation("hr");
   const { selected, select } = useHrTabs(tabs.map(({ id }) => id));
-  const { Component } = tabs.find(({ id }) => id === selected);
+  const { Component, listLayout } = tabs.find(({ id }) => id === selected);
 
   return (
-    <div className={selected === compactTab ? `${styles.page} ${styles.flushStart}` : styles.page}
-      data-page-scroll={selected === compactTab ? "" : undefined}>
+    <div className={`${styles.page} ${layout.tabbed}`} data-page-scroll={listLayout ? "" : undefined}>
       <HrTabBar label={t(title)} tabs={tabs.map(({ id, label }) => ({ id, text: t(label) }))}
         prefix="hr" panelId="hr-tab-panel" selected={selected} select={select} />
-      <div id="hr-tab-panel" className={styles.panel} role="tabpanel" aria-labelledby={`hr-tab-${selected}`}>
+      <div id="hr-tab-panel" className={listLayout ? layout.stack : styles.panel} role="tabpanel" aria-labelledby={`hr-tab-${selected}`}>
         <Component key={selected} />
       </div>
     </div>

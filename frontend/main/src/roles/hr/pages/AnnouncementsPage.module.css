@@ -1,7 +1,7 @@
 .list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--page-stack-gap, 16px);
 }
 .top {
   display: flex;

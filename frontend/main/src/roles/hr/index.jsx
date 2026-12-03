@@ -23,26 +23,26 @@ import NotificationsPage from "../../components/notification/NotificationsPage";
 import ProfilePage from "./pages/ProfilePage";
 
 const applicantsTabs = [
-  { id: "list", label: "navigation.applicantList", Component: ApplicantsPage },
-  { id: "matching", label: "navigation.matching", Component: MatchingPlacementsPage },
+  { id: "list", label: "navigation.applicantList", Component: ApplicantsPage, listLayout: true },
+  { id: "matching", label: "navigation.matching", Component: MatchingPlacementsPage, listLayout: true },
   { id: "english-scores", label: "navigation.englishScores", Component: EnglishScoreImportsPage },
 ];
 const admissionsTabs = [
-  { id: "assigned", label: "navigation.assigned", Component: AssignedRequestsPage },
-  { id: "interviews", label: "nav.interviews", Component: InterviewsPage },
+  { id: "assigned", label: "navigation.assigned", Component: AssignedRequestsPage, listLayout: true },
+  { id: "interviews", label: "nav.interviews", Component: InterviewsPage, listLayout: true },
 ];
 const traineesTabs = [
-  { id: "list", label: "navigation.traineeList", Component: TraineesPage },
-  { id: "evaluations", label: "nav.evaluations", Component: EvaluationsPage },
+  { id: "list", label: "navigation.traineeList", Component: TraineesPage, listLayout: true },
+  { id: "evaluations", label: "nav.evaluations", Component: EvaluationsPage, listLayout: true },
   { id: "attendance", label: "navigation.attendance", Component: HrAttendancePage },
 ];
 const contentTabs = [
-  { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage },
-  { id: "gallery", label: "navigation.photoGallery", Component: GalleryPage },
+  { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage, listLayout: true },
+  { id: "gallery", label: "navigation.photoGallery", Component: GalleryPage, listLayout: true },
 ];
 const organizationTabs = [
-  { id: "departments", label: "nav.departments", Component: DepartmentsPage },
-  { id: "supervisors", label: "nav.supervisors", Component: SupervisorsPage },
+  { id: "departments", label: "nav.departments", Component: DepartmentsPage, listLayout: true },
+  { id: "supervisors", label: "nav.supervisors", Component: SupervisorsPage, listLayout: true },
 ];
 
 const legacyRoutes = [
@@ -65,7 +65,7 @@ export const hrModule = {
   nav: [
     { path: "dashboard", icon: LayoutDashboard, labelKey: "hr:nav.dashboard", Component: DashboardPage },
     { path: "applicants", icon: Users, labelKey: "hr:navigation.applicants",
-      Component: () => <HrTabbedPage title="navigation.applicants" tabs={applicantsTabs} compactTab="list" /> },
+      Component: () => <HrTabbedPage title="navigation.applicants" tabs={applicantsTabs} /> },
     { path: "admissions", icon: ListChecks, labelKey: "hr:navigation.admissions",
       Component: () => <HrTabbedPage title="navigation.admissions" tabs={admissionsTabs} /> },
     { path: "trainees", icon: GraduationCap, labelKey: "hr:navigation.trainees",

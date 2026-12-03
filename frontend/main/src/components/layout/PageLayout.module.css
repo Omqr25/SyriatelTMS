@@ -5,3 +5,15 @@
   align-content: start;
   gap: var(--page-stack-gap, 16px);
 }
+
+.sections {
+  gap: var(--page-section-gap, 24px);
+}
+
+.tabbed { min-inline-size: 0; }
+
+.tabbed[data-page-scroll] > [role="tablist"],
+.tabbed:has([data-page-scroll]) > [role="tablist"] {
+  margin-block-start: 0;
+  margin-block-end: var(--page-stack-gap, 16px);
+}

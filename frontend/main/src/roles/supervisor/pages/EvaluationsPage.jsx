@@ -6,7 +6,7 @@ import Button from "../../../components/ui/Button";
 import Loading from "../../../components/ui/Loading";
 import Table from "../../../components/ui/Table";
 import evaluationStyles from "../../../features/evaluation/Evaluation.module.css";
-import tabStyles from "../../../features/attendance/AttendancePage.module.css";
+import layout from "../../../components/layout/PageLayout.module.css";
 import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
 import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
 import { getSupervisorEvaluationRosterApi } from "../../../Api/SupervisorApi/supervisorApi";
@@ -108,12 +108,12 @@ export default function EvaluationsPage() {
   }
 
   return (
-    <div className={tabStyles.page}>
+    <div className={layout.tabbed} data-page-scroll="">
       <TabBar label={t("hr:nav.evaluations")} prefix="evaluations" panelId="evaluations-panel"
         selected={active} select={select} tabs={tabs.map((id) => ({
           id, text: t(`tabs.${id}`), count: id === "reevaluation" && pending > 0 ? pending : undefined,
         }))} />
-      <div id="evaluations-panel" role="tabpanel" aria-labelledby={`evaluations-tab-${active}`} className={`${tabStyles.panel} ${evaluationStyles.historyPanel}`}>
+      <div id="evaluations-panel" role="tabpanel" aria-labelledby={`evaluations-tab-${active}`} className={`${layout.stack} ${evaluationStyles.historyPanel}`}>
         {active === "evaluation" ? <EvaluationList /> : loading ? <Loading /> : error && requests.length === 0 ? <p role="alert">{t("loadError")}</p>
           : <Revaluation requests={requests} refresh={() => getReevaluationRequests(locale)} />}
       </div>

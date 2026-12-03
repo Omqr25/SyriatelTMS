@@ -15,6 +15,7 @@ import AttendanceTable, { AbsenceCounts, AttendanceError } from "./AttendanceTab
 import { attendanceActions, attendanceLists } from "./attendanceApi";
 import useAttendanceData from "./useAttendanceData";
 import styles from "./AttendancePage.module.css";
+import layout from "../../components/layout/PageLayout.module.css";
 
 const staffTabs = ["absence", "leave", "records"];
 const traineeTabs = ["absence", "leave"];
@@ -228,8 +229,8 @@ export function AttendancePage({ role }) {
   const bounds = data.result?.extraData;
 
   return (
-    <div className={styles.page}>
-      {role !== "HR" && <PageHeader title={t("title")} />}
+    <div className={recordId ? styles.page : layout.stack} data-page-scroll={recordId ? undefined : ""}>
+      {recordId && role !== "HR" && <PageHeader title={t("title")} />}
       {role === "SUPERVISOR" && <div className={styles.tabRow}>
         {tabs}
         {tab === "absence" && !recordId && (
@@ -243,7 +244,7 @@ export function AttendancePage({ role }) {
           </Button>
         )} />}
       <div id="attendance-panel" role={role === "HR" ? undefined : "tabpanel"}
-        aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={styles.panel}>
+        aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={recordId ? styles.panel : layout.stack}>
         {recordId ? (
           <TraineeRecord key={recordId} id={recordId} role={role} revision={revision} act={act} busy={busy}
             back={() => configure({ trainee: "" })} />
