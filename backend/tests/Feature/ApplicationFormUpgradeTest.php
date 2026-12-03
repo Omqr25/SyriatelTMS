@@ -66,7 +66,10 @@ class ApplicationFormUpgradeTest extends TestCase
             'embedding_model_version' => null,
         ], (array) DB::table('applications')->find($application->id));
         $this->assertDatabaseHas('application_assigns', ['id' => $assignment->id, 'application_id' => $application->id]);
-        $this->assertDatabaseHas('interviews', ['id' => $interview->id, 'application_id' => $application->id]);
+        $this->assertDatabaseHas('interviews', [
+            'id' => $interview->id, 'application_id' => $application->id,
+            'duration_minutes' => 60, 'end_time' => $interview->time->copy()->addHour()->toDateTimeString(),
+        ]);
         $this->assertDatabaseHas('trainees', ['id' => $trainee->id, 'application_id' => $application->id]);
         $this->assertDatabaseCount('application_forms', 0);
         $this->assertDatabaseCount('application_answers', 0);

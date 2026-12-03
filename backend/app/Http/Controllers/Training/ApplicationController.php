@@ -22,8 +22,10 @@ use App\Models\Application;
 use App\Models\Interview;
 use App\Services\File\FileStorageService;
 use App\Services\Training\ApplicationService;
+use App\Services\Training\InterviewSchedule;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class ApplicationController extends Controller
 {
@@ -126,6 +128,18 @@ class ApplicationController extends Controller
     {
          $interview=$this->applicationService->scheduleInterview($application_id, $request->validated());
          return $this->success(InterviewResource::make($interview));
+    }
+
+    public function interviewAvailability(int $application_id, Request $request)
+    {
+        $data = $request->validate([
+            'trainer_id' => ['required', 'integer', 'exists:trainers,id'],
+            'date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.InterviewSchedule::today()],
+            'duration_minutes' => ['required', 'integer', Rule::in(InterviewSchedule::DURATIONS)],
+        ]);
+
+        return $this->success($this->applicationService->interviewAvailability($application_id, $data))
+            ->header('Cache-Control', 'private, no-store');
     }
 
     public function setInterviewResult(int $interview_id, InterviewResultRequest $request)
