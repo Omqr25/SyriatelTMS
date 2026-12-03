@@ -1,6 +1,9 @@
 {
   "title": "Technical interview evaluation",
-  "open": "Evaluate interview for {{name}}",
+  "acceptAction": "Accept",
+  "rejectAction": "Reject",
+  "openAcceptance": "Recommend accepting {{name}}",
+  "openRejection": "Recommend rejecting {{name}}",
   "scheduled": "Evaluation opens at the scheduled start time.",
   "startUnavailable": "Could not verify the interview start time. Refresh the page.",
   "view": "View evaluation",

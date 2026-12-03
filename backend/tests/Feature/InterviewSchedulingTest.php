@@ -331,6 +331,13 @@ class InterviewSchedulingTest extends TestCase
 
         $this->actingAs($trainer->user, 'api');
         $this->travelTo($time->copy()->addMinute());
+        $incomplete = $feedback;
+        unset($incomplete['reason']);
+        $this->patchJson($write, ['evaluation' => 0, 'feedback' => $incomplete])
+            ->assertUnprocessable()->assertJsonValidationErrors('feedback.reason');
+        $this->assertSame('for interview', $application->fresh()->status->value);
+        $this->assertDatabaseMissing('notifications', ['type' => 'interview_evaluated']);
+
         $this->patchJson($write, $input)->assertOk()->assertJsonPath('data.application.status', 'interviewed');
         $this->patchJson($write, $input)->assertBadRequest();
         $this->getJson($read)->assertForbidden();
