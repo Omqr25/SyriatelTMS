@@ -2,19 +2,20 @@ import layout from "../../../components/layout/PageLayout.module.css";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { getMyInterview } from '../../../Api/SupervisorApi/supervisorApi';
 import Button from '../../../components/ui/Button';
 import Loading from '../../../components/ui/Loading';
 import Table from '../../../components/ui/Table';
 import InterviewEvaluationModal from '../../../features/interviews/InterviewEvaluationModal';
+import evaluationStyles from '../../../features/interviews/InterviewEvaluation.module.css';
 import styles from './Pages.module.css';
 
 export default function InterviewsPage() {
   const { t } = useTranslation('hr');
   const [loading, setLoading] = useState(true);
   const [interviews, setInterviews] = useState([]);
-  const [interview, setInterview] = useState(null);
+  const [selection, setSelection] = useState(null);
   const [now, setNow] = useState(Date.now);
   const nextStart = interviews.reduce((next, row) => {
     const start = Date.parse(row.starts_at);
@@ -55,8 +56,18 @@ export default function InterviewsPage() {
         if (!Number.isFinite(start)) return t('interviewEvaluation:startUnavailable');
         if (start > now) return t('interviewEvaluation:scheduled');
         return (
-          <Button size="sm" variant="success" icon={Check} onClick={() => setInterview(row)}
-            aria-label={t('interviewEvaluation:open', { name: row.application.full_name })} />
+          <div className={evaluationStyles.tableActions}>
+            <Button size="sm" variant="success" icon={Check}
+              onClick={() => setSelection({ interview: row, recommendation: 'accepted' })}
+              aria-label={t('interviewEvaluation:openAcceptance', { name: row.application.full_name })}>
+              {t('interviewEvaluation:acceptAction')}
+            </Button>
+            <Button size="sm" variant="danger" icon={X}
+              onClick={() => setSelection({ interview: row, recommendation: 'not_accepted' })}
+              aria-label={t('interviewEvaluation:openRejection', { name: row.application.full_name })}>
+              {t('interviewEvaluation:rejectAction')}
+            </Button>
+          </div>
         );
       },
     },
@@ -67,10 +78,11 @@ export default function InterviewsPage() {
   return (
     <div className={layout.stack} data-page-scroll="">
       <Table columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
-      {interview && <InterviewEvaluationModal key={interview.id} interview={interview}
-        onClose={() => setInterview(null)} onSaved={(saved) => {
+      {selection && <InterviewEvaluationModal key={selection.interview.id} interview={selection.interview}
+        initialRecommendation={selection.recommendation}
+        onClose={() => setSelection(null)} onSaved={(saved) => {
           setInterviews((rows) => rows.map((row) => row.id === saved.id ? saved : row));
-          setInterview(null);
+          setSelection(null);
           toast.success(t('interviewEvaluation:saved'));
         }} />}
     </div>

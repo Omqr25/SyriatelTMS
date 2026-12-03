@@ -17,7 +17,6 @@ const INITIAL_VALUES = {
   interviewer_position: '',
   strengths: '',
   weaknesses: '',
-  recommendation: '',
   reason: '',
   tour: false,
   entities: [''],
@@ -35,7 +34,7 @@ function parseRating(value) {
   return score <= 100 ? score : null;
 }
 
-export default function InterviewEvaluationModal({ interview, onClose, onSaved }) {
+export default function InterviewEvaluationModal({ interview, initialRecommendation, onClose, onSaved }) {
   const { t, i18n } = useTranslation('interviewEvaluation');
   const [rating, setRating] = useState('');
   const [ratingInvalid, setRatingInvalid] = useState(false);
@@ -43,7 +42,7 @@ export default function InterviewEvaluationModal({ interview, onClose, onSaved }
   const [interviewerPosition, setInterviewerPosition] = useState('');
   const [strengths, setStrengths] = useState('');
   const [weaknesses, setWeaknesses] = useState('');
-  const [recommendation, setRecommendation] = useState('');
+  const [recommendation, setRecommendation] = useState(initialRecommendation);
   const [reason, setReason] = useState('');
   const [tour, setTour] = useState(false);
   const [entities, setEntities] = useState(['']);
@@ -54,6 +53,10 @@ export default function InterviewEvaluationModal({ interview, onClose, onSaved }
   const form = useRef(null);
   const ratingErrorId = useId();
   const recommend = recommendation === 'accepted';
+  const initialValues = useMemo(() => ({
+    ...INITIAL_VALUES,
+    recommendation: initialRecommendation,
+  }), [initialRecommendation]);
 
   const currentValues = useMemo(() => ({
     rating,
@@ -68,7 +71,7 @@ export default function InterviewEvaluationModal({ interview, onClose, onSaved }
 
   const guard = useModalCloseGuard({
     isOpen: !submitted,
-    initialValues: INITIAL_VALUES,
+    initialValues,
     currentValues,
     onClose,
     isSubmitting: saving,

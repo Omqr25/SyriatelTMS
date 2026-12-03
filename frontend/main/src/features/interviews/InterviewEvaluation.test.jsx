@@ -24,6 +24,8 @@ const feedback = {
   interviewer_position: 'Team lead', strengths: 'Clear explanation', weaknesses: 'Limited practice',
   recommendation: 'accepted', reason: 'Strong fundamentals', hosting_entities: ['Network Operations'],
 };
+const acceptAction = { name: 'Recommend accepting Sample Applicant' };
+const rejectAction = { name: 'Recommend rejecting Sample Applicant' };
 
 beforeEach(async () => {
   vi.resetAllMocks();
@@ -35,20 +37,22 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-it('keeps evaluation closed until the scheduled start, then enables it without reloading', async () => {
+it('keeps both recommendations unavailable until the interview starts', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-01T06:59:59.000Z'));
   getMyInterview.mockResolvedValue({ data: [interview] });
   await act(async () => { render(<SupervisorInterviews />); });
 
-  const action = { name: 'Evaluate interview for Sample Applicant' };
   expect(screen.getByText('Evaluation opens at the scheduled start time.')).toBeTruthy();
-  expect(screen.queryByRole('button', action)).toBeNull();
+  expect(screen.queryByRole('button', acceptAction)).toBeNull();
+  expect(screen.queryByRole('button', rejectAction)).toBeNull();
   await act(async () => { await vi.advanceTimersByTimeAsync(999); });
-  expect(screen.queryByRole('button', action)).toBeNull();
+  expect(screen.queryByRole('button', acceptAction)).toBeNull();
+  expect(screen.queryByRole('button', rejectAction)).toBeNull();
   await act(async () => { await vi.advanceTimersByTimeAsync(1); });
 
-  fireEvent.click(screen.getByRole('button', action));
+  expect(screen.getByRole('button', acceptAction)).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', rejectAction));
   expect(screen.getByRole('dialog')).toBeTruthy();
   expect(getMyInterview).toHaveBeenCalledOnce();
   expect(SetInterviewResult).not.toHaveBeenCalled();
@@ -61,7 +65,7 @@ it('opens the form with a valid typed rating and keeps it available after a save
   SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, application: { ...interview.application, status: 'interviewed' } } });
   render(<SupervisorInterviews />);
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Evaluate interview for Sample Applicant' }));
+  fireEvent.click(await screen.findByRole('button', acceptAction));
   const dialog = within(screen.getByRole('dialog'));
   const rating = dialog.getByRole('textbox', { name: 'Rating (%)' });
   expect(document.activeElement).toBe(rating);
@@ -86,7 +90,7 @@ it('opens the form with a valid typed rating and keeps it available after a save
   ]) {
     fireEvent.change(dialog.getByRole('textbox', { name: label }), { target: { value } });
   }
-  fireEvent.click(dialog.getByRole('radio', { name: 'Recommend for training' }));
+  expect(dialog.getByRole('radio', { name: 'Recommend for training' }).checked).toBe(true);
   const tour = dialog.getByRole('checkbox', { name: /tour all units/i });
   fireEvent.click(tour);
   expect(dialog.queryByRole('textbox', { name: 'Unit or section 1' })).toBeNull();
@@ -99,7 +103,49 @@ it('opens the form with a valid typed rating and keeps it available after a save
   fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(SetInterviewResult).toHaveBeenLastCalledWith(21, { evaluation: 88.5, feedback }, 'en');
-  expect(screen.queryByRole('button', { name: 'Evaluate interview for Sample Applicant' })).toBeNull();
+  expect(screen.queryByRole('button', acceptAction)).toBeNull();
+  expect(screen.queryByRole('button', rejectAction)).toBeNull();
+});
+
+it('opens rejection as a draft and only submits it with the completed evaluation', async () => {
+  vi.setSystemTime(new Date('2026-12-01T07:01:00Z'));
+  getMyInterview.mockResolvedValue({ data: [interview] });
+  SetInterviewResult.mockResolvedValue({ data: { ...interview, application: { ...interview.application, status: 'interviewed' } } });
+  render(<SupervisorInterviews />);
+
+  const reject = await screen.findByRole('button', rejectAction);
+  fireEvent.click(reject);
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(SetInterviewResult).not.toHaveBeenCalled();
+
+  fireEvent.click(reject);
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Rating (%)' }), { target: { value: '40' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Open evaluation form' }));
+  expect(dialog.getByRole('radio', { name: 'Do not recommend for training' }).checked).toBe(true);
+  expect(dialog.queryByRole('checkbox', { name: /tour all units/i })).toBeNull();
+
+  const save = dialog.getByRole('button', { name: 'Save' });
+  fireEvent.click(save);
+  expect(SetInterviewResult).not.toHaveBeenCalled();
+  for (const [label, value] of [
+    ['Interviewer position', 'Team lead'], ['Strengths', 'Clear explanation'],
+    ['Weaknesses', 'Limited practice'], ['Reason for the recommendation', 'Needs more practice'],
+  ]) {
+    fireEvent.change(dialog.getByRole('textbox', { name: label }), { target: { value } });
+  }
+  expect(SetInterviewResult).not.toHaveBeenCalled();
+  fireEvent.click(save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(SetInterviewResult).toHaveBeenCalledOnce();
+  expect(SetInterviewResult).toHaveBeenCalledWith(21, {
+    evaluation: 40,
+    feedback: {
+      interviewer_position: 'Team lead', strengths: 'Clear explanation', weaknesses: 'Limited practice',
+      recommendation: 'not_accepted', reason: 'Needs more practice',
+    },
+  }, 'en');
 });
 
 it('opens the read-only evaluation from the HR link and keeps the final acceptance action', async () => {
