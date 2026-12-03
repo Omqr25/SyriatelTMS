@@ -234,7 +234,7 @@ class ApplicationWorkflowTest extends TestCase
         $this->getJson("/api/v1/application/{$application->id}/assign/{$trainer->id}")->assertStatus(400);
         $this->assertSame(1, $application->assigns()->count());
         $application->update(['status' => 'qualified']);
-        $body = ['trainer_id' => $trainer->id, 'time' => now()->next('Monday')->setTime(10, 0)->toDateTimeString(), 'location' => 'HQ'];
+        $body = ['trainer_id' => $trainer->id, 'time' => now()->next('Monday')->setTime(10, 0)->toDateTimeString(), 'duration_minutes' => 30, 'location' => 'HQ'];
         $this->postJson("/api/v1/application/{$application->id}/interview", $body)->assertOk();
         $this->postJson("/api/v1/application/{$application->id}/interview", $body)->assertStatus(400);
         $this->assertSame(1, $application->interviews()->count());

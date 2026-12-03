@@ -1,0 +1,160 @@
+.overlay .dialog {
+  max-width: 560px;
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+  animation-duration: 150ms;
+}
+
+.form { display: grid; gap: 16px; }
+.field, .fieldGroup { display: grid; gap: 8px; min-width: 0; }
+.dateTime { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 16px; }
+
+.field > label {
+  color: var(--ink-700);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.control {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding-inline: 12px;
+  border: 1px solid var(--ink-300);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink-900);
+  font-size: 14px;
+  transition: border-color 150ms, box-shadow 150ms;
+}
+
+.control:not(:disabled):hover { border-color: var(--ink-500); }
+.control[aria-invalid="true"], .control[aria-invalid="true"]:hover { border-color: var(--red-600); }
+.control:disabled { opacity: 0.65; cursor: not-allowed; }
+
+.control:focus, .control[aria-expanded="true"], .search:focus-within, .popup:focus-within {
+  outline: none;
+  border-color: var(--red-600);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--red-600) 19%, transparent);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: start;
+}
+
+.triggerValue, .placeholder { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.placeholder, .fieldIcon, .chevron { color: var(--ink-500); }
+.fieldIcon, .chevron { flex: none; }
+.trigger[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+
+.popup {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--ink-300);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px;
+  padding-inline: 8px;
+  border: 1px solid var(--ink-300);
+  border-radius: 8px;
+}
+
+.search input {
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0;
+  outline: none;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+}
+
+.listbox {
+  display: grid;
+  gap: 4px;
+  max-height: 240px;
+  max-height: min(240px, 36dvh);
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none;
+  list-style: none;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.option:hover { background: var(--ink-100); }
+.option[aria-selected="true"] { background: var(--red-50); }
+.option[data-active="true"] { outline: 1px solid var(--red-600); outline-offset: -1px; }
+.check { flex: none; margin-inline-start: auto; color: var(--red-700); }
+.optionText { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.optionText small, .empty { color: var(--ink-500); font-size: 12px; }
+.empty { padding: 8px; }
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  background: var(--red-50);
+  color: var(--red-700);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.inputIcon { position: relative; }
+.inputIcon svg { position: absolute; inset-inline-start: 12px; inset-block-start: 13px; pointer-events: none; }
+.inputIcon input { padding-inline-start: 38px; }
+
+.liveRegion:empty { position: absolute; }
+
+.summary {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--red-50);
+  color: var(--red-700);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.summary svg { flex: none; margin-block-start: 2px; }
+.summary p { min-width: 0; overflow-wrap: anywhere; }
+.error, .submitError { color: var(--red-700); font-size: 13px; }
+.submitError { padding: 8px 12px; border-radius: 10px; background: var(--red-50); }
+.confirm { min-height: 44px; border-radius: 10px; }
+.confirm:focus-visible { outline: 3px solid color-mix(in srgb, var(--red-600) 32%, transparent); }
+
+@media (max-width: 540px) {
+  .overlay { align-items: flex-end; padding: 0; }
+  .overlay .dialog { max-height: 94dvh; border-end-start-radius: 0; border-end-end-radius: 0; }
+  .form { padding-block-end: env(safe-area-inset-bottom); }
+  .dateTime { grid-template-columns: minmax(0, 1fr); }
+}

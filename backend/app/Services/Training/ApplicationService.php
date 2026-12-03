@@ -388,17 +388,19 @@ class ApplicationService
             // Serialize appointments for this supervisor before checking conflicts.
             $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
             $interview_time = Carbon::parse($data['time'])->setTimezone(config('app.timezone'));
+            $duration = (int) ($data['duration_minutes'] ?? Interview::DEFAULT_DURATION_MINUTES);
+            $end = $interview_time->copy()->addMinutes($duration);
             $pending_interviews = Interview::where('trainer_id', $data['trainer_id'])
                 ->whereNull('evaluation')
-                ->where('time', '>', $interview_time->copy()->subHour())
-                ->where('time', '<', $interview_time->copy()->addHour())
+                ->whereRelation('application', 'status', '!=', ApplicationStatus::REJECTED->value)
+                ->where('time', '>', $interview_time->copy()->subMinutes(Interview::MAX_DURATION_MINUTES))
+                ->where('time', '<', $end)
                 ->lockForUpdate()
-                ->get(['id', 'application_id']);
+                ->get(['id', 'time', 'duration_minutes']);
 
-            $has_conflict = $pending_interviews->isNotEmpty()
-                && Application::whereIn('id', $pending_interviews->pluck('application_id'))
-                    ->where('status', '!=', ApplicationStatus::REJECTED->value)
-                    ->exists();
+            $has_conflict = $pending_interviews->contains(
+                fn (Interview $interview) => $interview->time->addMinutes($interview->durationMinutes())->gt($interview_time),
+            );
 
             if ($has_conflict) {
                 throw new ErrorException(
@@ -411,6 +413,8 @@ class ApplicationService
                 'application_id' => $application_id,
                 'trainer_id' => $data['trainer_id'],
                 'time' => $interview_time,
+                'duration_minutes' => $duration,
+                'end_time' => $end,
                 'location' => $data['location'],
             ]);
 
@@ -443,7 +447,7 @@ class ApplicationService
             );
 
             return $interview->load(['trainer.user.roles', 'trainer.department', 'application']);
-        });
+        }, 3);
     }
 
     public function setInterviewResult(int $interview_id, array $data)

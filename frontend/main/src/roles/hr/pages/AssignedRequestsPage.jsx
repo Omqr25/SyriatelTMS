@@ -68,7 +68,10 @@ export default function AssignedRequestsPage() {
       header: t("label.actions", { ns: "common" }),
       render: (a) =>
         a.status === "qualified" && (
-          <Button size="sm" onClick={() => setApplicant(a)}>
+          <Button size="sm" onClick={(event) => {
+            event.currentTarget.focus();
+            setApplicant(a);
+          }}>
             {t("applicants.scheduleInterview")}
           </Button>
         ),

@@ -31,6 +31,7 @@ const row = {
 let refresh;
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.setSystemTime(new Date("2026-12-03T07:11:10Z"));
   refresh = vi.fn().mockResolvedValue({ data: [] });
   useAssign.mockReturnValue({
     loading: false,
@@ -39,7 +40,10 @@ beforeEach(() => {
     getAssigned: refresh,
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 function Location() {
   const location = useLocation();
   return (
@@ -57,7 +61,8 @@ function renderPage(url = "/hr/assigned-requests?schedule=42") {
 it("opens the selected qualified applicant and consumes the scheduling link", async () => {
   renderPage();
   expect(await screen.findByRole("dialog")).toBeTruthy();
-  expect(screen.getByLabelText("applicants.supervisorName").value).toBe("7");
+  expect(screen.getByRole("button", { name: /applicants.supervisorName Supervisor/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /applicants.interviewDuration applicants.interviewDurations.30/ })).toBeTruthy();
   expect(screen.getByTestId("location").textContent).toBe(
     "/hr/assigned-requests",
   );
@@ -103,65 +108,138 @@ it("waits for the assigned list before selecting the applicant", async () => {
   );
   expect(await screen.findByRole("dialog")).toBeTruthy();
 });
-it("blocks Friday and Saturday and lets HR save a corrected working date", async () => {
-  createInterviewApi.mockResolvedValueOnce({ message: "Scheduled" });
+it("checks Damascus dates and times, and shows validation after blur", async () => {
   renderPage();
   await screen.findByRole("dialog");
   const date = screen.getByLabelText("applicants.interviewDate");
   const time = screen.getByLabelText("applicants.interviewTime");
-  const save = screen.getByRole("button", { name: "action.save" });
-  fireEvent.change(time, { target: { value: "10:00" } });
+  const save = screen.getByRole("button", { name: "applicants.confirmInterview" });
 
+  expect(date.min).toBe("2026-12-03");
+  expect(save.disabled).toBe(true);
+  fireEvent.change(date, { target: { value: "2026-12-03" } });
+  expect(time.min).toBe("10:12");
+  fireEvent.change(time, { target: { value: "10:11" } });
+  expect(screen.queryByRole("alert")).toBeNull();
+  fireEvent.blur(time);
+  expect(screen.getByRole("alert").textContent).toBe("applicants.interviewValidation.pastTime");
+  expect(save.disabled).toBe(true);
+
+  fireEvent.change(time, { target: { value: "10:15" } });
   for (const weekendDate of ["2026-12-04", "2026-12-05"]) {
     fireEvent.change(date, { target: { value: weekendDate } });
+    fireEvent.blur(date);
     expect(screen.getByRole("alert").textContent).toBe("applicants.interviewNonWorkingDay");
     expect(save.disabled).toBe(true);
-    fireEvent.click(save);
   }
-  expect(createInterviewApi).not.toHaveBeenCalled();
 
   fireEvent.change(date, { target: { value: "2026-12-06" } });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(save.disabled).toBe(false);
-  expect(time.value).toBe("10:00");
-  fireEvent.click(save);
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  expect(createInterviewApi).toHaveBeenCalledOnce();
+  expect(screen.getByText("Sunday, Dec 6")).toBeTruthy();
+  expect(screen.getByText(/10:15.*10:45/)).toBeTruthy();
 });
 
-it("retains the form on conflict, then saves the selected appointment and refreshes the list", async () => {
+it("offers eight duration choices and supports arrows, Enter, Escape and outside dismissal", async () => {
+  renderPage();
+  await screen.findByRole("dialog");
+  const trigger = screen.getByRole("button", { name: /^applicants.interviewDuration / });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  let list = screen.getByRole("listbox");
+  expect(document.activeElement).toBe(list);
+  expect(screen.getAllByRole("option")).toHaveLength(8);
+  expect(screen.getByRole("option", { selected: true }).textContent).toBe("applicants.interviewDurations.30");
+
+  fireEvent.keyDown(list, { key: "ArrowDown" });
+  fireEvent.keyDown(list, { key: "Enter" });
+  expect(trigger.textContent).toBe("applicants.interviewDurations.45");
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(trigger);
+
+  fireEvent.click(trigger);
+  list = screen.getByRole("listbox");
+  fireEvent.keyDown(list, { key: "Escape" });
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(screen.getByLabelText("applicants.interviewLocation"));
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+it("searches a long supervisor list by department and selects a keyboard result", async () => {
+  useAssign.mockReturnValue({
+    loading: false,
+    assigned: [{
+      ...row,
+      supervisors: Array.from({ length: 7 }, (_, index) => ({
+        id: index + 10, name: `Supervisor ${index}`, department: { name: index === 4 ? "Engineering" : "Operations" },
+      })),
+    }],
+    error: null,
+    getAssigned: refresh,
+  });
+  renderPage();
+  await screen.findByRole("dialog");
+  const trigger = screen.getByRole("button", { name: /^applicants.supervisorName/ });
+  fireEvent.click(trigger);
+  const search = screen.getByRole("combobox");
+  expect(document.activeElement).toBe(search);
+  fireEvent.change(search, { target: { value: "Engineering" } });
+  expect(screen.getAllByRole("option")).toHaveLength(1);
+  expect(screen.getByRole("option").textContent).toContain("Engineering");
+  fireEvent.keyDown(search, { key: "Enter" });
+  expect(trigger.textContent).toBe("Supervisor 4");
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+it("preserves the form on conflict, blocks duplicate submission, then sends one duration", async () => {
+  let rejectBooking;
   createInterviewApi
-    .mockRejectedValueOnce({
-      response: { data: { message: "Supervisor has another appointment" } },
-    })
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectBooking = reject; }))
     .mockResolvedValueOnce({ message: "Scheduled" });
   renderPage();
   await screen.findByRole("dialog");
-  fireEvent.change(screen.getByLabelText("applicants.interviewDate"), {
-    target: { value: "2026-12-01" },
-  });
-  fireEvent.change(screen.getByLabelText("applicants.interviewTime"), {
-    target: { value: "10:00" },
-  });
-  fireEvent.change(screen.getByLabelText("applicants.interviewLocation"), {
-    target: { value: "HQ" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "action.save" }));
-  await waitFor(() =>
-    expect(toast.error).toHaveBeenCalledWith(
-      "Supervisor has another appointment",
-    ),
-  );
-  expect(screen.getByLabelText("applicants.interviewLocation").value).toBe(
-    "HQ",
-  );
-  fireEvent.click(screen.getByRole("button", { name: "action.save" }));
+  const save = screen.getByRole("button", { name: "applicants.confirmInterview" });
+  fireEvent.change(screen.getByLabelText("applicants.interviewDate"), { target: { value: "2026-12-06" } });
+  fireEvent.change(screen.getByLabelText("applicants.interviewTime"), { target: { value: "10:00" } });
+  fireEvent.change(screen.getByLabelText("applicants.interviewLocation"), { target: { value: " HQ " } });
+  const duration = screen.getByRole("button", { name: /^applicants.interviewDuration / });
+  fireEvent.click(duration);
+  fireEvent.click(screen.getByRole("option", { name: "applicants.interviewDurations.90" }));
+  expect(screen.getByText(/10:00.*11:30/)).toBeTruthy();
+  fireEvent.click(save);
+  fireEvent.submit(save.closest("form"));
+  expect(createInterviewApi).toHaveBeenCalledOnce();
+  expect(save.disabled).toBe(true);
+
+  rejectBooking({ response: { data: { message: "Supervisor has another appointment" } } });
+  expect((await screen.findByRole("alert")).textContent).toBe("Supervisor has another appointment");
+  expect(duration.textContent).toBe("applicants.interviewDurations.90");
+  expect(screen.getByLabelText("applicants.interviewLocation").value).toBe(" HQ ");
+
+  fireEvent.click(save);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(createInterviewApi).toHaveBeenLastCalledWith(42, {
-    trainer_id: "7",
-    time: "2026-12-01 10:00",
-    location: "HQ",
+    trainer_id: "7", time: "2026-12-06 10:00", duration_minutes: 90, location: "HQ",
   }, "en");
   expect(refresh).toHaveBeenCalledWith(true);
-  expect(toast.success).toHaveBeenCalledWith("Scheduled");
+  expect(toast.success).toHaveBeenCalledWith("applicants.toast.interviewScheduled");
+});
+
+it("returns focus to the opener and confirms before discarding from the backdrop", async () => {
+  renderPage("/hr/assigned-requests");
+  const opener = screen.getByRole("button", { name: "applicants.scheduleInterview" });
+  fireEvent.click(opener);
+  let dialog = await screen.findByRole("dialog");
+  fireEvent.keyDown(document.activeElement, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(opener);
+
+  fireEvent.click(opener);
+  dialog = await screen.findByRole("dialog");
+  fireEvent.change(screen.getByLabelText("applicants.interviewLocation"), { target: { value: "Branch" } });
+  fireEvent.mouseDown(dialog.parentElement);
+  fireEvent.mouseUp(dialog.parentElement);
+  expect(screen.getAllByRole("dialog")).toHaveLength(2);
 });

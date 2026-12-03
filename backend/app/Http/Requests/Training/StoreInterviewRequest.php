@@ -27,9 +27,18 @@ class StoreInterviewRequest extends FormRequest
         return [
             'trainer_id' => ['required', 'integer', 'exists:trainers,id'],
             'time' => ['required', 'date', 'after:now'],
+            'duration_minutes' => 'required|integer|min:15|max:180',
             'location' => ['required', 'string', 'max:255'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'duration_minutes.*' => __('interview.duration_range'),
+        ];
+    }
+
     public function after(): array
     {
         return [
