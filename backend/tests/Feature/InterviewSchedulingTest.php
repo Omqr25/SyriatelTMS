@@ -206,14 +206,50 @@ class InterviewSchedulingTest extends TestCase
         $this->getJson('/api/v1/application/trainer/interview')->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.application', $summary)
+            ->assertJsonPath('data.0.starts_at', '2026-12-02T10:00:00+03:00')
             ->assertJsonPath('data.0.evaluation_context.university', $application->university)
             ->assertJsonPath('data.0.evaluation_context.specialization', $application->academic_major)
             ->assertJsonPath('data.0.location', 'HQ meeting room');
         $this->getJson("/api/v1/application/{$application->id}")->assertForbidden();
+        $this->travelTo($interview->time);
         $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
             'evaluation' => 90,
             'feedback' => $this->feedback(),
         ])->assertOk()->assertJsonPath('data.application', array_replace($summary, ['status' => 'interviewed']));
+    }
+
+    public function test_supervisor_cannot_submit_either_recommendation_before_the_scheduled_start(): void
+    {
+        $trainer = $this->trainer();
+        $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        $application = $this->application($trainer);
+        $start = now()->addDay()->setTime(10, 0);
+        $this->postJson("/api/v1/application/{$application->id}/interview", [
+            'trainer_id' => $trainer->id, 'time' => $start->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
+        ])->assertOk();
+        $interview = $application->interviews()->sole();
+        $write = "/api/v1/application/trainer/{$interview->id}/interview/result";
+
+        $this->actingAs($trainer->user, 'api');
+        $this->travelTo($start->copy()->subSecond());
+        $accepted = $this->feedback();
+        $rejected = array_replace($accepted, ['recommendation' => 'not_accepted']);
+        unset($rejected['hosting_entities']);
+        foreach ([$accepted, $rejected] as $feedback) {
+            $this->patchJson($write, ['evaluation' => 80, 'feedback' => $feedback], ['Accept-Language' => 'ar'])
+                ->assertBadRequest()
+                ->assertJsonPath('data.reason', 'interview_not_started')
+                ->assertJsonPath('message', __('interview.not_started', [], 'ar'));
+        }
+        $this->assertSame('for interview', $application->fresh()->status->value);
+        $this->assertNull($interview->fresh()->evaluation);
+        $this->assertNull($interview->fresh()->evaluation_feedback);
+        $this->assertDatabaseMissing('notifications', ['type' => 'interview_evaluated']);
+
+        $this->travelTo($start);
+        $this->patchJson($write, ['evaluation' => 80, 'feedback' => $accepted])
+            ->assertOk()->assertJsonPath('data.application.status', 'interviewed');
+        $this->assertDatabaseHas('notifications', ['event_key' => "interview_evaluated:{$interview->id}"]);
     }
 
     public function test_interview_feedback_is_saved_once_and_hr_can_review_it_before_the_final_decision(): void
@@ -243,6 +279,7 @@ class InterviewSchedulingTest extends TestCase
         $this->patchJson($write, $input)->assertForbidden();
 
         $this->actingAs($trainer->user, 'api');
+        $this->travelTo($time->copy()->addMinute());
         $this->patchJson($write, $input)->assertOk()->assertJsonPath('data.application.status', 'interviewed');
         $this->patchJson($write, $input)->assertBadRequest();
         $this->getJson($read)->assertForbidden();
@@ -315,6 +352,7 @@ class InterviewSchedulingTest extends TestCase
         $this->assertSame('for interview', $application->fresh()->status->value);
         $this->assertDatabaseMissing('notifications', ['type' => 'interview_evaluated']);
 
+        $this->travelTo($interview->time);
         $this->patchJson($write, ['evaluation' => 80.25, 'feedback' => $feedback + ['tour_all_units' => true]])->assertOk();
         $this->assertSame('80.25', $interview->fresh()->evaluation);
         $this->assertTrue($interview->fresh()->evaluation_feedback['tour_all_units']);
@@ -354,6 +392,7 @@ class InterviewSchedulingTest extends TestCase
         $this->assertSame('qualified', $second->fresh()->status->value);
 
         $this->actingAs($trainer->user, 'api');
+        $this->travelTo($slot);
         $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
             'evaluation' => 85,
             'feedback' => $this->feedback(),

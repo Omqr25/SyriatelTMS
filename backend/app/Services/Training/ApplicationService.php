@@ -467,6 +467,13 @@ class ApplicationService
                     ApiCode::BAD_REQUEST,
                 );
             }
+            if ($interview->time->isFuture()) {
+                throw new ErrorException(
+                    __('interview.not_started'),
+                    ApiCode::BAD_REQUEST,
+                    ['reason' => 'interview_not_started'],
+                );
+            }
 
             $interview->setRelation('application', $application)->load(['trainer.user.roles', 'trainer.department']);
             $feedback = $data['feedback'];

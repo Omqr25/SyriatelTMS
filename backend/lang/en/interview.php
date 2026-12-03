@@ -2,6 +2,7 @@
 
 return [
     'saved' => 'Interview evaluation saved.',
+    'not_started' => 'You can submit the interview evaluation once the scheduled start time is reached.',
     'feedback_pending' => 'Interview feedback is unavailable.',
     'non_working_day' => 'Friday and Saturday are non-working days. Choose an interview date from Sunday to Thursday.',
     'scheduling_hours' => 'The interview time must be between 08:30 and 15:00 Damascus time.',

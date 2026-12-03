@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { getAllInterviewApi, getInterviewFeedback } from '../../Api/HrApi/interviewApi';
@@ -18,7 +18,7 @@ const context = {
 };
 const interview = {
   id: 21, application: { id: 4, full_name: context.applicant_name, status: 'for interview' },
-  evaluation_context: context, time: '26-12-01 10:00', location: 'HQ',
+  evaluation_context: context, time: '26-12-01 10:00', starts_at: '2026-12-01T10:00:00+03:00', location: 'HQ',
 };
 const feedback = {
   interviewer_position: 'Team lead', strengths: 'Clear explanation', weaknesses: 'Limited practice',
@@ -30,9 +30,32 @@ beforeEach(async () => {
   await i18n.changeLanguage('en');
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+it('keeps evaluation closed until the scheduled start, then enables it without reloading', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-12-01T06:59:59.000Z'));
+  getMyInterview.mockResolvedValue({ data: [interview] });
+  await act(async () => { render(<SupervisorInterviews />); });
+
+  const action = { name: 'Evaluate interview for Sample Applicant' };
+  expect(screen.getByText('Evaluation opens at the scheduled start time.')).toBeTruthy();
+  expect(screen.queryByRole('button', action)).toBeNull();
+  await act(async () => { await vi.advanceTimersByTimeAsync(999); });
+  expect(screen.queryByRole('button', action)).toBeNull();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+
+  fireEvent.click(screen.getByRole('button', action));
+  expect(screen.getByRole('dialog')).toBeTruthy();
+  expect(getMyInterview).toHaveBeenCalledOnce();
+  expect(SetInterviewResult).not.toHaveBeenCalled();
+});
 
 it('opens the form with a valid typed rating and keeps it available after a save error', async () => {
+  vi.setSystemTime(new Date('2026-12-01T07:01:00Z'));
   getMyInterview.mockResolvedValue({ data: [interview] });
   SetInterviewResult.mockRejectedValueOnce({ response: { data: { errors: { 'feedback.reason': ['Please review the reason.'] } } } });
   SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, application: { ...interview.application, status: 'interviewed' } } });
