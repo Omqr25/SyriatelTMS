@@ -58,6 +58,8 @@ it("opens the selected qualified applicant and consumes the scheduling link", as
   renderPage();
   expect(await screen.findByRole("dialog")).toBeTruthy();
   expect(screen.getByLabelText("applicants.supervisorName").value).toBe("7");
+  expect(screen.getByLabelText("applicants.interviewDurationHours").value).toBe("1");
+  expect(screen.getByLabelText("applicants.interviewDurationMinutes").value).toBe("0");
   expect(screen.getByTestId("location").textContent).toBe(
     "/hr/assigned-requests",
   );
@@ -127,6 +129,25 @@ it("blocks Friday and Saturday and lets HR save a corrected working date", async
   fireEvent.click(save);
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(createInterviewApi).toHaveBeenCalledOnce();
+  expect(createInterviewApi.mock.calls[0][1].duration_minutes).toBe(60);
+});
+
+it("keeps duration between 15 minutes and 3 hours while editing", async () => {
+  renderPage();
+  await screen.findByRole("dialog");
+  const hours = screen.getByLabelText("applicants.interviewDurationHours");
+  const minutes = screen.getByLabelText("applicants.interviewDurationMinutes");
+
+  fireEvent.change(hours, { target: { value: "0" } });
+  expect(minutes.value).toBe("15");
+  expect(Array.from(minutes.options, (option) => option.value)).not.toContain("14");
+  fireEvent.change(minutes, { target: { value: "42" } });
+  fireEvent.change(hours, { target: { value: "2" } });
+  expect(minutes.value).toBe("42");
+
+  fireEvent.change(hours, { target: { value: "3" } });
+  expect(minutes.value).toBe("0");
+  expect(minutes.disabled).toBe(true);
 });
 
 it("retains the form on conflict, then saves the selected appointment and refreshes the list", async () => {
@@ -146,6 +167,10 @@ it("retains the form on conflict, then saves the selected appointment and refres
   fireEvent.change(screen.getByLabelText("applicants.interviewLocation"), {
     target: { value: "HQ" },
   });
+  const hours = screen.getByLabelText("applicants.interviewDurationHours");
+  const minutes = screen.getByLabelText("applicants.interviewDurationMinutes");
+  fireEvent.change(hours, { target: { value: "0" } });
+  fireEvent.change(minutes, { target: { value: "37" } });
   fireEvent.click(screen.getByRole("button", { name: "action.save" }));
   await waitFor(() =>
     expect(toast.error).toHaveBeenCalledWith(
@@ -155,11 +180,14 @@ it("retains the form on conflict, then saves the selected appointment and refres
   expect(screen.getByLabelText("applicants.interviewLocation").value).toBe(
     "HQ",
   );
+  expect(hours.value).toBe("0");
+  expect(minutes.value).toBe("37");
   fireEvent.click(screen.getByRole("button", { name: "action.save" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(createInterviewApi).toHaveBeenLastCalledWith(42, {
     trainer_id: "7",
     time: "2026-12-01 10:00",
+    duration_minutes: 37,
     location: "HQ",
   }, "en");
   expect(refresh).toHaveBeenCalledWith(true);

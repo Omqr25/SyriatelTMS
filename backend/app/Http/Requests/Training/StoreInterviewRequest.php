@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Training;
 
+use App\Models\Interview;
 use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -27,9 +28,21 @@ class StoreInterviewRequest extends FormRequest
         return [
             'trainer_id' => ['required', 'integer', 'exists:trainers,id'],
             'time' => ['required', 'date', 'after:now'],
+            'duration_minutes' => [
+                'sometimes', 'required', 'integer',
+                'between:'.Interview::MIN_DURATION_MINUTES.','.Interview::MAX_DURATION_MINUTES,
+            ],
             'location' => ['required', 'string', 'max:255'],
         ];
     }
+
+    public function messages(): array
+    {
+        return [
+            'duration_minutes.*' => __('interview.duration_range'),
+        ];
+    }
+
     public function after(): array
     {
         return [

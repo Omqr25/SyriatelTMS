@@ -1,0 +1,20 @@
+.duration {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 8px 12px 12px;
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-sm);
+}
+
+.duration legend {
+  padding-inline: 5px;
+  color: var(--ink-700);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.hint {
+  margin: 7px 0 0;
+  color: var(--ink-700);
+  font-size: 0.75rem;
+}

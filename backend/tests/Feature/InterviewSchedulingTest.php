@@ -76,6 +76,8 @@ class InterviewSchedulingTest extends TestCase
         $interview = $application->interviews()->firstOrFail();
         $this->assertSame($trainer->id, $interview->trainer_id);
         $this->assertSame($time, $interview->time->toDateTimeString());
+        $this->assertSame(60, $interview->duration_minutes);
+        $this->assertSame(Carbon::parse($time)->addHour()->toDateTimeString(), $interview->end_time->toDateTimeString());
         $this->assertSame('HQ meeting room', $interview->location);
         $this->assertSame('for interview', $application->fresh()->status->value);
         Queue::assertPushed(SendInterviewEmailJob::class, 2);
@@ -87,6 +89,48 @@ class InterviewSchedulingTest extends TestCase
         $recipient = $notification->notified()->where('notified_id', $trainer->user_id)->firstOrFail();
         $this->assertDatabaseHas('notification_deliveries', ['notified_id' => $recipient->id]);
         Queue::assertPushed(DeliverInboxPush::class);
+    }
+
+    public function test_interview_duration_is_validated_and_persisted(): void
+    {
+        $trainer = $this->trainer();
+        $application = $this->application($trainer);
+        $payload = ['trainer_id' => $trainer->id, 'time' => '2026-12-02 09:00', 'location' => 'HQ'];
+        $url = "/api/v1/application/{$application->id}/interview";
+
+        foreach ([14, 181, 30.5, null] as $duration) {
+            $this->postJson($url, $payload + ['duration_minutes' => $duration], ['Accept-Language' => 'ar'])
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.duration_minutes.0', __('interview.duration_range', [], 'ar'));
+        }
+        $this->assertSame('qualified', $application->fresh()->status->value);
+        $this->assertDatabaseCount('interviews', 0);
+
+        $this->postJson($url, $payload + ['duration_minutes' => 180])
+            ->assertOk()->assertJsonPath('data.duration_minutes', 180);
+        $this->assertSame('2026-12-02 12:00:00', $application->interviews()->sole()->end_time->toDateTimeString());
+    }
+
+    public function test_overlap_uses_both_durations_and_permits_adjacent_interviews(): void
+    {
+        $trainer = $this->trainer();
+        $existing = $this->application($trainer);
+        $base = ['trainer_id' => $trainer->id, 'location' => 'HQ'];
+        $this->postJson("/api/v1/application/{$existing->id}/interview", $base + [
+            'time' => '2026-12-02 10:00', 'duration_minutes' => 180,
+        ])->assertOk();
+
+        $candidate = $this->application($trainer);
+        $url = "/api/v1/application/{$candidate->id}/interview";
+        $this->postJson($url, $base + ['time' => '2026-12-02 12:45', 'duration_minutes' => 15])->assertStatus(400);
+        $this->postJson($url, $base + ['time' => '2026-12-02 08:30', 'duration_minutes' => 120])->assertStatus(400);
+        $this->postJson($url, $base + ['time' => '2026-12-02 13:00', 'duration_minutes' => 15])
+            ->assertOk()->assertJsonPath('data.duration_minutes', 15);
+
+        $next = $this->application($trainer);
+        $this->postJson("/api/v1/application/{$next->id}/interview", $base + [
+            'time' => '2026-12-02 13:15', 'duration_minutes' => 37,
+        ])->assertOk()->assertJsonPath('data.duration_minutes', 37);
     }
 
     public function test_unassigned_supervisor_cannot_receive_an_interview(): void

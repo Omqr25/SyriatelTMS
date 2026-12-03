@@ -9,10 +9,16 @@ class Interview extends Model
 {
     use HasFactory;
 
+    public const MIN_DURATION_MINUTES = 15;
+    public const DEFAULT_DURATION_MINUTES = 60;
+    public const MAX_DURATION_MINUTES = 180;
+
     protected $fillable = [
         'application_id',
         'trainer_id',
         'time',
+        'duration_minutes',
+        'end_time',
         'location',
         'evaluation',
         'interview_note',
@@ -23,9 +29,16 @@ class Interview extends Model
     {
         return [
             'time' => 'datetime',
+            'duration_minutes' => 'integer',
+            'end_time' => 'datetime',
             'evaluation' => 'decimal:2',
             'evaluation_feedback' => 'array',
         ];
+    }
+
+    public function durationMinutes(): int
+    {
+        return $this->duration_minutes ?? self::DEFAULT_DURATION_MINUTES;
     }
 
     public function evaluationContext(): array
