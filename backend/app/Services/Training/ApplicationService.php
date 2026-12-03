@@ -544,13 +544,20 @@ class ApplicationService
 
     public function activateTrainee(int $application_id)
     {
-        return DB::transaction(function () use ($application_id) {
+        $programId = Application::whereKey($application_id)->value('training_program_id');
+
+        return DB::transaction(function () use ($application_id, $programId) {
+            // Serialize new enrollments with program date edits and completion.
+            $program = TrainingProgram::lockForUpdate()->find($programId);
             $application = $this->lockedApplication($application_id);
             if ($application->status !== ApplicationStatus::ACCEPTED) {
                 throw new ErrorException(
                     __('application.activateError'),
                     ApiCode::BAD_REQUEST,
                 );
+            }
+            if (! $program || (int) $application->training_program_id !== (int) $program->id || $program->hasEnded()) {
+                throw new ErrorException(__('training_program.activation_ended'), ApiCode::BAD_REQUEST);
             }
             $trainer = $application->assigns()->latest('id')->first()?->trainer;
             $department = $trainer?->department;
@@ -596,7 +603,7 @@ class ApplicationService
             )->afterCommit();
 
             return $application->fresh()->load(self::RESOURCE_RELATIONS);
-        });
+        }, 3);
     }
 
     public function trainerApplications(Trainer $trainer)

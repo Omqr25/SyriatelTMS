@@ -3,6 +3,8 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\ApplicationStatus;
+use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
@@ -83,6 +85,23 @@ class User extends Authenticatable implements JWTSubject
     public function trainee()
     {
         return $this->hasOne(Trainee::class , 'user_id' , 'id');
+    }
+
+    public function hasCompletedTraining(): bool
+    {
+        if ($this->status === UserStatus::FIRED) {
+            return false;
+        }
+
+        $trainee = $this->trainee()->with('application.trainingProgram')->first();
+        $application = $trainee?->application;
+        $program = $application?->trainingProgram;
+
+        return $program !== null
+            && $trainee->status !== TraineeStatus::FIRED
+            && $application->status !== ApplicationStatus::FIRED
+            && ($program->hasEnded() || $trainee->status === TraineeStatus::COMPLETED || $application->status === ApplicationStatus::COMPLETED)
+            && ! $this->roles()->whereIn('role', [UserRole::TRAINING_TEAM, UserRole::TRAINER])->exists();
     }
 
     public function publishedAnnouncements()

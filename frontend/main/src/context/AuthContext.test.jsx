@@ -1,12 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import i18n from "../i18n";
 import { toast } from "react-toastify";
 import api, { ACCESS_TOKEN_KEY } from "../Api/axios";
 import { apiBaseUrl } from "../Api/apiBaseUrl";
 import { revokeBrowserRegistration } from "../firebase/registration";
 import { AuthProvider, useAuth } from "./AuthContext";
 
-vi.mock("react-toastify", () => ({ toast: { warning: vi.fn() } }));
+vi.mock("react-toastify", () => ({ toast: { warning: vi.fn(), error: vi.fn() } }));
 vi.mock("../firebase/registration", () => ({ revokeBrowserRegistration: vi.fn() }));
 
 afterEach(() => {
@@ -55,6 +56,27 @@ it("signs out and revokes the device on a 401 from the current session", async (
   expect(screen.getByText("signed out")).toBeTruthy();
   expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
   expect(revokeBrowserRegistration).toHaveBeenCalledWith(token, { serverRevoked: true });
+});
+
+it("clears a completed trainee session and explains why in the selected language", async () => {
+  await i18n.changeLanguage("ar");
+  const token = session(42, "TRAINEE");
+  localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
+  showSession();
+
+  await act(async () => {
+    await expect(api.get("notification/unread-count", {
+      adapter: (config) => Promise.reject(Object.assign(new Error("Unauthorized"), {
+        config, response: { status: 401, data: { data: { reason: "training_program_ended" } } },
+      })),
+    })).rejects.toThrow("Unauthorized");
+  });
+
+  expect(screen.getByText("signed out")).toBeTruthy();
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  expect(toast.error).toHaveBeenCalledWith("انتهى برنامجك التدريبي، ولم يعد حسابك نشطاً.");
 });
 
 it("clears the tab's auth state after the shared session is removed by another tab", () => {

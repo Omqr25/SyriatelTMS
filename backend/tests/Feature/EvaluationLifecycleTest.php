@@ -168,9 +168,13 @@ class EvaluationLifecycleTest extends TestCase
         $this->travelTo(Carbon::parse('2030-01-21'));
         $url = "/api/v1/evaluation/trainee/{$this->trainee->id}";
         $this->postJson($url, $this->payload())->assertOk();
-        $this->actingAs($this->trainee->user, 'api')->getJson('/api/v1/evaluation/me')->assertOk()
-            ->assertJsonPath('data.can_request_reevaluation', false);
-        $this->postJson('/api/v1/evaluation/me/reevaluation_request', ['reason' => 'Please review this evaluation'])->assertForbidden();
+        $this->actingAs($this->trainee->user, 'api')->getJson('/api/v1/evaluation/me')->assertUnauthorized();
+        $this->postJson('/api/v1/evaluation/me/reevaluation_request', ['reason' => 'Please review this evaluation'])->assertUnauthorized();
+        $this->assertDatabaseCount('reevaluation_requests', 0);
+        $this->artisan('training-programs:update-status')->assertSuccessful();
+        $this->travelTo(Carbon::parse('2030-01-28'));
+        $this->actingAs($this->user(UserRole::TRAINING_TEAM), 'api')->getJson('/api/v1/evaluation/allEvaluations')
+            ->assertOk()->assertJsonPath('data.0.historical', true);
     }
 
     public function test_expiration_is_effective_without_scheduler_and_persistence_preserves_metadata(): void

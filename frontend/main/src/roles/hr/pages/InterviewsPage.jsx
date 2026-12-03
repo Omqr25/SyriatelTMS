@@ -16,7 +16,7 @@ import StatusBadge from '../components/StatusBadge';
 import styles from './Pages.module.css';
 
 export default function InterviewsPage() {
-  const { t } = useTranslation('hr');
+  const { t, i18n } = useTranslation('hr');
   const [search, setSearch] = useSearchParams();
   const feedback = search.get('feedback') ?? '';
   const [interviews, setInterviews] = useState([]);
@@ -91,7 +91,8 @@ export default function InterviewsPage() {
           )}
           {row.status === 'accepted' && (
             <Button size="sm" variant="success" icon={UserPlus} loading={pendingId === row.id} disabled={pendingId != null}
-              aria-label={t('interviews.activateAccount')} onClick={() => perform(row.id, activeTraineeAccountApi)} />
+              aria-label={t('interviews.activateAccount')}
+              onClick={() => perform(row.id, (id) => activeTraineeAccountApi(id, i18n.language))} />
           )}
         </div>
       ),

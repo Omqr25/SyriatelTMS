@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
+use App\Exceptions\TrainingProgramEnded;
 use Closure;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
@@ -15,7 +16,15 @@ class EnsureApiSessionIsCurrent
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user('api');
-        if (!$user || $user->status !== UserStatus::ACTIVE) {
+        if (! $user) {
+            throw new AuthenticationException(guards: ['api']);
+        }
+
+        if ($user->hasCompletedTraining()) {
+            throw new TrainingProgramEnded;
+        }
+
+        if ($user->status !== UserStatus::ACTIVE) {
             throw new AuthenticationException(guards: ['api']);
         }
 

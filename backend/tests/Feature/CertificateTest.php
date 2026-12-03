@@ -30,8 +30,17 @@ class CertificateTest extends TestCase
     {
         $department = Department::factory()->create();
         $trainer = Trainer::factory()->create(['user_id' => $this->user('SUPERVISOR')->id, 'department_id' => $department->id]);
-        $application = Application::factory()->create(['training_program_id' => TrainingProgram::factory()->create()->id]);
-        return Trainee::factory()->create(['user_id' => $this->user('TRAINEE')->id, 'status' => $status,
+        $program = TrainingProgram::factory()->create([
+            'application_start_date' => today()->subDays(30), 'application_end_date' => today()->subDays(20),
+            'start_date' => today()->subDays(10), 'end_date' => today()->addDays($status === 'completed' ? -1 : 5),
+        ]);
+        $application = Application::factory()->forProgram($program)->create(['status' => $status]);
+        $user = $this->user('TRAINEE');
+        if ($status === 'completed') {
+            $user->update(['status' => 'inactive']);
+        }
+
+        return Trainee::factory()->create(['user_id' => $user->id, 'status' => $status,
             'department_id' => $department->id, 'trainer_id' => $trainer->id, 'application_id' => $application->id]);
     }
 
@@ -46,7 +55,7 @@ class CertificateTest extends TestCase
         ])->id;
     }
 
-    public function test_hr_and_trainee_can_list_preview_and_download_historical_certificate(): void
+    public function test_hr_retains_historical_certificate_access_after_trainee_deactivation(): void
     {
         $trainee = $this->trainee();
         $trainee->user->update(['name' => '../نور حسين/']);
@@ -55,8 +64,6 @@ class CertificateTest extends TestCase
         Storage::disk('local')->assertExists($certificate->path);
         $this->actingAs($this->user('HR'), 'api')->getJson('/api/v1/certificates')
             ->assertOk()->assertJsonPath('data.0.id', $id)->assertJsonMissingPath('data.0.path');
-        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/certificates')
-            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
         $this->get('/api/v1/certificates/' . $id . '/preview')->assertOk()
             ->assertHeader('Content-Type', 'application/pdf')
             ->assertHeader('Content-Disposition', 'inline; filename=certificate-' . $id . '.pdf');
@@ -74,12 +81,28 @@ class CertificateTest extends TestCase
             ->assertJsonPath('mime_type', 'application/pdf')
             ->assertJsonPath('filename', 'نور-حسين.pdf')
             ->assertJsonPath('content', base64_encode('%PDF historical certificate'));
+
+        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/certificates')->assertUnauthorized();
+        $this->getJson('/api/v1/certificates/'.$id.'/preview')->assertUnauthorized();
+        $this->getJson('/api/v1/certificates/'.$id.'/download')->assertUnauthorized();
+    }
+
+    public function test_an_active_trainee_can_list_and_download_their_own_certificate_during_training(): void
+    {
+        $trainee = $this->trainee('active');
+        $id = $this->legacy($trainee);
+
+        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/certificates')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
+        $this->getJson('/api/v1/certificates/'.$id.'/preview?format=json')->assertOk()
+            ->assertJsonPath('content', base64_encode('%PDF historical certificate'));
+        $this->get('/api/v1/certificates/'.$id.'/download')->assertOk()->assertDownload();
     }
 
     public function test_other_trainees_cannot_list_or_open_someone_elses_certificate(): void
     {
         $id = $this->legacy($this->trainee());
-        $other = $this->trainee();
+        $other = $this->trainee('active');
         $this->actingAs($other->user, 'api')->getJson('/api/v1/certificates')->assertOk()->assertJsonCount(0, 'data');
         foreach (['preview', 'download'] as $action) {
             $this->getJson('/api/v1/certificates/' . $id . '/' . $action)->assertForbidden();
@@ -103,19 +126,20 @@ class CertificateTest extends TestCase
         $trainee = $this->trainee();
         $id = $this->legacy($trainee);
         Storage::disk('local')->delete(Certificate::find($id)->path);
-        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/certificates/' . $id . '/preview')->assertNotFound();
+        $this->actingAs($this->user('HR'), 'api')->getJson('/api/v1/certificates/'.$id.'/preview')->assertNotFound();
     }
 
     public function test_training_completion_enables_issuance_but_does_not_issue_a_pdf_automatically(): void
     {
         $trainee = $this->trainee('active');
-        $trainee->application->update(['status' => 'active']);
         $trainee->application->trainingProgram->update(['end_date' => today()->subDay()]);
         $this->artisan('training-programs:update-status')->assertSuccessful();
         $this->assertDatabaseCount('certificates', 0);
         $this->assertDatabaseCount('certificate_jobs', 0);
-        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/certificates')
-            ->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($trainee->user->fresh(), 'api')->getJson('/api/v1/certificates')->assertUnauthorized();
+        $this->actingAs($this->user('HR'), 'api')
+            ->getJson('/api/v1/certificates/issuance/programs/'.$trainee->application->training_program_id.'/roster')
+            ->assertOk()->assertJsonPath('data.ready_ids', [$trainee->id]);
     }
 
     public function test_guests_cannot_access_certificates(): void

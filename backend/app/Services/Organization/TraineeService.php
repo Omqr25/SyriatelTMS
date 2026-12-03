@@ -12,6 +12,7 @@ use App\Services\Evaluation\EvaluationLifecycle;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class TraineeService
 {
@@ -29,10 +30,11 @@ class TraineeService
             'search' => ['nullable', 'string', 'max:255'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'status' => ['sometimes', Rule::enum(TraineeStatus::class)->only([TraineeStatus::ACTIVE, TraineeStatus::COMPLETED])],
         ]);
 
         return Trainee::filter($filters)
-            ->where('status', TraineeStatus::ACTIVE)
+            ->where('status', $filters['status'] ?? TraineeStatus::ACTIVE)
             ->with(['user', 'department', 'trainer.user'])
             ->orderByDesc('id')
             ->paginate($filters['limit'] ?? 10)

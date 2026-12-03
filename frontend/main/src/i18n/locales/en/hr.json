@@ -193,6 +193,7 @@
   },
 
   "trainees": {
+    "status": { "active": "Active", "completed": "Completed" },
     "dismiss": "Dismiss trainee",
     "traineeId": "Trainee ID",
     "startDate": "Start date",

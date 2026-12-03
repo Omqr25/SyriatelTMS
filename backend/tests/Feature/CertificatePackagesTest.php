@@ -56,7 +56,8 @@ final class CertificatePackagesTest extends TestCase
             'state' => 'queued', 'issue_date' => '2026-12-01'])->save();
 
         $this->getJson('/api/v1/certificates/archive/programs')->assertUnauthorized();
-        $this->actingAs($certificate->trainee->user, 'api')->getJson('/api/v1/certificates/archive/programs')->assertForbidden();
+        $this->actingAs($certificate->trainee->user, 'api')->getJson('/api/v1/certificates/archive/programs')
+            ->assertUnauthorized()->assertJsonPath('data.reason', 'training_program_ended');
         $this->actingAs($hr, 'api')->getJson('/api/v1/certificates/archive/programs')->assertOk()->assertJsonCount(2, 'data')
             ->assertJsonFragment(['id' => $program->id, 'issued_count' => 14])
             ->assertJsonFragment(['id' => $other->id, 'issued_count' => 1]);

@@ -20,6 +20,7 @@ return [
     'updateProfile'=>'Profile updated successfully',
     'userNotFound'=>'user not Found',
     'userNotActive'=>'user not active',
+    'trainingProgramEnded' => 'Your training program has ended, and your account is no longer active.',
     'newPassword'=>'New Password Set Successfully',
     'passwordChangeRequired' => 'Change your temporary password to continue.',
     'passwordResetLinkSent'=>'Password Reset Link Sent to the provided email address',

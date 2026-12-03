@@ -74,10 +74,10 @@ class AnnouncementDeliveryTest extends TestCase
 
         $this->actingAs($other, 'api')->getJson(self::API.'traineeAnnouncements')
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $hrAnnouncementId);
-        foreach ([$former, $inactive] as $excluded) {
-            $this->actingAs($excluded, 'api')->getJson('/api/v1/notification/myNotifications')
-                ->assertOk()->assertJsonCount(0, 'data');
-        }
+        $this->actingAs($former, 'api')->getJson('/api/v1/notification/myNotifications')
+            ->assertUnauthorized()->assertJsonPath('data.reason', 'training_program_ended');
+        $this->actingAs($inactive, 'api')->getJson('/api/v1/notification/myNotifications')
+            ->assertOk()->assertJsonCount(0, 'data');
         Bus::assertDispatchedTimes(DeliverInboxPush::class, 3);
     }
 
