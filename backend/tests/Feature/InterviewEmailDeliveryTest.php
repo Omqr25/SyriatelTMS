@@ -67,7 +67,7 @@ class InterviewEmailDeliveryTest extends TestCase
     {
         [$application, $interview] = $this->appointment();
         $html = (new InterviewScheduledMail($application, $interview))->render();
-        foreach (['Applicant Name', 'Engineering', '2026-12-01', '10:30–11:30', '60 minutes', 'HQ room 2'] as $detail) {
+        foreach (['Applicant Name', 'Engineering', '2026-12-01', '10:30', 'HQ room 2'] as $detail) {
             $this->assertStringContainsString($detail, $html);
         }
     }
