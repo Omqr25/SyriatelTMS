@@ -39,13 +39,21 @@
     "supervisor_id": "Supervisor"
   },
   "filter": {
-    "recordType": "All record types",
-    "program_id": "All training programs",
-    "supervisor_id": "All supervisors",
-    "date": "Filter by date",
-    "classification": "All classifications",
-    "status": "All statuses",
-    "recorded": "All trainees",
+    "record_type": "Record Type",
+    "program_id": "Training Program",
+    "supervisor_id": "Supervisor",
+    "date": "Date",
+    "classification": "Classification",
+    "status": "Status",
+    "recorded": "Absence Record",
+    "defaults": {
+      "record_type": "All Record Types",
+      "program_id": "All Training Programs",
+      "supervisor_id": "All Supervisors",
+      "classification": "All Classifications",
+      "status": "All Statuses",
+      "recorded": "All Trainees"
+    },
     "recordedOption": {
       "with": "With recorded absences",
       "without": "Without recorded absences",

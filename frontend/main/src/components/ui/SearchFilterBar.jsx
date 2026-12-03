@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Badge from "./Badge";
@@ -7,7 +7,7 @@ import Card from "./Card";
 import { Input } from "./Field";
 import styles from "./SearchFilterBar.module.css";
 
-export default function SearchFilterBar({ search, activeFilters = [], onReset, children }) {
+export default function SearchFilterBar({ search, activeFilters = [], onReset, rowStart, resetKey, children }) {
   const { t } = useTranslation("common");
   const panelId = useId();
   const searchField = useRef(null);
@@ -20,6 +20,8 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, c
     </Button>
   );
 
+  useEffect(() => setOpen(false), [resetKey]);
+
   function closePanel(event) {
     if (!children || !open || event.key !== "Escape") return;
     event.preventDefault();
@@ -28,8 +30,9 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, c
   }
 
   return (
-    <Card as="div" className={styles.bar} onKeyDown={closePanel}>
-      <div className={styles.row}>
+    <Card as="div" padded={!rowStart} className={rowStart ? styles.embedded : styles.bar} onKeyDown={closePanel}>
+      <div className={rowStart ? styles.embeddedRow : styles.row}>
+        {rowStart}
         {search && (
           <div className={styles.search} ref={searchField}>
             <Search size={18} className={styles.searchIcon} aria-hidden="true" />
@@ -73,7 +76,7 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, c
         </div>
       )}
       {children && (
-        <div id={panelId} className={styles.panel} hidden={!open}>
+        <div id={panelId} className={rowStart ? undefined : styles.panel} hidden={!open}>
           {children}
           {reset && <div className={styles.actions}>{reset}</div>}
         </div>

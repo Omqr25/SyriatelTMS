@@ -86,10 +86,12 @@ test("HR sees only read actions and loads an individual trainee's accepted-leave
   expect(within(summary).getByRole("columnheader", { name: "Approved leave requests" })).toBeTruthy();
   expect(within(summary).getByRole("cell", { name: "3" })).toBeTruthy();
   expect(within(summary).getByRole("cell", { name: "0" })).toBeTruthy();
-  expect(screen.getByLabelText("All supervisors")).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("All training programs"), { target: { value: "19" } });
-  fireEvent.change(screen.getByLabelText("All record types"), { target: { value: "leave" } });
-  fireEvent.change(screen.getByLabelText("Filter by date"), { target: { value: "2026-11-27" } });
+  fireEvent.click(screen.getByRole("button", { name: "Filters" }));
+  expect(screen.getByLabelText("Supervisor")).toBeTruthy();
+  expect(screen.getByRole("option", { name: "All Training Programs" })).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Training Program"), { target: { value: "19" } });
+  fireEvent.change(screen.getByLabelText("Record Type"), { target: { value: "leave" } });
+  fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-11-27" } });
   fireEvent.click(screen.getByRole("button", { name: "Total recorded absences" }));
   fireEvent.click(screen.getByRole("button", { name: "2" }));
   await waitFor(() => expect(getAttendance.mock.calls.some(([path, query]) => path === "attendance/summary"
@@ -109,7 +111,7 @@ test("HR sees only read actions and loads an individual trainee's accepted-leave
   expect(screen.queryByRole("button", { name: "Cancel approved leave" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Back to list" }));
   await screen.findByText(zero.name);
-  expect(screen.getByLabelText("All training programs").value).toBe("19");
+  expect(screen.getByLabelText("Training Program").value).toBe("19");
   expect(screen.getByRole("columnheader", { name: "Total recorded absences" }).getAttribute("aria-sort")).toBe("ascending");
 });
 
@@ -244,11 +246,33 @@ test("keeps the trainee leave filter URL-backed and removes it without adding st
   await screen.findByText("Appointment");
   expect(screen.queryByRole("searchbox")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Filters (1 active)" }));
-  const status = screen.getByRole("combobox");
+  const status = screen.getByRole("combobox", { name: "Status" });
+  expect(screen.getByRole("option", { name: "All Statuses" })).toBeTruthy();
   expect(status.value).toBe("pending");
   fireEvent.change(status, { target: { value: "accepted" } });
   await waitFor(() => expect(getAttendance.mock.lastCall[1]).toBe("status=accepted"));
   fireEvent.click(screen.getByRole("button", { name: /^Remove filter:/ }));
   await waitFor(() => expect(getAttendance.mock.lastCall[1]).toBe(""));
   expect(status.value).toBe("");
+});
+
+test("keeps the trainee toggle beside the tabs and resets the disclosure on keyboard navigation", async () => {
+  mount("TRAINEE", "/attendance?classification=unexcused");
+  await screen.findByText("Reported absence");
+  const tabs = screen.getByRole("tablist");
+  const toggle = screen.getByRole("button", { name: "Filters (1 active)" });
+  expect(tabs.parentElement.contains(toggle)).toBe(true);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.getByRole("button", { name: "Remove filter: Classification · Unexcused" })).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(screen.getByRole("option", { name: "All Classifications" })).toBeTruthy();
+  expect(screen.getByLabelText("Date")).toBeTruthy();
+  const leaveTab = within(tabs).getByRole("tab", { name: "My Leave Requests" });
+  fireEvent.keyDown(within(tabs).getByRole("tab", { name: "My Absences" }), { key: "ArrowRight" });
+  expect(leaveTab.getAttribute("aria-selected")).toBe("true");
+  expect(document.activeElement).toBe(leaveTab);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle);
+  expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
+  expect(screen.queryByRole("combobox", { name: "Classification" })).toBeNull();
 });

@@ -214,7 +214,7 @@ export default function ApplicantsPage() {
           {selects.map(({ key, title, options }) => (
             <Field label={title} key={key}>
               <Select value={filters[key] ?? ""} onChange={(event) => updateFilter(key, event.target.value)}>
-                <option value="">{c("label.all")}</option>
+                <option value="">{c(key === "status" ? "searchFilter.allStatuses" : "label.all")}</option>
                 {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </Field>

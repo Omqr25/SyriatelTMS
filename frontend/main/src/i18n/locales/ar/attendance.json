@@ -39,13 +39,21 @@
     "supervisor_id": "المشرف"
   },
   "filter": {
-    "recordType": "جميع أنواع السجلات",
-    "program_id": "جميع البرامج التدريبية",
-    "supervisor_id": "جميع المشرفين",
-    "date": "التصفية حسب التاريخ",
-    "classification": "جميع التصنيفات",
-    "status": "جميع الحالات",
-    "recorded": "جميع المتدربين",
+    "record_type": "نوع السجل",
+    "program_id": "البرنامج التدريبي",
+    "supervisor_id": "المشرف",
+    "date": "التاريخ",
+    "classification": "التصنيف",
+    "status": "الحالة",
+    "recorded": "سجل الغياب",
+    "defaults": {
+      "record_type": "جميع أنواع السجلات",
+      "program_id": "جميع البرامج التدريبية",
+      "supervisor_id": "جميع المشرفين",
+      "classification": "جميع التصنيفات",
+      "status": "جميع الحالات",
+      "recorded": "جميع المتدربين"
+    },
     "recordedOption": {
       "with": "لديهم غياب مسجّل",
       "without": "ليس لديهم غياب مسجّل",

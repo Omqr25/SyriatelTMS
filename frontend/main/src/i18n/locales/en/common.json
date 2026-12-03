@@ -1,5 +1,6 @@
 {
   "searchFilter": {
+    "allStatuses": "All Statuses",
     "filters": "Filters",
     "activeFilters": "Filters ({{count}} active)",
     "clearSearch": "Clear search",

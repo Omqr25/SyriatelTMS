@@ -380,7 +380,7 @@
     "restored": "Program published.",
     "search": "Search by program name",
     "current": "All unarchived programs",
-    "all": "All programs, including archived",
+    "all": "All Training Programs",
     "noMatches": "No programs match your search and filter.",
     "confirmAction": {
       "delete": "Delete “{{name}}”? This permanently removes the program.",

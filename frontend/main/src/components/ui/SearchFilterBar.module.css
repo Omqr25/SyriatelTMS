@@ -1,15 +1,32 @@
-.bar {
+.bar,
+.embedded {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 12px;
   min-inline-size: 0;
   padding: clamp(12px, 2vw, 16px);
 }
 
-.row {
+.embedded {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.row,
+.embeddedRow {
   display: flex;
   align-items: center;
   gap: 10px;
 }
+
+.embeddedRow {
+  border-block-end: 1px solid var(--ink-200);
+}
+
+.embeddedRow > :first-child { flex: 1 1 auto; }
 
 .search {
   flex: 1;

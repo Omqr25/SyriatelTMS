@@ -1,5 +1,6 @@
 {
   "searchFilter": {
+    "allStatuses": "جميع الحالات",
     "filters": "عوامل التصفية",
     "activeFilters": "عوامل التصفية ({{count}} نشطة)",
     "clearSearch": "مسح البحث",
