@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ChevronDown, ClipboardList, Layers3, Plus, UserRound, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import TabBar from "../../../components/ui/TabBar";
 import Button from "../../../components/ui/Button";
 import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
@@ -79,7 +80,7 @@ function Workspace({ programId, milestoneId }) {
   }
 
   return (
-    <div className={styles.page}>
+    <div className={`${styles.page} ${styles.workspace}`}>
       <nav className={styles.breadcrumbs} aria-label={t("breadcrumbLabel")}>
         <Link to={programsPath}><ArrowLeft size={16} className={styles.directional} aria-hidden="true" />{t("programs")}</Link>
         {program.data && <span>{program.data.title}</span>}
@@ -100,15 +101,10 @@ function Workspace({ programId, milestoneId }) {
             </div>
           </header>
 
-          <nav className={styles.switcher} aria-label={t("viewLabel")}>
-            <Link to={pathname} aria-current={view === "trainees" ? "page" : undefined}>
-              <UserRound size={18} aria-hidden="true" />{t("trainees")}
-            </Link>
-            <Link to={pathname + "?view=groups"} aria-current={view === "groups" ? "page" : undefined}>
-              <UsersRound size={18} aria-hidden="true" />{t("groups")}
-              <span className={styles.count}>{batches.length}</span>
-            </Link>
-          </nav>
+          <TabBar links label={t("viewLabel")} selected={view} tabs={[
+            { id: "trainees", text: t("trainees"), to: pathname },
+            { id: "groups", text: t("groups"), to: pathname + "?view=groups", count: batches.length },
+          ]} />
 
           {announcement && <p className={styles.success} role="status">{announcement}</p>}
 

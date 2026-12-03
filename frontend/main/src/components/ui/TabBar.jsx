@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import Badge from "./Badge";
 import styles from "./TabBar.module.css";
 
-export default function TabBar({ label, tabs, prefix, panelId, selected, select, embedded = false }) {
+export default function TabBar({ label, tabs, prefix, panelId, selected, select, embedded = false, links = false }) {
   const { i18n } = useTranslation();
 
   function onKeyDown(event) {
@@ -17,17 +19,29 @@ export default function TabBar({ label, tabs, prefix, panelId, selected, select,
     if (select(tabs[index].id)) event.currentTarget.querySelectorAll('[role="tab"]')[index].focus();
   }
 
+  const Container = links ? "nav" : "div";
+
   return (
-    <div role="tablist" aria-label={label} className={embedded ? styles.embedded : styles.tabs} onKeyDown={onKeyDown}>
+    <Container role={links ? undefined : "tablist"} aria-label={label} className={embedded ? styles.embedded : styles.tabs}
+      onKeyDown={links ? undefined : onKeyDown}>
       <div className={styles.track}>
-        {tabs.map(({ id, text }) => (
-          <button key={id} id={`${prefix}-tab-${id}`} type="button" role="tab" aria-selected={selected === id}
-            aria-controls={selected === id ? panelId : undefined} tabIndex={selected === id ? 0 : -1}
-            className={styles.tab} data-label={text} onClick={() => select(id)}>
-            <span>{text}</span>
-          </button>
-        ))}
+        {tabs.map(({ id, text, count, to }) => {
+          const active = selected === id;
+          const content = <>
+            <span className={styles.label} data-label={text}><span>{text}</span></span>
+            {count != null && <Badge tone="red">{count}</Badge>}
+          </>;
+          return links ? (
+            <Link key={id} to={to} aria-current={active ? "page" : undefined} className={styles.tab}>{content}</Link>
+          ) : (
+            <button key={id} id={`${prefix}-tab-${id}`} type="button" role="tab" aria-selected={active}
+              aria-controls={active ? panelId : undefined} tabIndex={active ? 0 : -1}
+              className={styles.tab} onClick={() => select(id)}>
+              {content}
+            </button>
+          );
+        })}
       </div>
-    </div>
+    </Container>
   );
 }

@@ -15,8 +15,12 @@
 }
 
 .tab {
+  inline-size: 100%;
   display: grid;
-  place-items: center;
+  grid-auto-flow: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
   min-inline-size: 0;
   padding: 12px clamp(8px, 2vw, 16px);
   border: 0;
@@ -27,18 +31,23 @@
   font-size: 1.0625rem;
   overflow-wrap: anywhere;
   cursor: pointer;
+  text-decoration: none;
+  text-align: center;
 }
 
-.tab::before,
-.tab span { grid-area: 1 / 1; }
+.label { display: grid; min-inline-size: 0; }
 
-.tab::before {
+.label::before,
+.label > span { grid-area: 1 / 1; }
+
+.label::before {
   content: attr(data-label);
   visibility: hidden;
   font-weight: 700;
 }
 
-.tab[aria-selected="true"] {
+.tab[aria-selected="true"],
+.tab[aria-current="page"] {
   color: var(--red-700);
   border-block-end-color: currentColor;
   font-weight: 700;
