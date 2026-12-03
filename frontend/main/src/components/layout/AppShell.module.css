@@ -36,6 +36,13 @@
   background: var(--red-600);
   border-radius: 3px;
 }
+.brandRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .logoLink {
   align-self: flex-start;
 }
@@ -161,6 +168,11 @@
 }
 
 .menuBtn, .backdrop { display: none; }
+
+@media (width > 960px) {
+  .desktopHidden { display: none; }
+  .menuBtnDesktop { display: inline-flex; }
+}
 
 /* ---------- Mobile ---------- */
 @media (max-width: 960px) {

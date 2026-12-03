@@ -1,0 +1,78 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { LayoutDashboard } from "lucide-react";
+import AppShell from "./AppShell";
+import i18n from "../../i18n";
+
+vi.mock("../../context/AuthContext", () => ({
+  useAuth: () => ({ user: { sub: 1 }, logout: vi.fn() }),
+}));
+vi.mock("../../context/NotificationContext", () => ({
+  NotificationProvider: ({ children }) => children,
+}));
+vi.mock("../notification/NotificationBellMenu", () => ({ default: () => null }));
+
+function mount(role, path = "dashboard") {
+  const basePath = "/" + role.toLowerCase();
+  const module = { role, basePath, nav: [
+    { path: "dashboard", labelKey: "hr:nav.dashboard", icon: LayoutDashboard },
+    { path: "other", labelKey: "hr:nav.announcements", icon: LayoutDashboard },
+  ] };
+  return render(<MemoryRouter initialEntries={[`${basePath}/${path}`]} future={{
+    v7_startTransition: true, v7_relativeSplatPath: true,
+  }}><Routes><Route path={basePath} element={<AppShell module={module} />}>
+    <Route path="dashboard" element={<p>Dashboard content</p>} />
+    <Route path="other" element={<p>Other content</p>} />
+  </Route></Routes></MemoryRouter>);
+}
+
+const sidebar = () => document.getElementById("staff-sidebar");
+const toggle = () => document.querySelector('[aria-controls="staff-sidebar"]');
+const close = () => within(sidebar()).getByRole("button", { name: /close menu/i });
+
+beforeEach(() => i18n.changeLanguage("en"));
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+it.each(["HR", "SUPERVISOR", "TRAINEE"])("persists the desktop sidebar preference for %s", (role) => {
+  const page = mount(role);
+  expect(sidebar().hasAttribute("inert")).toBe(false);
+  fireEvent.click(close());
+  expect(sidebar().hasAttribute("inert")).toBe(true);
+  expect(document.activeElement).toBe(toggle());
+  page.unmount();
+
+  mount(role, "other");
+  expect(screen.getByText("Other content")).toBeTruthy();
+  expect(sidebar().hasAttribute("inert")).toBe(true);
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle());
+  expect(sidebar().hasAttribute("inert")).toBe(false);
+  expect(document.activeElement).toBe(close());
+});
+
+it("keeps the mobile drawer transient across navigation and breakpoint changes", () => {
+  localStorage.setItem("syriatel:desktop-sidebar-hidden", "true");
+  let onChange;
+  const media = {
+    matches: true,
+    addEventListener: (_, listener) => { onChange = listener; },
+    removeEventListener: vi.fn(),
+  };
+  vi.stubGlobal("matchMedia", () => media);
+  mount("HR");
+  fireEvent.click(toggle());
+  expect(toggle().getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(within(sidebar()).getByRole("link", { name: "Announcements" }));
+  expect(screen.getByText("Other content")).toBeTruthy();
+  expect(toggle().getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle());
+  act(() => { media.matches = false; onChange(); });
+  expect(sidebar().hasAttribute("inert")).toBe(true);
+  expect(localStorage.getItem("syriatel:desktop-sidebar-hidden")).toBe("true");
+});

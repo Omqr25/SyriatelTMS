@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { LogOut, Menu, Settings } from 'lucide-react';
+import { LogOut, Menu, Settings, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
@@ -9,6 +9,17 @@ import Badge from '../ui/Badge';
 import { PASSWORD_SETTINGS_PATH } from '../../features/auth/auth.utils';
 import Logo from './Logo';
 import styles from './AppShell.module.css';
+
+const MOBILE_SIDEBAR = '(max-width: 960px)';
+const SIDEBAR_PREFERENCE = 'syriatel:desktop-sidebar-hidden';
+
+function readDesktopSidebarPreference() {
+  try {
+    return localStorage.getItem(SIDEBAR_PREFERENCE) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 /**
  * الهيكل المشترك لكل الأدوار: شريط جانبي + شريط علوي + محتوى الصفحة.
@@ -28,7 +39,45 @@ function ShellContent({ module, passwordChangeRequired = false }) {
   const { t } = useTranslation();
   const { logout } = useAuth();
   const { pathname } = useLocation();
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia?.(MOBILE_SIDEBAR)?.matches ?? false);
+  const [desktopHidden, setDesktopHidden] = useState(readDesktopSidebarPreference);
   const [menuOpen, setMenuOpen] = useState(false);
+  const openButton = useRef(null);
+  const closeButton = useRef(null);
+  const focusNext = useRef(null);
+  const sidebarVisible = isMobile ? menuOpen : !desktopHidden;
+
+  useEffect(() => {
+    const media = window.matchMedia?.(MOBILE_SIDEBAR);
+    if (!media) return;
+    const update = () => {
+      setIsMobile(media.matches);
+      setMenuOpen(false);
+    };
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    if (!focusNext.current) return;
+    (sidebarVisible ? closeButton : openButton).current?.focus();
+    focusNext.current = null;
+  }, [sidebarVisible]);
+
+  function changeSidebar(visible) {
+    focusNext.current = true;
+    if (isMobile) {
+      setMenuOpen(visible);
+      return;
+    }
+    setDesktopHidden(!visible);
+    try {
+      localStorage.setItem(SIDEBAR_PREFERENCE, String(!visible));
+    } catch {
+      // The current view still works when storage is unavailable.
+    }
+  }
+
   const [bellOpen, setBellOpen] = useState(false);
   useEffect(() => {
     setMenuOpen(false);
@@ -42,18 +91,25 @@ function ShellContent({ module, passwordChangeRequired = false }) {
 
   return (
     <div className={styles.shell}>
-      {menuOpen && <div className={styles.backdrop} onClick={() => setMenuOpen(false)} />}
+      {menuOpen && <div className={styles.backdrop} onClick={() => changeSidebar(false)} />}
 
-      <aside id="staff-sidebar" className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ''}`}>
+      <aside id="staff-sidebar" inert={!sidebarVisible ? '' : undefined}
+        className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ''} ${desktopHidden ? styles.desktopHidden : ''}`}>
         <div className={styles.brand}>
-          <Link
-            className={styles.logoLink}
-            to={`${module.basePath}/${passwordChangeRequired ? PASSWORD_SETTINGS_PATH : 'dashboard'}`}
-            aria-label={passwordChangeRequired ? t('appTitle') : `${t('appTitle')} · ${t('hr:nav.dashboard')}`}
-            onClick={() => setMenuOpen(false)}
-          >
-            <Logo height={50} />
-          </Link>
+          <div className={styles.brandRow}>
+            <Link
+              className={styles.logoLink}
+              to={`${module.basePath}/${passwordChangeRequired ? PASSWORD_SETTINGS_PATH : 'dashboard'}`}
+              aria-label={passwordChangeRequired ? t('appTitle') : `${t('appTitle')} · ${t('hr:nav.dashboard')}`}
+              onClick={() => setMenuOpen(false)}
+            >
+              <Logo height={50} />
+            </Link>
+            <button type="button" ref={closeButton} className="headerControl"
+              aria-label={t('action.closeMenu')} onClick={() => changeSidebar(false)}>
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
           <span className={styles.brandName}>{t('appTitle')}</span>
         </div>
 
@@ -81,14 +137,15 @@ function ShellContent({ module, passwordChangeRequired = false }) {
           <div className={styles.titleGroup}>
             <button
               type="button"
-              className={`headerControl ${styles.menuBtn}`}
+              ref={openButton}
+              className={`headerControl ${styles.menuBtn} ${desktopHidden ? styles.menuBtnDesktop : ''}`}
               onClick={() => {
                 setBellOpen(false);
-                setMenuOpen((open) => !open);
+                changeSidebar(!sidebarVisible);
               }}
-              aria-expanded={menuOpen}
+              aria-expanded={sidebarVisible}
               aria-controls="staff-sidebar"
-              aria-label={t('action.openMenu')}
+              aria-label={t(sidebarVisible && isMobile ? 'action.closeMenu' : 'action.openMenu')}
             >
               <Menu size={20} aria-hidden="true" />
             </button>
