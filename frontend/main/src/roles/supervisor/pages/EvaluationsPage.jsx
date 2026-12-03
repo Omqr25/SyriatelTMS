@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import Badge from "../../../components/ui/Badge";
+import TabBar from "../../../components/ui/TabBar";
 import Button from "../../../components/ui/Button";
 import Loading from "../../../components/ui/Loading";
 import Table from "../../../components/ui/Table";
@@ -102,36 +102,17 @@ export default function EvaluationsPage() {
 
   const pending = requests.filter((request) => request.status === "pending" && request.actionable === true && !request.historical).length;
   function select(tab) {
-    if (tab !== active) setQuery(tab === "reevaluation" ? { tab } : {});
-  }
-
-  function onKeyDown(event) {
-    let index;
-    if (event.key === "Home") index = 0;
-    if (event.key === "End") index = tabs.length - 1;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      const backward = (event.key === "ArrowLeft") === (i18n.dir() === "ltr");
-      index = (tabs.indexOf(active) + tabs.length + (backward ? -1 : 1)) % tabs.length;
-    }
-    if (index === undefined) return;
-    event.preventDefault();
-    event.currentTarget.querySelectorAll('[role="tab"]')[index].focus();
-    select(tabs[index]);
+    if (tab === active) return false;
+    setQuery(tab === "reevaluation" ? { tab } : {});
+    return true;
   }
 
   return (
     <div className={tabStyles.page}>
-      <div role="tablist" aria-label={t("hr:nav.evaluations")} className={tabStyles.tabs} onKeyDown={onKeyDown}>
-        {tabs.map((tab) => (
-          <Button key={tab} id={`evaluations-tab-${tab}`} type="button" role="tab"
-            aria-selected={active === tab} aria-controls={active === tab ? "evaluations-panel" : undefined}
-            tabIndex={active === tab ? 0 : -1} variant={active === tab ? "soft" : "secondary"}
-            onClick={() => select(tab)}>
-            {t(`tabs.${tab}`)}
-            {tab === "reevaluation" && pending > 0 && <Badge tone="red">{pending}</Badge>}
-          </Button>
-        ))}
-      </div>
+      <TabBar label={t("hr:nav.evaluations")} prefix="evaluations" panelId="evaluations-panel"
+        selected={active} select={select} tabs={tabs.map((id) => ({
+          id, text: t(`tabs.${id}`), count: id === "reevaluation" && pending > 0 ? pending : undefined,
+        }))} />
       <div id="evaluations-panel" role="tabpanel" aria-labelledby={`evaluations-tab-${active}`} className={`${tabStyles.panel} ${evaluationStyles.historyPanel}`}>
         {active === "evaluation" ? <EvaluationList /> : loading ? <Loading /> : error && requests.length === 0 ? <p role="alert">{t("loadError")}</p>
           : <Revaluation requests={requests} refresh={() => getReevaluationRequests(locale)} />}
