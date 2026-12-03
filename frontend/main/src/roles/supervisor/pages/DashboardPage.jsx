@@ -1,3 +1,5 @@
+import layout from "../../../components/layout/PageLayout.module.css";
+import { Link } from "react-router-dom";
 import {
   ClipboardList,
   GraduationCap,
@@ -34,31 +36,33 @@ export default function DashboardPage() {
     getDashboardData();
   }, []);
 
-  return loading ? (
-    <Loading />
-  ) : (
-    <>
-      <div className={styles.stats}>
-        <Card className={styles.stat}>
-          <div>
-            <p className={styles.statLabel}>{t("nav.tasks")}</p>
-            <p className={styles.statValue}>{Data?.tasks_count}</p>
-          </div>
-          <span className={styles.statIcon}>
-            <ClipboardList size={22} />
-          </span>
-        </Card>
+  return <div className={`${layout.stack} ${layout.sections}`} data-page-scroll="">
+    {loading ? (
+      <Loading />
+    ) : (
+      <>
+        <div className={layout.metricGrid}>
+          <Card as={Link} to="/supervisor/programs" className={`${styles.stat} ${layout.metricLink}`}>
+            <div>
+              <p className={styles.statLabel}>{t("nav.tasks")}</p>
+              <p className={styles.statValue}>{Data?.tasks_count}</p>
+            </div>
+            <span className={styles.statIcon}>
+              <ClipboardList size={22} />
+            </span>
+          </Card>
 
-        <Card className={styles.stat}>
-          <div>
-            <p className={styles.statLabel}>{t("nav.trainees")}</p>
-            <p className={styles.statValue}>{Data?.trainees_count}</p>
-          </div>
-          <span className={styles.statIcon}>
-            <GraduationCap size={22} />
-          </span>
-        </Card>
-      </div>
-    </>
-  );
+          <Card as={Link} to="/supervisor/trainees" className={`${styles.stat} ${layout.metricLink}`}>
+            <div>
+              <p className={styles.statLabel}>{t("nav.trainees")}</p>
+              <p className={styles.statValue}>{Data?.trainees_count}</p>
+            </div>
+            <span className={styles.statIcon}>
+              <GraduationCap size={22} />
+            </span>
+          </Card>
+        </div>
+      </>
+    )}
+  </div>;
 }

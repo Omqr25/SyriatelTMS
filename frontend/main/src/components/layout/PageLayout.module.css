@@ -1,0 +1,41 @@
+.stack {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--page-stack-gap, 16px);
+}
+
+.sections {
+  gap: var(--page-section-gap, 24px);
+}
+
+.tabbed { min-inline-size: 0; }
+
+.tabbed[data-page-scroll] > [role="tablist"],
+.tabbed:has([data-page-scroll]) > [role="tablist"] {
+  margin-block-start: 0;
+  margin-block-end: var(--page-stack-gap, 16px);
+}
+
+.metricGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--page-stack-gap, 16px);
+}
+
+.metricGrid > * {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.metricLink {
+  color: inherit;
+  text-decoration: none;
+}
+
+.metricLink:hover { border-color: var(--red-200); }
+.metricLink:focus-visible {
+  outline: 2px solid var(--red-700);
+  outline-offset: 2px;
+}

@@ -7,7 +7,7 @@ import Card from "./Card";
 import { Input } from "./Field";
 import styles from "./SearchFilterBar.module.css";
 
-export default function SearchFilterBar({ search, activeFilters = [], onReset, rowStart, rowEnd, resetKey, children }) {
+export default function SearchFilterBar({ search, activeFilters = [], onReset, rowStart, resetKey, children }) {
   const { t } = useTranslation("common");
   const panelId = useId();
   const searchField = useRef(null);
@@ -60,7 +60,6 @@ export default function SearchFilterBar({ search, activeFilters = [], onReset, r
             {count > 0 && <span className={styles.count} aria-hidden="true"><Badge tone="red">{count}</Badge></span>}
           </div>
         )}
-        {rowEnd && <div className={styles.rowEnd}>{rowEnd}</div>}
       </div>
       {count > 0 && (
         <div className={styles.chips}>

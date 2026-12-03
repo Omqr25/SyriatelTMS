@@ -1,4 +1,7 @@
 .shell {
+  --page-gutter: 28px;
+  --page-stack-gap: 16px;
+  --page-section-gap: 24px;
   display: flex;
   min-height: 100vh;
 }
@@ -36,6 +39,19 @@
   background: var(--red-600);
   border-radius: 3px;
 }
+.brandRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brandRow .sidebarClose {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
 .logoLink {
   align-self: flex-start;
 }
@@ -154,16 +170,52 @@
 
 .content {
   flex: 1;
-  padding: 28px;
+  padding: var(--page-gutter);
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
 
+/* Opt-in pages share one scrollbar for the sticky header and page content. */
+.shell:has(> .main > .content [data-page-scroll]) {
+  min-block-size: 100dvh;
+}
+
+.main:has(> .content [data-page-scroll]) {
+  block-size: 100dvh;
+  min-block-size: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.main:has(> .content [data-page-scroll]) > .topbar {
+  flex-shrink: 0;
+  padding-inline: var(--page-gutter);
+}
+
+.main:has(> .content [data-floating-action]) {
+  --floating-action-height: 48px;
+  --floating-action-offset: max(var(--page-gutter), env(safe-area-inset-bottom, 0px));
+  --page-action-space: calc(var(--floating-action-height) + var(--floating-action-offset));
+  scroll-padding-block-end: var(--page-action-space);
+}
+
+/* Leave scroll clearance while keeping the viewport behind the action interactive. */
+.main:has(> .content [data-floating-action]) > .content {
+  padding-block-end: calc(var(--page-gutter) + var(--page-action-space));
+}
+
 .menuBtn, .backdrop { display: none; }
+
+@media (width > 960px) {
+  .desktopHidden { display: none; }
+  .menuBtnDesktop { display: inline-flex; }
+}
 
 /* ---------- Mobile ---------- */
 @media (max-width: 960px) {
+  .shell { --page-gutter: 16px; }
+
   .sidebar {
     position: fixed;
     inset-block: 0;
@@ -185,9 +237,6 @@
   .menuBtn { display: inline-flex; }
   .topbar {
     padding: 12px 16px;
-  }
-  .content {
-    padding: 16px;
   }
 }
 

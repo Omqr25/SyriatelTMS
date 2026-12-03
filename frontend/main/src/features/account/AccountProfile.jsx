@@ -69,7 +69,7 @@ export default function AccountProfile({ role, endpoint, children }) {
 
   if (loading || !profile) {
     return (
-      <Card className={`${styles.page} ${styles.state}`}>
+      <Card className={`${styles.page} ${styles.state}`} data-page-scroll="">
         <UserRound size={25} aria-hidden="true" />
         {loading ? (
           <p role="status">{t('profile.loading')}</p>
@@ -89,7 +89,7 @@ export default function AccountProfile({ role, endpoint, children }) {
     .map((word) => Array.from(word)[0]).join('').toLocaleUpperCase();
 
   return (
-    <div className={styles.page}>
+    <div className={styles.page} data-page-scroll="">
       <ProfilePhotoEditor initials={initials}>
         <div className={styles.identity}>
           <span className={styles.role}>{t(`common:role.${role}`)}</span>

@@ -264,12 +264,12 @@ export default function TaskDetailsPage() {
   }, [taskId]);
 
   if (loading) {
-    return <Loading />;
+    return <div data-page-scroll=""><Loading /></div>;
   }
 
   if (!task) {
     return (
-      <div className={styles.page}>
+      <div className={styles.page} data-page-scroll="">
         <Card>
           <div className={styles.emptyState}>
             <AlertCircle size={32} />
@@ -284,7 +284,7 @@ export default function TaskDetailsPage() {
 
   return (
     <>
-      <div className={styles.page}>
+      <div className={styles.page} data-page-scroll="">
         <div><Button variant="secondary" size="sm" onClick={() => navigate(returnTo)}>{t("task.back")}</Button></div>
         <header className={styles.pageHeader}>
           <div className={styles.headingContent}>

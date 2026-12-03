@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import layout from "../../components/layout/PageLayout.module.css";
 import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import Loading from '../../components/ui/Loading';
 import Pagination from '../../components/ui/Pagination';
@@ -32,13 +34,13 @@ export default function CertificateArchiveTab() {
   }
 
   if (program) {
-    return <section className={styles.issuance}>
+    return <section className={`${styles.issuance} ${layout.stack}`} data-page-scroll="">
       <div><Button variant="soft" onClick={() => open(null)}>{t('archive.back')}</Button></div>
       <ArchiveProgram program={program} key={program} />
     </section>;
   }
 
-  return <ArchivePrograms open={open} />;
+  return <div data-page-scroll=""><ArchivePrograms open={open} /></div>;
 }
 
 function ArchivePrograms({ open }) {
@@ -60,12 +62,12 @@ function ArchivePrograms({ open }) {
   if (!programs) return <Loading />;
   if (programs.length === 0) return <p>{t('empty')}</p>;
   return <div className={styles.archiveCards}>
-    {programs.map(program => <article className={styles.namePanel} key={program.id}>
+    {programs.map(program => <Card as="article" className={styles.archiveCard} key={program.id}>
       <h2>{program.name}</h2>
       <p><bdi>{program.start_date}</bdi> – <bdi>{program.end_date}</bdi></p>
       <p>{t('archive.issuedCount', { count: program.issued_count })}</p>
       <div><Button onClick={() => open(program.id)}>{t('archive.open')}</Button></div>
-    </article>)}
+    </Card>)}
   </div>;
 }
 

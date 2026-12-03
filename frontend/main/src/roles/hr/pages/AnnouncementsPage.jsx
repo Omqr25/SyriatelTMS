@@ -8,7 +8,7 @@ import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Modal from "../../../components/ui/Modal";
-import HrPageActions from "../components/HrPageActions";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import Loading from "../../../components/ui/Loading";
 import useAnnouncements from "../../../hooks/useAnnouncements";
 import { getDepartmentsApi } from "../../../Api/HrApi/departmentsApi";
@@ -171,9 +171,9 @@ export default function AnnouncementsPage() {
 
   return (
     <>
-      <HrPageActions
-        action={<Button icon={Megaphone} onClick={() => openDialog("create")}>{t("announcements.send")}</Button>}
-      />
+      <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
+        {t("announcements.send")}
+      </FloatingActionButton>
       <div className={styles.list}>
         {announcements.map((announcement) => (
           <Card key={announcement.id}>

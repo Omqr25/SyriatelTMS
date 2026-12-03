@@ -3,6 +3,8 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, CalendarDays, Layers3, Plus, SquarePen, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
+import layout from "../../../components/layout/PageLayout.module.css";
 import Button from "../../../components/ui/Button";
 import { Field, Select } from "../../../components/ui/Field";
 import Loading from "../../../components/ui/Loading";
@@ -52,14 +54,17 @@ export default function ProgramsPage() {
     }
   }
 
+  const AddProgram = programId ? Button : FloatingActionButton;
+  const addProgram = !programs.loading && !programs.error && (
+    <AddProgram icon={Plus} onClick={() => setDialog("create")}>{t("hr:program.add")}</AddProgram>
+  );
+
   return (
-    <div className={styles.page}>
-      <header className={styles.pageHeading}>
+    <div className={`${styles.page} ${layout.stack} ${layout.sections}`} data-page-scroll="">
+      {programId ? <header className={styles.pageHeading}>
         <h1>{t("programs")}</h1>
-        {!programs.loading && !programs.error && (
-          <Button icon={Plus} onClick={() => setDialog("create")}>{t("hr:program.add")}</Button>
-        )}
-      </header>
+        {addProgram}
+      </header> : addProgram}
 
       {programs.error || details.error ? (
         <div className={styles.empty} role="alert">

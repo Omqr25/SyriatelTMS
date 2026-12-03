@@ -1,19 +1,8 @@
 .page {
   display: grid;
-  gap: 15px;
+  gap: var(--page-stack-gap, 16px);
   width: 100%;
-  max-width: 700px;
-  margin-inline-end: auto;
 }
-
-.heading {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 14px 2px 9px;
-}
-
-.heading h1 { font-size: clamp(24px, 4vw, 32px); }
 
 .icon {
   display: grid;
@@ -26,7 +15,6 @@
   color: var(--red-700);
 }
 
-.heading .icon { width: 48px; height: 48px; }
 
 .groupTitle {
   padding-inline: 2px;

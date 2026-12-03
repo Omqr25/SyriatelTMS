@@ -5,6 +5,7 @@ import Button from "../../../components/ui/Button";
 import { Field, Input, Select } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import HrPageActions from "../components/HrPageActions";
 import Table from "../../../components/ui/Table";
 
@@ -158,14 +159,10 @@ export default function SupervisorsPage() {
     <Loading />
   ) : (
     <>
-      <HrPageActions
-        update={refreshing}
-        action={
-          <Button icon={Plus} onClick={() => setShowAdd(true)}>
-            {t("supervisors.add")}
-          </Button>
-        }
-      />
+      <FloatingActionButton icon={Plus} onClick={() => setShowAdd(true)}>
+        {t("supervisors.add")}
+      </FloatingActionButton>
+      <HrPageActions update={refreshing} />
       <Table columns={columns} rows={supervisors} />
 
       {showAdd && (

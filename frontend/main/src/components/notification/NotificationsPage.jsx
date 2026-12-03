@@ -211,6 +211,7 @@ export default function NotificationsPage() {
   return (
     <div
       className={styles.page}
+      data-page-scroll=""
       dir={isArabic ? "rtl" : "ltr"}
       lang={isArabic ? "ar" : "en"}
     >

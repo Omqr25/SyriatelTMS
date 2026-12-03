@@ -20,20 +20,20 @@ export default function TrainingProgram() {
   } = TrainingProgramHooks();
 
   if (loadingAction) {
-    return <Loading />;
+    return <div data-page-scroll=""><Loading /></div>;
   }
 
   if (error)
     return (
-      <main className={styles.page}>
+      <section className={styles.page} data-page-scroll="">
         <p role="alert">{error}</p>
         <button onClick={getTrainingProgramInfo}>{tw("retry")}</button>
-      </main>
+      </section>
     );
 
   if (notFoundMessage) {
     return (
-      <main className={styles.page} dir="auto">
+      <section className={styles.page} data-page-scroll="">
         <header className={styles.programHeader}>
           <div className={styles.programIcon}>
             <ClipboardList size={28} />
@@ -43,20 +43,20 @@ export default function TrainingProgram() {
             <p>{t("program.noProgramYet")}</p>
           </div>
         </header>
-      </main>
+      </section>
     );
   }
 
   return (
     <>
-      <main className={styles.page} dir="auto">
+      <section className={styles.page} data-page-scroll="">
         <header className={styles.programHeader}>
           <div className={styles.programIcon}>
             <ClipboardList size={28} />
           </div>
           <div className={styles.programInfo}>
-            <h1>{trainingProgram.title}</h1>
-            <p>{trainingProgram.description}</p>
+            <h1 dir="auto">{trainingProgram.title}</h1>
+            <p dir="auto">{trainingProgram.description}</p>
             {trainingProgram.deadline && (
               <div className={styles.deadline}>
                 <CalendarDays size={16} />
@@ -136,7 +136,7 @@ export default function TrainingProgram() {
             })
           )}
         </section>
-      </main>
+      </section>
     </>
   );
 }

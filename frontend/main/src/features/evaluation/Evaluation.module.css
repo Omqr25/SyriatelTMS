@@ -1,7 +1,7 @@
 .page,
 .footer {
   display: grid;
-  gap: 16px;
+  gap: var(--page-stack-gap, 16px);
   min-width: 0;
 }
 

@@ -171,7 +171,7 @@ it("refreshes the open trainee announcements after push, deletion and reconnect"
       <TraineeAnnouncements />
     </NotificationProvider>
   );
-  await screen.findByText("announcements.listTitle");
+  await screen.findByRole("region", { name: "announcements.listTitle" });
   const receivePush = subscribeToForegroundPush.mock.calls.at(-1)[0];
   const announcement = {
     id: 7, title: "New announcement", description: "Schedule",

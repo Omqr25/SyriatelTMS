@@ -1,3 +1,5 @@
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
+import layout from "../../../components/layout/PageLayout.module.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -302,7 +304,6 @@ export default function ReportsPage() {
   const requestVersion = useRef(0);
 
   const language = i18n.resolvedLanguage || i18n.language || "ar";
-  const isArabic = language.startsWith("ar");
 
   const getReport = useCallback(async () => {
     const version = ++requestVersion.current;
@@ -341,33 +342,22 @@ export default function ReportsPage() {
   };
 
   return (
-    <main className={styles.page} dir={isArabic ? "rtl" : "ltr"}>
+    <section className={`${styles.page} ${layout.stack} ${layout.sections}`} data-page-scroll="">
       <header className={styles.header}>
-        <div className={styles.heading}>
-          <div className={styles.titleIcon}>
-            <FileText size={26} />
-          </div>
-
-          <div>
-            <h1>{t("reports.title")}</h1>
-            <p>{t("reports.subtitle")}</p>
-          </div>
-        </div>
-
-        <div className={styles.actions}>
-          <Button
-            onClick={getReport}
-            disabled={loading || exporting}
-            loading={loading}
-            icon={FileText}
-          >
-            {loading ? t("reports.generating") : t("reports.refresh")}
-          </Button>
-          <Button onClick={download} disabled={!report || loading || exporting} loading={exporting} icon={Download}>
-            {exporting ? t("reports.exporting") : t("reports.exportPdf")}
-          </Button>
-        </div>
+        <p>{t("reports.subtitle")}</p>
+        <Button
+          variant="secondary"
+          onClick={getReport}
+          disabled={loading || exporting}
+          loading={loading}
+          icon={FileText}
+        >
+          {loading ? t("reports.generating") : t("reports.refresh")}
+        </Button>
       </header>
+      <FloatingActionButton onClick={download} disabled={!report || loading || exporting} loading={exporting} icon={Download}>
+        {exporting ? t("reports.exporting") : t("reports.exportPdf")}
+      </FloatingActionButton>
 
       {error && <p role="alert">{error.message || t("reports.loadError")}</p>}
 
@@ -440,7 +430,7 @@ export default function ReportsPage() {
           })}
         </>
       )}
-    </main>
+    </section>
   );
 }
 

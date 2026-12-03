@@ -14,7 +14,8 @@ import Modal from "../../../components/ui/Modal";
 import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import useModalCloseGuard from "../../../hooks/useModalCloseGuard";
-import HrPageActions from "../components/HrPageActions";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
+import layout from "../../../components/layout/PageLayout.module.css";
 import ProgramActions from "../components/ProgramActions";
 import ApplicantExportModal from "../components/ApplicantExportModal";
 import ApplicationFormEditor from "../components/ApplicationFormEditor";
@@ -279,59 +280,61 @@ export default function Registration() {
     }
   }
 
-  if (loading) return <Loading />;
-  if (error) return <div role="alert">{t("registration.loadFailed")} <Button onClick={reload}>{t("registration.retry")}</Button></div>;
+  if (loading) return <div data-page-scroll=""><Loading /></div>;
+  if (error) return <div data-page-scroll="" role="alert">{t("registration.loadFailed")} <Button onClick={reload}>{t("registration.retry")}</Button></div>;
 
   return (
     <>
-      <HrPageActions action={
-        <Button icon={Plus} onClick={() => setEditor({ program: null })}>{t("registration.add")}</Button>
-      } />
-      <SearchFilterBar search={{ label: t("registration.search"), value: query, onChange: setQuery }}
-        activeFilters={filter === "current" ? [] : [{
-          key: "status", label: t(filter === "all" ? "registration.all" : `registration.phases.${filter}`),
-          onRemove: () => setFilter("current"),
-        }]}>
-        <Field label={t("common:label.status")}>
-          <Select value={filter} onChange={(event) => setFilter(event.target.value)}>
-            <option value="current">{t("registration.current")}</option>
-            <option value="all">{t("registration.all")}</option>
-            {phases.map((phase) => <option key={phase} value={phase}>{t(`registration.phases.${phase}`)}</option>)}
-          </Select>
-        </Field>
-      </SearchFilterBar>
-      {!visiblePrograms.length && <p role="status">{t("registration.noMatches")}</p>}
-      <div className={styles.grid}>
-        {visiblePrograms.map((program) => (
-          <Card key={program.id} className={styles.card}>
-            <div className={`${styles.flex} ${styles.programHeading}`}>
-              <School color="#e60000" size={22} />
-              <h3>{program.name}</h3>
-              <Badge tone={phaseTones[program.phase]}>{t(`registration.phases.${program.phase}`)}</Badge>
-            </div>
-            {Object.entries(dateLabels).map(([key, label]) => (
-              <div key={key} className={styles.flex}>
-                <span className={styles.bold}>{t(`registration.${label}`)}:</span>
-                <p className={styles.value} dir="ltr">{formatDate(program[key])}</p>
+      <FloatingActionButton icon={Plus} onClick={() => setEditor({ program: null })}>
+        {t("registration.add")}
+      </FloatingActionButton>
+      <div className={layout.stack} data-page-scroll="">
+        <SearchFilterBar search={{ label: t("registration.search"), value: query, onChange: setQuery }}
+          activeFilters={filter === "current" ? [] : [{
+            key: "status", label: t(filter === "all" ? "registration.all" : `registration.phases.${filter}`),
+            onRemove: () => setFilter("current"),
+          }]}>
+          <Field label={t("common:label.status")}>
+            <Select value={filter} onChange={(event) => setFilter(event.target.value)}>
+              <option value="current">{t("registration.current")}</option>
+              <option value="all">{t("registration.all")}</option>
+              {phases.map((phase) => <option key={phase} value={phase}>{t(`registration.phases.${phase}`)}</option>)}
+            </Select>
+          </Field>
+        </SearchFilterBar>
+        {!visiblePrograms.length && <p role="status">{t("registration.noMatches")}</p>}
+        <div className={styles.grid}>
+          {visiblePrograms.map((program) => (
+            <Card key={program.id} className={styles.card}>
+              <div className={`${styles.flex} ${styles.programHeading}`}>
+                <School color="#e60000" size={22} />
+                <h3>{program.name}</h3>
+                <Badge tone={phaseTones[program.phase]}>{t(`registration.phases.${program.phase}`)}</Badge>
               </div>
-            ))}
-            <ProgramActions program={program} actions={[
-              { label: t("applicantExports.open"), icon: Download, run: () => setExportProgram(program) },
-              ...(canManage ? [
-                { label: t("registration.edit"), icon: Pencil, run: () => setEditor({ program }) },
-                { label: t("applicationForm.manage"), icon: ClipboardList, run: () => setFormProgram(program) },
-                ...(canArchive ? [{
-                  label: t(program.archived_at ? "registration.restore" : "registration.archive"),
-                  icon: program.archived_at ? ArchiveRestore : Archive,
-                  run: () => setAction({ type: program.archived_at ? "restore" : "archive", program }),
-                }] : []),
-                { label: t("registration.delete"), icon: Trash2, destructive: true,
-                  reason: program.delete_block ? t(`registration.blocks.${program.delete_block}`) : null,
-                  run: () => setAction({ type: "delete", program }) },
-              ] : []),
-            ]} />
-          </Card>
-        ))}
+              {Object.entries(dateLabels).map(([key, label]) => (
+                <div key={key} className={styles.flex}>
+                  <span className={styles.bold}>{t(`registration.${label}`)}:</span>
+                  <p className={styles.value} dir="ltr">{formatDate(program[key])}</p>
+                </div>
+              ))}
+              <ProgramActions program={program} actions={[
+                { label: t("applicantExports.open"), icon: Download, run: () => setExportProgram(program) },
+                ...(canManage ? [
+                  { label: t("registration.edit"), icon: Pencil, run: () => setEditor({ program }) },
+                  { label: t("applicationForm.manage"), icon: ClipboardList, run: () => setFormProgram(program) },
+                  ...(canArchive ? [{
+                    label: t(program.archived_at ? "registration.restore" : "registration.archive"),
+                    icon: program.archived_at ? ArchiveRestore : Archive,
+                    run: () => setAction({ type: program.archived_at ? "restore" : "archive", program }),
+                  }] : []),
+                  { label: t("registration.delete"), icon: Trash2, destructive: true,
+                    reason: program.delete_block ? t(`registration.blocks.${program.delete_block}`) : null,
+                    run: () => setAction({ type: "delete", program }) },
+                ] : []),
+              ]} />
+            </Card>
+          ))}
+        </div>
       </div>
       {editor && <ProgramEditor program={editor.program} onClose={() => setEditor(null)} onSave={async (program, fields) => {
         await save(program, fields);

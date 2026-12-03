@@ -3,7 +3,6 @@ import { TraineeAttendancePage } from "../../features/attendance/AttendancePage"
 import CertificatesPage from '../../features/certificates/CertificatesPage';
 import { accountRoutes } from '../../features/account/accountRoutes';
 import {
-  BellRing,
   Megaphone,CalendarCheck,Star,CalendarX,LayoutDashboard
 } from 'lucide-react';
  
@@ -40,18 +39,13 @@ export const traineeModule = {
       icon: CalendarX,
       labelKey: 'attendance:title',
       Component: TraineeAttendancePage },
-    {
-      path: "notification",
-      icon: BellRing,
-      labelKey: "hr:nav.notification",
-      Component: NotificationsPage,
-    },
     { path: 'certificates', icon: Star, labelKey: 'certificates:title', Component: CertificatesPage },
   ],
 
   accountNav: accountRoutes(ProfilePage),
 
   extraRoutes:[
+    { path: "notification", labelKey: "hr:nav.notification", Component: NotificationsPage },
     { path: "absences", Component: () => <Navigate to="/trainee/attendance" replace /> },
     { path: "vacations", Component: () => <Navigate to="/trainee/attendance?tab=leave" replace /> },
         {

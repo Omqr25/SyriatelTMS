@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import layout from "../../components/layout/PageLayout.module.css";
 import Button from '../../components/ui/Button';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
@@ -160,7 +161,7 @@ export default function CertificateIssuanceTab() {
   const needsReason = dialog && ['exclude', 'restore', 'override'].includes(dialog.kind);
   const needsName = dialog?.kind === 'setName';
   const dialogTitle = dialog?.kind === 'retry' ? t('retry') : t(`issuance.${dialog?.kind}`);
-  return <section className={styles.issuance}>
+  return <section className={`${styles.issuance} ${layout.stack}`} data-page-scroll="">
     <div className={styles.filters}>
       <Field label={t('program')}><Select value={program} onChange={changeProgram} disabled={!options}>
         <option value="">{t('issuance.chooseProgram')}</option>

@@ -1,4 +1,4 @@
-import { BellRing, ChevronRight, Globe2, LockKeyhole, Moon, Settings, UserRound } from 'lucide-react';
+import { BellRing, ChevronRight, Globe2, LockKeyhole, Moon, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import Card from '../../components/ui/Card';
@@ -55,12 +55,7 @@ export default function SettingsHubPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <header className={styles.heading}>
-        <span className={styles.icon}><Settings size={23} aria-hidden="true" /></span>
-        <h1>{t('settings.title')}</h1>
-      </header>
-
+    <div className={styles.page} data-page-scroll="">
       <Card className={styles.group} padded={false} aria-label={t('settings.account')}>
         <Link className={styles.row} to="../profile">
           <RowLabel icon={UserRound} title={t('profile.title')} subtitle={t('profile.menuDescription')} />

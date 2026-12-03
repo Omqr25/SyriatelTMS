@@ -1,4 +1,15 @@
 {
+  "fileUpload": {
+    "browse": "استعراض الملفات",
+    "replace": "استبدال الملف",
+    "remove": "إزالة الملف",
+    "dropHint": "اسحب ملفًا وأفلته هنا",
+    "sizeLimit": "الحد الأقصى للحجم: {{size}}",
+    "oneFile": "اختر ملفًا واحدًا.",
+    "invalidType": "نوع الملف غير مدعوم.",
+    "emptyFile": "الملف فارغ.",
+    "tooLarge": "اختر ملفًا بحجم لا يتجاوز {{size}}."
+  },
   "searchFilter": {
     "allStatuses": "جميع الحالات",
     "filters": "عوامل التصفية",
@@ -18,6 +29,7 @@
     "viewDetails": "عرض التفاصيل",
     "logout": "تسجيل الخروج",
     "openMenu": "فتح القائمة",
+    "closeMenu": "إغلاق القائمة",
     "search": "بحث",
     "create": "إنشاء",
     "cancel":"الغاء",
