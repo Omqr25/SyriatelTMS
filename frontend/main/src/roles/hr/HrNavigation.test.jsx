@@ -225,12 +225,17 @@ it("opens the inbox from the bell popover, keeps the unread badge, visits full i
   const dialog = await screen.findByRole("dialog", { name: "Notifications" });
   expect(bell.getAttribute("aria-expanded")).toBe("true");
   await within(dialog).findByText(notice.title);
+  expect(getInbox).toHaveBeenCalledWith(1, expect.any(AbortSignal), { limit: 5, filter: undefined });
+  expect(within(dialog).getByRole("tab", { name: /^All$/i }).textContent).toBe("All");
+  expect(within(dialog).getByRole("tab", { name: /Unread/i }).textContent).toContain("1");
+  expect(within(dialog).queryByText("Browser notifications")).toBeNull();
   expect(within(screen.getByRole("navigation")).queryByRole("link", { name: "Notifications" })).toBeNull();
   expect(within(dialog).getByRole("link", { name: "View all notifications" }).getAttribute("href")).toBe("/hr/notification");
 
   fireEvent.click(within(dialog).getByRole("button", { name: "Mark as read" }));
   expect(markNotificationRead).toHaveBeenCalledWith(1);
   await screen.findByRole("button", { name: /0 unread/i });
+  expect(within(dialog).getByRole("tab", { name: /Unread/i }).textContent).toContain("0");
   expect(within(dialog).queryByRole("button", { name: "Mark as read" })).toBeNull();
 
   fireEvent.click(within(dialog).getByRole("link", { name: "View details" }));
@@ -245,7 +250,6 @@ it("opens the inbox from the bell popover, keeps the unread badge, visits full i
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByTestId("location").textContent).toBe("/hr/notification");
   expect(screen.getByRole("heading", { name: "Notifications", level: 2 })).toBeTruthy();
-  await screen.findByRole("heading", { name: "Notifications", level: 1 });
   await screen.findByText(notice.title);
 });
 

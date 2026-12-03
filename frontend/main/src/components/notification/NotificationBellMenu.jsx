@@ -19,20 +19,7 @@ import {
 } from "./notificationMeta";
 import styles from "./NotificationBellMenu.module.css";
 
-const POPOVER_LIMIT = 6;
-
-function getPushMeta(status, t) {
-  if (status === "enabled") {
-    return { label: t("hr:notificationsPage.pushEnabledBadge"), tone: "green" };
-  }
-  if (status === "blocked") {
-    return { label: t("hr:notificationsPage.pushBlockedBadge"), tone: "red" };
-  }
-  if (status === "unavailable") {
-    return { label: t("hr:notificationsPage.pushUnavailableBadge"), tone: "neutral" };
-  }
-  return { label: t("hr:notificationsPage.pushOffBadge"), tone: "amber" };
-}
+const POPOVER_LIMIT = 5;
 
 export default function NotificationBellMenu({
   basePath,
@@ -48,7 +35,6 @@ export default function NotificationBellMenu({
     countUnavailable = false,
     revision = 0,
     refresh,
-    pushStatus = "unavailable",
   } = useNotifications() ?? {};
 
   const resolvedRole = role || user?.roles?.[0];
@@ -224,10 +210,9 @@ export default function NotificationBellMenu({
 
   const tabs = [
     { id: "all", text: t("hr:notificationsPage.tabs.all") },
-    { id: "unread", text: t("hr:notificationsPage.tabs.unread") },
+    { id: "unread", text: t("hr:notificationsPage.tabs.unread"), count: unreadCount ?? undefined },
   ];
 
-  const pushMeta = getPushMeta(pushStatus, t);
   const justNowLabel = t("hr:notificationsPage.justNow");
 
   return (
@@ -466,13 +451,6 @@ export default function NotificationBellMenu({
             </div>
 
             <footer className={styles.footer}>
-              <div className={styles.pushChip}>
-                <span className={styles.pushLabel}>
-                  {t("hr:notificationsPage.pushTitle")}
-                </span>
-                <Badge tone={pushMeta.tone}>{pushMeta.label}</Badge>
-              </div>
-
               <Link
                 to={`${basePath}/notification`}
                 className={styles.viewAllLink}

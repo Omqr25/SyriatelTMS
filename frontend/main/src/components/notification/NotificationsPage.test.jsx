@@ -6,12 +6,10 @@ import {
   getUnreadCount,
   markAllNotificationsRead,
   markNotificationRead,
-  revokeNotificationTokenApi,
-  registerNotificationTokenApi,
 } from "../../Api/notificationApi";
 import { NotificationProvider, useNotifications } from "../../context/NotificationContext";
 import { ACCESS_TOKEN_KEY } from "../../Api/axios";
-import { hasBrowserPush, requestForToken, subscribeToForegroundPush } from "../../firebase/firebase";
+import { subscribeToForegroundPush } from "../../firebase/firebase";
 import NotificationsPage from "./NotificationsPage";
 import { useAuth } from "../../context/AuthContext";
 import TraineeAnnouncements from "../../roles/trainee/pages/announcement/AnnouncmentPage";
@@ -44,7 +42,6 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
-  hasBrowserPush.mockReturnValue(false);
   useAuth.mockReturnValue({ user: { roles: ["TRAINEE"] } });
 });
 
@@ -151,49 +148,6 @@ it("ignores other recipients and duplicate push signals, and discards stale inbo
   expect(screen.queryByText("Stale notification")).toBeNull();
 });
 
-it("registers browsers that already granted permission when a session opens", async () => {
-  hasBrowserPush.mockReturnValue(true);
-  const requestPermission = vi.fn();
-  vi.stubGlobal("Notification", { permission: "granted", requestPermission });
-  requestForToken.mockResolvedValue("existing-browser-token");
-  registerNotificationTokenApi.mockResolvedValue({});
-  getInbox.mockResolvedValue(inbox(notification));
-  getUnreadCount.mockResolvedValue(1);
-  showInbox();
-
-  await waitFor(() => expect(registerNotificationTokenApi).toHaveBeenCalledWith(
-    "existing-browser-token", accessToken,
-  ));
-  expect(requestPermission).not.toHaveBeenCalled();
-});
-
-it("asks for browser permission on a click and retries a failed registration", async () => {
-  hasBrowserPush.mockReturnValue(true);
-  const browser = {
-    permission: "default",
-    requestPermission: vi.fn(async () => {
-      browser.permission = "granted";
-      return "granted";
-    }),
-  };
-  vi.stubGlobal("Notification", browser);
-  requestForToken.mockResolvedValue("new-browser-token");
-  registerNotificationTokenApi.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce({});
-  getInbox.mockResolvedValue(inbox(notification));
-  getUnreadCount.mockResolvedValue(1);
-  showInbox();
-
-  const label = "notificationsPage.enableBrowserPush";
-  expect(browser.requestPermission).not.toHaveBeenCalled();
-  fireEvent.click(await screen.findByRole("button", { name: label }));
-  await screen.findByText("notificationsPage.browserPushError");
-  fireEvent.click(screen.getByRole("button", { name: label }));
-  await waitFor(() => expect(screen.queryByRole("button", { name: label })).toBeNull());
-  expect(browser.requestPermission).toHaveBeenCalledTimes(1);
-  expect(registerNotificationTokenApi).toHaveBeenCalledTimes(2);
-});
-
-
 it("retains the rendered list if refreshing fails and resolves a program date destination", async () => {
   getInbox.mockResolvedValue(inbox({ ...notification, type: "training_program.dates_changed" }));
   getUnreadCount.mockResolvedValue(1);
@@ -207,21 +161,6 @@ it("retains the rendered list if refreshing fails and resolves a program date de
   await screen.findByRole("button", { name: "notificationsPage.retry" });
   expect(screen.getByText("Task approved")).toBeTruthy();
   expect(screen.getByTestId("unread-count").textContent).toBe("1");
-});
-
-it("revokes the token when browser notifications are disabled", async () => {
-  hasBrowserPush.mockReturnValue(true);
-  vi.stubGlobal("Notification", { permission: "granted" });
-  requestForToken.mockResolvedValue("device-to-revoke");
-  registerNotificationTokenApi.mockResolvedValue({});
-  revokeNotificationTokenApi.mockResolvedValue({});
-  getInbox.mockResolvedValue(inbox(notification));
-  getUnreadCount.mockResolvedValue(1);
-  showInbox();
-
-  fireEvent.click(await screen.findByRole("button", { name: "notificationsPage.disableBrowserPush" }));
-  await screen.findByRole("button", { name: "notificationsPage.enableBrowserPush" });
-  expect(revokeNotificationTokenApi).toHaveBeenCalledWith("device-to-revoke", accessToken);
 });
 
 it("refreshes the open trainee announcements after push, deletion and reconnect", async () => {
@@ -253,6 +192,34 @@ it("refreshes the open trainee announcements after push, deletion and reconnect"
   getAnnouncementsTraineeApi.mockResolvedValue({ data: [announcement] });
   act(() => window.dispatchEvent(new Event("online")));
   expect(await screen.findByText("New announcement")).toBeTruthy();
+});
+
+it("omits the upper header and push bars while showing unread count on the unread tab only", async () => {
+  getUnreadCount.mockResolvedValue(0);
+  getInbox.mockResolvedValue({
+    data: [{ ...notification, read: true }],
+    meta: { total: 7, current_page: 1, last_page: 1 },
+  });
+
+  showInbox();
+  await screen.findByText("Task approved");
+
+  expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
+  expect(screen.queryByText("notificationsPage.subtitle")).toBeNull();
+  expect(screen.queryByText("notificationsPage.totalCount")).toBeNull();
+  expect(screen.queryByText("notificationsPage.pushTitle")).toBeNull();
+  expect(screen.queryByRole("button", { name: "notificationsPage.enableBrowserPush" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "notificationsPage.disableBrowserPush" })).toBeNull();
+
+  const allTab = screen.getByRole("tab", { name: "notificationsPage.tabs.all" });
+  expect(allTab.textContent).toBe("notificationsPage.tabs.all");
+  expect(screen.getByRole("tab", { name: "notificationsPage.tabs.action" }).textContent)
+    .toBe("notificationsPage.tabs.action");
+  expect(screen.getByRole("tab", { name: "notificationsPage.tabs.announcements" }).textContent)
+    .toBe("notificationsPage.tabs.announcements");
+
+  const unreadTab = screen.getByRole("tab", { name: /notificationsPage\.tabs\.unread/ });
+  expect(within(unreadTab).getByText("0")).toBeTruthy();
 });
 
 it("groups notifications by Today, Yesterday, and Earlier, displays sender badge, and hides empty groups", async () => {
@@ -426,23 +393,4 @@ it("marks all notifications read and disables markAllRead when unreadCount is 0"
 
   await waitFor(() => expect(markAllNotificationsRead).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(markAllBtn.disabled).toBe(true));
-});
-
-it("renders blocked and unavailable push statuses cleanly with role=alert", async () => {
-  hasBrowserPush.mockReturnValue(true);
-  vi.stubGlobal("Notification", { permission: "denied" });
-  getUnreadCount.mockResolvedValue(0);
-  getInbox.mockResolvedValue({ data: [], meta: { total: 0, current_page: 1, last_page: 1 } });
-
-  showInbox();
-  expect(await screen.findByText("notificationsPage.pushBlockedBadge")).toBeTruthy();
-  expect(screen.getByRole("alert").textContent).toBe("notificationsPage.browserPushBlocked");
-  expect(screen.getByText("notificationsPage.emptyTitle")).toBeTruthy();
-
-  cleanup();
-  hasBrowserPush.mockReturnValue(false);
-  vi.unstubAllGlobals();
-  showInbox();
-  expect(await screen.findByText("notificationsPage.pushUnavailableBadge")).toBeTruthy();
-  expect(screen.getByRole("alert").textContent).toBe("notificationsPage.browserPushUnavailable");
 });

@@ -416,27 +416,12 @@
 
 .footer {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-end;
   padding: 11px 16px;
   background: var(--surface);
   border-block-start: 1px solid var(--ink-200);
   flex-shrink: 0;
-}
-
-.pushChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.pushLabel {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ink-500);
 }
 
 .viewAllLink {
