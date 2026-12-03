@@ -62,31 +62,15 @@
 
 .templateAction { justify-self: end; }
 
-div.fullscreenOverlay {
-  --import-gutter: 28px;
-  padding: 0;
-}
-
-[role="dialog"].fullscreenDialog {
-  inline-size: 100%;
-  block-size: 100%;
-  max-inline-size: none;
-  max-block-size: none;
-  border-radius: 0;
+[role="dialog"].importDialog {
+  max-inline-size: 800px;
+  max-block-size: min(92dvh, calc(100dvh - 32px));
   overscroll-behavior: contain;
 }
 
-.fullscreenDialog > header {
+.importDialog > header {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
   background: var(--surface);
-}
-
-.fullscreenDialog > div {
-  padding: var(--import-gutter);
-}
-
-@media (max-width: 960px) {
-  div.fullscreenOverlay { --import-gutter: 16px; }
 }
