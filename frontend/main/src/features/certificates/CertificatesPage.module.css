@@ -17,7 +17,7 @@
 .batches progress { accent-color: var(--red-700); }
 .blocked { max-height: 220px; overflow: auto; }
 .issuance input[type=checkbox] { accent-color: var(--red-700); }
-.archiveCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: var(--page-stack-gap, 16px); }
-.archiveCards .namePanel { margin-block-end: 0; }
+.archiveCards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--page-stack-gap, 16px); }
+.archiveCard { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; overflow-wrap: anywhere; }
 .selectionCount { align-self: center; }
 .selectionCount + button { flex-shrink: 0; }

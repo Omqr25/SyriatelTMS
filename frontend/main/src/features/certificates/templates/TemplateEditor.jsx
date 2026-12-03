@@ -184,52 +184,54 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
     event.preventDefault();
     step(event.shiftKey ? 'redo' : 'undo');
   }}>
-    <div className={styles.toolbar}>
-      <h2>{t(editable ? (id ? 'edit' : 'create') : 'preview')}</h2>
+    <header className={styles.editorHeader}>
       <Button variant="soft" onClick={() => { if (!guard.current || guard.current()) onClose(); }}>{t('back')}</Button>
-    </div>
+      <h2>{t(editable ? (id ? 'edit' : 'create') : 'preview')}</h2>
+      {editable && <Button type="submit" form="certificate-template-form" disabled={!dirty || !page || busy || !draft.name.trim()} loading={busy}>{t('save')}</Button>}
+    </header>
     {error && <p role="alert" className={styles.warning}>{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    <form id="certificate-template-form" onSubmit={save}>
-      <div className={styles.toolbar}>
-        <Field label={t('name')}><Input required maxLength={255} value={draft.name} disabled={!editable || busy}
-          onChange={event => change(current => ({ ...current, name: event.target.value }))} /></Field>
-        {editable && <Field label={t('background')}><Input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png" onChange={upload} disabled={busy} /></Field>}
-        {editable && <Button type="submit" disabled={!dirty || !page || busy || !draft.name.trim()} loading={busy}>{t('save')}</Button>}
-      </div>
+    <form id="certificate-template-form" className={styles.metadata} onSubmit={save}>
+      <Field label={t('name')}><Input required maxLength={255} value={draft.name} disabled={!editable || busy}
+        onChange={event => change(current => ({ ...current, name: event.target.value }))} /></Field>
+      {editable && <Field label={t('background')}><Input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png" onChange={upload} disabled={busy} /></Field>}
     </form>
     {page ? <>
-      <div className={styles.toolbar}>
-        <div className={styles.actions}>
-          {editable && <>
-            <Button size="sm" variant="soft" disabled={busy || boxes.length >= 30} onClick={() => {
-              setSelected(boxes.length); transformBoxes(previous => [...previous, newBox(page)]);
-            }}>{t('addBox')}</Button>
-            <Button size="sm" variant="soft" disabled={!history.past.length || busy} onClick={() => step('undo')}>{t('undo')}</Button>
-            <Button size="sm" variant="soft" disabled={!history.future.length || busy} onClick={() => step('redo')}>{t('redo')}</Button>
-          </>}
+      <div className={styles.tools}>
+        {editable && <div className={styles.toolGroup}>
+          <Button size="sm" variant="soft" disabled={busy || boxes.length >= 30} onClick={() => {
+            setSelected(boxes.length); transformBoxes(previous => [...previous, newBox(page)]);
+          }}>{t('addBox')}</Button>
+          <Button size="sm" variant="soft" disabled={!history.past.length || busy} onClick={() => step('undo')}>{t('undo')}</Button>
+          <Button size="sm" variant="soft" disabled={!history.future.length || busy} onClick={() => step('redo')}>{t('redo')}</Button>
+        </div>}
+        <div className={styles.toolGroup}>
           <Field label={t('zoom')}><Select aria-label={t('zoom')} value={zoom} onChange={event => setZoom(Number(event.target.value))}>
             {[50, 75, 100, 125, 150, 200].map(value => <option key={value} value={value}>{value}%</option>)}
           </Select></Field>
           <Field label={t('sample')}><Select aria-label={t('sample')} value={sample} onChange={event => setSample(event.target.value)}>
             <option value="short">{t('shortSample')}</option><option value="long">{t('longSample')}</option>
           </Select></Field>
+        </div>
+        <div className={styles.toolGroup}>
           <Button size="sm" variant="soft" disabled={busy || !assets} onClick={() => run(async () => {
             setProof(URL.createObjectURL(await getCertificateProof({ ...payload(), sample })));
           })}>{t('proof')}</Button>
         </div>
-        <span dir="ltr" className={styles.muted}>{page.width.toFixed(1)} × {page.height.toFixed(1)} mm</span>
+        <span dir="ltr" className={styles.pageDimensions}>{page.width.toFixed(1)} × {page.height.toFixed(1)} mm</span>
       </div>
-      <div className={editable ? styles.workspace : styles.readOnly}>
-        <div>
-          {assets && fontsReady && !loadingImage && backgroundUrl && <CertificateCanvas page={page} boxes={boxes} selected={selected}
-            select={setSelected} move={move} background={backgroundUrl} assets={assets} sample={sample} zoom={zoom} editable={editable && !busy} t={t} />}
-          {loadingImage && <Loading />}
+      <div className={styles.workspaceRegion}>
+        <div className={editable ? styles.workspace : styles.readOnly}>
+          <div>
+            {assets && fontsReady && !loadingImage && backgroundUrl && <CertificateCanvas page={page} boxes={boxes} selected={selected}
+              select={setSelected} move={move} background={backgroundUrl} assets={assets} sample={sample} zoom={zoom} editable={editable && !busy} t={t} />}
+            {loadingImage && <Loading />}
+          </div>
+          {editable && assets && <aside aria-label={t('properties')}>
+            <TemplateInspector key={selected} box={box} page={page} change={patch => move(selected, patch)} placeholders={assets.placeholders} t={t}
+              remove={() => { transformBoxes(previous => previous.filter((_, i) => i !== selected)); setSelected(null); }} />
+          </aside>}
         </div>
-        {editable && assets && <aside aria-label={t('properties')}>
-          <TemplateInspector key={selected} box={box} page={page} change={patch => move(selected, patch)} placeholders={assets.placeholders} t={t}
-            remove={() => { transformBoxes(previous => previous.filter((_, i) => i !== selected)); setSelected(null); }} />
-        </aside>}
       </div>
     </> : <p className={styles.muted}>{t('backgroundHint')}</p>}
     {proof && <Modal title={t('proof')} onClose={() => setProof(null)}>
