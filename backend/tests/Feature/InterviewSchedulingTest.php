@@ -225,7 +225,7 @@ class InterviewSchedulingTest extends TestCase
         $application = $this->application($trainer);
         $start = now()->addDay()->setTime(10, 0);
         $this->postJson("/api/v1/application/{$application->id}/interview", [
-            'trainer_id' => $trainer->id, 'time' => $start->toDateTimeString(), 'location' => 'HQ',
+            'trainer_id' => $trainer->id, 'time' => $start->toDateTimeString(), 'duration_minutes' => 60, 'location' => 'HQ',
         ])->assertOk();
         $interview = $application->interviews()->sole();
         $write = "/api/v1/application/trainer/{$interview->id}/interview/result";
