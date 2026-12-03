@@ -28,12 +28,6 @@
 
 .embeddedRow > :first-child { flex: 1 1 min(calc(100% - 52px), 14rem); }
 
-.rowEnd {
-  flex: none;
-  margin-inline-start: auto;
-  padding-block: 4px;
-}
-
 .search {
   flex: 1;
   min-inline-size: 0;

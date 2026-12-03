@@ -176,7 +176,7 @@
 }
 
 .main:has(> .content [data-page-scroll]) {
-  block-size: calc(100dvh - var(--page-action-space, 0px));
+  block-size: 100dvh;
   min-block-size: 0;
   overflow: auto;
   scrollbar-gutter: stable;
@@ -191,6 +191,12 @@
   --floating-action-height: 48px;
   --floating-action-offset: max(var(--page-gutter), env(safe-area-inset-bottom, 0px));
   --page-action-space: calc(var(--floating-action-height) + var(--floating-action-offset));
+  scroll-padding-block-end: var(--page-action-space);
+}
+
+/* Leave scroll clearance while keeping the viewport behind the action interactive. */
+.main:has(> .content [data-floating-action]) > .content {
+  padding-block-end: calc(var(--page-gutter) + var(--page-action-space));
 }
 
 .menuBtn, .backdrop { display: none; }

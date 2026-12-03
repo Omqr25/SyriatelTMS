@@ -22,11 +22,6 @@
 
 .tabRow > :first-child { flex: 1 1 17rem; }
 
-.tabRow > button {
-  margin-inline-start: auto;
-  margin-block: 4px;
-}
-
 .filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));

@@ -15,7 +15,6 @@ import {
   Star,
   BookLock,
   CalendarX,
-  BellRing,
 } from "lucide-react";
 // import AnnouncementsPage from './pages/AnnouncementsPage';
 import AssignedRequestsPage from "./pages/AssignedRequestsPage";
@@ -90,19 +89,12 @@ export const supervisorModule = {
       labelKey: "hr:nav.announcements",
       Component: AnnouncementsPage,
     },
-
-    {
-      path: "notification",
-      icon: BellRing,
-      labelKey: "hr:nav.notification",
-      Component: NotificationsPage,
-    },
-
   ],
 
   accountNav: accountRoutes(ProfilePage),
 
   extraRoutes: [
+    { path: "notification", labelKey: "hr:nav.notification", Component: NotificationsPage },
     { path: "evaluations/:id/evaluate", Component: EvaluationEditor },
     { path: "evaluations/re-evaluations/:id/evaluate", Component: () => <EvaluationEditor isReevaluation /> },
     { path: "re-evaluations", Component: () => <Navigate to="/supervisor/evaluations?tab=reevaluation" replace /> },

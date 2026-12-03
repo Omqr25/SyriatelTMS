@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import TabBar from "../../components/ui/TabBar";
+import FloatingActionButton from "../../components/ui/FloatingActionButton";
 import SearchFilterBar from "../../components/ui/SearchFilterBar";
 import { Field, Input, Select } from "../../components/ui/Field";
 import Loading from "../../components/ui/Loading";
@@ -24,7 +25,7 @@ const summaryQueries = [...queries, "record_type", "trainee_id"];
 const summarySorts = ["name", "total_absences", "excused_absences", "unexcused_absences", "approved_leaves"];
 const confirmActions = ["recordAbsence", "editAbsence", "deleteAbsence", "requestLeave", "editLeave", "cancelLeave", "cancelApproved"];
 
-function Filters({ role, kind, query, configure, options, rowStart, rowEnd }) {
+function Filters({ role, kind, query, configure, options, rowStart }) {
   const { t } = useTranslation(["attendance", "common"]);
   const [search, setSearch] = useState(query.get("search") ?? "");
   const appliedSearch = query.get("search") ?? "";
@@ -77,7 +78,7 @@ function Filters({ role, kind, query, configure, options, rowStart, rowEnd }) {
 
   return (
     <SearchFilterBar search={roleIsStaff ? { label: t("search"), value: search, onChange: setSearch } : undefined}
-      activeFilters={activeFilters} onReset={reset} rowStart={rowStart} rowEnd={rowEnd} resetKey={kind}>
+      activeFilters={activeFilters} onReset={reset} rowStart={rowStart} resetKey={kind}>
       <div className={styles.filters}>
         {fields.map(({ key, label, choices }) => (
           <Field key={key} label={label}>
@@ -231,18 +232,16 @@ export function AttendancePage({ role }) {
   return (
     <div className={recordId ? styles.page : layout.stack} data-page-scroll={recordId ? undefined : ""}>
       {recordId && role !== "HR" && <PageHeader title={t("title")} />}
-      {role === "SUPERVISOR" && <div className={styles.tabRow}>
-        {tabs}
-        {tab === "absence" && !recordId && (
-          <Button icon={Plus} onClick={() => act("recordAbsence")}>{t("action.recordAbsence")}</Button>
-        )}
-      </div>}
-      {role === "TRAINEE" && <Filters role={role} kind={tab} query={query} configure={configure} rowStart={tabs}
-        rowEnd={tab === "leave" && (
-          <Button icon={Plus} disabled={!bounds?.can_request} onClick={() => act("requestLeave", null, bounds)}>
-            {t("action.requestLeave")}
-          </Button>
-        )} />}
+      {role === "SUPERVISOR" && <div className={styles.tabRow}>{tabs}</div>}
+      {role === "TRAINEE" && <Filters role={role} kind={tab} query={query} configure={configure} rowStart={tabs} />}
+      {role === "SUPERVISOR" && tab === "absence" && !recordId && (
+        <FloatingActionButton icon={Plus} onClick={() => act("recordAbsence")}>{t("action.recordAbsence")}</FloatingActionButton>
+      )}
+      {role === "TRAINEE" && tab === "leave" && (
+        <FloatingActionButton icon={Plus} disabled={!bounds?.can_request} onClick={() => act("requestLeave", null, bounds)}>
+          {t("action.requestLeave")}
+        </FloatingActionButton>
+      )}
       <div id="attendance-panel" role={role === "HR" ? undefined : "tabpanel"}
         aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={recordId ? styles.panel : layout.stack}>
         {recordId ? (
