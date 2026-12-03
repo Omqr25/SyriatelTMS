@@ -19,6 +19,7 @@ class Interview extends Model
         'time',
         'duration_minutes',
         'end_time',
+        'schedule_version',
         'location',
         'evaluation',
         'interview_note',
@@ -39,6 +40,11 @@ class Interview extends Model
     public function durationMinutes(): int
     {
         return $this->duration_minutes ?? self::DEFAULT_DURATION_MINUTES;
+    }
+
+    public function scheduleVersion(): int
+    {
+        return (int) $this->schedule_version;
     }
 
     public function evaluationContext(): array

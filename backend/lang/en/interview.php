@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'cannot_reschedule' => 'Only a pending interview can be rescheduled.',
+    'schedule_changed' => 'This interview was updated. Refresh the list and reopen it to edit the latest appointment.',
+    'scheduling_future' => 'Choose an interview start time in the future.',
+    'rescheduled_title' => 'Interview rescheduled',
+    'rescheduled_notice' => 'The training team updated an interview appointment.',
     'saved' => 'Interview evaluation saved.',
     'not_started' => 'You can submit the interview evaluation once the scheduled start time is reached.',
     'feedback_pending' => 'Interview feedback is unavailable.',

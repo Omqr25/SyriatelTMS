@@ -128,6 +128,13 @@ class ApplicationController extends Controller
          return $this->success(InterviewResource::make($interview));
     }
 
+    public function rescheduleInterview(int $application_id, int $interview_id, StoreInterviewRequest $request)
+    {
+        $interview = $this->applicationService->rescheduleInterview($application_id, $interview_id, $request->validated());
+
+        return $this->success(InterviewResource::make($interview));
+    }
+
     public function setInterviewResult(int $interview_id, InterviewResultRequest $request)
     {
         $interview = $this->applicationService->setInterviewResult($interview_id, $request->validated());

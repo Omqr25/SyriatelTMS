@@ -29,6 +29,7 @@ class StoreInterviewRequest extends FormRequest
             'time' => ['required', 'date', 'after:now'],
             'duration_minutes' => 'required|integer|min:15|max:180',
             'location' => ['required', 'string', 'max:255'],
+            ...($this->isMethod('PATCH') ? ['schedule_version' => 'required|integer|min:0'] : []),
         ];
     }
 

@@ -45,9 +45,9 @@ class InterviewSchedulingTest extends TestCase
         ]);
     }
 
-    private function application(Trainer $trainer): Application
+    private function application(Trainer $trainer, ?TrainingProgram $program = null): Application
     {
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create(['status' => 'qualified']);
+        $application = Application::factory()->forProgram($program ?? TrainingProgram::factory()->create())->create(['status' => 'qualified']);
         $application->assigns()->create(['trainer_id' => $trainer->id, 'status' => 'assigned']);
 
         return $application;
@@ -89,6 +89,54 @@ class InterviewSchedulingTest extends TestCase
         $recipient = $notification->notified()->where('notified_id', $trainer->user_id)->firstOrFail();
         $this->assertDatabaseHas('notification_deliveries', ['notified_id' => $recipient->id]);
         Queue::assertPushed(DeliverInboxPush::class);
+    }
+
+    public function test_hr_reschedules_only_the_pending_interview_and_reissues_its_notifications(): void
+    {
+        $hr = auth('api')->user();
+        $trainer = $this->trainer();
+        $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        $application = $this->application($trainer);
+        $original = ['trainer_id' => $trainer->id, 'time' => '2026-12-02 10:00', 'duration_minutes' => 60, 'location' => 'HQ'];
+        $this->postJson("/api/v1/application/{$application->id}/interview", $original)->assertOk();
+        $interview = $application->interviews()->sole();
+        $url = "/api/v1/application/{$application->id}/interview/{$interview->id}";
+        $other = $this->application($trainer, $application->trainingProgram);
+        $this->postJson("/api/v1/application/{$other->id}/interview", array_replace($original, ['time' => '2026-12-02 12:00']))->assertOk();
+        Queue::fake();
+
+        $payload = $original + ['schedule_version' => 0];
+        $this->patchJson($url, array_replace($payload, ['time' => '2026-12-02 11:30']))->assertBadRequest();
+        $this->patchJson($url, array_replace($payload, ['time' => '2026-12-04 10:00']))->assertUnprocessable();
+        $this->assertSame('2026-12-02 10:00:00', $interview->fresh()->time->toDateTimeString());
+        $this->patchJson($url, $payload)->assertOk();
+        Queue::assertNothingPushed();
+
+        $new = array_replace($payload, ['time' => '2026-12-02 10:30', 'location' => 'Room 3']);
+        $this->patchJson($url, $new)->assertOk()->assertJsonPath('data.starts_at', '2026-12-02T10:30:00+03:00');
+        $this->assertSame('2026-12-02 11:30:00', $interview->fresh()->end_time->toDateTimeString());
+        $this->assertSame('for interview', $application->fresh()->status->value);
+        $this->assertSame($interview->id, $application->interviews()->sole()->id);
+        $this->getJson('/api/v1/application/interviewApplications')->assertOk()
+            ->assertJsonFragment(['interview_id' => $interview->id, 'schedule_version' => 1]);
+        $this->patchJson($url, $new)->assertConflict();
+        $this->assertDatabaseHas('notifications', ['event_key' => "interview:{$interview->id}:1"]);
+        $this->assertDatabaseMissing('notifications', ['type' => 'interview_evaluated']);
+        Queue::assertPushed(SendInterviewEmailJob::class, 2);
+        Queue::assertPushed(SendInterviewEmailJob::class, fn ($job) => $job->recipient === 'applicant'
+            && $job->scheduleVersion === 1 && $job->rescheduled && $job->interview->location === 'Room 3');
+
+        $this->travelTo(Carbon::parse('2026-12-02 10:05', 'Asia/Damascus'));
+        $this->actingAs($trainer->user, 'api');
+        $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
+            'evaluation' => 80, 'feedback' => $this->feedback(),
+        ])->assertBadRequest()->assertJsonPath('data.reason', 'interview_not_started');
+
+        $this->actingAs($hr, 'api');
+        $application->update(['status' => 'interviewed']);
+        $this->patchJson($url, array_replace($new, ['schedule_version' => 1]))->assertBadRequest();
+        $this->actingAs($trainer->user, 'api');
+        $this->patchJson($url, $new)->assertForbidden();
     }
 
     public function test_interview_duration_is_validated_and_persisted(): void

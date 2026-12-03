@@ -88,6 +88,7 @@
     "interviewNonWorkingDay": "Friday and Saturday are non-working days. Choose an interview date from Sunday to Thursday.",
     "interviewTime": "Interview time",
     "interviewDuration": "Interview duration",
+    "interviewDurationMinutes": "{{count}} minutes",
     "interviewDurations": {
       "15": "15 minutes",
       "30": "30 minutes",
@@ -135,6 +136,10 @@
     "reminderSent": "Reminder sent to {{name}} to schedule the interview"
   },
   "interviews": {
+    "reschedule": "Reschedule",
+    "rescheduleTitle": "Reschedule interview for {{name}}",
+    "saveReschedule": "Save updated appointment",
+    "rescheduleSaved": "Interview appointment updated.",
     "applicant": "Applicant",
     "supervisor": "Supervisor",
     "dateTime": "Date & time",
