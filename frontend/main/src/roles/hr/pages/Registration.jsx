@@ -280,15 +280,15 @@ export default function Registration() {
     }
   }
 
-  if (loading) return <Loading />;
-  if (error) return <div role="alert">{t("registration.loadFailed")} <Button onClick={reload}>{t("registration.retry")}</Button></div>;
+  if (loading) return <div data-page-scroll=""><Loading /></div>;
+  if (error) return <div data-page-scroll="" role="alert">{t("registration.loadFailed")} <Button onClick={reload}>{t("registration.retry")}</Button></div>;
 
   return (
     <>
       <FloatingActionButton icon={Plus} onClick={() => setEditor({ program: null })}>
         {t("registration.add")}
       </FloatingActionButton>
-      <div className={layout.stack}>
+      <div className={layout.stack} data-page-scroll="">
         <SearchFilterBar search={{ label: t("registration.search"), value: query, onChange: setQuery }}
           activeFilters={filter === "current" ? [] : [{
             key: "status", label: t(filter === "all" ? "registration.all" : `registration.phases.${filter}`),

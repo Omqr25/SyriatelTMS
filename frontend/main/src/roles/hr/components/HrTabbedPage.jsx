@@ -22,7 +22,8 @@ export default function HrTabbedPage({ title, tabs, compactTab }) {
   const { Component } = tabs.find(({ id }) => id === selected);
 
   return (
-    <div className={selected === compactTab ? `${styles.page} ${styles.flushStart}` : styles.page}>
+    <div className={selected === compactTab ? `${styles.page} ${styles.flushStart}` : styles.page}
+      data-page-scroll={selected === compactTab ? "" : undefined}>
       <HrTabBar label={t(title)} tabs={tabs.map(({ id, label }) => ({ id, text: t(label) }))}
         prefix="hr" panelId="hr-tab-panel" selected={selected} select={select} />
       <div id="hr-tab-panel" className={styles.panel} role="tabpanel" aria-labelledby={`hr-tab-${selected}`}>

@@ -43,6 +43,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
   const [isMobile, setIsMobile] = useState(() => window.matchMedia?.(MOBILE_SIDEBAR)?.matches ?? false);
   const [desktopHidden, setDesktopHidden] = useState(readDesktopSidebarPreference);
   const [menuOpen, setMenuOpen] = useState(false);
+  const main = useRef(null);
   const openButton = useRef(null);
   const closeButton = useRef(null);
   const focusNext = useRef(null);
@@ -83,6 +84,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
   useEffect(() => {
     setMenuOpen(false);
     setBellOpen(false);
+    main.current.scrollTop = 0;
   }, [pathname]);
 
   const current = [...module.nav, ...(module.accountNav ?? []), ...(module.extraRoutes ?? [])].find(
@@ -133,7 +135,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
         </button>
       </aside>
 
-      <div className={styles.main}>
+      <div ref={main} className={styles.main}>
         <header className={`${styles.topbar} ${bellOpen ? styles.topbarElevated : ''}`}>
           <div className={styles.titleGroup}>
             <button

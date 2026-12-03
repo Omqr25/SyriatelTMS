@@ -170,17 +170,27 @@
   gap: 20px;
 }
 
-/* Keep the scrolling viewport above fixed page actions. */
+/* Opt-in pages share one scrollbar for the sticky header and page content. */
+.shell:has(> .main > .content > [data-page-scroll]) {
+  min-block-size: 100dvh;
+}
+
+.main:has(> .content > [data-page-scroll]) {
+  block-size: calc(100dvh - var(--page-action-space, 0px));
+  min-block-size: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.main:has(> .content > [data-page-scroll]) > .topbar {
+  flex-shrink: 0;
+  padding-inline: var(--page-gutter);
+}
+
 .main:has(> .content [data-floating-action]) {
   --floating-action-height: 48px;
   --floating-action-offset: max(var(--page-gutter), env(safe-area-inset-bottom, 0px));
-  block-size: 100dvh;
-}
-
-.content:has([data-floating-action]) {
-  min-block-size: 0;
-  overflow: auto;
-  margin-block-end: calc(var(--floating-action-height) + var(--floating-action-offset));
+  --page-action-space: calc(var(--floating-action-height) + var(--floating-action-offset));
 }
 
 .menuBtn, .backdrop { display: none; }
