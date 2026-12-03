@@ -11,6 +11,7 @@ import Loading from '../../../components/ui/Loading';
 import HrPageActions from '../components/HrPageActions';
 import Table from '../../../components/ui/Table';
 import InterviewFeedbackModal from '../../../features/interviews/InterviewFeedbackModal';
+import InterviewWindow from '../../../features/interviews/InterviewWindow';
 import evaluationStyles from '../../../features/interviews/InterviewEvaluation.module.css';
 import StatusBadge from '../components/StatusBadge';
 import styles from './Pages.module.css';
@@ -65,7 +66,7 @@ export default function InterviewsPage() {
       render: (row) => <strong className={styles.strong}>{row.name}</strong>,
     },
     { key: 'supervisor', header: t('interviews.supervisor'), render: (row) => row.supervisor?.name ?? '—' },
-    { key: 'time', header: t('interviews.dateTime') },
+    { key: 'time', header: t('interviews.dateTime'), render: (row) => <InterviewWindow interview={row} showDate /> },
     { key: 'location', header: t('interviews.location') },
     {
       key: 'status', header: t('common:label.status'),
