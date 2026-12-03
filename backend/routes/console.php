@@ -44,7 +44,7 @@ Schedule::command('notifications:deliver')->everyMinute()->withoutOverlapping(10
 Schedule::command('training-programs:remind-hr')->hourly()->withoutOverlapping();
 Schedule::command('evaluations:expire-requests')->everyMinute()->withoutOverlapping();
 Schedule::command('training-programs:update-status')
-    ->everyMinute();
+    ->everyMinute()->withoutOverlapping(10);
 Schedule::command('app:update-overdue-tasks')
     ->everyMinute();
 

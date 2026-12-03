@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Notification;
 
 use App\Enums\UserStatus;
+use App\Exceptions\TrainingProgramEnded;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Notification\StoreDeviceTokenRequest;
@@ -25,6 +26,9 @@ class DeviceTokenController extends Controller
             $user = User::lockForUpdate()->find($authenticated->id);
             if (! $user || $user->status !== UserStatus::ACTIVE || (int) $user->session_version !== (int) $authenticated->session_version) {
                 throw new AuthenticationException(guards: ['api']);
+            }
+            if ($user->hasCompletedTraining()) {
+                throw new TrainingProgramEnded;
             }
 
             return DeviceToken::updateOrCreate(

@@ -20,6 +20,7 @@ return [
     'updateProfile' => 'تم تحديث الملف الشخصي بنجاح.',
     'userNotFound' => 'لم يتم العثور على المستخدم.',
     'newPassword' => 'تم تعيين كلمة مرور جديدة بنجاح.',
+    'trainingProgramEnded' => 'انتهى برنامجك التدريبي، ولم يعد حسابك نشطاً.',
     'passwordChangeRequired' => 'غيّر كلمة المرور المؤقتة للمتابعة.',
     'passwordResetSuccessfully' => 'تم إعادة تعيين كلمة المرور بنجاح.',
     'passwordResetLinkSent' => 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.',

@@ -2,7 +2,6 @@ import api from "../axios";
 export const getAllTraineesApi = async (params = {}) => {
   try {
     const response = await api.get("/trainee", { params });
-    console.log("API Response Data:", response.data); 
     return response.data;
   } catch (error) {
     console.error("API Error:", error);
@@ -10,9 +9,10 @@ export const getAllTraineesApi = async (params = {}) => {
   }
 };
 
-export const activeTraineeAccountApi = async (id) => {
-  const response = await api.get(`application/activateTrainee/${id}`);
-  console.log(response.data);
+export const activeTraineeAccountApi = async (id, language) => {
+  const response = await api.get(`application/activateTrainee/${id}`, {
+    headers: { "Accept-Language": language },
+  });
   return response.data;
 };
 

@@ -89,8 +89,9 @@ final class CertificateIssuanceTest extends TestCase
         $path = $this->path($program);
 
         $this->getJson($path.'/roster')->assertUnauthorized();
-        $this->actingAs($a->user, 'api')->getJson($path.'/roster')->assertForbidden();
+        $this->actingAs($a->user, 'api')->getJson($path.'/roster')->assertUnauthorized();
         $this->travelTo(CarbonImmutable::parse('2026-11-20 12:00', 'Asia/Damascus'));
+        $this->getJson($path.'/roster')->assertForbidden();
         $this->getJson('/api/v1/certificates/name')->assertOk()->assertJsonPath('data.state', 'scheduled');
         $this->putJson('/api/v1/certificates/name', ['name' => 'Passport Name'])->assertUnprocessable();
         $this->actingAs($hr, 'api')->postJson($path.'/name-window')->assertNoContent();
@@ -216,7 +217,9 @@ final class CertificateIssuanceTest extends TestCase
         $abandoned = app(CertificateStorage::class)->issuedPath($stale->id, $stale->attempt_token);
         Storage::disk('private')->put($abandoned.'.tmp', 'abandoned staging file');
         $this->assertNull($queue->pop('certificates'));
-        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/certificates')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/certificates')->assertUnauthorized();
+        $this->getJson('/api/v1/certificates/'.$certificate->id.'/download')->assertUnauthorized();
+        $this->actingAs($hr, 'api')->getJson('/api/v1/certificates')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/certificates/'.$certificate->id.'/download')->assertForbidden();
         $this->travel(config('queue.connections.certificates.retry_after') + 1)->seconds();
         $this->runDue(1);
@@ -239,8 +242,7 @@ final class CertificateIssuanceTest extends TestCase
         $this->assertSame(2, $issued->fresh()->generation_attempts);
         $this->getJson('/api/v1/certificates')->assertOk()->assertJsonPath('data.0.trainee_name', $values['trainee_name']);
         $download = '/api/v1/certificates/'.$issued->id.'/download';
-        $this->get($download)->assertOk()->assertDownload('Nora-Alexandra-Valentina-Vale-Richardson.pdf')
-            ->assertStreamedContent($issuedBytes);
+        $this->actingAs($trainee->user, 'api')->getJson($download)->assertUnauthorized();
         $this->actingAs($this->member('TRAINEE'), 'api')->getJson('/api/v1/certificates/'.$issued->id.'/download')->assertForbidden();
         $archive = '/api/v1/certificates/archive/programs/'.$program->id;
         $this->actingAs($hr, 'api')->getJson($archive.'/certificates')->assertOk()

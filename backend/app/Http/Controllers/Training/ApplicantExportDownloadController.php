@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Training;
 
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Exceptions\TrainingProgramEnded;
 use App\Http\Controllers\Controller;
 use App\Services\Training\ApplicantExport\ExportFiles;
 use App\Services\Training\ApplicantExport\ExportStore;
@@ -129,6 +130,9 @@ class ApplicantExportDownloadController extends Controller
             $version = $user ? ($guard->payload()->get('session_version') ?? 0) : null;
         } catch (JWTException) {
             abort(401);
+        }
+        if ($user?->hasCompletedTraining()) {
+            throw new TrainingProgramEnded;
         }
         abort_unless($user && $user->status === UserStatus::ACTIVE && $version === (int) $user->session_version, 401);
         abort_if($user->must_change_password, 403, __('auth.passwordChangeRequired'));

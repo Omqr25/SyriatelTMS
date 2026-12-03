@@ -13,7 +13,7 @@ import { toast } from "react-toastify";
 import i18next from "i18next";
 import api, { ACCESS_TOKEN_KEY as STORAGE_KEY } from "../Api/axios";
 import { revokeBrowserRegistration } from "../firebase/registration";
-import { decodeJwt, isTokenExpired } from "../features/auth/auth.utils";
+import { decodeJwt, isTokenExpired, TRAINING_PROGRAM_ENDED } from "../features/auth/auth.utils";
 
 const AuthContext = createContext(null);
 
@@ -84,6 +84,8 @@ export function AuthProvider({ children }) {
     const response = await api.post("auth/login", {
       email,
       password,
+    }, {
+      headers: { "Accept-Language": i18next.resolvedLanguage ?? i18next.language },
     });
     const accessToken = response.data.data.token;
     if (!accessToken) {
@@ -157,9 +159,12 @@ export function AuthProvider({ children }) {
   }, [clearSession]);
 
   useEffect(() => {
-    const handleUnauthorized = () => {
+    const handleUnauthorized = (event) => {
       const previous = clearSession();
-      if (previous) void revokeBrowserRegistration(previous, { serverRevoked: true });
+      if (previous) {
+        void revokeBrowserRegistration(previous, { serverRevoked: true });
+        if (event?.detail === TRAINING_PROGRAM_ENDED) toast.error(i18next.t("auth:trainingProgramEnded"));
+      }
     };
     const handleForbidden = () => {
       const current = localStorage.getItem(STORAGE_KEY);

@@ -7,10 +7,11 @@ import Button from "../../../components/ui/Button";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
-import { Field, Input } from "../../../components/ui/Field";
+import { Field, Input, Select } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import Pagination from "../../../components/ui/Pagination";
 import SearchFilterBar from "../../../components/ui/SearchFilterBar";
+import Badge from "../../../components/ui/Badge";
 
 export default function TraineesPage() {
   const { t } = useTranslation("hr");
@@ -21,7 +22,6 @@ export default function TraineesPage() {
     appliedFilters,
     error,
     updateFilter,
-    resetFilters,
     isSearchMode,
     searchPage,
     searchPagination,
@@ -31,6 +31,7 @@ export default function TraineesPage() {
   const [fireTraineeModel, setFireTraineeModel] = useState(false);
   const [reason, setReason] = useState("");
   const [loadingFire, setLoadingFire] = useState("");
+  const completed = appliedFilters.status === "completed";
 
   const handelFire = (tr) => {
     setTrainee(tr);
@@ -87,6 +88,11 @@ export default function TraineesPage() {
       render: (tr) => tr.supervisor,
     },
     {
+      key: "status",
+      header: c("label.status"),
+      render: () => <Badge tone={completed ? "neutral" : "green"}>{t(`trainees.status.${appliedFilters.status}`)}</Badge>,
+    },
+    ...(!completed ? [{
       key: "actions",
       header: t("label.actions", { ns: "common" }),
       render: (tr) => (
@@ -94,7 +100,7 @@ export default function TraineesPage() {
           {t("trainees.dismiss")}
         </Button>
       ),
-    },
+    }] : []),
   ];
 
   return (
@@ -103,8 +109,16 @@ export default function TraineesPage() {
         label: c("label.search"),
         value: filters.search,
         onChange: (value) => updateFilter("search", value),
-        onClear: resetFilters,
-      }} />
+      }} rowEnd={(
+        <Select
+          aria-label={c("label.status")}
+          value={filters.status}
+          onChange={(e) => updateFilter("status", e.target.value)}
+        >
+          <option value="active">{t("trainees.status.active")}</option>
+          <option value="completed">{t("trainees.status.completed")}</option>
+        </Select>
+      )} />
 
       <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
         <Table

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\TrainingProgramStatus;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,6 +12,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 class TrainingProgram extends Model
 {
     use HasFactory;
+
+    public const TIMEZONE = 'Asia/Damascus';
 
     protected $attributes = ['registration_has_opened' => false, 'revision' => 1];
 
@@ -60,6 +63,16 @@ class TrainingProgram extends Model
     public function positions(): HasMany
     {
         return $this->hasMany(Position::class);
+    }
+
+    public function completionAt(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->end_date->toDateString(), self::TIMEZONE)->addDay()->startOfDay();
+    }
+
+    public function hasEnded(): bool
+    {
+        return now(self::TIMEZONE)->gte($this->completionAt());
     }
 
     public function phase(): string

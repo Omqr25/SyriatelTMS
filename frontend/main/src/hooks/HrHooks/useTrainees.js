@@ -7,6 +7,7 @@ import {
 import { fireTraineeApi, getAllTraineesApi } from "../../Api/HrApi/traineesApi";
 const EMPTY_FILTERS = {
   search: "",
+  status: "active",
 };
 
 export default function useTrainees() {
@@ -140,11 +141,12 @@ export default function useTrainees() {
   }, [getTrainees]);
 
   const applySnapshot = useCallback(async (newFilters) => {
+    if (newFilters.status !== appliedFilters.status) setTrainees([]);
     setIsSearchMode(true);
     setSearchPage(1);
     setAppliedFilters(newFilters);
     await performSearch(1, newFilters);
-  }, [performSearch]);
+  }, [appliedFilters.status, performSearch]);
 
   const { schedule, cancel } = useLiveFilterUpdates(applySnapshot, invalidate);
   const applyFilters = useCallback(() => {

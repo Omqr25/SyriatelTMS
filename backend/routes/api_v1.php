@@ -223,7 +223,8 @@ Route::prefix('v1')->group(function () {
                 Route::get('interviewApplications', [ApplicationController::class, 'interviewApplications']);
                 Route::get('interviews/{interview}/feedback', [ApplicationController::class, 'interviewFeedback'])
                     ->whereNumber('interview')->middleware(UseRequestLocale::class);
-                Route::get('activateTrainee/{application_id}', [ApplicationController::class, 'activateTrainee']);
+                Route::get('activateTrainee/{application_id}', [ApplicationController::class, 'activateTrainee'])
+                    ->middleware(UseRequestLocale::class);
                 Route::get('{application_id}/assign/{trainer_id}', [ApplicationController::class, 'assignApplication']);
                 Route::post('{application_id}/interview', [ApplicationController::class, 'scheduleInterview'])
                     ->middleware(UseRequestLocale::class);

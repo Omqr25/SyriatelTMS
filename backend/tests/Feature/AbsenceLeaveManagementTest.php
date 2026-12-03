@@ -125,7 +125,7 @@ class AbsenceLeaveManagementTest extends TestCase
         }
 
         $this->travelTo(Carbon::parse('2026-12-16 00:01:00', 'Asia/Damascus'));
-        $this->actingAs($trainee->user, 'api')->deleteJson("/api/v1/vacation_request/{$leave->id}")->assertForbidden();
+        $this->actingAs($trainee->user, 'api')->deleteJson("/api/v1/vacation_request/{$leave->id}")->assertUnauthorized();
         $this->actingAs($trainee->trainer->user, 'api')
             ->patchJson("/api/v1/vacation_request/decide/{$leave->id}", ['status' => 'rejected'])->assertForbidden();
         $this->patchJson("/api/v1/vacation_request/{$other['accepted']->id}/cancel-approved")->assertForbidden();
@@ -137,10 +137,14 @@ class AbsenceLeaveManagementTest extends TestCase
         foreach ($other as $status => $request) {
             $this->assertSame($status, $request->fresh()->status->value);
         }
-        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/vacation_request/listForTrainee?status=expired')
+        $this->actingAs($trainee->user->fresh(), 'api')->getJson('/api/v1/vacation_request/listForTrainee?status=expired')
+            ->assertUnauthorized();
+        $this->actingAs($trainee->trainer->user, 'api')
+            ->getJson('/api/v1/vacation_request/listForTrainer?status=expired')
             ->assertOk()->assertJsonPath('data.0.status', 'expired')->assertJsonPath('data.0.can_cancel', false);
         $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api')
-            ->getJson("/api/v1/vacation_request/find/{$leave->id}")->assertNotFound();
+            ->getJson('/api/v1/attendance/leaves?status=accepted')->assertOk()->assertJsonPath('data.0.id', $other['accepted']->id);
+        $this->getJson("/api/v1/vacation_request/find/{$leave->id}")->assertNotFound();
     }
 
     public function test_records_and_filters_respect_roles_and_include_active_trainees_with_zero_absences(): void
