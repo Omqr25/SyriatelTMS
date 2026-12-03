@@ -122,9 +122,19 @@
   justify-content: space-between;
   gap: 16px;
   padding: 14px 28px;
+  border-block-end: 1px solid var(--ink-200);
+}
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: blur(8px);
-  border-block-end: 1px solid var(--ink-200);
+  pointer-events: none;
+}
+.topbarElevated {
+  z-index: 55;
 }
 .titleGroup {
   display: flex;
@@ -194,19 +204,6 @@
   .tools { gap: 6px; }
   .topbar { gap: 8px; padding-inline: 12px; }
   .titleGroup { gap: 8px; }
-}
-
-.unreadBadge {
-  position: absolute;
-  inset-block-start: -4px;
-  inset-inline-end: -4px;
-  border-radius: 999px;
-  padding: 1px 4px;
-  background: var(--red-600);
-  border: 1px solid var(--surface);
-  color: white;
-  font-size: 10px;
-  font-weight: 700;
 }
 
 :global([data-theme="dark"]) .logoLink {

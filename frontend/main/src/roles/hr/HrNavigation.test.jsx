@@ -207,7 +207,7 @@ it.each([
   expect(Object.fromEntries(url.searchParams)).toEqual(tab ? { ...query, tab } : query);
 });
 
-it("opens the inbox from the bell, keeps the unread badge and follows a notification to its record tab", async () => {
+it("opens the inbox from the bell popover, keeps the unread badge, visits full inbox and follows a notification to its record tab", async () => {
   const notice = { id: 1, title: "Interview feedback ready", type: "interview_evaluated", metadata: { interview_id: 21 }, read: false };
   const packet = (read) => ({ data: [{ ...notice, read }], meta: { total: 1, current_page: 1, last_page: 1 } });
   getUnreadCount.mockResolvedValue(1);
@@ -217,20 +217,36 @@ it("opens the inbox from the bell, keeps the unread badge and follows a notifica
     getUnreadCount.mockResolvedValue(0);
   });
   await open("/hr/dashboard");
-  const bell = await screen.findByRole("link", { name: /1 unread/i });
-  expect(bell.getAttribute("href")).toBe("/hr/notification");
+  const bell = await screen.findByRole("button", { name: /1 unread/i });
+  expect(bell.getAttribute("aria-expanded")).toBe("false");
+  expect(bell.getAttribute("aria-haspopup")).toBe("dialog");
   expect(bell.textContent).toBe("1");
   fireEvent.click(bell);
-  await screen.findByText(notice.title);
-  expect(screen.getByRole("heading", { name: "Notifications", level: 2 })).toBeTruthy();
+  const dialog = await screen.findByRole("dialog", { name: "Notifications" });
+  expect(bell.getAttribute("aria-expanded")).toBe("true");
+  await within(dialog).findByText(notice.title);
   expect(within(screen.getByRole("navigation")).queryByRole("link", { name: "Notifications" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+  expect(within(dialog).getByRole("link", { name: "View all notifications" }).getAttribute("href")).toBe("/hr/notification");
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "Mark as read" }));
   expect(markNotificationRead).toHaveBeenCalledWith(1);
-  await screen.findByRole("link", { name: /0 unread/i });
-  expect(screen.queryByRole("button", { name: "Mark as read" })).toBeNull();
-  fireEvent.click(screen.getByRole("link", { name: "View details" }));
+  await screen.findByRole("button", { name: /0 unread/i });
+  expect(within(dialog).queryByRole("button", { name: "Mark as read" })).toBeNull();
+
+  fireEvent.click(within(dialog).getByRole("link", { name: "View details" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.getByText("Interview content")).toBeTruthy();
   expect(screen.getByTestId("location").textContent).toBe("/hr/admissions?feedback=21&tab=interviews");
+
+  fireEvent.click(bell);
+  const reopened = await screen.findByRole("dialog", { name: "Notifications" });
+  await within(reopened).findByText(notice.title);
+  fireEvent.click(within(reopened).getByRole("link", { name: "View all notifications" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByTestId("location").textContent).toBe("/hr/notification");
+  expect(screen.getByRole("heading", { name: "Notifications", level: 2 })).toBeTruthy();
+  await screen.findByRole("heading", { name: "Notifications", level: 1 });
+  await screen.findByText(notice.title);
 });
 
 it("defaults to Departments and preserves explicit Supervisor context and history", async () => {

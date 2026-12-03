@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BellRing, LogOut, Menu, Settings } from 'lucide-react';
+import { LogOut, Menu, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
-import { NotificationProvider, useNotifications } from '../../context/NotificationContext';
+import { NotificationProvider } from '../../context/NotificationContext';
+import NotificationBellMenu from '../notification/NotificationBellMenu';
 import Badge from '../ui/Badge';
 import { PASSWORD_SETTINGS_PATH } from '../../features/auth/auth.utils';
 import Logo from './Logo';
@@ -26,10 +27,13 @@ export default function AppShell({ module }) {
 function ShellContent({ module, passwordChangeRequired = false }) {
   const { t } = useTranslation();
   const { logout } = useAuth();
-  const { unreadCount, countUnavailable } = useNotifications() ?? {};
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => setMenuOpen(false), [pathname]);
+  const [bellOpen, setBellOpen] = useState(false);
+  useEffect(() => {
+    setMenuOpen(false);
+    setBellOpen(false);
+  }, [pathname]);
 
   const current = [...module.nav, ...(module.accountNav ?? []), ...(module.extraRoutes ?? [])].find(
     ({ path, labelKey }) => labelKey && matchPath({ path: `${module.basePath}/${path}`, end: false }, pathname),
@@ -73,12 +77,15 @@ function ShellContent({ module, passwordChangeRequired = false }) {
       </aside>
 
       <div className={styles.main}>
-        <header className={styles.topbar}>
+        <header className={`${styles.topbar} ${bellOpen ? styles.topbarElevated : ''}`}>
           <div className={styles.titleGroup}>
             <button
               type="button"
               className={`headerControl ${styles.menuBtn}`}
-              onClick={() => setMenuOpen((open) => !open)}
+              onClick={() => {
+                setBellOpen(false);
+                setMenuOpen((open) => !open);
+              }}
               aria-expanded={menuOpen}
               aria-controls="staff-sidebar"
               aria-label={t('action.openMenu')}
@@ -94,21 +101,12 @@ function ShellContent({ module, passwordChangeRequired = false }) {
           </div>
 
           {!passwordChangeRequired && <div className={styles.tools}>
-            <NavLink
-              to={`${module.basePath}/notification`}
-              className="headerControl"
-              aria-label={countUnavailable
-                ? t('hr:notificationsPage.bellUnavailable')
-                : unreadCount === null ? t('hr:notificationsPage.title')
-                  : t('hr:notificationsPage.bellLabel', { count: unreadCount })}
-            >
-              <BellRing className="headerBell" size={19} aria-hidden="true" />
-              {(unreadCount > 0 || countUnavailable) && (
-                <span className={styles.unreadBadge} aria-hidden="true">
-                  {unreadCount > 99 ? '99+' : unreadCount || '!'}
-                </span>
-              )}
-            </NavLink>
+            <NotificationBellMenu
+              basePath={module.basePath}
+              role={module.role}
+              open={bellOpen}
+              onOpenChange={setBellOpen}
+            />
             <NavLink
               to={`${module.basePath}/settings`}
               className="headerControl"

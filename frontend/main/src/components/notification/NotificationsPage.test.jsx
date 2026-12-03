@@ -1,7 +1,14 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { getInbox, getUnreadCount, markNotificationRead, revokeNotificationTokenApi, registerNotificationTokenApi } from "../../Api/notificationApi";
+import {
+  getInbox,
+  getUnreadCount,
+  markAllNotificationsRead,
+  markNotificationRead,
+  revokeNotificationTokenApi,
+  registerNotificationTokenApi,
+} from "../../Api/notificationApi";
 import { NotificationProvider, useNotifications } from "../../context/NotificationContext";
 import { ACCESS_TOKEN_KEY } from "../../Api/axios";
 import { hasBrowserPush, requestForToken, subscribeToForegroundPush } from "../../firebase/firebase";
@@ -30,7 +37,7 @@ vi.mock("../../context/AuthContext", () => ({ useAuth: vi.fn(() => ({ user: { ro
 
 vi.mock("react-i18next", () => {
   const t = (key) => key;
-  return { useTranslation: () => ({ t, i18n: { language: "en" } }) };
+  return { useTranslation: () => ({ t, i18n: { language: "en", dir: () => "ltr" } }) };
 });
 
 afterEach(() => {
@@ -246,4 +253,196 @@ it("refreshes the open trainee announcements after push, deletion and reconnect"
   getAnnouncementsTraineeApi.mockResolvedValue({ data: [announcement] });
   act(() => window.dispatchEvent(new Event("online")));
   expect(await screen.findByText("New announcement")).toBeTruthy();
+});
+
+it("groups notifications by Today, Yesterday, and Earlier, displays sender badge, and hides empty groups", async () => {
+  const now = new Date();
+  const todayIso = new Date(now.getFullYear(), now.getMonth(), now.getDate(), Math.max(0, now.getHours() - 1), 15).toISOString();
+  const yesterdayIso = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12, 0).toISOString();
+  const earlierIso = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 4, 9, 30).toISOString();
+
+  getUnreadCount.mockResolvedValue(1);
+  getInbox.mockResolvedValue({
+    data: [
+      {
+        id: 10,
+        title: "Today Task",
+        description: "Submit daily report",
+        read: false,
+        type: "task_assigned",
+        notifier_name: "HR Team",
+        created_at: todayIso,
+      },
+      {
+        id: 11,
+        title: "Yesterday Leave",
+        description: "Leave approved",
+        read: true,
+        type: "vacation_request_decided",
+        created_at: yesterdayIso,
+      },
+      {
+        id: 12,
+        title: "Older Announcement",
+        description: "Orientation schedule",
+        read: true,
+        type: "announcement",
+        created_at: earlierIso,
+      },
+    ],
+    meta: { total: 3, current_page: 1, last_page: 1 },
+  });
+
+  showInbox();
+
+  await screen.findByText("Today Task");
+  expect(screen.getByRole("heading", { name: "notificationsPage.groups.today", level: 2 })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "notificationsPage.groups.yesterday", level: 2 })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "notificationsPage.groups.earlier", level: 2 })).toBeTruthy();
+  expect(screen.getByText("HR Team")).toBeTruthy();
+  expect(screen.queryByText(/Quick Triage Popover/i)).toBeNull();
+  expect(getInbox).toHaveBeenCalledWith(1, expect.any(AbortSignal));
+});
+
+it("hides empty date group headers when only one group has items", async () => {
+  const now = new Date();
+  const todayIso = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 10, 0).toISOString();
+
+  getUnreadCount.mockResolvedValue(0);
+  getInbox.mockResolvedValue({
+    data: [{ id: 21, title: "Only Today", description: "Fresh notice", read: true, type: "announcement", created_at: todayIso }],
+    meta: { total: 1, current_page: 1, last_page: 1 },
+  });
+
+  showInbox();
+  await screen.findByText("Only Today");
+  expect(screen.getByRole("heading", { name: "notificationsPage.groups.today", level: 2 })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "notificationsPage.groups.yesterday", level: 2 })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "notificationsPage.groups.earlier", level: 2 })).toBeNull();
+});
+
+it("switches tabs, resets page to 1, applies client-side fallback filtering, and supports pagination", async () => {
+  const mixedItems = [
+    { id: 1, title: "Unread Task", description: "Finish module", read: false, type: "task_assigned" },
+    { id: 2, title: "General Update", description: "Town hall", read: true, type: "announcement" },
+  ];
+
+  getUnreadCount.mockResolvedValue(1);
+  getInbox.mockResolvedValue({
+    data: mixedItems,
+    meta: { total: 15, current_page: 1, last_page: 2 },
+  });
+
+  showInbox();
+  await screen.findByText("Unread Task");
+  expect(screen.getByText("General Update")).toBeTruthy();
+
+  getInbox.mockResolvedValue({
+    data: mixedItems,
+    meta: { total: 15, current_page: 2, last_page: 2 },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "2" }));
+  await waitFor(() => expect(getInbox).toHaveBeenLastCalledWith(2, expect.any(AbortSignal)));
+
+  const actionTab = screen.getByRole("tab", { name: "notificationsPage.tabs.action" });
+  fireEvent.click(actionTab);
+  await waitFor(() =>
+    expect(getInbox).toHaveBeenLastCalledWith(1, expect.any(AbortSignal), { filter: "action" }),
+  );
+  expect(screen.getByText("Unread Task")).toBeTruthy();
+  expect(screen.queryByText("General Update")).toBeNull();
+
+  const announcementsTab = screen.getByRole("tab", { name: "notificationsPage.tabs.announcements" });
+  fireEvent.click(announcementsTab);
+  await waitFor(() =>
+    expect(getInbox).toHaveBeenLastCalledWith(1, expect.any(AbortSignal), { filter: "announcements" }),
+  );
+  expect(screen.queryByText("Unread Task")).toBeNull();
+  expect(screen.getByText("General Update")).toBeTruthy();
+
+  const unreadTab = screen.getByRole("tab", { name: /notificationsPage\.tabs\.unread/ });
+  expect(within(unreadTab).getByText("1")).toBeTruthy();
+  fireEvent.click(unreadTab);
+  await waitFor(() =>
+    expect(getInbox).toHaveBeenLastCalledWith(1, expect.any(AbortSignal), { filter: "unread" }),
+  );
+  expect(screen.getByText("Unread Task")).toBeTruthy();
+  expect(screen.queryByText("General Update")).toBeNull();
+});
+
+it("debounces search queries, filters client-side, clears search, and shows filtered empty state", async () => {
+  const items = [
+    { id: 1, title: "Interview Scheduled", description: "Room 204", read: false, type: "interview" },
+    { id: 2, title: "System Announcement", description: "Maintenance window", read: true, type: "announcement" },
+  ];
+
+  getUnreadCount.mockResolvedValue(1);
+  getInbox.mockResolvedValue({
+    data: items,
+    meta: { total: 2, current_page: 1, last_page: 1 },
+  });
+
+  showInbox();
+  await screen.findByText("Interview Scheduled");
+
+  const searchBox = screen.getByRole("searchbox", { name: "notificationsPage.searchPlaceholder" });
+  fireEvent.change(searchBox, { target: { value: "Interview" } });
+
+  await waitFor(() =>
+    expect(getInbox).toHaveBeenLastCalledWith(1, expect.any(AbortSignal), { search: "Interview" }),
+  );
+  expect(screen.getByText("Interview Scheduled")).toBeTruthy();
+  expect(screen.queryByText("System Announcement")).toBeNull();
+
+  fireEvent.change(searchBox, { target: { value: "NoSuchMatch" } });
+  await waitFor(() =>
+    expect(getInbox).toHaveBeenLastCalledWith(1, expect.any(AbortSignal), { search: "NoSuchMatch" }),
+  );
+  expect(await screen.findByText("notificationsPage.emptyFilteredTitle")).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "searchFilter.clearSearch" }));
+  await waitFor(() => expect(getInbox).toHaveBeenLastCalledWith(1, expect.any(AbortSignal)));
+  expect(screen.getByText("System Announcement")).toBeTruthy();
+
+  fireEvent.change(searchBox, { target: { value: "MissingItem" } });
+  expect(await screen.findByText("notificationsPage.emptyFilteredTitle")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "common:action.reset" }));
+  await waitFor(() => expect(getInbox).toHaveBeenLastCalledWith(1, expect.any(AbortSignal)));
+  expect(screen.getByText("Interview Scheduled")).toBeTruthy();
+});
+
+it("marks all notifications read and disables markAllRead when unreadCount is 0", async () => {
+  getUnreadCount.mockResolvedValue(2);
+  getInbox.mockResolvedValue(inbox(notification));
+  markAllNotificationsRead.mockResolvedValue({});
+
+  showInbox();
+  const markAllBtn = await screen.findByRole("button", { name: "notificationsPage.markAllRead" });
+  await waitFor(() => expect(markAllBtn.disabled).toBe(false));
+
+  getUnreadCount.mockResolvedValue(0);
+  getInbox.mockResolvedValue(inbox({ ...notification, read: true }));
+  fireEvent.click(markAllBtn);
+
+  await waitFor(() => expect(markAllNotificationsRead).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(markAllBtn.disabled).toBe(true));
+});
+
+it("renders blocked and unavailable push statuses cleanly with role=alert", async () => {
+  hasBrowserPush.mockReturnValue(true);
+  vi.stubGlobal("Notification", { permission: "denied" });
+  getUnreadCount.mockResolvedValue(0);
+  getInbox.mockResolvedValue({ data: [], meta: { total: 0, current_page: 1, last_page: 1 } });
+
+  showInbox();
+  expect(await screen.findByText("notificationsPage.pushBlockedBadge")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toBe("notificationsPage.browserPushBlocked");
+  expect(screen.getByText("notificationsPage.emptyTitle")).toBeTruthy();
+
+  cleanup();
+  hasBrowserPush.mockReturnValue(false);
+  vi.unstubAllGlobals();
+  showInbox();
+  expect(await screen.findByText("notificationsPage.pushUnavailableBadge")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toBe("notificationsPage.browserPushUnavailable");
 });

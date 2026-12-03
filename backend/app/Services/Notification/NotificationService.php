@@ -5,23 +5,56 @@ namespace App\Services\Notification;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 
 class NotificationService
 {
+    private const ACTIONABLE_TYPES = [
+        'task_assigned',
+        'task_evidence_submitted',
+        'task_feedback_added',
+        'application_assigned',
+        'interview',
+        'interview_evaluated',
+        'reevaluation_request_created',
+        'vacation_request_created',
+        'vacation_request_decided',
+    ];
+
     public function sent(User $user, int $limit): LengthAwarePaginator
     {
         return $user->sentNotifications()->visibleInInbox()->latest()->orderByDesc('id')->paginate($limit);
     }
 
-    public function received(User $user, int $limit): LengthAwarePaginator
+    public function received(User $user, int $limit, ?string $filter = null, ?string $search = null): LengthAwarePaginator
     {
-        return Notification::query()
+        $query = Notification::query()
             ->join('notifieds', 'notifications.id', '=', 'notifieds.notification_id')
             ->where('notifieds.notified_id', $user->id)
             ->visibleInInbox()
+            ->with('notifier:id,name')
             ->select('notifications.*', 'notifieds.read_at as recipient_read_at')
-            ->withCasts(['recipient_read_at' => 'datetime'])
-            ->latest('notifications.created_at')->orderByDesc('notifications.id')
+            ->withCasts(['recipient_read_at' => 'datetime']);
+
+        match ($filter) {
+            'unread' => $query->whereNull('notifieds.read_at'),
+            'action' => $query->whereIn('notifications.type', self::ACTIONABLE_TYPES),
+            'announcements' => $query->where('notifications.type', 'announcement'),
+            default => null,
+        };
+
+        $search = trim($search ?? '');
+        if ($search !== '') {
+            $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search, 'UTF-8')).'%';
+            $query->where(function (Builder $subQuery) use ($like) {
+                $subQuery->whereRaw("LOWER(notifications.title) LIKE ? ESCAPE '!'", [$like])
+                    ->orWhereRaw("LOWER(notifications.description) LIKE ? ESCAPE '!'", [$like]);
+            });
+        }
+
+        return $query
+            ->latest('notifications.created_at')
+            ->orderByDesc('notifications.id')
             ->paginate($limit);
     }
 

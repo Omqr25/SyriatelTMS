@@ -453,7 +453,34 @@
     "retry": "Retry",
     "previous": "Previous",
     "next": "Next",
-    "pageInfo": "Page {{current}} of {{total}}"
+    "pageInfo": "Page {{current}} of {{total}}",
+    "tabs": {
+      "all": "All",
+      "unread": "Unread",
+      "action": "Tasks & Leave",
+      "announcements": "Announcements"
+    },
+    "groups": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "earlier": "Earlier"
+    },
+    "viewAll": "View all notifications",
+    "closePopover": "Close notifications",
+    "quickInbox": "Recent alerts",
+    "searchPlaceholder": "Search notifications...",
+    "emptyFilteredTitle": "No matching notifications",
+    "emptyFilteredDescription": "Try clearing your search or switching tabs.",
+    "emptyUnreadTitle": "You're all caught up",
+    "emptyUnreadDescription": "No unread notifications right now.",
+    "pushTitle": "Browser notifications",
+    "pushEnabledBadge": "Enabled",
+    "pushOffBadge": "Off",
+    "pushBlockedBadge": "Blocked",
+    "pushUnavailableBadge": "Unavailable",
+    "pushEnabledHint": "Instant alerts on desktop and mobile browsers",
+    "pushOffHint": "Enable browser alerts to get notified instantly",
+    "justNow": "Just now"
   },
   "applicantExports": {
     "open": "Export",

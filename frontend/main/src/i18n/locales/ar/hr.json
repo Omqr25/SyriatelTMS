@@ -454,7 +454,34 @@
     "retry": "إعادة المحاولة",
     "previous": "السابق",
     "next": "التالي",
-    "pageInfo": "صفحة {{current}} من {{total}}"
+    "pageInfo": "صفحة {{current}} من {{total}}",
+    "tabs": {
+      "all": "الكل",
+      "unread": "غير مقروء",
+      "action": "المهام والإجازات",
+      "announcements": "الإعلانات"
+    },
+    "groups": {
+      "today": "اليوم",
+      "yesterday": "أمس",
+      "earlier": "سابقاً"
+    },
+    "viewAll": "عرض كل الإشعارات",
+    "closePopover": "إغلاق الإشعارات",
+    "quickInbox": "آخر التنبيهات",
+    "searchPlaceholder": "ابحث في الإشعارات...",
+    "emptyFilteredTitle": "لا توجد إشعارات مطابقة",
+    "emptyFilteredDescription": "جرّب مسح البحث أو التبديل بين التبويبات.",
+    "emptyUnreadTitle": "اطّلعت على كل الإشعارات",
+    "emptyUnreadDescription": "لا توجد إشعارات غير مقروءة حالياً.",
+    "pushTitle": "إشعارات المتصفح",
+    "pushEnabledBadge": "مفعّلة",
+    "pushOffBadge": "متوقفة",
+    "pushBlockedBadge": "محظورة",
+    "pushUnavailableBadge": "غير متاحة",
+    "pushEnabledHint": "تنبيهات فورية عبر متصفح الويب والموبايل",
+    "pushOffHint": "فعّل تنبيهات المتصفح للحصول على التحديثات فوراً",
+    "justNow": "الآن"
   },
   "applicantExports": {
     "open": "تصدير",

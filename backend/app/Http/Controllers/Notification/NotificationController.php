@@ -24,8 +24,19 @@ class NotificationController extends Controller
 
     public function myNotifications(Request $request): JsonResponse
     {
+        $validated = $request->validate([
+            'limit' => 'sometimes|integer|min:1|max:100',
+            'filter' => 'sometimes|nullable|in:all,unread,action,announcements',
+            'search' => 'sometimes|nullable|string|max:120',
+        ]);
+
         return $this->successWithPagination(NotificationResource::collection(
-            $this->notifications->received($request->user(), $this->limit($request))
+            $this->notifications->received(
+                $request->user(),
+                (int) ($validated['limit'] ?? 10),
+                $validated['filter'] ?? null,
+                $validated['search'] ?? null,
+            )
         ));
     }
 

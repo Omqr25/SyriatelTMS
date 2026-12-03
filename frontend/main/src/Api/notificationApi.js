@@ -15,8 +15,21 @@ export function revokeNotificationTokenApi(token, accessToken) {
   });
 }
 
-export async function getInbox(page, signal) {
-  const response = await api.get("notification/myNotifications", { params: { page }, signal });
+export async function getInbox(page, signal, options = {}) {
+  const { limit, filter, search } = options ?? {};
+  const params = { page };
+  if (limit) {
+    params.limit = limit;
+  }
+  if (filter && filter !== "all") {
+    params.filter = filter;
+  }
+  const trimmedSearch = typeof search === "string" ? search.trim() : "";
+  if (trimmedSearch) {
+    params.search = trimmedSearch;
+  }
+
+  const response = await api.get("notification/myNotifications", { params, signal });
   if (!Array.isArray(response.data?.data) || !response.data.meta) {
     throw new Error("Invalid notification inbox response");
   }

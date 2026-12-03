@@ -198,6 +198,234 @@ class NotificationInboxTest extends TestCase
         $this->assertSame(0, $service->recover(25));
     }
 
+    public function test_inbox_includes_notifier_name_and_supports_filter_and_search(): void
+    {
+        $sender = User::factory()->create(['name' => 'Hana HR']);
+        [$recipient, $otherUser] = User::factory()->count(2)->create()->all();
+
+        $unreadTask = $this->createInboxNotification(
+            $recipient,
+            $sender,
+            'task_assigned',
+            'Submit milestone 1',
+            'Upload your repo link',
+            false,
+        );
+        $readInterview = $this->createInboxNotification(
+            $recipient,
+            $sender,
+            'interview_evaluated',
+            'Interview feedback',
+            'Score 90 out of 100',
+            true,
+        );
+        $unreadAnnouncement = $this->createInboxNotification(
+            $recipient,
+            $sender,
+            'announcement',
+            '100% Attendance Policy',
+            'Bring badge_id and alert! daily',
+            false,
+        );
+        $readAnnouncement = $this->createInboxNotification(
+            $recipient,
+            $sender,
+            'announcement',
+            '1000 Rules Update',
+            'Use badgeXid instead of alertX',
+            true,
+        );
+        $systemNotice = $this->createInboxNotification(
+            $recipient,
+            null,
+            'evaluation_completed',
+            'Monthly Review',
+            'System generated summary',
+            false,
+        );
+        $this->createInboxNotification(
+            $recipient,
+            $sender,
+            Notification::ANNOUNCEMENT_SYNC,
+            'Sync milestone',
+            'Internal sync 100%',
+            false,
+        );
+        $this->createInboxNotification(
+            $otherUser,
+            $sender,
+            'task_assigned',
+            'Other milestone 100%',
+            'Private repo link',
+            false,
+        );
+
+        $this->actingAs($recipient, 'api');
+
+        $defaultResponse = $this->getJson('/api/v1/notification/myNotifications')
+            ->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.total', 5);
+
+        $itemsById = collect($defaultResponse->json('data'))->keyBy('id');
+        $this->assertSame('Hana HR', $itemsById->get($unreadTask->id)['notifier_name']);
+        $this->assertSame($sender->id, $itemsById->get($unreadTask->id)['notifier_id']);
+        $this->assertNull($itemsById->get($systemNotice->id)['notifier_id']);
+        $this->assertNull($itemsById->get($systemNotice->id)['notifier_name']);
+
+        $this->getJson('/api/v1/notification/myNotifications?filter=all')
+            ->assertOk()
+            ->assertJsonCount(5, 'data');
+
+        $unreadIds = collect($this->getJson('/api/v1/notification/myNotifications?filter=unread')
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->json('data'))->pluck('id')->all();
+        $this->assertEqualsCanonicalizing([$unreadTask->id, $unreadAnnouncement->id, $systemNotice->id], $unreadIds);
+
+        $actionIds = collect($this->getJson('/api/v1/notification/myNotifications?filter=action')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->json('data'))->pluck('id')->all();
+        $this->assertEqualsCanonicalizing([$unreadTask->id, $readInterview->id], $actionIds);
+
+        $announcementIds = collect($this->getJson('/api/v1/notification/myNotifications?filter=announcements')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->json('data'))->pluck('id')->all();
+        $this->assertEqualsCanonicalizing([$unreadAnnouncement->id, $readAnnouncement->id], $announcementIds);
+
+        $this->getJson('/api/v1/notification/myNotifications?search=MILESTONE')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $unreadTask->id);
+
+        $this->getJson('/api/v1/notification/myNotifications?search='.urlencode('REPO LINK'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $unreadTask->id);
+
+        $this->getJson('/api/v1/notification/myNotifications?search='.urlencode('100%'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $unreadAnnouncement->id);
+
+        $this->getJson('/api/v1/notification/myNotifications?search='.urlencode('badge_id'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $unreadAnnouncement->id);
+
+        $this->getJson('/api/v1/notification/myNotifications?search='.urlencode('alert!'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $unreadAnnouncement->id);
+
+        $this->getJson('/api/v1/notification/myNotifications?filter=unread&search='.urlencode('100%'))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $unreadAnnouncement->id);
+
+        $this->getJson('/api/v1/notification/myNotifications?filter=unread&search=interview')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->getJson('/api/v1/notification/myNotifications?filter=action&search='.urlencode('100%'))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        $this->getJson('/api/v1/notification/myNotifications?search='.urlencode('   '))
+            ->assertOk()
+            ->assertJsonCount(5, 'data');
+
+        $this->getJson('/api/v1/notification/myNotifications?limit=2')
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.per_page', 2)
+            ->assertJsonPath('meta.total', 5)
+            ->assertJsonPath('meta.last_page', 3);
+    }
+
+    public function test_action_filter_matches_all_actionable_notification_types(): void
+    {
+        $sender = User::factory()->create();
+        $recipient = User::factory()->create();
+        $actionableTypes = [
+            'task_assigned',
+            'task_evidence_submitted',
+            'task_feedback_added',
+            'application_assigned',
+            'interview',
+            'interview_evaluated',
+            'reevaluation_request_created',
+            'vacation_request_created',
+            'vacation_request_decided',
+        ];
+        $otherTypes = [
+            'announcement',
+            'evaluation_completed',
+            'training_program_registration_reminder',
+            null,
+        ];
+
+        foreach ($actionableTypes as $type) {
+            $this->createInboxNotification($recipient, $sender, $type, "Title $type", "Desc $type", false);
+        }
+        foreach ($otherTypes as $type) {
+            $this->createInboxNotification($recipient, $sender, $type, 'Other '.($type ?? 'null'), 'Desc', false);
+        }
+
+        $returnedTypes = collect(
+            $this->actingAs($recipient, 'api')
+                ->getJson('/api/v1/notification/myNotifications?filter=action&limit=20')
+                ->assertOk()
+                ->assertJsonCount(count($actionableTypes), 'data')
+                ->json('data')
+        )->pluck('type')->all();
+
+        $this->assertEqualsCanonicalizing($actionableTypes, $returnedTypes);
+    }
+
+    public function test_inbox_validates_limit_filter_and_search_query_parameters(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user, 'api');
+
+        $this->getJson('/api/v1/notification/myNotifications?filter=invalid')->assertUnprocessable();
+        $this->getJson('/api/v1/notification/myNotifications?limit=0')->assertUnprocessable();
+        $this->getJson('/api/v1/notification/myNotifications?limit=101')->assertUnprocessable();
+        $this->getJson('/api/v1/notification/myNotifications?search='.str_repeat('a', 121))->assertUnprocessable();
+
+        $this->getJson('/api/v1/notification/myNotifications?filter=&search=')->assertOk();
+        $this->getJson('/api/v1/notification/myNotifications?filter=all&search='.str_repeat('a', 120))->assertOk();
+    }
+
+    private function createInboxNotification(
+        User $recipient,
+        ?User $sender,
+        ?string $type,
+        string $title,
+        string $description,
+        bool $read,
+    ): Notification {
+        $notification = Notification::create([
+            'notifier_id' => $sender?->id,
+            'type' => $type,
+            'title' => $title,
+            'description' => $description,
+        ]);
+
+        $notified = $notification->notified()->create([
+            'notified_id' => $recipient->id,
+            'read' => $read,
+        ]);
+
+        if ($read) {
+            DB::table('notifieds')->where('id', $notified->id)->update(['read_at' => now()]);
+        }
+
+        return $notification;
+    }
+
     private function publish(User $sender, array $recipients): Notification
     {
         return DB::transaction(function () use ($sender, $recipients) {
