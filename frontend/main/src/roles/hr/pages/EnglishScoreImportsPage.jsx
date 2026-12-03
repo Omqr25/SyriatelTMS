@@ -257,7 +257,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
       showCloseButton={!busy} dialogClassName={styles.fullscreenDialog} overlayClassName={styles.fullscreenOverlay}>
       <div className={styles.workflow}>
         <Card className={styles.section}>
-          <div className={styles.heading}>
+          <div className={styles.templateAction}>
             <Button size="sm" variant="secondary" loading={busy === "template"} disabled={!!busy}
               onClick={() => run("template", downloadEnglishScoreTemplate)}>
               {t("downloadTemplate")}

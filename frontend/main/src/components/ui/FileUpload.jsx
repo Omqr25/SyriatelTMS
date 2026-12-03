@@ -43,6 +43,11 @@ export default function FileUpload({ label, accept, maxBytes, file, onSelect, on
     return new Intl.NumberFormat(i18n.language, { style: "unit", unit, maximumFractionDigits: 1 }).format(bytes / scale);
   }
 
+  const acceptedTypes = accept?.split(",").map((type) => type.trim()).filter(Boolean) ?? [];
+  const extensions = acceptedTypes.filter((type) => type.startsWith("."));
+  const fileTypes = (extensions.length ? extensions : acceptedTypes).join(", ");
+  const restrictions = [fileTypes, maxBytes && t("sizeLimit", { size: fileSize(maxBytes) })].filter(Boolean);
+
   return (
     <div className={styles.upload} role="group" aria-labelledby={labelId}
       data-dragging={dragging && !disabled ? "" : undefined}
@@ -68,8 +73,10 @@ export default function FileUpload({ label, accept, maxBytes, file, onSelect, on
           select(event.currentTarget.files);
           event.currentTarget.value = "";
         }} />
+      <Upload className={styles.icon} size={28} aria-hidden="true" />
+      <p className={styles.instruction}>{t("dropHint")}</p>
       <div className={styles.controls}>
-        <Button ref={browseRef} size="sm" variant="secondary" icon={Upload} disabled={disabled}
+        <Button ref={browseRef} size="sm" variant="primary" disabled={disabled}
           aria-describedby={statusId} onClick={() => inputRef.current?.click()}>
           {t(file ? "replace" : "browse")}
         </Button>
@@ -82,7 +89,8 @@ export default function FileUpload({ label, accept, maxBytes, file, onSelect, on
         )}
       </div>
       <div id={statusId} className={styles.status} aria-live="polite">
-        {file ? <><bdi>{file.name}</bdi> · <bdi>{fileSize(file.size)}</bdi></> : t("dropHint")}
+        {restrictions.length > 0 && <div className={styles.restrictions}>{restrictions.map((item) => <bdi key={item}>{item}</bdi>)}</div>}
+        {file && <div className={styles.selection}><strong><bdi>{file.name}</bdi></strong> · <bdi>{fileSize(file.size)}</bdi></div>}
       </div>
       {error && <p className={styles.error} role="alert">
         {t(error, { size: maxBytes ? fileSize(maxBytes) : "" })}

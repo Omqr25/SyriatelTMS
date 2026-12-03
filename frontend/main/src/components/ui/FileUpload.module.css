@@ -3,7 +3,9 @@
   align-content: start;
   gap: 8px;
   min-inline-size: 0;
-  padding: 12px;
+  padding: clamp(12px, 3vw, 24px);
+  justify-items: center;
+  text-align: center;
   border: 1px dashed var(--ink-300);
   border-radius: var(--radius-md);
   background: var(--surface);
@@ -15,7 +17,13 @@
 }
 
 .label { font-size: 13px; font-weight: 700; color: var(--ink-700); }
-.controls { display: flex; flex-wrap: wrap; gap: 8px; }
 .status, .error { margin: 0; font-size: 13px; overflow-wrap: anywhere; }
 .status { color: var(--ink-500); }
 .error { color: var(--red-700); }
+
+.icon { color: var(--red-700); }
+.controls, .restrictions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.instruction { margin: 0; color: var(--ink-900); }
+.status { min-inline-size: 0; max-inline-size: 100%; }
+.restrictions bdi { min-inline-size: 0; }
+.selection { margin-block-start: 4px; color: var(--ink-900); }
