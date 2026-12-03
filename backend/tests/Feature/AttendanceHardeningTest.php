@@ -134,10 +134,10 @@ class AttendanceHardeningTest extends TestCase
         $leave = $this->attendanceLeave($trainee);
 
         foreach ([
-            [TraineeStatus::COMPLETED, ApplicationStatus::COMPLETED, '2026-12-15'],
-            [TraineeStatus::FIRED, ApplicationStatus::FIRED, '2026-12-15'],
-            [TraineeStatus::ACTIVE, ApplicationStatus::ACTIVE, '2026-11-24'],
-        ] as [$traineeStatus, $applicationStatus, $programEnd]) {
+            [TraineeStatus::COMPLETED, ApplicationStatus::COMPLETED, '2026-12-15', 401],
+            [TraineeStatus::FIRED, ApplicationStatus::FIRED, '2026-12-15', 403],
+            [TraineeStatus::ACTIVE, ApplicationStatus::ACTIVE, '2026-11-24', 401],
+        ] as [$traineeStatus, $applicationStatus, $programEnd, $traineeDeniedStatus]) {
             $trainee->update(['status' => $traineeStatus]);
             $trainee->application->update(['status' => $applicationStatus]);
             $trainee->application->trainingProgram->update(['end_date' => $programEnd]);
@@ -145,13 +145,17 @@ class AttendanceHardeningTest extends TestCase
             $this->actingAs($trainee->trainer->user, 'api')
                 ->postJson("/api/v1/absence/recordAbsence/{$trainee->id}", ['reason' => 'Absent today'])->assertForbidden();
             $this->patchJson("/api/v1/vacation_request/decide/{$leave->id}", ['status' => 'accepted'])->assertForbidden();
-            $this->actingAs($trainee->user, 'api')->getJson('/api/v1/vacation_request/listForTrainee')
-                ->assertOk()->assertJsonPath('data.0.can_edit', false)->assertJsonPath('extraData.can_request', false);
-            $this->putJson("/api/v1/vacation_request/update/{$leave->id}", ['reason' => 'Change'])->assertForbidden();
-            $this->deleteJson("/api/v1/vacation_request/{$leave->id}")->assertForbidden();
+            $listing = $this->actingAs($trainee->user, 'api')->getJson('/api/v1/vacation_request/listForTrainee');
+            if ($traineeDeniedStatus === 401) {
+                $listing->assertUnauthorized();
+            } else {
+                $listing->assertOk()->assertJsonPath('data.0.can_edit', false)->assertJsonPath('extraData.can_request', false);
+            }
+            $this->putJson("/api/v1/vacation_request/update/{$leave->id}", ['reason' => 'Change'])->assertStatus($traineeDeniedStatus);
+            $this->deleteJson("/api/v1/vacation_request/{$leave->id}")->assertStatus($traineeDeniedStatus);
             $this->postJson('/api/v1/vacation_request', [
                 'start_date' => '2026-11-27', 'end_date' => '2026-11-30', 'reason' => 'Travel',
-            ])->assertForbidden();
+            ])->assertStatus($traineeDeniedStatus);
         }
         $this->assertDatabaseEmpty('notifications');
     }

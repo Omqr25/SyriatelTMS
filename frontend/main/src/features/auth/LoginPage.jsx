@@ -10,7 +10,7 @@ import { useAuth } from "../../context/AuthContext";
 import {  roleRegistry, ROLES } from "../../roles";
 import styles from "./LoginPage.module.css";
 import { toast } from "react-toastify";
-import { roleEntryPath } from "./auth.utils";
+import { roleEntryPath, TRAINING_PROGRAM_ENDED } from "./auth.utils";
 
 export default function LoginPage() {
   const { t } = useTranslation("auth");
@@ -49,8 +49,10 @@ export default function LoginPage() {
         replace: true,
       });
     } catch (error) {
-      const message =
-        error.response?.data?.message || error.message || "invalid credentials";
+      const response = error.response?.data;
+      const message = response?.data?.reason === TRAINING_PROGRAM_ENDED
+        ? t("trainingProgramEnded")
+        : response?.message || error.message || "invalid credentials";
       toast.error(message);
     } finally {
       setLoading(false);

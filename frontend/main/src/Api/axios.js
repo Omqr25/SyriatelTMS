@@ -28,7 +28,7 @@ api.interceptors.response.use(
     const token = localStorage.getItem(ACCESS_TOKEN_KEY);
     const currentSession = token && error.config?.headers?.get("Authorization") === `Bearer ${token}`;
     if (status === 401 && currentSession) {
-      window.dispatchEvent(new Event("auth:unauthorized"));
+      window.dispatchEvent(new CustomEvent("auth:unauthorized", { detail: error.response?.data?.data?.reason }));
     }
 
     if (status === 403 && currentSession) {

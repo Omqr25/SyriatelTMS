@@ -75,6 +75,7 @@ class TrainingProgramService
             $program = TrainingProgram::lockForUpdate()->findOrFail($id);
             $this->checkRevision($program, $data['expected_revision'] ?? null);
             $before = $this->snapshot($program);
+            $alreadyEnded = $program->hasEnded();
             // Latch the old schedule before replacing it, even if no worker ran.
             $this->applyRegistrationStatus($program);
             $program->fill(Arr::only($data, $program->getFillable()));
@@ -83,6 +84,11 @@ class TrainingProgramService
             $changedDates = array_intersect(self::DATES, array_keys($program->getDirty()));
             if ($changedDates && $program->applications()->exists() && empty($data['confirm_date_change'])) {
                 throw new ErrorException(__('training_program.confirm_dates'), 409, ['reason' => 'confirm_dates']);
+            }
+
+            if ($alreadyEnded && in_array('end_date', $changedDates, true) && ! $program->hasEnded()) {
+                // Settle the stored end date before an extension can reopen access after a missed job.
+                (new CompleteTraineesJob($program))->handle();
             }
 
             $this->applyRegistrationStatus($program);
@@ -237,7 +243,7 @@ class TrainingProgramService
             CloseTrainingApplicationsJob::dispatch($program)->delay($close)->afterCommit();
         }
         if (in_array('end_date', $changedDates)) {
-            CompleteTraineesJob::dispatch($program)->delay($program->end_date->copy()->addDay()->startOfDay())->afterCommit();
+            CompleteTraineesJob::dispatch($program)->delay($program->completionAt())->afterCommit();
         }
     }
 

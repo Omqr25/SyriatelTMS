@@ -5,6 +5,9 @@ namespace App\Models;
 use App\Enums\ApplicationStatus;
 use App\Enums\City;
 use App\Enums\HowHeard;
+use App\Enums\TraineeStatus;
+use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Enums\YearOfStudy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -97,6 +100,22 @@ class Application extends Model
     public function scopeWithStoredCv(Builder $query): Builder
     {
         return $query->whereNotNull('applications.cv')->where('applications.cv', '<>', '');
+    }
+
+    public function scopeNeedingTrainingCompletion(Builder $query): Builder
+    {
+        return $query->where('status', '!=', ApplicationStatus::FIRED)
+            ->whereHas('trainee', fn (Builder $trainee) => $trainee
+                ->where('status', '!=', TraineeStatus::FIRED)
+                ->whereDoesntHave('fire')
+                ->whereRelation('user', 'status', '!=', UserStatus::FIRED))
+            ->where(fn (Builder $application) => $application
+                ->where('status', '!=', ApplicationStatus::COMPLETED)
+                ->orWhereRelation('trainee', 'status', '!=', TraineeStatus::COMPLETED)
+                ->orWhereHas('trainee.user', fn (Builder $user) => $user
+                    ->where('status', UserStatus::ACTIVE)
+                    ->whereDoesntHave('roles', fn (Builder $role) => $role
+                        ->whereIn('role', [UserRole::TRAINING_TEAM, UserRole::TRAINER]))));
     }
 
     public function scopeFilter($query,array $filters)

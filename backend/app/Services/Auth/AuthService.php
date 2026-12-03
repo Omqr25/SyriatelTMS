@@ -4,6 +4,7 @@ namespace App\Services\Auth;
 
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
+use App\Exceptions\TrainingProgramEnded;
 use App\Helpers\ApiCode;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Models\User;
@@ -43,7 +44,11 @@ class AuthService
             throw new ErrorException(__('auth.password'),ApiCode::UNAUTHORIZED);
         }
 
-        if ($user->status->value !== UserStatus::ACTIVE->value) {
+        if ($user->hasCompletedTraining()) {
+            throw new TrainingProgramEnded;
+        }
+
+        if ($user->status !== UserStatus::ACTIVE) {
 
             throw new ErrorException(__('auth.userNotActive'),ApiCode::UNAUTHORIZED);
         }
@@ -72,6 +77,9 @@ class AuthService
             $user = User::lockForUpdate()->find($authenticated->id);
             if (! $user || $user->status !== UserStatus::ACTIVE || (int) $user->session_version !== (int) $authenticated->session_version) {
                 throw new AuthenticationException(guards: ['api']);
+            }
+            if ($user->hasCompletedTraining()) {
+                throw new TrainingProgramEnded;
             }
             if (! Hash::check($data['current_password'], $user->password)) {
                 throw new ErrorException(__('auth.password'), ApiCode::BAD_REQUEST);
@@ -142,7 +150,9 @@ class AuthService
 
     private function lockActiveRecoveryAccount(string $email): ?User
     {
-        return User::where('email', $email)->where('status', UserStatus::ACTIVE->value)->lockForUpdate()->first();
+        $user = User::where('email', $email)->where('status', UserStatus::ACTIVE->value)->lockForUpdate()->first();
+
+        return $user?->hasCompletedTraining() ? null : $user;
     }
 
 }

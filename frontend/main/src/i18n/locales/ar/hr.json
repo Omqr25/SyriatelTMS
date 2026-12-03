@@ -124,6 +124,7 @@
     }
   },
   "trainees": {
+    "status": { "active": "نشط", "completed": "مكتمل" },
     "dismiss": "فصل المتدرب",
     "traineeId": "الرقم التدريبي",
     "startDate": "تاريخ البدء",

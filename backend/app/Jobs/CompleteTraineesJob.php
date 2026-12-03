@@ -4,12 +4,18 @@ namespace App\Jobs;
 
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
+use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Enums\VacationRequestStatus;
+use App\Models\Application;
+use App\Models\Trainee;
 use App\Models\TrainingProgram;
 use App\Models\VacationRequest;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use RuntimeException;
 
 class CompleteTraineesJob implements ShouldQueue
 {
@@ -23,29 +29,54 @@ class CompleteTraineesJob implements ShouldQueue
     {
         DB::transaction(function () {
             $program = TrainingProgram::lockForUpdate()->find($this->program->id);
-            if (! $program || today()->lte($program->end_date)) {
+            if (! $program?->hasEnded()) {
                 return;
+            }
+
+            foreach ($program->applications()->needingTrainingCompletion()->select('id')->lazyById() as $application) {
+                $this->completeEnrollment($program->id, $application->id);
             }
 
             VacationRequest::where('status', VacationRequestStatus::PENDING)
                 ->whereHas('trainee.application', fn ($query) => $query->where('training_program_id', $program->id))
                 ->update(['status' => VacationRequestStatus::EXPIRED]);
+        }, 3);
+    }
 
-            $applications = $program->applications()
-                ->where('status', ApplicationStatus::ACTIVE->value)
-                ->whereHas('trainee')
-                ->with('trainee')
-                ->get();
+    private function completeEnrollment(int $programId, int $applicationId): void
+    {
+        // Dismissal takes the trainee lock before the user and application locks.
+        $trainee = Trainee::where('application_id', $applicationId)->lockForUpdate()->first();
+        if (! $trainee || $trainee->status === TraineeStatus::FIRED || $trainee->fire()->exists()) {
+            return;
+        }
 
-            foreach ($applications as $application) {
-                $application->update([
-                    'status' => ApplicationStatus::COMPLETED->value,
-                ]);
+        $user = $trainee->user()->lockForUpdate()->firstOrFail();
+        $application = Application::lockForUpdate()->findOrFail($applicationId);
+        if ((int) $application->training_program_id !== $programId
+            || $application->status === ApplicationStatus::FIRED
+            || $user->status === UserStatus::FIRED) {
+            return;
+        }
 
-                $application->trainee?->update([
-                    'status' => TraineeStatus::COMPLETED->value,
-                ]);
+        if ($application->status !== ApplicationStatus::COMPLETED && ! $application->update(['status' => ApplicationStatus::COMPLETED])) {
+            throw new RuntimeException('Training application completion was cancelled.');
+        }
+        if ($trainee->status !== TraineeStatus::COMPLETED && ! $trainee->update(['status' => TraineeStatus::COMPLETED])) {
+            throw new RuntimeException('Trainee completion was cancelled.');
+        }
+
+        if ($user->roles()->whereIn('role', [UserRole::TRAINING_TEAM, UserRole::TRAINER])->exists()) {
+            return;
+        }
+        if ($user->status === UserStatus::ACTIVE) {
+            $user->status = UserStatus::INACTIVE;
+            $user->session_version++;
+            if (! $user->save()) {
+                throw new RuntimeException('Trainee account deactivation was cancelled.');
             }
-        });
+        }
+        Password::deleteToken($user);
+        $user->deviceTokens()->delete();
     }
 }
