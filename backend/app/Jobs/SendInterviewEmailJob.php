@@ -24,16 +24,19 @@ class SendInterviewEmailJob implements ShouldQueue
     public ?string $recipient = null;
     public int $scheduleVersion = 0;
     public bool $rescheduled = false;
+    public bool $cancelled = false;
 
     public function __construct(
         public Application $application,
         public Interview $interview,
         ?string $recipient = null,
         bool $rescheduled = false,
+        bool $cancelled = false,
     ) {
         $this->recipient = $recipient;
         $this->scheduleVersion = $interview->scheduleVersion();
         $this->rescheduled = $rescheduled;
+        $this->cancelled = $cancelled;
         $this->afterCommit();
     }
 
@@ -65,7 +68,7 @@ class SendInterviewEmailJob implements ShouldQueue
             throw new InvalidArgumentException('Interview recipient has no valid email address.');
         }
 
-        Mail::to($email)->send(new InterviewScheduledMail($this->application, $this->interview, $this->rescheduled));
+        Mail::to($email)->send(new InterviewScheduledMail($this->application, $this->interview, $this->rescheduled, $this->cancelled));
     }
 
     public function failed(?Throwable $exception): void
