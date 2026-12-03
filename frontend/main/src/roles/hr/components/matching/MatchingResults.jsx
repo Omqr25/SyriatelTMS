@@ -6,7 +6,7 @@ import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
 import Card from "../../../../components/ui/Card";
 import { Field, Select } from "../../../../components/ui/Field";
-import Modal from "../../../../components/ui/Modal";
+import GuardedFormModal from "../../../../components/ui/GuardedFormModal";
 import Pagination from "../../../../components/ui/Pagination";
 import Table from "../../../../components/ui/Table";
 import { MatchingLoadError, MatchingStatus, matchingError } from "./MatchingFeedback";
@@ -56,11 +56,13 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
     const position = positions.find((entry) => entry.id === item.position_id && entry.embedding_status === "completed");
     return position ? [position] : [];
   });
-  const [selected, setSelected] = useState(String(choices.find((position) => position.id === locked?.position_id)?.id ?? choices[0]?.id ?? ""));
+  const initialSelected = String(choices.find((position) => position.id === locked?.position_id)?.id ?? choices[0]?.id ?? "");
+  const [selected, setSelected] = useState(initialSelected);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const dirty = Boolean(canLock && choices.length > 0 && selected !== initialSelected);
 
-  async function lockPlacement(event) {
+  async function lockPlacement(event, forceClose) {
     event.preventDefault();
     if (!selected || busy) return;
     setBusy(true);
@@ -68,7 +70,7 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
     try {
       await savePlacementLock(program, result.application_id, Number(selected), i18n.language);
       onLockChange();
-      onClose();
+      forceClose();
     } catch (failure) {
       setError(matchingError(t, failure));
     } finally {
@@ -77,71 +79,79 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
   }
 
   return (
-    <Modal title={t("detail.title", { applicant })} onClose={() => !busy && onClose()}>
-      <div className={styles.detail}>
-        <div className={styles.sectionHeader}>
-          <strong dir="auto">
-            {result.position_id == null
-              ? t([`unassigned.${result.unassigned_reason}`, "unassigned.generic"])
-              : positionName(result.position_id, result.position_title)}
-          </strong>
-          {result.score != null && <Badge tone="blue">{formatScore(result.score, i18n.language)}</Badge>}
-        </div>
-        {result.score_breakdown && (
-          <section>
-            <h4>{t("detail.scoreBreakdown")}</h4>
-            <ScoreBreakdown values={result.score_breakdown} />
-          </section>
-        )}
-        {result.alternatives?.length > 0 && (
-          <section>
-            <h4>{t("detail.alternatives")}</h4>
-            <ul className={styles.alternatives}>
-              {result.alternatives.map((alternative) => (
-                <li key={alternative.position_id}>
-                  <details>
-                    <summary>
-                      <bdi>{positionName(alternative.position_id, alternative.position_title)}</bdi>
-                      <bdi>{formatScore(alternative.score, i18n.language)}</bdi>
-                    </summary>
-                    {alternative.score_breakdown && <ScoreBreakdown values={alternative.score_breakdown} />}
-                  </details>
-                </li>
+    <GuardedFormModal
+      title={t("detail.title", { applicant })}
+      isDirty={dirty}
+      isSubmitting={busy}
+      onClose={onClose}
+      onDiscard={() => setSelected(initialSelected)}
+    >
+      {({ forceClose }) => (
+        <div className={styles.detail}>
+          <div className={styles.sectionHeader}>
+            <strong dir="auto">
+              {result.position_id == null
+                ? t([`unassigned.${result.unassigned_reason}`, "unassigned.generic"])
+                : positionName(result.position_id, result.position_title)}
+            </strong>
+            {result.score != null && <Badge tone="blue">{formatScore(result.score, i18n.language)}</Badge>}
+          </div>
+          {result.score_breakdown && (
+            <section>
+              <h4>{t("detail.scoreBreakdown")}</h4>
+              <ScoreBreakdown values={result.score_breakdown} />
+            </section>
+          )}
+          {result.alternatives?.length > 0 && (
+            <section>
+              <h4>{t("detail.alternatives")}</h4>
+              <ul className={styles.alternatives}>
+                {result.alternatives.map((alternative) => (
+                  <li key={alternative.position_id}>
+                    <details>
+                      <summary>
+                        <bdi>{positionName(alternative.position_id, alternative.position_title)}</bdi>
+                        <bdi>{formatScore(alternative.score, i18n.language)}</bdi>
+                      </summary>
+                      {alternative.score_breakdown && <ScoreBreakdown values={alternative.score_breakdown} />}
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <EvidenceList heading={t("detail.evidence")} entries={result.explanation?.supporting_evidence} />
+          <EvidenceList heading={t("detail.missingRequirements")} entries={result.explanation?.missing_requirements} />
+          <EvidenceList heading={t("detail.reviewReasons")} entries={result.review_reasons} />
+          {result.explanation?.uncertainty && (
+            <section>
+              <h4>{t("detail.uncertainty")}</h4>
+              <p dir="auto">{result.explanation.uncertainty}</p>
+            </section>
+          )}
+          {Object.keys(result.disqualification_summary ?? {}).length > 0 && (
+            <details>
+              <summary>{t("detail.eligibilityChecks")}</summary>
+              {Object.entries(result.disqualification_summary).map(([id, reasons]) => (
+                <EvidenceList key={id} heading={<bdi>{positionName(id)}</bdi>} entries={reasons} />
               ))}
-            </ul>
-          </section>
-        )}
-        <EvidenceList heading={t("detail.evidence")} entries={result.explanation?.supporting_evidence} />
-        <EvidenceList heading={t("detail.missingRequirements")} entries={result.explanation?.missing_requirements} />
-        <EvidenceList heading={t("detail.reviewReasons")} entries={result.review_reasons} />
-        {result.explanation?.uncertainty && (
-          <section>
-            <h4>{t("detail.uncertainty")}</h4>
-            <p dir="auto">{result.explanation.uncertainty}</p>
-          </section>
-        )}
-        {Object.keys(result.disqualification_summary ?? {}).length > 0 && (
-          <details>
-            <summary>{t("detail.eligibilityChecks")}</summary>
-            {Object.entries(result.disqualification_summary).map(([id, reasons]) => (
-              <EvidenceList key={id} heading={<bdi>{positionName(id)}</bdi>} entries={reasons} />
-            ))}
-          </details>
-        )}
-        {canLock && choices.length > 0 && (
-          <form className={styles.lockForm} onSubmit={lockPlacement}>
-            {locked && <p className={styles.muted}>{t("locks.currentTarget", { title: positionName(locked.position_id, locked.position_title) })}</p>}
-            <Field label={t("locks.nextPosition")}>
-              <Select value={selected} onChange={(event) => setSelected(event.target.value)} disabled={busy}>
-                {choices.map((position) => <option key={position.id} value={position.id}>{position.title}</option>)}
-              </Select>
-            </Field>
-            <Button type="submit" icon={LockKeyhole} loading={busy} disabled={String(locked?.position_id) === selected}>{t("locks.save")}</Button>
-            {error && <p role="alert" className={styles.error}>{error}</p>}
-          </form>
-        )}
-      </div>
-    </Modal>
+            </details>
+          )}
+          {canLock && choices.length > 0 && (
+            <form className={styles.lockForm} onSubmit={(event) => lockPlacement(event, forceClose)}>
+              {locked && <p className={styles.muted}>{t("locks.currentTarget", { title: positionName(locked.position_id, locked.position_title) })}</p>}
+              <Field label={t("locks.nextPosition")}>
+                <Select value={selected} onChange={(event) => setSelected(event.target.value)} disabled={busy}>
+                  {choices.map((position) => <option key={position.id} value={position.id}>{position.title}</option>)}
+                </Select>
+              </Field>
+              <Button type="submit" icon={LockKeyhole} loading={busy} disabled={String(locked?.position_id) === selected}>{t("locks.save")}</Button>
+              {error && <p role="alert" className={styles.error}>{error}</p>}
+            </form>
+          )}
+        </div>
+      )}
+    </GuardedFormModal>
   );
 }
 

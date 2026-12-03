@@ -1,12 +1,13 @@
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
 import { Field, Select } from "../../../components/ui/Field";
-import Modal from "../../../components/ui/Modal";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import form from "../../../components/ui/Form.module.css";
 import useDepartments from "../../../hooks/HrHooks/useDepartments";
 import useSupervisors from "../../../hooks/HrHooks/useSupervisors";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
+
 export default function AssignDepartmentModal({
   applicant,
   onClose,
@@ -17,81 +18,102 @@ export default function AssignDepartmentModal({
 
   const { Departments } = useDepartments();
   const { supervisors, loading } = useSupervisors();
-  // const { toast } = useToast();
+  const initialDepartmentId = Departments.length > 0 ? String(Departments[0].id) : "";
   const [departmentId, setDepartmentId] = useState("");
+  const [supervisorId, setSupervisorId] = useState("");
+  const effectiveDepartmentId = departmentId !== "" ? departmentId : initialDepartmentId;
 
   const filteredSupervisors = supervisors.filter(
-    (s) => String(s.department?.id) == String(departmentId),
+    (s) => String(s.department?.id) == String(effectiveDepartmentId),
   );
 
-  const handleSubmit = async (e) => {
+  useEffect(() => {
+    if (Departments.length > 0 && departmentId === "") {
+      setDepartmentId(String(Departments[0].id));
+    }
+  }, [Departments, departmentId]);
+
+  const initialValues = useMemo(
+    () => ({ departmentId: initialDepartmentId, supervisorId: "" }),
+    [initialDepartmentId],
+  );
+  const currentValues = useMemo(
+    () => ({ departmentId: effectiveDepartmentId, supervisorId }),
+    [effectiveDepartmentId, supervisorId],
+  );
+
+  const handleSubmit = async (e, forceClose) => {
     e.preventDefault();
     try {
-      const formData = new FormData(e.currentTarget);
-      const data = await assign(applicant.id, formData.get("supervisorId"));
+      const data = await assign(applicant.id, supervisorId);
       if (!data) return;
       toast.success(t("applicants.toast.assigned"));
-      onClose();
+      forceClose();
     } catch (error) {
       toast.error(error.response?.data?.message || error.message);
     }
   };
 
-  useEffect(() => {
-    if (Departments.length === 0) return;
-    else {
-      setDepartmentId(String(Departments[0].id));
-    }
-  }, [Departments]);
-
   return (
-    <Modal
+    <GuardedFormModal
       title={t("applicants.assignTitle", { name: applicant.full_name })}
-      onClose={() => !actionLoading && onClose()}
+      initialValues={initialValues}
+      currentValues={currentValues}
+      isSubmitting={actionLoading}
+      onClose={onClose}
+      onDiscard={() => {
+        setDepartmentId(initialDepartmentId);
+        setSupervisorId("");
+      }}
     >
-      <form className={form.form} onSubmit={handleSubmit}>
-        <Field label={t("applicants.chooseDept")}>
-          <Select
-            onChange={(e) => setDepartmentId(e.target.value)}
-            name="departmentId"
-            required
-            value={departmentId}
-          >
-            {Departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.name}-{d.location}
+      {({ forceClose }) => (
+        <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+          <Field label={t("applicants.chooseDept")}>
+            <Select
+              onChange={(e) => {
+                setDepartmentId(e.target.value);
+                setSupervisorId("");
+              }}
+              name="departmentId"
+              required
+              value={effectiveDepartmentId}
+            >
+              {Departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}-{d.location}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label={t("applicants.chooseSupervisor")}>
+            <Select
+              name="supervisorId"
+              required
+              value={supervisorId}
+              onChange={(e) => setSupervisorId(e.target.value)}
+            >
+              <option value="">
+                {!effectiveDepartmentId
+                  ? t("applicants.chooseDepartment")
+                  : loading
+                    ? t("applicants.loadingSupervisors")
+                    : filteredSupervisors.length === 0
+                      ? t("applicants.emptyDepartment")
+                      : t("applicants.chooseSupervisor")}
               </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label={t("applicants.chooseSupervisor")}>
-          <Select
-            name="supervisorId"
-            required
-            key={departmentId}
-            defaultValue=""
-          >
-            <option value="">
-              {!departmentId
-                ? t("applicants.chooseDepartment")
-                : loading
-                  ? t("applicants.loadingSupervisors")
-                  : filteredSupervisors.length === 0
-                    ? t("applicants.emptyDepartment")
-                    : t("applicants.chooseSupervisor")}
-            </option>
-            {filteredSupervisors.map((s) => (
-              <option key={s.id} value={s.id}>
-                {" "}
-                {s.name} ({s.department.name})
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Button type="submit" loading={actionLoading}>
-          {t("action.save", { ns: "common" })}
-        </Button>
-      </form>
-    </Modal>
+              {filteredSupervisors.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {" "}
+                  {s.name} ({s.department.name})
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Button type="submit" loading={actionLoading}>
+            {t("action.save", { ns: "common" })}
+          </Button>
+        </form>
+      )}
+    </GuardedFormModal>
   );
 }

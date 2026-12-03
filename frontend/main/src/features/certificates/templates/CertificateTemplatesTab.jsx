@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Archive, Copy, FileText, Plus } from 'lucide-react';
 import Button from '../../../components/ui/Button';
+import GuardedFormModal from '../../../components/ui/GuardedFormModal';
 import Loading from '../../../components/ui/Loading';
 import SearchFilterBar from '../../../components/ui/SearchFilterBar';
-import Modal from '../../../components/ui/Modal';
 import { Field, Input } from '../../../components/ui/Field';
 import { archiveCertificateTemplate, duplicateCertificateTemplate, getCertificateTemplate, listCertificateTemplates } from '../../../Api/certificateApi';
 import TemplateEditor from './TemplateEditor';
@@ -91,7 +91,10 @@ export default function CertificateTemplatesTab({ guard }) {
           <Button size="sm" variant="soft" disabled={busy} onClick={() => open(item, 'preview')}>{t('preview')}</Button>
           {!item.archived && <Button size="sm" variant="soft" disabled={busy} onClick={() => open(item, 'edit')}>{t('edit')}</Button>}
           <Button size="sm" variant="secondary" icon={Copy} disabled={busy}
-            onClick={() => setDialog({ type: 'duplicate', item, name: `${item.name} — ${t('copy')}` })}>{t('duplicate')}</Button>
+            onClick={() => {
+              const initialName = `${item.name} — ${t('copy')}`;
+              setDialog({ type: 'duplicate', item, name: initialName, initialName });
+            }}>{t('duplicate')}</Button>
           {!item.archived && <Button size="sm" variant="secondary" icon={Archive} disabled={busy}
             onClick={() => setDialog({ type: 'archive', item })}>{t('archive')}</Button>}
         </div>
@@ -103,22 +106,31 @@ export default function CertificateTemplatesTab({ guard }) {
       <span>{page} / {result.last_page}</span>
       <Button size="sm" variant="soft" disabled={page >= result.last_page || loading} onClick={() => setPage(page + 1)}>{t('next')}</Button>
     </div>}
-    {dialog && <Modal title={t(dialog.type)} onClose={() => { if (!busy) setDialog(null); }}>
-      <form className={styles.stack} onSubmit={event => {
-        event.preventDefault();
-        perform(async () => {
-          if (dialog.type === 'duplicate') await duplicateCertificateTemplate(dialog.item.id, dialog.name);
-          else await archiveCertificateTemplate(dialog.item.id);
-          setDialog(null); setPage(1); reload();
-        });
-      }}>
-        {dialog.type === 'duplicate'
-          ? <Field label={t('name')}><Input maxLength={255} required value={dialog.name}
-            onChange={event => setDialog({ ...dialog, name: event.target.value })} /></Field>
-          : <p>{t('archiveConfirm', { name: dialog.item.name })}</p>}
-        {error && <p role="alert" className={styles.warning}>{error}</p>}
-        <Button type="submit" loading={busy}>{t(dialog.type)}</Button>
-      </form>
-    </Modal>}
+    {dialog && (
+      <GuardedFormModal
+        title={t(dialog.type)}
+        isDirty={dialog.type === 'duplicate' && dialog.name !== dialog.initialName}
+        isSubmitting={busy}
+        onClose={() => setDialog(null)}
+      >
+        {({ forceClose }) => (
+          <form className={styles.stack} onSubmit={event => {
+            event.preventDefault();
+            perform(async () => {
+              if (dialog.type === 'duplicate') await duplicateCertificateTemplate(dialog.item.id, dialog.name);
+              else await archiveCertificateTemplate(dialog.item.id);
+              forceClose(); setPage(1); reload();
+            });
+          }}>
+            {dialog.type === 'duplicate'
+              ? <Field label={t('name')}><Input maxLength={255} required value={dialog.name}
+                onChange={event => setDialog({ ...dialog, name: event.target.value })} /></Field>
+              : <p>{t('archiveConfirm', { name: dialog.item.name })}</p>}
+            {error && <p role="alert" className={styles.warning}>{error}</p>}
+            <Button type="submit" loading={busy}>{t(dialog.type)}</Button>
+          </form>
+        )}
+      </GuardedFormModal>
+    )}
   </div>;
 }

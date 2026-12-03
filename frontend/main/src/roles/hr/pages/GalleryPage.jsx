@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Images, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ExternalLink, Images, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import Button from "../../../components/ui/Button";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Loading from "../../../components/ui/Loading";
+import Modal from "../../../components/ui/Modal";
 import {
   deleteGalleryPhoto,
   galleryImageUrl,
@@ -18,37 +20,15 @@ function errorMessage(error, fallback) {
   return data?.errors ? Object.values(data.errors).flat().join(" ") : fallback;
 }
 
-function GalleryDialog({ title, children, busy, onClose }) {
-  const { t } = useTranslation("gallery");
-  const dialog = useRef(null);
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (!element.open) element.showModal();
-  }, []);
-
-  return (
-    <dialog
-      ref={dialog}
-      className={styles.dialog}
-      aria-labelledby="gallery-dialog-title"
-      onClose={onClose}
-      onCancel={event => { if (busy) event.preventDefault(); }}
-    >
-      <header className={styles.dialogHeading}>
-        <h2 id="gallery-dialog-title">{title}</h2>
-        <Button variant="secondary" size="sm" icon={X} aria-label={t("close")} disabled={busy}
-          onClick={() => dialog.current.close()} />
-      </header>
-      <div className={styles.dialogBody}>{children}</div>
-    </dialog>
-  );
-}
-
 function PhotoEditor({ photo, onClose, onSaved }) {
   const { t } = useTranslation("gallery");
-  const [title, setTitle] = useState(photo?.title || "");
-  const [description, setDescription] = useState(photo?.description || "");
+  const initialValues = useMemo(() => ({
+    title: photo?.title || "",
+    description: photo?.description || "",
+    image: null,
+  }), [photo]);
+  const [title, setTitle] = useState(initialValues.title);
+  const [description, setDescription] = useState(initialValues.description);
   const [image, setImage] = useState(null);
   const [preview, setPreview] = useState("");
   const [error, setError] = useState("");
@@ -61,13 +41,14 @@ function PhotoEditor({ photo, onClose, onSaved }) {
     return () => URL.revokeObjectURL(url);
   }, [image]);
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event, markSubmitted) {
     event.preventDefault();
     if (busy || !title.trim() || (!photo && !image)) return;
     setBusy(true);
     setError("");
     try {
       await saveGalleryPhoto(photo?.id, { title, description, image });
+      markSubmitted();
       onSaved();
     } catch (requestError) {
       setError(errorMessage(requestError, t("saveError")));
@@ -77,46 +58,60 @@ function PhotoEditor({ photo, onClose, onSaved }) {
 
   const previewUrl = preview || (photo && galleryImageUrl(photo));
   return (
-    <GalleryDialog title={t(photo ? "edit" : "add")} busy={busy} onClose={onClose}>
-      <form className={styles.form} onSubmit={handleSubmit}>
-        {previewUrl && <img className={styles.preview} src={previewUrl} alt={t("preview")} />}
-        <Field label={t(photo ? "replaceImage" : "image")}>
-          <Input
-            type="file"
-            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-            required={!photo}
-            disabled={busy}
-            onChange={event => {
-              const selected = event.target.files[0] || null;
-              setError("");
-              if (selected && (selected.size > 8 * 1024 * 1024 || !/\.(jpe?g|png|webp)$/i.test(selected.name))) {
-                event.target.value = "";
-                setImage(null);
-                setError(t("invalidImage"));
-                return;
-              }
-              setImage(selected);
-            }}
-          />
-        </Field>
-        <p className={styles.muted}>{t("fileHint")}</p>
-        <Field label={t("photoTitle")}>
-          <Input value={title} onChange={event => setTitle(event.target.value)}
-            maxLength={120} dir="auto" required disabled={busy} />
-        </Field>
-        <Field label={t("caption")}>
-          <Textarea value={description} onChange={event => setDescription(event.target.value)}
-            maxLength={1000} dir="auto" disabled={busy} />
-        </Field>
-        {error && <p className={styles.error} role="alert">{error}</p>}
-        <div className={styles.formActions}>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
-          <Button type="submit" loading={busy} disabled={!title.trim() || (!photo && !image)}>
-            {t(photo ? "save" : "publish")}
-          </Button>
-        </div>
-      </form>
-    </GalleryDialog>
+    <GuardedFormModal
+      title={t(photo ? "edit" : "add")}
+      initialValues={initialValues}
+      currentValues={{ title, description, image }}
+      isSubmitting={busy}
+      onClose={onClose}
+      onDiscard={() => {
+        setTitle(initialValues.title);
+        setDescription(initialValues.description);
+        setImage(null);
+      }}
+      dialogClassName={styles.modalDialog}
+    >
+      {({ requestClose, markSubmitted }) => (
+        <form className={styles.form} onSubmit={(event) => handleSubmit(event, markSubmitted)}>
+          {previewUrl && <img className={styles.preview} src={previewUrl} alt={t("preview")} />}
+          <Field label={t(photo ? "replaceImage" : "image")}>
+            <Input
+              type="file"
+              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+              required={!photo}
+              disabled={busy}
+              onChange={event => {
+                const selected = event.target.files[0] || null;
+                setError("");
+                if (selected && (selected.size > 8 * 1024 * 1024 || !/\.(jpe?g|png|webp)$/i.test(selected.name))) {
+                  event.target.value = "";
+                  setImage(null);
+                  setError(t("invalidImage"));
+                  return;
+                }
+                setImage(selected);
+              }}
+            />
+          </Field>
+          <p className={styles.muted}>{t("fileHint")}</p>
+          <Field label={t("photoTitle")}>
+            <Input value={title} onChange={event => setTitle(event.target.value)}
+              maxLength={120} dir="auto" required disabled={busy} />
+          </Field>
+          <Field label={t("caption")}>
+            <Textarea value={description} onChange={event => setDescription(event.target.value)}
+              maxLength={1000} dir="auto" disabled={busy} />
+          </Field>
+          {error && <p className={styles.error} role="alert">{error}</p>}
+          <div className={styles.formActions}>
+            <Button variant="secondary" onClick={requestClose} disabled={busy}>{t("cancel")}</Button>
+            <Button type="submit" loading={busy} disabled={!title.trim() || (!photo && !image)}>
+              {t(photo ? "save" : "publish")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </GuardedFormModal>
   );
 }
 
@@ -139,14 +134,14 @@ function DeletePhoto({ photo, onClose, onDeleted }) {
   }
 
   return (
-    <GalleryDialog title={t("delete")} busy={busy} onClose={onClose}>
+    <Modal title={t("delete")} onClose={() => { if (!busy) onClose(); }} dialogClassName={styles.modalDialog}>
       <p>{t("confirmDelete", { title: photo.title })}</p>
       {error && <p className={styles.error} role="alert">{error}</p>}
       <div className={styles.formActions}>
         <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
         <Button icon={Trash2} onClick={remove} loading={busy}>{t("delete")}</Button>
       </div>
-    </GalleryDialog>
+    </Modal>
   );
 }
 

@@ -1,11 +1,12 @@
 import { Clock, Megaphone, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Modal from "../../../components/ui/Modal";
 import HrPageActions from "../components/HrPageActions";
 import Loading from "../../../components/ui/Loading";
@@ -16,6 +17,107 @@ import {
 } from "../../../Api/HrApi/hrApi";
 import styles from "./AnnouncementsPage.module.css";
 
+function AnnouncementFormModal({
+  editing,
+  departments,
+  departmentsError,
+  allTrainees,
+  loadingCreate,
+  onClose,
+  onSave,
+}) {
+  const { t } = useTranslation("hr");
+  const initialValues = useMemo(() => ({
+    title: editing?.title ?? "",
+    details: editing?.description ?? "",
+    department_id: editing?.department_id != null ? String(editing.department_id) : "",
+  }), [editing]);
+  const [values, setValues] = useState(initialValues);
+  const [validationError, setValidationError] = useState(false);
+
+  const updateField = (key, value) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+  };
+
+  async function handleSubmit(event, forceClose) {
+    event.preventDefault();
+    const title = values.title.trim();
+    const description = values.details.trim();
+    if (!title || !description) {
+      setValidationError(true);
+      return;
+    }
+    setValidationError(false);
+    const body = {
+      title,
+      description,
+      department_id: values.department_id ? Number(values.department_id) : null,
+    };
+    const saved = await onSave(body);
+    if (saved) forceClose();
+  }
+
+  return (
+    <GuardedFormModal
+      title={t(editing ? "announcements.edit" : "announcements.send")}
+      initialValues={initialValues}
+      currentValues={values}
+      isSubmitting={loadingCreate}
+      onClose={onClose}
+      onDiscard={() => setValues(initialValues)}
+    >
+      {({ requestClose, forceClose }) => (
+        <form className={form.form} onSubmit={(event) => handleSubmit(event, forceClose)}>
+          <Field label={t("announcements.title")}>
+            <Input
+              name="title"
+              value={values.title}
+              onChange={(event) => updateField("title", event.target.value)}
+              required
+              maxLength={100}
+              disabled={loadingCreate}
+            />
+          </Field>
+          <Field label={t("announcements.details")}>
+            <Textarea
+              name="details"
+              value={values.details}
+              onChange={(event) => updateField("details", event.target.value)}
+              required
+              maxLength={2000}
+              disabled={loadingCreate}
+            />
+          </Field>
+          <Field label={t("announcements.target")}>
+            <Select
+              name="department_id"
+              value={values.department_id}
+              onChange={(event) => updateField("department_id", event.target.value)}
+              disabled={loadingCreate}
+            >
+              <option value="">{allTrainees}</option>
+              {editing?.department_id && !departments.some(({ id }) => id === editing.department_id) && (
+                <option value={editing.department_id}>{editing.department_name}</option>
+              )}
+              {departments.map((department) => (
+                <option key={department.id} value={department.id}>{department.name}</option>
+              ))}
+            </Select>
+          </Field>
+          {departmentsError && <p role="alert" className={styles.error}>{t("announcements.departmentsError")}</p>}
+          {validationError && <p role="alert" className={styles.error}>{t("announcements.required")}</p>}
+          <div className={styles.actions}>
+            <Button variant="secondary" onClick={requestClose} disabled={loadingCreate}>{t("common:action.cancel")}</Button>
+            <Button type="submit" loading={loadingCreate}>
+              {t(editing ? "announcements.saveChanges" : "announcements.send")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </GuardedFormModal>
+  );
+}
+
 export default function AnnouncementsPage() {
   const { t, i18n } = useTranslation("hr");
   const { announcements, loading, loadingCreate, sendAnnouncement, mutateAnnouncement } = useAnnouncements(
@@ -24,7 +126,6 @@ export default function AnnouncementsPage() {
   const [dialog, setDialog] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [departmentsError, setDepartmentsError] = useState(false);
-  const [validationError, setValidationError] = useState(false);
   const editing = dialog?.announcement;
   const allTrainees = t("common:audience.allTrainees");
   const dateFormat = new Intl.DateTimeFormat(i18n.language, {
@@ -42,7 +143,6 @@ export default function AnnouncementsPage() {
   }, []);
 
   function openDialog(type, announcement) {
-    setValidationError(false);
     setDialog({ type, announcement });
   }
 
@@ -50,28 +150,13 @@ export default function AnnouncementsPage() {
     if (!loadingCreate) setDialog(null);
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault();
-    const formData = new FormData(event.currentTarget);
-    const title = formData.get("title").trim();
-    const description = formData.get("details").trim();
-    if (!title || !description) {
-      setValidationError(true);
-      return;
-    }
-    setValidationError(false);
-    const body = {
-      title,
-      description,
-      department_id: formData.get("department_id") ? Number(formData.get("department_id")) : null,
-    };
-    const saved = editing
-      ? await mutateAnnouncement(
+  function saveAnnouncement(body) {
+    return editing
+      ? mutateAnnouncement(
         () => updateAnnouncementApi(editing.id, body),
         (items, updated) => items.map((item) => item.id === updated.id ? updated : item),
       )
-      : await sendAnnouncement(body);
-    if (saved) setDialog(null);
+      : sendAnnouncement(body);
   }
 
   async function confirmDelete() {
@@ -124,35 +209,16 @@ export default function AnnouncementsPage() {
       </div>
 
       {dialog && dialog.type !== "delete" && (
-        <Modal title={t(editing ? "announcements.edit" : "announcements.send")} onClose={closeDialog}>
-          <form className={form.form} onSubmit={handleSubmit}>
-            <Field label={t("announcements.title")}>
-              <Input name="title" defaultValue={editing?.title} required maxLength={100} disabled={loadingCreate} />
-            </Field>
-            <Field label={t("announcements.details")}>
-              <Textarea name="details" defaultValue={editing?.description} required maxLength={2000} disabled={loadingCreate} />
-            </Field>
-            <Field label={t("announcements.target")}>
-              <Select name="department_id" defaultValue={editing?.department_id ?? ""} disabled={loadingCreate}>
-                <option value="">{allTrainees}</option>
-                {editing?.department_id && !departments.some(({ id }) => id === editing.department_id) && (
-                  <option value={editing.department_id}>{editing.department_name}</option>
-                )}
-                {departments.map((department) => (
-                  <option key={department.id} value={department.id}>{department.name}</option>
-                ))}
-              </Select>
-            </Field>
-            {departmentsError && <p role="alert" className={styles.error}>{t("announcements.departmentsError")}</p>}
-            {validationError && <p role="alert" className={styles.error}>{t("announcements.required")}</p>}
-            <div className={styles.actions}>
-              <Button variant="secondary" onClick={closeDialog} disabled={loadingCreate}>{t("common:action.cancel")}</Button>
-              <Button type="submit" loading={loadingCreate}>
-                {t(editing ? "announcements.saveChanges" : "announcements.send")}
-              </Button>
-            </div>
-          </form>
-        </Modal>
+        <AnnouncementFormModal
+          key={`${dialog.type}-${editing?.id ?? "new"}`}
+          editing={editing}
+          departments={departments}
+          departmentsError={departmentsError}
+          allTrainees={allTrainees}
+          loadingCreate={loadingCreate}
+          onClose={() => setDialog(null)}
+          onSave={saveAnnouncement}
+        />
       )}
       {dialog?.type === "delete" && (
         <Modal title={t("announcements.delete")} onClose={closeDialog}>

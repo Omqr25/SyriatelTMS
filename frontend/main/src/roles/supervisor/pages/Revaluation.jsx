@@ -5,7 +5,7 @@ import styles from "./Pages.module.css";
 
 import Button from "../../../components/ui/Button";
 import { Field, Textarea } from "../../../components/ui/Field";
-import Modal from "../../../components/ui/Modal";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
 import EvaluationResult from "../../../features/evaluation/EvaluationResult";
 import resultStyles from "../../../features/evaluation/Evaluation.module.css";
@@ -33,14 +33,21 @@ export default function Revaluation({ requests, refresh }) {
     setError("");
   }
 
-  async function reject(event) {
+  function closeModal() {
+    setSelected(null);
+    setRejecting(false);
+    setReason("");
+    setError("");
+  }
+
+  async function reject(event, forceClose) {
     event.preventDefault();
     if (busy || !pending || !reason.trim()) return;
     setBusy(true);
     setError("");
     try {
       await rejectReevaluationApi(selected.id, reason.trim(), i18n.resolvedLanguage);
-      setSelected(null);
+      forceClose();
       await refresh();
     } catch (failure) {
       setError(failure.response?.data?.message || t("evaluation:rejectError"));
@@ -103,45 +110,57 @@ export default function Revaluation({ requests, refresh }) {
       <EvaluationHistory requests columns={columns} rows={requests.filter((request) => request.historical)}
         emptyText={t("trainees.empty")} />
       {selected && (
-        <Modal title={actionLabel(selected)} onClose={() => !busy && setSelected(null)}>
-          <div className={resultStyles.page}>
-            <dl className={resultStyles.profile}>
-              <div><dt>{t("common:label.name")}</dt><dd>{selected.trainee.name} (#{selected.trainee.id})</dd></div>
-              {selected.trainee.email && <div><dt>{t("common:label.email")}</dt><dd><bdi>{selected.trainee.email}</bdi></dd></div>}
-              <div><dt>{t("evaluation:requestDate")}</dt><dd>{requestDate(selected)}</dd></div>
-              <div><dt>{t("common:label.status")}</dt><dd>{t(`evaluation:${requestStatus[selected.status]}`)}</dd></div>
-              <div><dt>{t("common:label.reason")}</dt><dd className={resultStyles.savedNote}>{selected.reason ?? "—"}</dd></div>
-              {selected.status === "rejected" && selected.decision_note && (
-                <div><dt>{t("evaluation:rejectionReason")}</dt><dd className={resultStyles.savedNote}>{selected.decision_note}</dd></div>
-              )}
-            </dl>
-            {selected.evaluation
-              ? <EvaluationResult evaluation={selected.evaluation} showHiring />
-              : <p>{t("evaluation:empty")}</p>}
-            {selected.status === "pending" && !pending && selected.unavailable_reason && <p>{selected.unavailable_reason}</p>}
-            {pending && !rejecting && (
-              <div className={resultStyles.actions}>
-                <Button variant="secondary" onClick={() => setRejecting(true)}>{t("evaluation:rejectRequest")}</Button>
-                <Button onClick={() => navigate(`/supervisor/evaluations/re-evaluations/${selected.id}/evaluate`)}>
-                  {t("evaluation:approveReevaluate")}
-                </Button>
-              </div>
-            )}
-            {pending && rejecting && (
-              <form className={resultStyles.page} onSubmit={reject}>
-                <Field label={t("evaluation:rejectionReason")}>
-                  <Textarea required maxLength={255} rows={3} value={reason} disabled={busy}
-                    onChange={(event) => setReason(event.target.value)} />
-                </Field>
-                {error && <p role="alert" className={resultStyles.error}>{error}</p>}
+        <GuardedFormModal
+          title={actionLabel(selected)}
+          isDirty={Boolean(pending && rejecting && reason !== "")}
+          isSubmitting={busy}
+          onClose={closeModal}
+          onDiscard={closeModal}
+        >
+          {({ forceClose }) => (
+            <div className={resultStyles.page}>
+              <dl className={resultStyles.profile}>
+                <div><dt>{t("common:label.name")}</dt><dd>{selected.trainee.name} (#{selected.trainee.id})</dd></div>
+                {selected.trainee.email && <div><dt>{t("common:label.email")}</dt><dd><bdi>{selected.trainee.email}</bdi></dd></div>}
+                <div><dt>{t("evaluation:requestDate")}</dt><dd>{requestDate(selected)}</dd></div>
+                <div><dt>{t("common:label.status")}</dt><dd>{t(`evaluation:${requestStatus[selected.status]}`)}</dd></div>
+                <div><dt>{t("common:label.reason")}</dt><dd className={resultStyles.savedNote}>{selected.reason ?? "—"}</dd></div>
+                {selected.status === "rejected" && selected.decision_note && (
+                  <div><dt>{t("evaluation:rejectionReason")}</dt><dd className={resultStyles.savedNote}>{selected.decision_note}</dd></div>
+                )}
+              </dl>
+              {selected.evaluation
+                ? <EvaluationResult evaluation={selected.evaluation} showHiring />
+                : <p>{t("evaluation:empty")}</p>}
+              {selected.status === "pending" && !pending && selected.unavailable_reason && <p>{selected.unavailable_reason}</p>}
+              {pending && !rejecting && (
                 <div className={resultStyles.actions}>
-                  <Button variant="secondary" disabled={busy} onClick={() => setRejecting(false)}>{t("common:action.cancel")}</Button>
-                  <Button type="submit" loading={busy} disabled={busy || !reason.trim()}>{t("evaluation:confirmRejection")}</Button>
+                  <Button variant="secondary" onClick={() => setRejecting(true)}>{t("evaluation:rejectRequest")}</Button>
+                  <Button onClick={() => navigate(`/supervisor/evaluations/re-evaluations/${selected.id}/evaluate`)}>
+                    {t("evaluation:approveReevaluate")}
+                  </Button>
                 </div>
-              </form>
-            )}
-          </div>
-        </Modal>
+              )}
+              {pending && rejecting && (
+                <form className={resultStyles.page} onSubmit={(event) => reject(event, forceClose)}>
+                  <Field label={t("evaluation:rejectionReason")}>
+                    <Textarea required maxLength={255} rows={3} value={reason} disabled={busy}
+                      onChange={(event) => setReason(event.target.value)} />
+                  </Field>
+                  {error && <p role="alert" className={resultStyles.error}>{error}</p>}
+                  <div className={resultStyles.actions}>
+                    <Button variant="secondary" disabled={busy} onClick={() => {
+                      setRejecting(false);
+                      setReason("");
+                      setError("");
+                    }}>{t("common:action.cancel")}</Button>
+                    <Button type="submit" loading={busy} disabled={busy || !reason.trim()}>{t("evaluation:confirmRejection")}</Button>
+                  </div>
+                </form>
+              )}
+            </div>
+          )}
+        </GuardedFormModal>
       )}
     </>
   );

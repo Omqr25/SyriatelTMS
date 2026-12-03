@@ -11,8 +11,11 @@ import {
 
 import Modal from "../../../components/ui/Modal";
 import Button from "../../../components/ui/Button";
+import DiscardChangesDialog from "../../../components/ui/DiscardChangesDialog";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
 import { createProgramApi ,updateProgramApi} from "../../../Api/SupervisorApi/supervisorApi";
+import useModalCloseGuard from "../../../hooks/useModalCloseGuard";
+import { isFormDirty } from "../../../utils/formEquality";
 import styles from "./CreateProgramModal.module.css";
 import { toast } from "react-toastify";
 import CreateTaskModal from "./CreateTaskModal";
@@ -31,17 +34,31 @@ export default function CreateProgramModal({
   onSuccess,
 }) {
   const { t } = useTranslation("hr");
-  // console.log("program",program2)
-  const [program, setProgram] = useState({
-    name: program2?.title || "",
-    description: program2?.description || "",
-    endDate: program2?.deadline?.slice(0, 10) || "",
-  });
-
-  const [phases, setPhases] = useState(program2?.phases || [createPhase()]);
+  const [initialSnapshot] = useState(() => ({
+    program: {
+      name: program2?.title || "",
+      description: program2?.description || "",
+      endDate: program2?.deadline?.slice(0, 10) || "",
+    },
+    phases: program2?.phases || [createPhase()],
+  }));
+  const [program, setProgram] = useState(initialSnapshot.program);
+  const [phases, setPhases] = useState(initialSnapshot.phases);
   const [taskPhase, setTaskPhase] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const dirty = isFormDirty(initialSnapshot, { program, phases });
+  const guard = useModalCloseGuard({
+    isOpen: true,
+    isDirty: dirty,
+    isSubmitting: loading,
+    onClose,
+    onDiscard: () => {
+      setProgram(initialSnapshot.program);
+      setPhases(initialSnapshot.phases);
+    },
+  });
 
 
   // تحديث بيانات البرنامج
@@ -80,6 +97,7 @@ export default function CreateProgramModal({
   // إرسال البيانات إلى المكون الأب
   const handleSubmit = async (e, update = program2?true:false, id = program2?.id) => {
     e.preventDefault();
+    if (loading) return;
     setError("");
     setLoading(true);
     const payload = {
@@ -98,8 +116,9 @@ export default function CreateProgramModal({
         ? await updateProgramApi(id, payload)
         : await createProgramApi(payload);
       toast.success(result.message);
+      guard.markSubmitted();
       await onSuccess?.(result.data);
-      onClose();
+      guard.forceClose();
     } catch (err) {
       const message =
         Object.values(err.response?.data?.errors || {}).flat().join(" ") || err.response?.data?.message || err.message || t("program.saveError");
@@ -120,7 +139,8 @@ export default function CreateProgramModal({
   }
 
   return (
-    <Modal title={t("program.createTitle")} onClose={onClose}>
+    <>
+      <Modal title={t("program.createTitle")} {...guard.modalProps}>
       <form className={styles.form} onSubmit={handleSubmit} dir="auto">
         {/* بيانات البرنامج الأساسية */}
         <div className={styles.programFields}>
@@ -259,7 +279,7 @@ export default function CreateProgramModal({
           <Button
             type="button"
             variant="secondary"
-            onClick={onClose}
+            onClick={guard.handleCloseRequest}
             disabled={loading}
           >
             {t("action.cancel", { ns: "common" })}
@@ -276,6 +296,8 @@ export default function CreateProgramModal({
           </Button>
         </div>
       </form>
-    </Modal>
+      </Modal>
+      <DiscardChangesDialog {...guard.dialogProps} />
+    </>
   );
 }

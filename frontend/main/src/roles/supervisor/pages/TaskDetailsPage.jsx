@@ -211,7 +211,7 @@ export default function TaskDetailsPage() {
   const handleFeedbackSubmit = async (feedback) => {
     if (!task?.id || !latestEvidence?.id) {
       toast.error(t("task.errors.noEvidence"));
-      return;
+      return false;
     }
 
     setLoadingAction(true);
@@ -230,6 +230,7 @@ export default function TaskDetailsPage() {
 
       setFeedbackAction(null);
       await getTask(taskId, true);
+      return true;
     } catch (error) {
       throw new Error(getErrorMessage(error, t("task.errors.feedbackFailed")));
     } finally {

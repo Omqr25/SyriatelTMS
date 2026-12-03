@@ -64,6 +64,7 @@ export default function evaluationHooks() {
     }
 
     const closeTheForm = () => {
+        if (reEvaluationState) return;
         setRevaluationForm(false)
         setReEvaluationReason("")
     }

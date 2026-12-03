@@ -158,3 +158,13 @@ button {
 [data-theme="dark"] :is(.Toastify__close-button--light, .Toastify__toast-icon) {
   color: var(--ink-700);
 }
+
+@keyframes modalShake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+
+.modal-shake {
+  animation: modalShake 300ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}

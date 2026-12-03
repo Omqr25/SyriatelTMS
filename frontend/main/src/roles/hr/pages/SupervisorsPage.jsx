@@ -1,10 +1,10 @@
 import { Plus } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
 import { Field, Input, Select } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
-import Modal from "../../../components/ui/Modal";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import HrPageActions from "../components/HrPageActions";
 import Table from "../../../components/ui/Table";
 
@@ -13,6 +13,122 @@ import useSupervisors from "../../../hooks/HrHooks/useSupervisors";
 import Loading from "../../../components/ui/Loading";
 import useDepartments from "../../../hooks/HrHooks/useDepartments";
 import { toast } from "react-toastify";
+
+function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onClose }) {
+  const { t } = useTranslation("hr");
+  const initialDepartmentId = departments.length > 0 ? String(departments[0].id) : "";
+  const [values, setValues] = useState({
+    name: "",
+    email: "",
+    phone_number: "",
+    department_id: "",
+  });
+
+  useEffect(() => {
+    if (departments.length > 0 && values.department_id === "") {
+      setValues((prev) => ({ ...prev, department_id: String(departments[0].id) }));
+    }
+  }, [departments, values.department_id]);
+
+  const effectiveDepartmentId = values.department_id !== "" ? values.department_id : initialDepartmentId;
+
+  const initialValues = useMemo(() => ({
+    name: "",
+    email: "",
+    phone_number: "",
+    department_id: initialDepartmentId,
+  }), [initialDepartmentId]);
+
+  const currentValues = useMemo(() => ({
+    ...values,
+    department_id: effectiveDepartmentId,
+  }), [values, effectiveDepartmentId]);
+
+  const updateField = (key, value) => {
+    setValues((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSubmit = async (e, forceClose) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    try {
+      const data = await createSupervisors(formData);
+      toast.success(data.message);
+      forceClose();
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        " Create department error";
+      toast.error(Array.isArray(message) ? message.join("، ") : message);
+    }
+  };
+
+  return (
+    <GuardedFormModal
+      title={t("supervisors.add")}
+      initialValues={initialValues}
+      currentValues={currentValues}
+      isSubmitting={loadingCreate}
+      onClose={onClose}
+      onDiscard={() => setValues({
+        name: "",
+        email: "",
+        phone_number: "",
+        department_id: initialDepartmentId,
+      })}
+    >
+      {({ forceClose }) => (
+        <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+          <Field label={t("supervisors.name")}>
+            <Input
+              name="name"
+              required
+              value={values.name}
+              onChange={(e) => updateField("name", e.target.value)}
+            />
+          </Field>
+          <Field label={t("label.email", { ns: "common" })}>
+            <Input
+              type="email"
+              name="email"
+              required
+              value={values.email}
+              onChange={(e) => updateField("email", e.target.value)}
+            />
+          </Field>
+          <Field label={t("label.phoneNumber", { ns: "common" })}>
+            <Input
+              type="phone"
+              name="phone_number"
+              required
+              value={values.phone_number}
+              onChange={(e) => updateField("phone_number", e.target.value)}
+            />
+          </Field>
+          <Field label={t("label.department", { ns: "common" })}>
+            <Select
+              name="department_id"
+              required
+              value={effectiveDepartmentId}
+              onChange={(e) => updateField("department_id", e.target.value)}
+            >
+              {departments.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}-{d.location}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Button type="submit" loading={loadingCreate}>
+            {t("action.save", { ns: "common" })}
+          </Button>
+        </form>
+      )}
+    </GuardedFormModal>
+  );
+}
+
 export default function SupervisorsPage() {
 
   const { t } = useTranslation("hr");
@@ -23,22 +139,6 @@ export default function SupervisorsPage() {
     useSupervisors();
 
   const { Departments } = useDepartments();
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    try {
-      const data = await createSupervisors(formData);
-      toast.success(data.message);
-      setShowAdd(false);
-    } catch (error) {
-      const message =
-        error.response?.data?.message ||
-        error.message ||
-        " Create department error";
-      toast.error(Array.isArray(message) ? message.join("، ") : message);
-    }
-  };
 
   const columns = [
     {
@@ -69,31 +169,12 @@ export default function SupervisorsPage() {
       <Table columns={columns} rows={supervisors} />
 
       {showAdd && (
-        <Modal title={t("supervisors.add")} onClose={() => setShowAdd(false)}>
-          <form className={form.form} onSubmit={handleSubmit}>
-            <Field label={t("supervisors.name")}>
-              <Input name="name" required />
-            </Field>
-            <Field label={t("label.email", { ns: "common" })}>
-              <Input type="email" name="email" required />
-            </Field>
-            <Field label={t("label.phoneNumber", { ns: "common" })}>
-              <Input type="phone" name="phone_number" required />
-            </Field>
-            <Field label={t("label.department", { ns: "common" })}>
-              <Select name="department_id" required>
-                {Departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}-{d.location}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Button type="submit" loading={loadingCreate}>
-              {t("action.save", { ns: "common" })}
-            </Button>
-          </form>
-        </Modal>
+        <AddSupervisorModal
+          departments={Departments}
+          loadingCreate={loadingCreate}
+          createSupervisors={createSupervisors}
+          onClose={() => setShowAdd(false)}
+        />
       )}
     </>
   );
