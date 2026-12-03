@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Bell, BellRing, CheckCheck, ChevronRight, RefreshCw } from "lucide-react";
+import { Bell, CheckCheck, ChevronRight, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
@@ -40,59 +40,9 @@ function matchesSearch(item, searchQuery) {
   return title.includes(query) || description.includes(query) || notifier.includes(query);
 }
 
-function getPushBarMeta(pushStatus) {
-  if (["enabled", "disabling", "disable-failed"].includes(pushStatus)) {
-    return {
-      mode: "disable",
-      badgeTone: "green",
-      badgeKey: "notificationsPage.pushEnabledBadge",
-      hintKey: "notificationsPage.pushEnabledHint",
-      alert: pushStatus === "disable-failed"
-        ? { key: "notificationsPage.disableBrowserPushError", isError: true }
-        : null,
-    };
-  }
-  if (["available", "registering", "failed"].includes(pushStatus)) {
-    return {
-      mode: "enable",
-      badgeTone: "neutral",
-      badgeKey: "notificationsPage.pushOffBadge",
-      hintKey: "notificationsPage.pushOffHint",
-      alert: pushStatus === "failed"
-        ? { key: "notificationsPage.browserPushError", isError: true }
-        : null,
-    };
-  }
-  if (pushStatus === "blocked") {
-    return {
-      mode: "none",
-      badgeTone: "amber",
-      badgeKey: "notificationsPage.pushBlockedBadge",
-      hintKey: null,
-      alert: { key: "notificationsPage.browserPushBlocked", isError: true },
-    };
-  }
-  return {
-    mode: "none",
-    badgeTone: "neutral",
-    badgeKey: "notificationsPage.pushUnavailableBadge",
-    hintKey: null,
-    alert: pushStatus === "unavailable"
-      ? { key: "notificationsPage.browserPushUnavailable", isError: false }
-      : null,
-  };
-}
-
 export default function NotificationsPage() {
   const { t, i18n } = useTranslation(["hr", "common"]);
-  const {
-    unreadCount,
-    revision,
-    refresh,
-    pushStatus,
-    enableBrowserPush,
-    disableBrowserPush,
-  } = useNotifications() ?? {};
+  const { unreadCount, revision, refresh } = useNotifications() ?? {};
   const { user } = useAuth();
 
   const [notifications, setNotifications] = useState([]);
@@ -246,7 +196,6 @@ export default function NotificationsPage() {
       .map((key) => ({ key, items: buckets[key] }));
   }, [visibleNotifications]);
 
-  const pushMeta = getPushBarMeta(pushStatus);
   const isFiltered = searchQuery !== "" || (tab !== "all" && tab !== "unread");
   const emptyTitleKey = isFiltered
     ? "notificationsPage.emptyFilteredTitle"
@@ -265,93 +214,6 @@ export default function NotificationsPage() {
       dir={isArabic ? "rtl" : "ltr"}
       lang={isArabic ? "ar" : "en"}
     >
-      <header className={styles.header}>
-        <div className={styles.headerMain}>
-          <span className={styles.headerIcon} aria-hidden="true">
-            <Bell size={23} />
-          </span>
-
-          <div className={styles.headerContent}>
-            <div className={styles.titleRow}>
-              <h1>{t("notificationsPage.title")}</h1>
-              <div className={styles.headerBadges}>
-                {unreadCount != null && (
-                  <Badge tone={unreadCount > 0 ? "red" : "neutral"}>
-                    {`${t("notificationsPage.unread")}: ${unreadCount}`}
-                  </Badge>
-                )}
-                <Badge tone="neutral">
-                  {t("notificationsPage.totalCount", { count: meta.total })}
-                </Badge>
-              </div>
-            </div>
-            <p className={styles.subtitle}>{t("notificationsPage.subtitle")}</p>
-          </div>
-        </div>
-
-        <div className={styles.headerActions}>
-          <Button
-            variant="secondary"
-            icon={CheckCheck}
-            disabled={marking || unreadCount === 0}
-            onClick={() => markRead()}
-          >
-            {t("notificationsPage.markAllRead")}
-          </Button>
-        </div>
-      </header>
-
-      <Card className={styles.pushBar} padded={false}>
-        <div className={styles.pushMain}>
-          <span className={styles.pushIcon} aria-hidden="true">
-            <BellRing size={19} />
-          </span>
-
-          <div className={styles.pushContent}>
-            <div className={styles.pushTitleRow}>
-              <strong>{t("notificationsPage.pushTitle")}</strong>
-              <Badge tone={pushMeta.badgeTone}>{t(pushMeta.badgeKey)}</Badge>
-            </div>
-            {pushMeta.hintKey && (
-              <p className={styles.pushHint}>{t(pushMeta.hintKey)}</p>
-            )}
-          </div>
-
-          {pushMeta.mode !== "none" && (
-            <div className={styles.pushActions}>
-              {pushMeta.mode === "enable" ? (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={pushStatus === "registering"}
-                  onClick={() => enableBrowserPush()}
-                >
-                  {t("notificationsPage.enableBrowserPush")}
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  loading={pushStatus === "disabling"}
-                  onClick={disableBrowserPush}
-                >
-                  {t("notificationsPage.disableBrowserPush")}
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {pushMeta.alert && (
-          <p
-            className={`${styles.pushFeedback} ${pushMeta.alert.isError ? styles.pushFeedbackError : ""}`}
-            role="alert"
-          >
-            {t(pushMeta.alert.key)}
-          </p>
-        )}
-      </Card>
-
       {error && (
         <div className={styles.errorMessage} role="alert">
           <p>{error}</p>
@@ -368,25 +230,38 @@ export default function NotificationsPage() {
       )}
 
       <div className={styles.controls}>
-        <div className={styles.tabsWrap}>
-          <TabBar
-            embedded
-            label={t("notificationsPage.title")}
-            prefix="notifications"
-            panelId="notifications-panel"
-            selected={tab}
-            select={handleTabChange}
-            tabs={[
-              { id: "all", text: t("notificationsPage.tabs.all") },
-              {
-                id: "unread",
-                text: t("notificationsPage.tabs.unread"),
-                count: unreadCount > 0 ? unreadCount : undefined,
-              },
-              { id: "action", text: t("notificationsPage.tabs.action") },
-              { id: "announcements", text: t("notificationsPage.tabs.announcements") },
-            ]}
-          />
+        <div className={styles.tabRow}>
+          <div className={styles.tabsWrap}>
+            <TabBar
+              embedded
+              label={t("notificationsPage.title")}
+              prefix="notifications"
+              panelId="notifications-panel"
+              selected={tab}
+              select={handleTabChange}
+              tabs={[
+                { id: "all", text: t("notificationsPage.tabs.all") },
+                {
+                  id: "unread",
+                  text: t("notificationsPage.tabs.unread"),
+                  count: unreadCount ?? undefined,
+                },
+                { id: "action", text: t("notificationsPage.tabs.action") },
+                { id: "announcements", text: t("notificationsPage.tabs.announcements") },
+              ]}
+            />
+          </div>
+
+          <Button
+            size="sm"
+            variant="secondary"
+            icon={CheckCheck}
+            className={styles.markAllBtn}
+            disabled={marking || unreadCount === 0}
+            onClick={() => markRead()}
+          >
+            {t("notificationsPage.markAllRead")}
+          </Button>
         </div>
 
         <SearchFilterBar
