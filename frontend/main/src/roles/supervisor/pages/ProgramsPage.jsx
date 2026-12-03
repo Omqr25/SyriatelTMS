@@ -76,13 +76,11 @@ export default function ProgramsPage() {
       ) : (
         <>
           {list.length > 1 && (
-            <div className={styles.selector}>
-              <Field label={t("chooseProgram")}>
-                <Select value={selected.id} onChange={event => setParams({ program: event.target.value })}>
-                  {list.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
-                </Select>
-              </Field>
-            </div>
+            <Field label={t("chooseProgram")}>
+              <Select value={selected.id} onChange={event => setParams({ program: event.target.value })}>
+                {list.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+              </Select>
+            </Field>
           )}
           <section className={styles.hero}>
             <span className={styles.heroIcon}><Layers3 size={26} aria-hidden="true" /></span>
