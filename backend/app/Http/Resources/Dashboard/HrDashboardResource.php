@@ -31,6 +31,9 @@ class HrDashboardResource extends JsonResource
                     'applicant_name' => $interview->application?->full_name,
                     'date' => $interview->time?->format('Y-m-d'),
                     'time' => $interview->time?->format('H:i'),
+                    'start_time' => $interview->time?->toIso8601String(),
+                    'end_time' => $interview->scheduledEnd()->toIso8601String(),
+                    'duration_minutes' => $interview->scheduledDuration(),
                     'supervisor' => $interview->trainer?->user?->name,
                 ])
                 ->values(),

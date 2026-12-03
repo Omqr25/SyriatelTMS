@@ -27,7 +27,12 @@
 
 <p>
     <strong>Time:</strong>
-    {{ $interview->time->format('H:i') }}
+    {{ $interview->time->format('H:i') }}–{{ $interview->scheduledEnd()->format('H:i') }} (Damascus time)
+</p>
+
+<p>
+    <strong>Duration:</strong>
+    {{ $interview->scheduledDuration() }} minutes
 </p>
 
 <p>

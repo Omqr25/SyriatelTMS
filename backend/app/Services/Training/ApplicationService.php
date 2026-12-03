@@ -33,6 +33,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ApplicationService
@@ -63,6 +64,7 @@ class ApplicationService
         protected TrainingProgramService $trainingProgramService,
         protected InboxPublisher $inbox,
         protected ApplicationAnswerService $applicationAnswers,
+        protected InterviewSchedule $interviewSchedule,
     ) {
         //
     }
@@ -362,55 +364,58 @@ class ApplicationService
         });
     }
 
+    public function interviewAvailability(int $applicationId, array $data): array
+    {
+        $application = Application::findOrFail($applicationId);
+        $this->verifyInterviewAssignment($application, (int) $data['trainer_id']);
+
+        return $this->interviewSchedule->availability(
+            (int) $data['trainer_id'], InterviewSchedule::localTime($data['date']), (int) $data['duration_minutes'],
+        );
+    }
+
+    private function verifyInterviewAssignment(Application $application, int $trainerId, bool $lock = false): void
+    {
+        if ($application->status !== ApplicationStatus::QUALIFIED) {
+            throw new ErrorException(__('application.invalidStatusForInterviewQualified'), ApiCode::BAD_REQUEST);
+        }
+
+        // Use a locking read for booking so InnoDB does not establish an earlier snapshot.
+        $assignment = $application->assigns()->latest('id')->when($lock, fn ($query) => $query->lockForUpdate())->first();
+        if (! $assignment || (int) $assignment->trainer_id !== $trainerId) {
+            throw new ErrorException(__('application.application_not_assigned_to_trainer'), ApiCode::BAD_REQUEST);
+        }
+    }
+
     public function scheduleInterview(int $application_id, array $data)
     {
         return DB::transaction(function () use ($application_id, $data) {
             $application = $this->lockedApplication($application_id);
-            if ($application->status !== ApplicationStatus::QUALIFIED) {
-                throw new ErrorException(
-                    __('application.invalidStatusForInterviewQualified'),
-                    ApiCode::BAD_REQUEST,
-                );
-            }
-
-            // Only the current assignment may receive the interview, not an arbitrary
-            // trainer or a trainer from a previous assignment.
-            // Lock the assignment row so InnoDB does not open a stale snapshot before
-            // serializing on the supervisor lock.
-            $assignment = $application->assigns()->latest('id')->lockForUpdate()->first();
-            if (! $assignment || (int) $assignment->trainer_id !== (int) $data['trainer_id']) {
-                throw new ErrorException(
-                    __('application.application_not_assigned_to_trainer'),
-                    ApiCode::BAD_REQUEST,
-                );
-            }
+            $trainerId = (int) ($data['trainer_id'] ?? 0);
+            $this->verifyInterviewAssignment($application, $trainerId, lock: true);
 
             // Serialize appointments for this supervisor before checking conflicts.
-            $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
-            $interview_time = Carbon::parse($data['time'])->setTimezone(config('app.timezone'));
-            $pending_interviews = Interview::where('trainer_id', $data['trainer_id'])
-                ->whereNull('evaluation')
-                ->where('time', '>', $interview_time->copy()->subHour())
-                ->where('time', '<', $interview_time->copy()->addHour())
-                ->lockForUpdate()
-                ->get(['id', 'application_id']);
-
-            $has_conflict = $pending_interviews->isNotEmpty()
-                && Application::whereIn('id', $pending_interviews->pluck('application_id'))
-                    ->where('status', '!=', ApplicationStatus::REJECTED->value)
-                    ->exists();
-
-            if ($has_conflict) {
+            $supervisor = Trainer::lockForUpdate()->findOrFail($trainerId);
+            $start = InterviewSchedule::localTime($data['time']);
+            $duration = (int) ($data['duration_minutes'] ?? InterviewSchedule::DEFAULT_DURATION);
+            $end = $start->addMinutes($duration);
+            if ($start->lte(now())) {
+                throw ValidationException::withMessages(['time' => __('interview.scheduling_future')]);
+            }
+            if ($this->interviewSchedule->hasConflict($trainerId, $start, $end)) {
                 throw new ErrorException(
-                    __('application.trainerInterviewTimeConflict'),
+                    __('interview.scheduling_conflict'),
                     ApiCode::BAD_REQUEST,
+                    ['reason' => 'interview_conflict'],
                 );
             }
 
             $interview = Interview::create([
                 'application_id' => $application_id,
-                'trainer_id' => $data['trainer_id'],
-                'time' => $interview_time,
+                'trainer_id' => $trainerId,
+                'time' => $start,
+                'end_time' => $end,
+                'duration_minutes' => $duration,
                 'location' => $data['location'],
             ]);
 
@@ -443,7 +448,7 @@ class ApplicationService
             );
 
             return $interview->load(['trainer.user.roles', 'trainer.department', 'application']);
-        });
+        }, 3);
     }
 
     public function setInterviewResult(int $interview_id, array $data)

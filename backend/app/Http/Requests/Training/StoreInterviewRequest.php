@@ -2,9 +2,10 @@
 
 namespace App\Http\Requests\Training;
 
-use Carbon\Carbon;
+use App\Services\Training\InterviewSchedule;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class StoreInterviewRequest extends FormRequest
@@ -27,6 +28,7 @@ class StoreInterviewRequest extends FormRequest
         return [
             'trainer_id' => ['required', 'integer', 'exists:trainers,id'],
             'time' => ['required', 'date', 'after:now'],
+            'duration_minutes' => ['sometimes', 'required', 'integer', Rule::in(InterviewSchedule::DURATIONS)],
             'location' => ['required', 'string', 'max:255'],
         ];
     }
@@ -34,25 +36,16 @@ class StoreInterviewRequest extends FormRequest
     {
         return [
             function (Validator $validator) {
-                if ($validator->errors()->has('time') || ! $this->filled('time')) {
+                if ($validator->errors()->hasAny(['time', 'duration_minutes'])) {
                     return;
                 }
 
-                $time = Carbon::parse($this->input('time'))->setTimezone(config('app.timezone'));
-
-                if ($time->isFriday() || $time->isSaturday()) {
-                    $validator->errors()->add('time', __('interview.non_working_day'));
-
-                    return;
-                }
-
-                $start = $time->copy()->setTime(8, 30);
-                $end = $time->copy()->setTime(15, 0);
-                if ($time->lt($start) || $time->gt($end)) {
-                    $validator->errors()->add(
-                        'time',
-                        __('interview.scheduling_hours')
-                    );
+                $error = app(InterviewSchedule::class)->validationError(
+                    InterviewSchedule::localTime($this->input('time')),
+                    (int) $this->input('duration_minutes', InterviewSchedule::DEFAULT_DURATION),
+                );
+                if ($error !== null) {
+                    $validator->errors()->add('time', __($error));
                 }
             },
         ];
