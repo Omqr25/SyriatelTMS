@@ -20,6 +20,7 @@ class Interview extends Model
         'duration_minutes',
         'end_time',
         'schedule_version',
+        'cancelled_at',
         'location',
         'evaluation',
         'interview_note',
@@ -32,6 +33,7 @@ class Interview extends Model
             'time' => 'datetime',
             'duration_minutes' => 'integer',
             'end_time' => 'datetime',
+            'cancelled_at' => 'datetime',
             'evaluation' => 'decimal:2',
             'evaluation_feedback' => 'array',
         ];

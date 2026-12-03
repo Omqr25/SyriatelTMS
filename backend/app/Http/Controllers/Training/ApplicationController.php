@@ -135,6 +135,14 @@ class ApplicationController extends Controller
         return $this->success(InterviewResource::make($interview));
     }
 
+    public function cancelInterview(int $application_id, int $interview_id, Request $request)
+    {
+        $data = $request->validate(['schedule_version' => 'required|integer|min:0']);
+        $this->applicationService->cancelInterview($application_id, $interview_id, (int) $data['schedule_version']);
+
+        return $this->success(null, __('interview.cancelled_title'));
+    }
+
     public function setInterviewResult(int $interview_id, InterviewResultRequest $request)
     {
         $interview = $this->applicationService->setInterviewResult($interview_id, $request->validated());

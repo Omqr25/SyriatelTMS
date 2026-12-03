@@ -136,6 +136,14 @@
     "reminderSent": "Reminder sent to {{name}} to schedule the interview"
   },
   "interviews": {
+    "date": "Date",
+    "time": "Time",
+    "cancelTitle": "Cancel interview for {{name}}",
+    "cancelPrompt": "The supervisor will be notified and the applicant will receive a cancellation email.",
+    "keepAppointment": "Keep appointment",
+    "confirmCancellation": "Cancel interview",
+    "cancelled": "Interview cancelled.",
+    "cancelError": "Could not cancel this interview.",
     "reschedule": "Reschedule",
     "rescheduleTitle": "Reschedule interview for {{name}}",
     "saveReschedule": "Save updated appointment",

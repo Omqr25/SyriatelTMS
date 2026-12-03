@@ -136,6 +136,14 @@
     "reminderSent": "تم إرسال تذكير للمشرف {{name}} لتحديد المقابلة"
   },
   "interviews": {
+    "date": "التاريخ",
+    "time": "الوقت",
+    "cancelTitle": "إلغاء مقابلة {{name}}",
+    "cancelPrompt": "سيصِل إشعار للمشرف ورسالة إلغاء إلى بريد المتقدّم.",
+    "keepAppointment": "الإبقاء على الموعد",
+    "confirmCancellation": "إلغاء المقابلة",
+    "cancelled": "تم إلغاء المقابلة.",
+    "cancelError": "تعذّر إلغاء المقابلة.",
     "reschedule": "تعديل الموعد",
     "rescheduleTitle": "تعديل موعد مقابلة {{name}}",
     "saveReschedule": "حفظ الموعد الجديد",

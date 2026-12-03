@@ -48,7 +48,7 @@ class DashboardService
         $interviews = Interview::whereHas('application', function ($query) use ($currentPrograms) {
             $query->whereIn('training_program_id', $currentPrograms)
                 ->where('status', ApplicationStatus::FOR_INTERVIEW);
-        })->where('time', '>=', $now);
+        })->whereNull('cancelled_at')->where('time', '>=', $now);
 
         $upcomingInterviews = (clone $interviews)
             ->with(['application', 'trainer.user'])

@@ -2,11 +2,11 @@
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>{{ $rescheduled ? 'Interview Rescheduled' : 'Interview Scheduled' }}</title>
+    <title>{{ $cancelled ? 'Interview Cancelled' : ($rescheduled ? 'Interview Rescheduled' : 'Interview Scheduled') }}</title>
 </head>
 <body>
 
-<h2>{{ $rescheduled ? 'Interview Rescheduled' : 'Interview Scheduled' }}</h2>
+<h2>{{ $cancelled ? 'Interview Cancelled' : ($rescheduled ? 'Interview Rescheduled' : 'Interview Scheduled') }}</h2>
 
 <p><strong>Applicant:</strong> {{ $application->full_name }}</p>
 
@@ -16,7 +16,9 @@
 </p>
 
 <p>
-    @if ($rescheduled)
+    @if ($cancelled)
+        The interview appointment listed below has been cancelled. You do not need to attend.
+    @elseif ($rescheduled)
         Your interview appointment has changed. Please use the updated details below.
     @else
         We are pleased to inform you that you have been selected for an interview for the training program.
@@ -38,9 +40,9 @@
     {{ $interview->location }}
 </p>
 
-<p>
-    Please make sure to attend at the scheduled time.
-</p>
+@unless ($cancelled)
+    <p>Please make sure to attend at the scheduled time.</p>
+@endunless
 
 <p>
     Best regards,<br>
