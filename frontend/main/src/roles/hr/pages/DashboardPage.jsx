@@ -7,7 +7,6 @@ import {
   Workflow,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import InterviewWindow from "../../../features/interviews/InterviewWindow";
 import { Link } from "react-router-dom";
 import Card from "../../../components/ui/Card";
 import Button from "../../../components/ui/Button";
@@ -137,7 +136,7 @@ export default function DashboardPage() {
                 </div>
                 <div className={styles.when}>
                   <p>{i.date}</p>
-                  <p className={styles.itemSub}><InterviewWindow interview={i} /></p>
+                  <p className={styles.itemSub}>{i.time}</p>
                 </div>
               </li>
             ))}
