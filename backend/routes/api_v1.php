@@ -27,10 +27,10 @@ use App\Http\Middleware\UseRequestLocale;
 use App\Http\Resources\Dashboard\HrDashboardResource;
 use Illuminate\Support\Facades\Route;
 
-Route::post('/debug-device-token', [
-    \App\Http\Controllers\Notification\DeviceTokenController::class,
-    'storeToken',
-])->middleware(['auth:api', EnsureApiSessionIsCurrent::class]);
+// Route::post('/debug-device-token', [
+//     \App\Http\Controllers\Notification\DeviceTokenController::class,
+//     'storeToken',
+// ])->middleware(['auth:api', EnsureApiSessionIsCurrent::class]);
 
 Route::get('/health-check', function () {
     return response()->json([

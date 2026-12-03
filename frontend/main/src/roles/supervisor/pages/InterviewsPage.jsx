@@ -15,6 +15,11 @@ export default function InterviewsPage() {
   const [loading, setLoading] = useState(true);
   const [interviews, setInterviews] = useState([]);
   const [interview, setInterview] = useState(null);
+  const [now, setNow] = useState(Date.now);
+  const nextStart = interviews.reduce((next, row) => {
+    const start = Date.parse(row.starts_at);
+    return row.application.status === 'for interview' && start > now ? Math.min(next, start) : next;
+  }, Infinity);
 
   useEffect(() => {
     let active = true;
@@ -28,6 +33,13 @@ export default function InterviewsPage() {
     return () => { active = false; };
   }, [t]);
 
+  useEffect(() => {
+    if (!Number.isFinite(nextStart)) return;
+    const delay = Math.min(2_147_483_647, Math.max(0, nextStart - Date.now()));
+    const timeout = window.setTimeout(() => setNow(Date.now()), delay);
+    return () => window.clearTimeout(timeout);
+  }, [nextStart, now]);
+
   const columns = [
     {
       key: 'applicant', header: t('interviews.applicant'),
@@ -37,10 +49,16 @@ export default function InterviewsPage() {
     { key: 'location', header: t('interviews.location') },
     {
       key: 'actions', header: t('common:label.actions'),
-      render: (row) => row.application.status === 'for interview' ? (
-        <Button size="sm" variant="success" icon={Check} onClick={() => setInterview(row)}
-          aria-label={t('interviewEvaluation:open', { name: row.application.full_name })} />
-      ) : t('common:status.applicant.interviewed'),
+      render: (row) => {
+        if (row.application.status !== 'for interview') return t('common:status.applicant.interviewed');
+        const start = Date.parse(row.starts_at);
+        if (!Number.isFinite(start)) return t('interviewEvaluation:startUnavailable');
+        if (start > now) return t('interviewEvaluation:scheduled');
+        return (
+          <Button size="sm" variant="success" icon={Check} onClick={() => setInterview(row)}
+            aria-label={t('interviewEvaluation:open', { name: row.application.full_name })} />
+        );
+      },
     },
   ];
 
