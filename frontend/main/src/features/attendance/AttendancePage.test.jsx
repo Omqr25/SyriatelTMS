@@ -276,3 +276,31 @@ test("keeps the trainee toggle beside the tabs and resets the disclosure on keyb
   expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
   expect(screen.queryByRole("combobox", { name: "Classification" })).toBeNull();
 });
+
+test("keeps the supervisor recording action in the tab row and only on Absences", async () => {
+  mount("SUPERVISOR");
+  await screen.findByText("Reported absence");
+  const tablist = screen.getByRole("tablist");
+  expect(tablist.parentElement.contains(screen.getByRole("button", { name: "Record absence" }))).toBe(true);
+  expect(tablist.parentElement.contains(screen.getByRole("searchbox"))).toBe(false);
+  clickedTab("Leave Requests");
+  expect(screen.queryByRole("button", { name: "Record absence" })).toBeNull();
+});
+
+test("enables the trainee tab-row leave action only after eligibility is loaded", async () => {
+  let loadLeave;
+  const getDefault = getAttendance.getMockImplementation();
+  getAttendance.mockImplementation((path, ...args) => path === "vacation_request/listForTrainee"
+    ? new Promise((resolve) => { loadLeave = resolve; })
+    : getDefault(path, ...args));
+  mount("TRAINEE");
+  expect(screen.queryByRole("button", { name: "Request leave" })).toBeNull();
+  clickedTab("My Leave Requests");
+  const action = screen.getByRole("button", { name: "Request leave" });
+  expect(screen.getByRole("tablist").parentElement.contains(action)).toBe(true);
+  expect(action.disabled).toBe(true);
+  await act(async () => loadLeave(packet([leave], bounds)));
+  expect(action.disabled).toBe(false);
+  fireEvent.click(action);
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});

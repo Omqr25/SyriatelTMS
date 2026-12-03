@@ -71,7 +71,7 @@ it("keeps issuance selectors visible and applies status immediately without narr
 
 it("keeps archive selection and all-download scope when search hides the selected row", async () => {
   api.getArchiveCertificates.mockImplementation(async (_, { search }) => ({
-    program: { name: "Program" }, total: 2, results: { last_page: 1, data: search ? [] : [{ id: 1, trainee_name: "Alice" }] },
+    program: { name: "Program" }, total: 2, results: { last_page: 2, data: search ? [] : [{ id: 1, trainee_name: "Alice" }] },
   }));
   api.getCertificatePackages.mockResolvedValue([]);
   api.requestCertificatePackage.mockResolvedValue({ id: 3, status: "queued", format: "zip" });
@@ -81,7 +81,14 @@ it("keeps archive selection and all-download scope when search hides the selecte
   await tick(300);
   expect(screen.queryByText("Alice")).toBeNull();
   expect(screen.getByRole("button", { name: "archive.downloadSelected.zip" }).disabled).toBe(false);
-  await act(async () => click("action.reset"));
+  expect(screen.queryByRole("button", { name: "action.reset" })).toBeNull();
+  await act(async () => click("2"));
+  expect(api.getArchiveCertificates.mock.lastCall[1].page).toBe(2);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Cancelled draft" } });
+  await act(async () => click("searchFilter.clearSearch"));
+  await tick(300);
+  expect(api.getArchiveCertificates.mock.calls.some(([, query]) => query.search === "Cancelled draft")).toBe(false);
+  expect(api.getArchiveCertificates.mock.lastCall[1]).toEqual({ search: "", page: 1 });
   expect(screen.getByRole("checkbox", { name: "issuance.selectTrainee" }).checked).toBe(true);
   await act(async () => click("archive.downloadAll.zip"));
   expect(api.requestCertificatePackage).toHaveBeenCalledWith("7", expect.objectContaining({ format: "zip", selection: "all" }));

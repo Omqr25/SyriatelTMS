@@ -101,8 +101,10 @@ function ArchiveProgram({ program }) {
   return <CertificateFileProvider>
     <div className={styles.issuance}>
       {archive && <h2>{archive.program.name}</h2>}
-      <SearchFilterBar search={{ label: t('archive.search'), value: search, maxLength: 200, onChange: setSearch }}
-        onReset={() => { setSearch(''); setQuery(''); setPage(1); }} />
+      <SearchFilterBar search={{
+        label: t('archive.search'), value: search, maxLength: 200, onChange: setSearch,
+        onClear: () => { setSearch(''); setQuery(''); setPage(1); },
+      }} />
       {error && <p role="alert">{error} <Button variant="soft" onClick={() => setReload(value => value + 1)}>{t('retry')}</Button></p>}
       {!archive && !error && <Loading />}
       {archive && <>

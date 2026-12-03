@@ -103,7 +103,8 @@ export default function TraineesPage() {
         label: c("label.search"),
         value: filters.search,
         onChange: (value) => updateFilter("search", value),
-      }} onReset={resetFilters} />
+        onClear: resetFilters,
+      }} />
 
       <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
         <Table

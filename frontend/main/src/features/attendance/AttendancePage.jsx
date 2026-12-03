@@ -23,7 +23,7 @@ const summaryQueries = [...queries, "record_type", "trainee_id"];
 const summarySorts = ["name", "total_absences", "excused_absences", "unexcused_absences", "approved_leaves"];
 const confirmActions = ["recordAbsence", "editAbsence", "deleteAbsence", "requestLeave", "editLeave", "cancelLeave", "cancelApproved"];
 
-function Filters({ role, kind, query, configure, options, rowStart }) {
+function Filters({ role, kind, query, configure, options, rowStart, rowEnd }) {
   const { t } = useTranslation(["attendance", "common"]);
   const [search, setSearch] = useState(query.get("search") ?? "");
   const appliedSearch = query.get("search") ?? "";
@@ -76,7 +76,7 @@ function Filters({ role, kind, query, configure, options, rowStart }) {
 
   return (
     <SearchFilterBar search={roleIsStaff ? { label: t("search"), value: search, onChange: setSearch } : undefined}
-      activeFilters={activeFilters} onReset={reset} rowStart={rowStart} resetKey={kind}>
+      activeFilters={activeFilters} onReset={reset} rowStart={rowStart} rowEnd={rowEnd} resetKey={kind}>
       <div className={styles.filters}>
         {fields.map(({ key, label, choices }) => (
           <Field key={key} label={label}>
@@ -95,17 +95,7 @@ function Filters({ role, kind, query, configure, options, rowStart }) {
   );
 }
 
-function AttendanceList({ kind, role, query, configure, options, revision, openRecord, act, busy }) {
-  const { t } = useTranslation("attendance");
-  const listPath = attendanceLists[kind === "leave" ? role : kind];
-  const params = new URLSearchParams();
-  const sortKey = query.get("sort");
-  (kind === "summary" ? summaryQueries : queries).forEach((key) => {
-    if (!query.has(key)) return;
-    if (kind === "summary" && ["sort", "direction"].includes(key) && !summarySorts.includes(sortKey)) return;
-    params.set(key, query.get(key));
-  });
-  const data = useAttendanceData(listPath, params.toString(), revision);
+function AttendanceList({ kind, role, query, configure, options, data, params, openRecord, act, busy }) {
   const counts = data.result?.extraData?.counts;
   const bounds = data.result?.extraData;
 
@@ -119,17 +109,7 @@ function AttendanceList({ kind, role, query, configure, options, revision, openR
   return (
     <>
       {role === "TRAINEE" && kind === "absence" && counts && <Card><AbsenceCounts counts={counts} /></Card>}
-      {role !== "TRAINEE" && <div className={styles.toolbar}>
-        <Filters role={role} kind={kind} query={query} configure={configure} options={options} />
-        {role === "SUPERVISOR" && kind === "absence" && (
-          <Button icon={Plus} onClick={() => act("recordAbsence")}>{t("action.recordAbsence")}</Button>
-        )}
-      </div>}
-      {role === "TRAINEE" && kind === "leave" && (
-        <div><Button icon={Plus} disabled={!bounds?.can_request} onClick={() => act("requestLeave", null, bounds)}>
-          {t("action.requestLeave")}
-        </Button></div>
-      )}
+      {role !== "TRAINEE" && <Filters role={role} kind={kind} query={query} configure={configure} options={options} />}
       <AttendanceTable kind={kind} role={role} data={data} openRecord={openRecord} busy={busy}
         act={(name, row) => act(name, row, bounds)}
         sort={{ key: params.get("sort"), direction: params.get("direction") }}
@@ -185,38 +165,6 @@ function TraineeRecord({ id, role, back, act, busy, revision }) {
   );
 }
 
-function SupervisorTabs({ active, onChange }) {
-  const { t, i18n } = useTranslation("attendance");
-  const ids = staffTabs;
-
-  const onKeyDown = (event) => {
-    const nextIndex = ids.indexOf(active);
-    let target;
-    if (event.key === "Home") target = 0;
-    if (event.key === "End") target = ids.length - 1;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      const backward = (event.key === "ArrowLeft") === (i18n.dir() === "ltr");
-      target = (nextIndex + ids.length + (backward ? -1 : 1)) % ids.length;
-    }
-    if (target === undefined) return;
-    event.preventDefault();
-    event.currentTarget.querySelectorAll('[role="tab"]')[target].focus();
-    onChange(ids[target]);
-  };
-
-  return (
-    <div role="tablist" aria-label={t("title")} className={styles.tabs} onKeyDown={onKeyDown}>
-      {ids.map((id) => (
-        <Button key={id} id={`attendance-tab-${id}`} type="button" role="tab" aria-selected={active === id}
-          aria-controls={active === id ? "attendance-panel" : undefined} tabIndex={active === id ? 0 : -1}
-          variant={active === id ? "soft" : "secondary"} onClick={() => onChange(id)}>
-          {t(`tabs.${id}`)}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
 export function AttendancePage({ role }) {
   const { t } = useTranslation("attendance");
   const [query, setQuery] = useSearchParams();
@@ -227,6 +175,15 @@ export function AttendancePage({ role }) {
   const tab = role === "HR" ? "summary" : ids.includes(query.get("tab")) ? query.get("tab") : "absence";
   const recordId = role !== "TRAINEE" && /^\d+$/.test(query.get("trainee") ?? "") ? query.get("trainee") : null;
   const options = useAttendanceData(role === "TRAINEE" || recordId ? null : "attendance/options");
+  const params = new URLSearchParams();
+  const sortKey = query.get("sort");
+  (tab === "summary" ? summaryQueries : queries).forEach((key) => {
+    if (!query.has(key)) return;
+    if (tab === "summary" && ["sort", "direction"].includes(key) && !summarySorts.includes(sortKey)) return;
+    params.set(key, query.get(key));
+  });
+  const listPath = attendanceLists[tab === "leave" ? role : tab];
+  const data = useAttendanceData(recordId ? null : listPath, params.toString(), revision);
   const configure = useCallback((values, replace = false) => {
     const next = new URLSearchParams(query);
     Object.entries(values).forEach(([key, value]) => {
@@ -255,22 +212,36 @@ export function AttendancePage({ role }) {
     else submit(action, row.id);
   };
 
+  const tabs = role !== "HR" && (
+    <TabBar embedded label={t("title")} prefix="attendance" panelId="attendance-panel" selected={tab}
+      tabs={ids.map((id) => ({
+        id,
+        text: t(`tabs.${role === "TRAINEE" ? (id === "leave" ? "myLeave" : "myAbsences") : id}`),
+      }))}
+      select={(next) => {
+        if (next !== tab) setQuery({ tab: next });
+        else if (recordId) configure({ trainee: "" });
+        else return false;
+        return true;
+      }} />
+  );
+  const bounds = data.result?.extraData;
+
   return (
     <div className={styles.page}>
       {role !== "HR" && <PageHeader title={t("title")} />}
-      {role === "SUPERVISOR" && <SupervisorTabs active={tab} onChange={(next) => {
-        if (tab !== next) setQuery({ tab: next });
-        else if (recordId) configure({ trainee: "" });
-      }} />}
-      {role === "TRAINEE" && <Filters role={role} kind={tab} query={query} configure={configure} rowStart={
-        <TabBar embedded label={t("title")} prefix="attendance" panelId="attendance-panel" selected={tab}
-          tabs={[{ id: "absence", text: t("tabs.myAbsences") }, { id: "leave", text: t("tabs.myLeave") }]}
-          select={(next) => {
-            if (next === tab) return false;
-            setQuery({ tab: next });
-            return true;
-          }} />
-      } />}
+      {role === "SUPERVISOR" && <div className={styles.tabRow}>
+        {tabs}
+        {tab === "absence" && !recordId && (
+          <Button icon={Plus} onClick={() => act("recordAbsence")}>{t("action.recordAbsence")}</Button>
+        )}
+      </div>}
+      {role === "TRAINEE" && <Filters role={role} kind={tab} query={query} configure={configure} rowStart={tabs}
+        rowEnd={tab === "leave" && (
+          <Button icon={Plus} disabled={!bounds?.can_request} onClick={() => act("requestLeave", null, bounds)}>
+            {t("action.requestLeave")}
+          </Button>
+        )} />}
       <div id="attendance-panel" role={role === "HR" ? undefined : "tabpanel"}
         aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={styles.panel}>
         {recordId ? (
@@ -279,7 +250,7 @@ export function AttendancePage({ role }) {
         ) : (
           <>
             {options.error && <AttendanceError reload={options.reload} />}
-            <AttendanceList key={tab} kind={tab} role={role} revision={revision} query={query} configure={configure}
+            <AttendanceList key={tab} kind={tab} role={role} query={query} configure={configure} data={data} params={params}
               options={options.result?.data} busy={busy} act={act}
               openRecord={role !== "TRAINEE" ? (id) => configure({ trainee: id }) : undefined} />
           </>
