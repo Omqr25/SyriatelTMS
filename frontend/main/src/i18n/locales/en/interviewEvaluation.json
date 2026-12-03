@@ -1,6 +1,8 @@
 {
   "title": "Technical interview evaluation",
   "open": "Evaluate interview for {{name}}",
+  "scheduled": "Evaluation opens at the scheduled start time.",
+  "startUnavailable": "Could not verify the interview start time. Refresh the page.",
   "view": "View evaluation",
   "rating": "Rating (%)",
   "ratingRange": "0 to 100",

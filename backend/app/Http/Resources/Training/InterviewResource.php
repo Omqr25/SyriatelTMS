@@ -25,6 +25,7 @@ class InterviewResource extends JsonResource
             'evaluation' => $this->evaluation,
             'interview_note' => $this->interview_note,
             'evaluation_context' => $this->evaluationContext(),
+            'starts_at' => $this->time->toIso8601String(),
         ];
     }
 }
