@@ -40,7 +40,9 @@ function ShellContent({ module, passwordChangeRequired = false }) {
   const ClosePanel = i18n.dir() === "rtl" ? PanelRightClose : PanelLeftClose;
   const { logout } = useAuth();
   const { pathname, search } = useLocation();
-  const pageTab = new URLSearchParams(search).get("tab");
+  const params = new URLSearchParams(search);
+  const pageView = JSON.stringify(["tab", "trainee", "program", "archiveProgram", "view", "group"]
+    .map((key) => params.get(key)));
   const [isMobile, setIsMobile] = useState(() => window.matchMedia?.(MOBILE_SIDEBAR)?.matches ?? false);
   const [desktopHidden, setDesktopHidden] = useState(readDesktopSidebarPreference);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -89,7 +91,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
 
   useLayoutEffect(() => {
     main.current.scrollTop = 0;
-  }, [pathname, pageTab]);
+  }, [pathname, pageView]);
 
   const current = [...module.nav, ...(module.accountNav ?? []), ...(module.extraRoutes ?? [])].find(
     ({ path, labelKey }) => labelKey && matchPath({ path: `${module.basePath}/${path}`, end: false }, pathname),
@@ -139,7 +141,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
         </button>
       </aside>
 
-      <div ref={main} className={styles.main}>
+      <div ref={main} className={styles.main} data-page-scroll-frame="">
         <header className={`${styles.topbar} ${bellOpen ? styles.topbarElevated : ''}`}>
           <div className={styles.titleGroup}>
             <button

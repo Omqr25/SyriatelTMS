@@ -152,7 +152,7 @@ export default function EvaluationEditor({ isReevaluation = false }) {
   );
 
   return (
-    <section className={styles.page}>
+    <section className={styles.page} data-page-scroll="">
       <PageHeader title={t("title")} action={
         <Button variant="secondary" size="sm" aria-label={t("backToEvaluations")} title={t("backToEvaluations")}
           icon={i18n.dir() === "rtl" ? ArrowRight : ArrowLeft} onClick={cancel} disabled={busy} />

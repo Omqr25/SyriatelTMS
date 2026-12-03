@@ -1,3 +1,5 @@
+import layout from "../../../../components/layout/PageLayout.module.css";
+import { Link } from "react-router-dom";
 import { useEffect } from "react";
 import {
     CalendarDays,
@@ -48,13 +50,13 @@ export default function DashboardPage() {
     console.log(`===========${loadingData}`)
 
     }, []);
-    if (loadingData) return <Loading />;
+    if (loadingData) return <div data-page-scroll=""><Loading /></div>;
 
     return (
-        <>
-            <div className={styles.stats}>
+        <div className={`${layout.stack} ${layout.sections}`} data-page-scroll="">
+            <div className={layout.metricGrid}>
                     {taskStatistics.map(({ label, value, icon:Icon }) => (
-                    <Card key={label} >
+                    <Card key={label} as={Link} to="/trainee/training-programs" className={layout.metricLink}>
                         <span className={styles.headerIcon}><Icon size={22} /></span>
                         <div>
                         <p className={styles.panelTitle}>{t(`dashboard.${label}`)}</p>
@@ -140,7 +142,7 @@ export default function DashboardPage() {
                 </section>
             </Card>
         </div>
-        </>
+        </div>
         
     );
 }

@@ -60,8 +60,7 @@ export default function ProgramsPage() {
   );
 
   return (
-    <div className={programId ? styles.page : `${styles.page} ${layout.stack} ${layout.sections}`}
-      data-page-scroll={programId ? undefined : ""}>
+    <div className={`${styles.page} ${layout.stack} ${layout.sections}`} data-page-scroll="">
       {programId ? <header className={styles.pageHeading}>
         <h1>{t("programs")}</h1>
         {addProgram}

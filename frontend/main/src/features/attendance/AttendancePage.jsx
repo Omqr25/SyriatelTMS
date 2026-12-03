@@ -230,8 +230,7 @@ export function AttendancePage({ role }) {
   const bounds = data.result?.extraData;
 
   return (
-    <div className={recordId ? styles.page : layout.stack} data-page-scroll={recordId ? undefined : ""}>
-      {recordId && role !== "HR" && <PageHeader title={t("title")} />}
+    <div className={layout.stack} data-page-scroll="">
       {role === "SUPERVISOR" && <div className={styles.tabRow}>{tabs}</div>}
       {role === "TRAINEE" && <Filters role={role} kind={tab} query={query} configure={configure} rowStart={tabs} />}
       {role === "SUPERVISOR" && tab === "absence" && !recordId && (
@@ -243,7 +242,7 @@ export function AttendancePage({ role }) {
         </FloatingActionButton>
       )}
       <div id="attendance-panel" role={role === "HR" ? undefined : "tabpanel"}
-        aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={recordId ? styles.panel : layout.stack}>
+        aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={recordId ? `${layout.stack} ${layout.sections}` : layout.stack}>
         {recordId ? (
           <TraineeRecord key={recordId} id={recordId} role={role} revision={revision} act={act} busy={busy}
             back={() => configure({ trainee: "" })} />

@@ -1,4 +1,4 @@
-.stack, .editor { display: grid; gap: 16px; min-width: 0; }
+.stack, .editor { display: grid; gap: var(--page-stack-gap, 16px); min-width: 0; }
 .toolbar, .actions { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
 .toolbar { justify-content: space-between; }
 .toolbar h2, .card h3 { margin: 0; }

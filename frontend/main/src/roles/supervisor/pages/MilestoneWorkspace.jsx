@@ -80,7 +80,7 @@ function Workspace({ programId, milestoneId }) {
   }
 
   return (
-    <div className={`${styles.page} ${styles.workspace}`}>
+    <div className={`${styles.page} ${styles.workspace}`} data-page-scroll="">
       <nav className={styles.breadcrumbs} aria-label={t("breadcrumbLabel")}>
         <Link to={programsPath}><ArrowLeft size={16} className={styles.directional} aria-hidden="true" />{t("programs")}</Link>
         {program.data && <span>{program.data.title}</span>}

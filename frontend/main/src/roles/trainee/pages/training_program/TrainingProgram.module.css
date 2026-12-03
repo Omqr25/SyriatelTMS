@@ -8,7 +8,6 @@
   --background: light-dark(#f7f7f8, var(--ink-100));
 
   min-height: 100%;
-  padding: 28px;
   color: var(--text);
   background: var(--background);
 }
@@ -64,7 +63,7 @@
 
 /* قسم المراحل */
 .phases {
-  margin-top: 30px;
+  margin-block-start: var(--page-section-gap, 24px);
 }
 
 .sectionHeader {
@@ -221,10 +220,6 @@
 }
 
 @media (max-width: 600px) {
-  .page {
-    padding: 16px;
-  }
-
   .programHeader {
     padding: 18px;
   }

@@ -17,11 +17,10 @@ export default function SettingsPage() {
   const saving = status === 'saving';
 
   return (
-    <Card as="div" className={styles.page}>
+    <Card as="div" className={styles.page} data-page-scroll="">
       <header className={styles.heading}>
         <div className={styles.icon}><ShieldCheck size={24} aria-hidden="true" /></div>
         <div>
-          <h1>{t('settings.changePassword')}</h1>
           <p>{t('settings.passwordDescription')}</p>
         </div>
       </header>

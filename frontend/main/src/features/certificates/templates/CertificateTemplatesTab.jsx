@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Archive, Copy, FileText, Plus } from 'lucide-react';
 import layout from "../../../components/layout/PageLayout.module.css";
@@ -22,6 +22,7 @@ export default function CertificateTemplatesTab({ guard }) {
   const [result, setResult] = useState(null);
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState(null);
+  const pageContent = useRef(null);
   const [dialog, setDialog] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -58,6 +59,11 @@ export default function CertificateTemplatesTab({ guard }) {
     setArchived(value); setQuery(search); setPage(1); setError('');
   }
 
+  useLayoutEffect(() => {
+    const frame = pageContent.current?.closest("[data-page-scroll-frame]");
+    if (frame) frame.scrollTop = 0;
+  }, [editor]);
+
   async function perform(callback) {
     setBusy(true); setError('');
     try { await callback(); }
@@ -69,10 +75,12 @@ export default function CertificateTemplatesTab({ guard }) {
     perform(async () => setEditor({ mode, template: await getCertificateTemplate(item.id) }));
   }
 
-  if (editor) return <TemplateEditor key={editor.template?.id ?? 'new'} {...editor} guard={guard}
-    onClose={() => { setEditor(null); setPage(1); }} onSaved={reload} />;
+  if (editor) return <div ref={pageContent} data-page-scroll="">
+    <TemplateEditor key={editor.template?.id ?? 'new'} {...editor} guard={guard}
+      onClose={() => { setEditor(null); setPage(1); }} onSaved={reload} />
+  </div>;
 
-  return <div className={layout.stack} data-page-scroll="">
+  return <div ref={pageContent} className={layout.stack} data-page-scroll="">
     <FloatingActionButton icon={Plus} onClick={() => setEditor({ mode: 'create', template: null })}>{t('create')}</FloatingActionButton>
     <SearchFilterBar search={{ label: t('search'), value: search, maxLength: 255, onChange: changeSearch }}
       activeFilters={archived ? [{ key: 'archived', label: t('showArchived'), onRemove: () => changeArchived(false) }] : []}>

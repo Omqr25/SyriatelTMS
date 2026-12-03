@@ -1,7 +1,7 @@
 .evaluation {
     display: flex;
     flex-direction: column;
-    gap: 28px;
+    gap: var(--page-section-gap, 24px);
     width: 100%;
     min-width: 0;
     box-sizing: border-box;

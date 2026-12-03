@@ -32,11 +32,11 @@ export default function EvaluationPage() {
     fetchEvaluation();
   }, []);
 
-  if (loadingAction) return <Loading />;
+  if (loadingAction) return <div data-page-scroll=""><Loading /></div>;
 
   if (!hasEvaluation) {
     return (
-      <div className={styles.evaluation}>
+      <div className={styles.evaluation} data-page-scroll="">
         <section className={styles.finalEvaluation}>
           <div className={styles.blocArea}>
             <BlocArea title={t("evaluation.generalEvaluation")}>
@@ -49,7 +49,7 @@ export default function EvaluationPage() {
   }
 
   return (
-    <div className={styles.evaluation}>
+    <div className={styles.evaluation} data-page-scroll="">
       {evaluation && <EvaluationResult evaluation={evaluation} />}
       {reEvaluationAvaliability ? (
         <div className={styles.actions}>

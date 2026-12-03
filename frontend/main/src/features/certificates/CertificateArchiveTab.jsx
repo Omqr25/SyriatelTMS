@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import layout from "../../components/layout/PageLayout.module.css";
 import Button from '../../components/ui/Button';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import Loading from '../../components/ui/Loading';
@@ -32,7 +33,7 @@ export default function CertificateArchiveTab() {
   }
 
   if (program) {
-    return <section className={styles.issuance}>
+    return <section className={`${styles.issuance} ${layout.stack}`} data-page-scroll="">
       <div><Button variant="soft" onClick={() => open(null)}>{t('archive.back')}</Button></div>
       <ArchiveProgram program={program} key={program} />
     </section>;

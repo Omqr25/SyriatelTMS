@@ -1,5 +1,3 @@
-.page,
-.panel,
 .results {
   grid-template-columns: minmax(0, 1fr);
   display: grid;

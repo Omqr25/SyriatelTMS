@@ -2,12 +2,6 @@
     width: 100%;
     min-width: 0;
 }
-.stats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 16px;
-}
-
 .taskPanel {
     width: 100%;
 }
@@ -164,7 +158,7 @@
     align-items: flex-end;
     gap: 5px;
     flex-shrink: 0;
-    text-align: right;
+    text-align: end;
 }
 
 .deadlineLabel {

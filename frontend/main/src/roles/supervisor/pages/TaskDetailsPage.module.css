@@ -1,11 +1,10 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: var(--page-section-gap, 24px);
   width: 100%;
   max-width: 1100px;
   margin: 0 auto;
-  padding: 24px;
   box-sizing: border-box;
 }
 
@@ -378,8 +377,7 @@
 
 @media (max-width: 600px) {
   .page {
-    gap: 16px;
-    padding: 14px;
+    gap: var(--page-stack-gap, 16px);
   }
 
   .title {

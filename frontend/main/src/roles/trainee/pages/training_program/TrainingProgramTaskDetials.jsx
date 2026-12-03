@@ -111,10 +111,10 @@ export default function TaskDetailsPage() {
       return null;
     }
   };
-  if (loading) return <Loading />;
+  if (loading) return <div data-page-scroll=""><Loading /></div>;
   if (!task)
     return (
-      <section className={styles.page}>
+      <section className={styles.page} data-page-scroll="">
         <p role="alert">{error}</p>
         <Button onClick={() => setRetry((x) => x + 1)}>{t("retry")}</Button>
         <Link to="/trainee/training-programs">{t("back")}</Link>
@@ -129,7 +129,7 @@ export default function TaskDetailsPage() {
   const steps = ["pending", "in progress", "for review", "completed"];
   const step = status === "need fix" ? 2 : steps.indexOf(status);
   return (
-    <main className={styles.page}>
+    <section className={styles.page} data-page-scroll="">
       <Link className={styles.back} to="/trainee/training-programs">
         <ArrowLeft size={16} />
         {t("back")}
@@ -412,6 +412,6 @@ export default function TaskDetailsPage() {
           </section>
         </aside>
       </div>
-    </main>
+    </section>
   );
 }
