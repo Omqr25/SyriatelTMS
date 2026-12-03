@@ -4,6 +4,11 @@
   min-width: 0;
 }
 
+.flushStart > [role="tablist"] {
+  margin-block-start: 0;
+  margin-block-end: var(--page-stack-gap, 16px);
+}
+
 .panel { min-width: 0; }
 
 .pageActions {

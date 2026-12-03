@@ -1,0 +1,7 @@
+.stack {
+  display: grid;
+  min-inline-size: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--page-stack-gap, 16px);
+}

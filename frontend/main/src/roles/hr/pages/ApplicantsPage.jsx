@@ -4,6 +4,7 @@ import { ENGLISH_SCORES_CHANGED } from "../../../Api/HrApi/englishScoreImportsAp
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
+import layout from "../../../components/layout/PageLayout.module.css";
 import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 import { Field, Select } from "../../../components/ui/Field";
 import Table from "../../../components/ui/Table";
@@ -205,42 +206,44 @@ export default function ApplicantsPage() {
 
   return (
     <>
-      <SearchFilterBar search={{
-        label: c("label.search"),
-        value: filters.search ?? "",
-        onChange: (value) => updateFilter("search", value),
-      }} activeFilters={activeFilters} onReset={resetFilters}>
-        <div className={styles.filterGrid}>
-          {selects.map(({ key, title, options }) => (
-            <Field label={title} key={key}>
-              <Select value={filters[key] ?? ""} onChange={(event) => updateFilter(key, event.target.value)}>
-                <option value="">{c(key === "status" ? "searchFilter.allStatuses" : "label.all")}</option>
-                {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </Select>
-            </Field>
-          ))}
-        </div>
-        <div className={styles.admissionFilters}>
-          <h3>{t("applicants.admission.label")}</h3>
+      <div className={layout.stack}>
+        <SearchFilterBar search={{
+          label: c("label.search"),
+          value: filters.search ?? "",
+          onChange: (value) => updateFilter("search", value),
+        }} activeFilters={activeFilters} onReset={resetFilters}>
           <div className={styles.filterGrid}>
-            <AdmissionFilters groups={admissionGroups} filters={filters} updateFilter={updateFilter} />
+            {selects.map(({ key, title, options }) => (
+              <Field label={title} key={key}>
+                <Select value={filters[key] ?? ""} onChange={(event) => updateFilter(key, event.target.value)}>
+                  <option value="">{c(key === "status" ? "searchFilter.allStatuses" : "label.all")}</option>
+                  {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </Select>
+              </Field>
+            ))}
           </div>
-        </div>
-      </SearchFilterBar>
+          <div className={styles.admissionFilters}>
+            <h3>{t("applicants.admission.label")}</h3>
+            <div className={styles.filterGrid}>
+              <AdmissionFilters groups={admissionGroups} filters={filters} updateFilter={updateFilter} />
+            </div>
+          </div>
+        </SearchFilterBar>
 
-      <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
-        <Table
-          columns={columns}
-          rows={applicants}
-          emptyText={t("applicants.empty")}
+        <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
+          <Table
+            columns={columns}
+            rows={applicants}
+            emptyText={t("applicants.empty")}
+          />
+        </div>
+
+        <Pagination
+          currentPage={page}
+          totalPages={pagination.totalPages}
+          onPageChange={setPage}
         />
       </div>
-
-      <Pagination
-        currentPage={page}
-        totalPages={pagination.totalPages}
-        onPageChange={setPage}
-      />
 
       {modal?.type === "reject" && (
         <Modal

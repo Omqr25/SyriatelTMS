@@ -65,7 +65,7 @@ export const hrModule = {
   nav: [
     { path: "dashboard", icon: LayoutDashboard, labelKey: "hr:nav.dashboard", Component: DashboardPage },
     { path: "applicants", icon: Users, labelKey: "hr:navigation.applicants",
-      Component: () => <HrTabbedPage title="navigation.applicants" tabs={applicantsTabs} /> },
+      Component: () => <HrTabbedPage title="navigation.applicants" tabs={applicantsTabs} compactTab="list" /> },
     { path: "admissions", icon: ListChecks, labelKey: "hr:navigation.admissions",
       Component: () => <HrTabbedPage title="navigation.admissions" tabs={admissionsTabs} /> },
     { path: "trainees", icon: GraduationCap, labelKey: "hr:navigation.trainees",

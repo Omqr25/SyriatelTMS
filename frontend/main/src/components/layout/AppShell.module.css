@@ -1,4 +1,7 @@
 .shell {
+  --page-gutter: 28px;
+  --page-stack-gap: 16px;
+  --page-section-gap: 24px;
   display: flex;
   min-height: 100vh;
 }
@@ -161,10 +164,23 @@
 
 .content {
   flex: 1;
-  padding: 28px;
+  padding: var(--page-gutter);
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+/* Keep the scrolling viewport above fixed page actions. */
+.main:has(> .content [data-floating-action]) {
+  --floating-action-height: 48px;
+  --floating-action-offset: max(var(--page-gutter), env(safe-area-inset-bottom, 0px));
+  block-size: 100dvh;
+}
+
+.content:has([data-floating-action]) {
+  min-block-size: 0;
+  overflow: auto;
+  margin-block-end: calc(var(--floating-action-height) + var(--floating-action-offset));
 }
 
 .menuBtn, .backdrop { display: none; }
@@ -176,6 +192,8 @@
 
 /* ---------- Mobile ---------- */
 @media (max-width: 960px) {
+  .shell { --page-gutter: 16px; }
+
   .sidebar {
     position: fixed;
     inset-block: 0;
@@ -197,9 +215,6 @@
   .menuBtn { display: inline-flex; }
   .topbar {
     padding: 12px 16px;
-  }
-  .content {
-    padding: 16px;
   }
 }
 

@@ -1,7 +1,7 @@
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--page-stack-gap, 16px);
 }
 .flex {
   display: flex;
@@ -18,8 +18,7 @@
 }
 .card{
     position: relative;
-    min-width: 320px;
-    /* width: fit-content; */
+    min-inline-size: 0;
 }
 .warning {
   display: flex;

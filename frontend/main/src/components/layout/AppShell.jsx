@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { LogOut, Menu, Settings, X } from 'lucide-react';
+import { LogOut, Menu, PanelLeftClose, PanelRightClose, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
@@ -36,7 +36,8 @@ export default function AppShell({ module }) {
 }
 
 function ShellContent({ module, passwordChangeRequired = false }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const ClosePanel = i18n.dir() === "rtl" ? PanelRightClose : PanelLeftClose;
   const { logout } = useAuth();
   const { pathname } = useLocation();
   const [isMobile, setIsMobile] = useState(() => window.matchMedia?.(MOBILE_SIDEBAR)?.matches ?? false);
@@ -107,7 +108,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
             </Link>
             <button type="button" ref={closeButton} className="headerControl"
               aria-label={t('action.closeMenu')} onClick={() => changeSidebar(false)}>
-              <X size={20} aria-hidden="true" />
+              <ClosePanel size={20} aria-hidden="true" />
             </button>
           </div>
           <span className={styles.brandName}>{t('appTitle')}</span>
