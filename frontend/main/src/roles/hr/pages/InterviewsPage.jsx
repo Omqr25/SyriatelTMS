@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
-import { Notebook, UserPlus } from 'lucide-react';
+import { CalendarClock, Notebook, UserPlus } from 'lucide-react';
 import { getAllInterviewApi } from '../../../Api/HrApi/interviewApi';
 import { acceptApplicant } from '../../../Api/HrApi/applicantsApi';
 import { activeTraineeAccountApi } from '../../../Api/HrApi/traineesApi';
@@ -13,6 +13,7 @@ import Table from '../../../components/ui/Table';
 import InterviewFeedbackModal from '../../../features/interviews/InterviewFeedbackModal';
 import evaluationStyles from '../../../features/interviews/InterviewEvaluation.module.css';
 import StatusBadge from '../components/StatusBadge';
+import ScheduleInterviewModal from '../components/ScheduleInterviewModal';
 import styles from './Pages.module.css';
 
 export default function InterviewsPage() {
@@ -23,6 +24,7 @@ export default function InterviewsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pendingId, setPendingId] = useState(null);
+  const [appointment, setAppointment] = useState(null);
 
   const getAllInterviews = useCallback(async () => {
     try {
@@ -80,6 +82,12 @@ export default function InterviewsPage() {
       key: 'actions', header: t('common:label.actions'),
       render: (row) => (
         <div className={evaluationStyles.tableActions}>
+          {row.status === 'for interview' && row.evaluation == null && row.interview_id &&
+            row.starts_at && row.supervisor?.id && Number.isInteger(row.schedule_version) && (
+              <Button size="sm" variant="secondary" icon={CalendarClock} onClick={() => setAppointment(row)}>
+                {t('interviews.reschedule')}
+              </Button>
+          )}
           {row.interview_id && row.evaluation != null && (
             <Button size="sm" variant="secondary" icon={Notebook} onClick={() => showFeedback(row.interview_id)}>
               {t('interviewEvaluation:view')}
@@ -109,6 +117,11 @@ export default function InterviewsPage() {
       )}
       {/^[1-9]\d*$/.test(feedback) && (
         <InterviewFeedbackModal key={feedback} interviewId={feedback} onClose={() => showFeedback(null)} />
+      )}
+      {appointment && (
+        <ScheduleInterviewModal key={appointment.interview_id}
+          applicant={{ id: appointment.id, name: appointment.name, supervisors: appointment.supervisor }}
+          appointment={appointment} onClose={() => setAppointment(null)} update={getAllInterviews} />
       )}
     </>
   );

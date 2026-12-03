@@ -13,6 +13,13 @@ export const getAllInterviewApi = async () => {
   return response.data;
 };
 
+export async function rescheduleInterviewApi(applicationId, interviewId, data, language) {
+  const response = await api.patch(`application/${applicationId}/interview/${interviewId}`, data, {
+    headers: { "Accept-Language": language },
+  });
+  return response.data;
+}
+
 export async function getInterviewFeedback(id, signal, language) {
   const response = await api.get(`application/interviews/${id}/feedback`, {
     signal,

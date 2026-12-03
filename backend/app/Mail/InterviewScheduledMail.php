@@ -20,7 +20,8 @@ class InterviewScheduledMail extends Mailable
      */
     public function __construct(
         public Application $application,
-        public Interview $interview
+        public Interview $interview,
+        public bool $rescheduled = false,
     ) {
         $interview->loadMissing(['trainer.department']);
     }
@@ -31,7 +32,7 @@ class InterviewScheduledMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your Syriatel Interview Appointment',
+            subject: $this->rescheduled ? 'Updated Syriatel Interview Appointment' : 'Your Syriatel Interview Appointment',
         );
 
     }

@@ -22,13 +22,18 @@ class SendInterviewEmailJob implements ShouldQueue
 
     // A null recipient supports jobs queued before per-recipient delivery existed.
     public ?string $recipient = null;
+    public int $scheduleVersion = 0;
+    public bool $rescheduled = false;
 
     public function __construct(
         public Application $application,
         public Interview $interview,
         ?string $recipient = null,
+        bool $rescheduled = false,
     ) {
         $this->recipient = $recipient;
+        $this->scheduleVersion = $interview->scheduleVersion();
+        $this->rescheduled = $rescheduled;
         $this->afterCommit();
     }
 
@@ -39,9 +44,12 @@ class SendInterviewEmailJob implements ShouldQueue
 
     public function handle(): void
     {
+        if ($this->interview->fresh()?->scheduleVersion() !== $this->scheduleVersion) {
+            return;
+        }
         if ($this->recipient === null) {
             foreach (['applicant', 'supervisor'] as $recipient) {
-                self::dispatch($this->application, $this->interview, $recipient);
+                self::dispatch($this->application, $this->interview, $recipient, $this->rescheduled);
             }
 
             return;
@@ -57,7 +65,7 @@ class SendInterviewEmailJob implements ShouldQueue
             throw new InvalidArgumentException('Interview recipient has no valid email address.');
         }
 
-        Mail::to($email)->send(new InterviewScheduledMail($this->application, $this->interview));
+        Mail::to($email)->send(new InterviewScheduledMail($this->application, $this->interview, $this->rescheduled));
     }
 
     public function failed(?Throwable $exception): void

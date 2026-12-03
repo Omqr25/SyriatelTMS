@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getAllInterviewApi, getInterviewFeedback } from '../../Api/HrApi/interviewApi';
+import { getAllInterviewApi, getInterviewFeedback, rescheduleInterviewApi } from '../../Api/HrApi/interviewApi';
 import { acceptApplicant } from '../../Api/HrApi/applicantsApi';
 import { getMyInterview, SetInterviewResult } from '../../Api/SupervisorApi/supervisorApi';
 import HrInterviews from '../../roles/hr/pages/InterviewsPage';
@@ -165,4 +165,35 @@ it('opens the read-only evaluation from the HR link and keeps the final acceptan
   fireEvent.click(review.getByRole('button', { name: 'Close' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Final accept' }));
   await waitFor(() => expect(acceptApplicant).toHaveBeenCalledWith(4));
+});
+
+it('prefills the pending appointment, keeps edits on conflict and refreshes after saving', async () => {
+  vi.setSystemTime(new Date('2026-12-01T07:00:00Z'));
+  const row = {
+    id: 4, name: context.applicant_name, status: 'for interview', interview_id: 21,
+    supervisor: { id: 7, name: context.interviewer_name }, time: '26-12-02 10:00',
+    starts_at: '2026-12-02T10:00:00+03:00', duration_minutes: 60, schedule_version: 0, location: 'HQ',
+  };
+  getAllInterviewApi.mockResolvedValueOnce({ data: [row] })
+    .mockResolvedValueOnce({ data: [{ ...row, time: '26-12-02 11:00', schedule_version: 1 }] });
+  rescheduleInterviewApi.mockRejectedValueOnce({ response: { data: { message: 'Supervisor has another interview.' } } })
+    .mockResolvedValueOnce({ data: {} });
+  render(<MemoryRouter><HrInterviews /></MemoryRouter>);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Reschedule' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByLabelText('Interview date').value).toBe('2026-12-02');
+  const time = dialog.getByLabelText('Interview time');
+  expect(time.value).toBe('10:00');
+  const save = dialog.getByRole('button', { name: 'Save updated appointment' });
+  fireEvent.change(time, { target: { value: '11:00' } });
+  fireEvent.click(save);
+  await dialog.findByText('Supervisor has another interview.');
+  expect(time.value).toBe('11:00');
+  fireEvent.click(save);
+  await screen.findByText('26-12-02 11:00');
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(rescheduleInterviewApi).toHaveBeenLastCalledWith(4, 21, {
+    trainer_id: '7', time: '2026-12-02 11:00', duration_minutes: 60, location: 'HQ', schedule_version: 0,
+  }, 'en');
 });

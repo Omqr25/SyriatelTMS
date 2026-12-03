@@ -88,6 +88,7 @@
     "interviewNonWorkingDay": "الجمعة والسبت عطلة. اختر موعد المقابلة من الأحد إلى الخميس.",
     "interviewTime": "وقت المقابلة",
     "interviewDuration": "مدة المقابلة",
+    "interviewDurationMinutes": "{{count}} دقيقة",
     "interviewDurations": {
       "15": "١٥ دقيقة",
       "30": "٣٠ دقيقة",
@@ -135,6 +136,10 @@
     "reminderSent": "تم إرسال تذكير للمشرف {{name}} لتحديد المقابلة"
   },
   "interviews": {
+    "reschedule": "تعديل الموعد",
+    "rescheduleTitle": "تعديل موعد مقابلة {{name}}",
+    "saveReschedule": "حفظ الموعد الجديد",
+    "rescheduleSaved": "تم تعديل موعد المقابلة.",
     "applicant": "المتقدم",
     "supervisor": "المشرف",
     "dateTime": "التاريخ والوقت",

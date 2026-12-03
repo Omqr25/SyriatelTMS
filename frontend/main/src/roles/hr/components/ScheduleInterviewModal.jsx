@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { CalendarCheck, Hourglass, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { createInterviewApi } from "../../../Api/HrApi/interviewApi";
+import { createInterviewApi, rescheduleInterviewApi } from "../../../Api/HrApi/interviewApi";
 import Button from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Field";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
@@ -38,7 +38,7 @@ function validationKeys(values, clock) {
     date: !values.date ? "date" : values.date < clock.date ? "pastDate"
       : weekday === 5 || weekday === 6 ? "nonWorkingDay" : null,
     time: !values.time ? "time" : outsideHours ? "outsideHours" : pastTime ? "pastTime" : null,
-    duration_minutes: !DURATIONS.includes(values.duration_minutes) ? "duration" : null,
+    duration_minutes: !Number.isInteger(values.duration_minutes) || values.duration_minutes < 15 || values.duration_minutes > 180 ? "duration" : null,
     location: !values.location.trim() ? "location" : values.location.length > 255 ? "locationLength" : null,
   };
 }
@@ -62,7 +62,7 @@ function AppointmentSummary({ date, time, duration, name, locale }) {
   );
 }
 
-export default function ScheduleInterviewModal({ applicant, onClose, update }) {
+export default function ScheduleInterviewModal({ applicant, appointment, onClose, update }) {
   const { t, i18n } = useTranslation("hr");
   const prefix = useId();
   const submitting = useRef(false);
@@ -76,10 +76,10 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
     }));
   const [initialValues] = useState(() => ({
     trainer_id: supervisors.length === 1 ? supervisors[0].value : "",
-    date: "",
-    time: "",
-    duration_minutes: 30,
-    location: t("applicants.defaultLocation").trim(),
+    date: appointment?.starts_at.slice(0, 10) ?? "",
+    time: appointment?.starts_at.slice(11, 16) ?? "",
+    duration_minutes: appointment?.duration_minutes ?? 30,
+    location: appointment?.location ?? t("applicants.defaultLocation").trim(),
   }));
   const [values, setValues] = useState(initialValues);
   const [clock, setClock] = useState(schedulingClock);
@@ -88,11 +88,18 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
   const [submitError, setSubmitError] = useState("");
   const [loading, setLoading] = useState(false);
   const localErrors = validationKeys(values, clock);
-  const canSubmit = !Object.values(localErrors).some(Boolean);
+  const unchanged = appointment && FIELD_NAMES.every((key) => values[key] === initialValues[key]);
+  const canSubmit = !unchanged && !Object.values(localErrors).some(Boolean);
   const supervisor = supervisors.find(({ value }) => value === values.trainer_id);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const locale = language?.startsWith("ar") ? "ar-SY" : "en-US";
-  const durations = DURATIONS.map((value) => ({ value, label: t(`applicants.interviewDurations.${value}`) }));
+  const durationOptions = DURATIONS.includes(initialValues.duration_minutes)
+    ? DURATIONS : [...DURATIONS, initialValues.duration_minutes].sort((a, b) => a - b);
+  const durations = durationOptions.map((value) => ({
+    value,
+    label: DURATIONS.includes(value) ? t(`applicants.interviewDurations.${value}`)
+      : t("applicants.interviewDurationMinutes", { count: value }),
+  }));
 
   useEffect(() => {
     const timer = window.setInterval(() => setClock(schedulingClock()), 15_000);
@@ -143,7 +150,7 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
 
   async function handleSubmit(event, forceClose) {
     event.preventDefault();
-    if (submitting.current) return;
+    if (submitting.current || unchanged) return;
     const currentClock = schedulingClock();
     setClock(currentClock);
     setTouched(Object.fromEntries(FIELD_NAMES.map((key) => [key, true])));
@@ -154,12 +161,19 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
     setServerErrors({});
     setSubmitError("");
     try {
-      await createInterviewApi(applicant.id, {
+      const payload = {
         trainer_id: values.trainer_id,
         time: `${values.date} ${values.time}`,
         duration_minutes: values.duration_minutes,
         location: values.location.trim(),
-      }, language);
+      };
+      if (appointment) {
+        await rescheduleInterviewApi(applicant.id, appointment.interview_id, {
+          ...payload, schedule_version: appointment.schedule_version,
+        }, language);
+      } else {
+        await createInterviewApi(applicant.id, payload, language);
+      }
     } catch (error) {
       const response = error.response?.data;
       const fields = Object.fromEntries(FIELD_NAMES.flatMap((key) => {
@@ -176,14 +190,14 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
       setLoading(false);
       return;
     }
-    toast.success(t("applicants.toast.interviewScheduled"));
+    toast.success(t(appointment ? "interviews.rescheduleSaved" : "applicants.toast.interviewScheduled"));
     forceClose();
     void update?.(true);
   }
 
   return (
     <GuardedFormModal
-      title={t("applicants.interviewTitle", { name: applicant.full_name || applicant.name })}
+      title={t(appointment ? "interviews.rescheduleTitle" : "applicants.interviewTitle", { name: applicant.full_name || applicant.name })}
       initialValues={initialValues}
       currentValues={values}
       isSubmitting={loading}
@@ -253,7 +267,7 @@ export default function ScheduleInterviewModal({ applicant, onClose, update }) {
           </div>
           {submitError && <p className={styles.submitError} role="alert">{submitError}</p>}
           <Button type="submit" className={styles.confirm} loading={loading} disabled={!canSubmit}>
-            {t("applicants.confirmInterview")}
+            {t(appointment ? "interviews.saveReschedule" : "applicants.confirmInterview")}
           </Button>
         </form>
       )}

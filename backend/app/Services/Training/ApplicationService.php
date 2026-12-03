@@ -390,24 +390,7 @@ class ApplicationService
             $interview_time = Carbon::parse($data['time'])->setTimezone(config('app.timezone'));
             $duration = (int) ($data['duration_minutes'] ?? Interview::DEFAULT_DURATION_MINUTES);
             $end = $interview_time->copy()->addMinutes($duration);
-            $pending_interviews = Interview::where('trainer_id', $data['trainer_id'])
-                ->whereNull('evaluation')
-                ->whereRelation('application', 'status', '!=', ApplicationStatus::REJECTED->value)
-                ->where('time', '>', $interview_time->copy()->subMinutes(Interview::MAX_DURATION_MINUTES))
-                ->where('time', '<', $end)
-                ->lockForUpdate()
-                ->get(['id', 'time', 'duration_minutes']);
-
-            $has_conflict = $pending_interviews->contains(
-                fn (Interview $interview) => $interview->time->addMinutes($interview->durationMinutes())->gt($interview_time),
-            );
-
-            if ($has_conflict) {
-                throw new ErrorException(
-                    __('application.trainerInterviewTimeConflict'),
-                    ApiCode::BAD_REQUEST,
-                );
-            }
+            $this->ensureInterviewSlotIsFree($supervisor->id, $interview_time, $end);
 
             $interview = Interview::create([
                 'application_id' => $application_id,
@@ -422,22 +405,7 @@ class ApplicationService
                 'status' => ApplicationStatus::FOR_INTERVIEW,
             ]);
 
-            // Each recipient retries independently: supervisor mail failure cannot
-            // prevent the applicant from receiving their appointment details.
-            DB::afterCommit(static function () use ($application, $interview): void {
-                foreach (['applicant', 'supervisor'] as $recipient) {
-                    try {
-                        Bus::dispatch(new SendInterviewEmailJob($application, $interview, $recipient));
-                    } catch (Throwable $error) {
-                        Log::warning('Could not queue interview email.', [
-                            'application_id' => $application->id,
-                            'interview_id' => $interview->id,
-                            'recipient' => $recipient,
-                            'exception' => $error::class,
-                        ]);
-                    }
-                }
-            });
+            $this->queueInterviewEmails($application, $interview);
             $trainer = $supervisor->user;
 
             $this->inbox->publish(
@@ -448,6 +416,95 @@ class ApplicationService
 
             return $interview->load(['trainer.user.roles', 'trainer.department', 'application']);
         }, 3);
+    }
+
+    public function rescheduleInterview(int $applicationId, int $interviewId, array $data): Interview
+    {
+        return DB::transaction(function () use ($applicationId, $interviewId, $data) {
+            $application = $this->lockedApplication($applicationId);
+            $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
+            $interview = $application->interviews()->latest('id')->lockForUpdate()->first();
+            if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $interview?->id !== $interviewId || $interview->evaluation !== null) {
+                throw new ErrorException(__('interview.cannot_reschedule'), ApiCode::BAD_REQUEST);
+            }
+            if ((int) $data['trainer_id'] !== (int) $interview->trainer_id) {
+                throw new ErrorException(__('application.application_not_assigned_to_trainer'), ApiCode::BAD_REQUEST);
+            }
+            if ((int) $data['schedule_version'] !== $interview->scheduleVersion()) {
+                throw new ErrorException(__('interview.schedule_changed'), 409);
+            }
+
+            $start = Carbon::parse($data['time'])->setTimezone(config('app.timezone'));
+            if ($start->lte(now())) {
+                throw new ErrorException(__('interview.scheduling_future'), ApiCode::BAD_REQUEST);
+            }
+            $duration = (int) $data['duration_minutes'];
+            if ($interview->time->eq($start) && $interview->durationMinutes() === $duration && $interview->location === $data['location']) {
+                return $interview->setRelation('application', $application)->load(['trainer.user.roles', 'trainer.department']);
+            }
+
+            $end = $start->copy()->addMinutes($duration);
+            $this->ensureInterviewSlotIsFree($supervisor->id, $start, $end, $interview->id);
+            $interview->update([
+                'time' => $start,
+                'duration_minutes' => $duration,
+                'end_time' => $end,
+                'location' => $data['location'],
+                'schedule_version' => $interview->scheduleVersion() + 1,
+            ]);
+
+            $this->queueInterviewEmails($application, $interview, rescheduled: true);
+            $this->inbox->publish(
+                auth('api')->user(), [$supervisor->user_id], 'interview', $interview->id.':'.$interview->scheduleVersion(),
+                __('interview.rescheduled_title'), __('interview.rescheduled_notice'),
+                ['interview_id' => $interview->id, 'application_id' => $applicationId],
+            );
+
+            return $interview->setRelation('application', $application)->load(['trainer.user.roles', 'trainer.department']);
+        }, 3);
+    }
+
+    private function ensureInterviewSlotIsFree(int $trainerId, Carbon $start, Carbon $end, ?int $exceptId = null): void
+    {
+        $pending_interviews = Interview::where('trainer_id', $trainerId)
+            ->when($exceptId !== null, fn ($query) => $query->where('id', '!=', $exceptId))
+            ->whereNull('evaluation')
+            ->whereRelation('application', 'status', '!=', ApplicationStatus::REJECTED->value)
+            ->where('time', '>', $start->copy()->subMinutes(Interview::MAX_DURATION_MINUTES))
+            ->where('time', '<', $end)
+            ->lockForUpdate()
+            ->get(['id', 'time', 'duration_minutes']);
+
+        $has_conflict = $pending_interviews->contains(
+            fn (Interview $interview) => $interview->time->addMinutes($interview->durationMinutes())->gt($start),
+        );
+
+        if ($has_conflict) {
+            throw new ErrorException(
+                __('application.trainerInterviewTimeConflict'),
+                ApiCode::BAD_REQUEST,
+            );
+        }
+    }
+
+    private function queueInterviewEmails(Application $application, Interview $interview, bool $rescheduled = false): void
+    {
+        // Each recipient retries independently: supervisor mail failure cannot
+        // prevent the applicant from receiving their appointment details.
+        DB::afterCommit(static function () use ($application, $interview, $rescheduled): void {
+            foreach (['applicant', 'supervisor'] as $recipient) {
+                try {
+                    Bus::dispatch(new SendInterviewEmailJob($application, $interview, $recipient, $rescheduled));
+                } catch (Throwable $error) {
+                    Log::warning('Could not queue interview email.', [
+                        'application_id' => $application->id,
+                        'interview_id' => $interview->id,
+                        'recipient' => $recipient,
+                        'exception' => $error::class,
+                    ]);
+                }
+            }
+        });
     }
 
     public function setInterviewResult(int $interview_id, array $data)
@@ -465,12 +522,14 @@ class ApplicationService
 
             Gate::forUser($user)->authorize('setResult', $interview);
             $application = $this->lockedApplication($interview->application_id);
-            if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $application->latestInterview?->id !== $interview->id) {
+            $latest = $application->interviews()->latest('id')->lockForUpdate()->first();
+            if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $latest?->id !== $interview->id) {
                 throw new ErrorException(
                     __('application.invalidStatusForResult'),
                     ApiCode::BAD_REQUEST,
                 );
             }
+            $interview = $latest;
             if ($interview->time->isFuture()) {
                 throw new ErrorException(
                     __('interview.not_started'),
