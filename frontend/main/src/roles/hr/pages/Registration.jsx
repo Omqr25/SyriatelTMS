@@ -11,6 +11,8 @@ import form from "../../../components/ui/Form.module.css";
 import DiscardChangesDialog from "../../../components/ui/DiscardChangesDialog";
 import Loading from "../../../components/ui/Loading";
 import Modal from "../../../components/ui/Modal";
+import SearchFilterBar from "../../../components/ui/SearchFilterBar";
+import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import useModalCloseGuard from "../../../hooks/useModalCloseGuard";
 import HrPageActions from "../components/HrPageActions";
 import ProgramActions from "../components/ProgramActions";
@@ -241,7 +243,7 @@ export default function Registration() {
   const [filter, setFilter] = useState("current");
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const search = query.trim().toLocaleLowerCase();
+  const search = useDebouncedValue(query).trim().toLocaleLowerCase();
   const visiblePrograms = programs.filter((program) =>
     program.name.toLocaleLowerCase().includes(search) &&
     (filter === "all" || (filter === "current" ? !program.archived_at : program.phase === filter))
@@ -285,10 +287,11 @@ export default function Registration() {
       <HrPageActions action={
         <Button icon={Plus} onClick={() => setEditor({ program: null })}>{t("registration.add")}</Button>
       } />
-      <div className={styles.filters}>
-        <Field label={t("registration.search")}>
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
-        </Field>
+      <SearchFilterBar search={{ label: t("registration.search"), value: query, onChange: setQuery }}
+        activeFilters={filter === "current" ? [] : [{
+          key: "status", label: t(filter === "all" ? "registration.all" : `registration.phases.${filter}`),
+          onRemove: () => setFilter("current"),
+        }]}>
         <Field label={t("common:label.status")}>
           <Select value={filter} onChange={(event) => setFilter(event.target.value)}>
             <option value="current">{t("registration.current")}</option>
@@ -296,7 +299,7 @@ export default function Registration() {
             {phases.map((phase) => <option key={phase} value={phase}>{t(`registration.phases.${phase}`)}</option>)}
           </Select>
         </Field>
-      </div>
+      </SearchFilterBar>
       {!visiblePrograms.length && <p role="status">{t("registration.noMatches")}</p>}
       <div className={styles.grid}>
         {visiblePrograms.map((program) => (

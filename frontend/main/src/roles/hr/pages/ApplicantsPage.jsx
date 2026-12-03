@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, ChevronsUpDown, RotateCcw } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { ENGLISH_SCORES_CHANGED } from "../../../Api/HrApi/englishScoreImportsApi";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
-import Card from "../../../components/ui/Card";
-import { Input, Select } from "../../../components/ui/Field";
+import SearchFilterBar from "../../../components/ui/SearchFilterBar";
+import { Field, Select } from "../../../components/ui/Field";
 import Table from "../../../components/ui/Table";
 import {
   ACADEMIC_YEAR_KEYS,
@@ -13,7 +13,7 @@ import {
   MAJOR_KEYS,
   APPLICANT_STATUS_Arr,
 } from "../../../constants";
-import AdmissionFilters from "../components/AdmissionFilters";
+import AdmissionFilters, { admissionFilterGroups } from "../components/AdmissionFilters";
 import ApplicantAnswers from "../components/ApplicantAnswers";
 import ApplicantDetailsModal from "../components/ApplicantDetailsModal";
 import ApplicantScore from "../components/ApplicantScore";
@@ -188,88 +188,45 @@ export default function ApplicantsPage() {
     },
   ];
 
-  // console.log("applicants", applicants);
+  const selects = [
+    { key: "status", title: c("label.status"), values: APPLICANT_STATUS_Arr, prefix: "status.applicant" },
+    { key: "year", title: c("label.academicYear"), values: ACADEMIC_YEAR_KEYS, prefix: "academicYear" },
+    { key: "major", title: c("label.major"), values: MAJOR_KEYS, prefix: "major" },
+    { key: "city", title: c("label.city"), values: CITY_KEYS, prefix: "city" },
+  ].map(({ key, title, values, prefix }) => ({
+    key, title, options: values.map((value) => [value, c(`${prefix}.${value}`)]),
+  }));
+  const admissionGroups = admissionFilterGroups(t, ADMISSION_MINIMUMS);
+  const activeFilters = [...selects, ...admissionGroups].flatMap(({ key, title, options }) => {
+    const value = filters[key];
+    const option = value && options.find(([id]) => id === value);
+    return option ? [{ key, label: `${title} · ${option[1]}`, onRemove: () => updateFilter(key, "") }] : [];
+  });
+
   return (
     <>
-      <Card className={styles.filters}>
-        <Input
-          placeholder={c("label.search")}
-          aria-label={c("label.search")}
-          value={filters.search}
-          onChange={(e) => updateFilter("search", e.target.value)}
-        />
-
-        <Select
-          aria-label={c("label.status")}
-          value={filters.status}
-          onChange={(e) => updateFilter("status", e.target.value)}
-        >
-          <option value="">
-            {c("label.status")}: {c("label.all")}
-          </option>
-          {APPLICANT_STATUS_Arr.map((k) => (
-            <option key={k} value={k}>
-              {c(`status.applicant.${k}`)}
-            </option>
+      <SearchFilterBar search={{
+        label: c("label.search"),
+        value: filters.search ?? "",
+        onChange: (value) => updateFilter("search", value),
+      }} activeFilters={activeFilters} onReset={resetFilters}>
+        <div className={styles.filterGrid}>
+          {selects.map(({ key, title, options }) => (
+            <Field label={title} key={key}>
+              <Select value={filters[key] ?? ""} onChange={(event) => updateFilter(key, event.target.value)}>
+                <option value="">{c(key === "status" ? "searchFilter.allStatuses" : "label.all")}</option>
+                {options.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </Select>
+            </Field>
           ))}
-        </Select>
-
-        <Select
-          aria-label={c("label.academicYear")}
-          value={filters.year}
-          onChange={(e) => updateFilter("year", e.target.value)}
-        >
-          <option value="">
-            {c("label.academicYear")}: {c("label.all")}
-          </option>
-          {ACADEMIC_YEAR_KEYS.map((k) => (
-            <option key={k} value={k}>
-              {c(`academicYear.${k}`)}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label={c("label.major")}
-          value={filters.major}
-          onChange={(e) => updateFilter("major", e.target.value)}
-        >
-          <option value="">
-            {c("label.major")}: {c("label.all")}
-          </option>
-          {MAJOR_KEYS.map((k) => (
-            <option key={k} value={k}>
-              {c(`major.${k}`)}
-            </option>
-          ))}
-        </Select>
-        <Select
-          aria-label={c("label.city")}
-          value={filters.city}
-          onChange={(e) => updateFilter("city", e.target.value)}
-        >
-          <option value="">
-            {c("label.city")}: {c("label.all")}
-          </option>
-          {CITY_KEYS.map((k) => (
-            <option key={k} value={k}>
-              {c(`city.${k}`)}
-            </option>
-          ))}
-        </Select>
-        <div className={styles.filterActions}>
-          <AdmissionFilters filters={filters} updateFilter={updateFilter} minimums={ADMISSION_MINIMUMS} />
-          <Button
-            size="sm"
-            variant="secondary"
-            className={styles.resetFilters}
-            onClick={resetFilters}
-            aria-label={c("action.reset")}
-            title={c("action.reset")}
-          >
-            <RotateCcw size={16} aria-hidden="true" />
-          </Button>
         </div>
-      </Card>
+        <div className={styles.admissionFilters}>
+          <h3>{t("applicants.admission.label")}</h3>
+          <div className={styles.filterGrid}>
+            <AdmissionFilters groups={admissionGroups} filters={filters} updateFilter={updateFilter} />
+          </div>
+        </div>
+      </SearchFilterBar>
 
       <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
         <Table

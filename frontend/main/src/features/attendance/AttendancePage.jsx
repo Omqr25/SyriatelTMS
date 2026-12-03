@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Plus, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
-import { Input, Select } from "../../components/ui/Field";
+import TabBar from "../../components/ui/TabBar";
+import SearchFilterBar from "../../components/ui/SearchFilterBar";
+import { Field, Input, Select } from "../../components/ui/Field";
 import Loading from "../../components/ui/Loading";
 import PageHeader from "../../components/ui/PageHeader";
 import AttendanceDialog from "./AttendanceDialog";
@@ -13,7 +15,6 @@ import AttendanceTable, { AbsenceCounts, AttendanceError } from "./AttendanceTab
 import { attendanceActions, attendanceLists } from "./attendanceApi";
 import useAttendanceData from "./useAttendanceData";
 import styles from "./AttendancePage.module.css";
-import applicantStyles from "../../roles/hr/pages/ApplicantsPage.module.css";
 
 const staffTabs = ["absence", "leave", "records"];
 const traineeTabs = ["absence", "leave"];
@@ -22,20 +23,15 @@ const summaryQueries = [...queries, "record_type", "trainee_id"];
 const summarySorts = ["name", "total_absences", "excused_absences", "unexcused_absences", "approved_leaves"];
 const confirmActions = ["recordAbsence", "editAbsence", "deleteAbsence", "requestLeave", "editLeave", "cancelLeave", "cancelApproved"];
 
-function FilterSelect({ field, value, setFilter, label, options = [] }) {
-  return (
-    <Select aria-label={label} value={value || ""} onChange={(event) => setFilter(field, event.target.value)}>
-      <option value="">{label}</option>
-      {options.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-    </Select>
-  );
-}
-
-function Filters({ role, kind, query, configure, options }) {
+function Filters({ role, kind, query, configure, options, rowStart, rowEnd }) {
   const { t } = useTranslation(["attendance", "common"]);
   const [search, setSearch] = useState(query.get("search") ?? "");
   const appliedSearch = query.get("search") ?? "";
-  const setFilter = (name, value) => configure({ [name]: value, page: "" });
+  const setFilter = (key, value) => configure({
+    [key]: value,
+    page: "",
+    ...(key === "record_type" && value === "leave" ? { classification: "" } : {}),
+  });
 
   useEffect(() => setSearch(appliedSearch), [appliedSearch]);
   useEffect(() => {
@@ -46,54 +42,60 @@ function Filters({ role, kind, query, configure, options }) {
   }, [appliedSearch, configure, search]);
 
   const roleIsStaff = role !== "TRAINEE";
-  const choice = (field, values, labels) => (
-    <FilterSelect field={field} value={query.get(field)} label={t(`filter.${field}`)} setFilter={setFilter}
-      options={values.map((id) => ({ id, name: t(`${labels}.${id}`) }))} />
-  );
-  const categories = (field, values) => (
-    <FilterSelect field={field} value={query.get(field)} label={t(`filter.${field}`)} setFilter={setFilter}
-      options={values} />
-  );
+  const fields = [];
+  const category = (key, choices = []) => fields.push({ key, label: t(`filter.${key}`), choices });
+  const choice = (key, values, labels) => category(key, values.map((id) => ({ id, name: t(`${labels}.${id}`) })));
+
+  if (roleIsStaff) category("program_id", options?.programs);
+  if (role === "HR") category("supervisor_id", options?.supervisors);
+  if (kind !== "records") fields.push({ key: "date", label: t("filter.date") });
+  if (kind === "summary") category("record_type", [
+    { id: "absence", name: t("tabs.absence") }, { id: "leave", name: t("tabs.approved") },
+  ]);
+  if (kind === "absence" || (kind === "summary" && query.get("record_type") !== "leave")) {
+    choice("classification", ["excused", "unexcused"], "status");
+  }
+  if (kind === "leave" && role !== "HR") {
+    choice("status", ["pending", "accepted", "rejected", "cancelled", "expired"], "status");
+  }
+  if (kind === "records" || kind === "summary") {
+    choice("recorded", ["with", "without", "unexcused"], "filter.recordedOption");
+  }
+
+  const activeFilters = fields.flatMap(({ key, label, choices }) => {
+    const value = query.get(key);
+    if (!value) return [];
+    const name = choices?.find(({ id }) => String(id) === value)?.name ?? value;
+    return [{ key, label: `${label} · ${name}`, onRemove: () => setFilter(key, "") }];
+  });
+
+  function reset() {
+    setSearch("");
+    configure(Object.fromEntries((kind === "summary" ? summaryQueries : queries).map((key) => [key, ""])));
+  }
 
   return (
-    <Card className={applicantStyles.filters}>
-      {roleIsStaff && <Input aria-label={t("search")} placeholder={t("search")} value={search}
-        onChange={(event) => setSearch(event.target.value)} type="search" />}
-      {roleIsStaff && categories("program_id", options?.programs)}
-      {role === "HR" && categories("supervisor_id", options?.supervisors)}
-      {kind !== "records" && <Input aria-label={t("filter.date")} type="date" value={query.get("date") || ""}
-        onChange={(event) => setFilter("date", event.target.value)} />}
-      {kind === "summary" && <FilterSelect field="record_type" value={query.get("record_type")}
-        label={t("filter.recordType")} setFilter={(name, value) => configure({
-          [name]: value, page: "", ...(value === "leave" ? { classification: "" } : {}),
-        })}
-        options={[{ id: "absence", name: t("tabs.absence") }, { id: "leave", name: t("tabs.approved") }]} />}
-      {(kind === "absence" || (kind === "summary" && query.get("record_type") !== "leave"))
-        && choice("classification", ["excused", "unexcused"], "status")}
-      {kind === "leave" && role !== "HR" && choice("status", ["pending", "accepted", "rejected", "cancelled", "expired"], "status")}
-      {(kind === "records" || kind === "summary") && choice("recorded", ["with", "without", "unexcused"], "filter.recordedOption")}
-      <Button variant="secondary" size="sm" icon={RotateCcw}
-        onClick={() => {
-          setSearch("");
-          configure(Object.fromEntries((kind === "summary" ? summaryQueries : queries).map((key) => [key, ""])));
-        }}>
-        {t("action.reset", { ns: "common" })}
-      </Button>
-    </Card>
+    <SearchFilterBar search={roleIsStaff ? { label: t("search"), value: search, onChange: setSearch } : undefined}
+      activeFilters={activeFilters} onReset={reset} rowStart={rowStart} rowEnd={rowEnd} resetKey={kind}>
+      <div className={styles.filters}>
+        {fields.map(({ key, label, choices }) => (
+          <Field key={key} label={label}>
+            {choices ? (
+              <Select value={query.get(key) ?? ""} onChange={(event) => setFilter(key, event.target.value)}>
+                <option value="">{t(`filter.defaults.${key}`)}</option>
+                {choices.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </Select>
+            ) : (
+              <Input type="date" value={query.get(key) ?? ""} onChange={(event) => setFilter(key, event.target.value)} />
+            )}
+          </Field>
+        ))}
+      </div>
+    </SearchFilterBar>
   );
 }
 
-function AttendanceList({ kind, role, query, configure, options, revision, openRecord, act, busy }) {
-  const { t } = useTranslation("attendance");
-  const listPath = attendanceLists[kind === "leave" ? role : kind];
-  const params = new URLSearchParams();
-  const sortKey = query.get("sort");
-  (kind === "summary" ? summaryQueries : queries).forEach((key) => {
-    if (!query.has(key)) return;
-    if (kind === "summary" && ["sort", "direction"].includes(key) && !summarySorts.includes(sortKey)) return;
-    params.set(key, query.get(key));
-  });
-  const data = useAttendanceData(listPath, params.toString(), revision);
+function AttendanceList({ kind, role, query, configure, options, data, params, openRecord, act, busy }) {
   const counts = data.result?.extraData?.counts;
   const bounds = data.result?.extraData;
 
@@ -107,17 +109,7 @@ function AttendanceList({ kind, role, query, configure, options, revision, openR
   return (
     <>
       {role === "TRAINEE" && kind === "absence" && counts && <Card><AbsenceCounts counts={counts} /></Card>}
-      <div className={styles.toolbar}>
-        <Filters role={role} kind={kind} query={query} configure={configure} options={options} />
-        {role === "SUPERVISOR" && kind === "absence" && (
-          <Button icon={Plus} onClick={() => act("recordAbsence")}>{t("action.recordAbsence")}</Button>
-        )}
-        {role === "TRAINEE" && kind === "leave" && (
-          <Button icon={Plus} disabled={!bounds?.can_request} onClick={() => act("requestLeave", null, bounds)}>
-            {t("action.requestLeave")}
-          </Button>
-        )}
-      </div>
+      {role !== "TRAINEE" && <Filters role={role} kind={kind} query={query} configure={configure} options={options} />}
       <AttendanceTable kind={kind} role={role} data={data} openRecord={openRecord} busy={busy}
         act={(name, row) => act(name, row, bounds)}
         sort={{ key: params.get("sort"), direction: params.get("direction") }}
@@ -173,44 +165,6 @@ function TraineeRecord({ id, role, back, act, busy, revision }) {
   );
 }
 
-function RoleTabs({ role, active, onChange }) {
-  const { t, i18n } = useTranslation("attendance");
-  const ids = role === "TRAINEE" ? traineeTabs : staffTabs;
-
-  const label = (id) => {
-    if (id === "leave" && role === "HR") return "approved";
-    if (role === "TRAINEE") return id === "leave" ? "myLeave" : "myAbsences";
-    return id;
-  };
-
-  const onKeyDown = (event) => {
-    const nextIndex = ids.indexOf(active);
-    let target;
-    if (event.key === "Home") target = 0;
-    if (event.key === "End") target = ids.length - 1;
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      const backward = (event.key === "ArrowLeft") === (i18n.dir() === "ltr");
-      target = (nextIndex + ids.length + (backward ? -1 : 1)) % ids.length;
-    }
-    if (target === undefined) return;
-    event.preventDefault();
-    event.currentTarget.querySelectorAll('[role="tab"]')[target].focus();
-    onChange(ids[target]);
-  };
-
-  return (
-    <div role="tablist" aria-label={t("title")} className={styles.tabs} onKeyDown={onKeyDown}>
-      {ids.map((id) => (
-        <Button key={id} id={`attendance-tab-${id}`} type="button" role="tab" aria-selected={active === id}
-          aria-controls={active === id ? "attendance-panel" : undefined} tabIndex={active === id ? 0 : -1}
-          variant={active === id ? "soft" : "secondary"} onClick={() => onChange(id)}>
-          {t(`tabs.${label(id)}`)}
-        </Button>
-      ))}
-    </div>
-  );
-}
-
 export function AttendancePage({ role }) {
   const { t } = useTranslation("attendance");
   const [query, setQuery] = useSearchParams();
@@ -221,6 +175,15 @@ export function AttendancePage({ role }) {
   const tab = role === "HR" ? "summary" : ids.includes(query.get("tab")) ? query.get("tab") : "absence";
   const recordId = role !== "TRAINEE" && /^\d+$/.test(query.get("trainee") ?? "") ? query.get("trainee") : null;
   const options = useAttendanceData(role === "TRAINEE" || recordId ? null : "attendance/options");
+  const params = new URLSearchParams();
+  const sortKey = query.get("sort");
+  (tab === "summary" ? summaryQueries : queries).forEach((key) => {
+    if (!query.has(key)) return;
+    if (tab === "summary" && ["sort", "direction"].includes(key) && !summarySorts.includes(sortKey)) return;
+    params.set(key, query.get(key));
+  });
+  const listPath = attendanceLists[tab === "leave" ? role : tab];
+  const data = useAttendanceData(recordId ? null : listPath, params.toString(), revision);
   const configure = useCallback((values, replace = false) => {
     const next = new URLSearchParams(query);
     Object.entries(values).forEach(([key, value]) => {
@@ -249,13 +212,36 @@ export function AttendancePage({ role }) {
     else submit(action, row.id);
   };
 
+  const tabs = role !== "HR" && (
+    <TabBar embedded label={t("title")} prefix="attendance" panelId="attendance-panel" selected={tab}
+      tabs={ids.map((id) => ({
+        id,
+        text: t(`tabs.${role === "TRAINEE" ? (id === "leave" ? "myLeave" : "myAbsences") : id}`),
+      }))}
+      select={(next) => {
+        if (next !== tab) setQuery({ tab: next });
+        else if (recordId) configure({ trainee: "" });
+        else return false;
+        return true;
+      }} />
+  );
+  const bounds = data.result?.extraData;
+
   return (
     <div className={styles.page}>
       {role !== "HR" && <PageHeader title={t("title")} />}
-      {role !== "HR" && <RoleTabs role={role} active={tab} onChange={(next) => {
-        if (tab !== next) setQuery({ tab: next });
-        else if (recordId) configure({ trainee: "" });
-      }} />}
+      {role === "SUPERVISOR" && <div className={styles.tabRow}>
+        {tabs}
+        {tab === "absence" && !recordId && (
+          <Button icon={Plus} onClick={() => act("recordAbsence")}>{t("action.recordAbsence")}</Button>
+        )}
+      </div>}
+      {role === "TRAINEE" && <Filters role={role} kind={tab} query={query} configure={configure} rowStart={tabs}
+        rowEnd={tab === "leave" && (
+          <Button icon={Plus} disabled={!bounds?.can_request} onClick={() => act("requestLeave", null, bounds)}>
+            {t("action.requestLeave")}
+          </Button>
+        )} />}
       <div id="attendance-panel" role={role === "HR" ? undefined : "tabpanel"}
         aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={styles.panel}>
         {recordId ? (
@@ -264,7 +250,7 @@ export function AttendancePage({ role }) {
         ) : (
           <>
             {options.error && <AttendanceError reload={options.reload} />}
-            <AttendanceList key={tab} kind={tab} role={role} revision={revision} query={query} configure={configure}
+            <AttendanceList key={tab} kind={tab} role={role} query={query} configure={configure} data={data} params={params}
               options={options.result?.data} busy={busy} act={act}
               openRecord={role !== "TRAINEE" ? (id) => configure({ trainee: id }) : undefined} />
           </>

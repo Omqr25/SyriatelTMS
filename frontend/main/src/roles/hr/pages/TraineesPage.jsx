@@ -2,7 +2,6 @@ import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
 
 import styles from "./Pages.module.css";
-import searchStyles from "./TraineesPage.module.css";
 import useTrainees from "../../../hooks/HrHooks/useTrainees";
 import Button from "../../../components/ui/Button";
 import { useState } from "react";
@@ -11,7 +10,7 @@ import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import { Field, Input } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import Pagination from "../../../components/ui/Pagination";
-import Card from "../../../components/ui/Card";
+import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 
 export default function TraineesPage() {
   const { t } = useTranslation("hr");
@@ -22,7 +21,6 @@ export default function TraineesPage() {
     appliedFilters,
     error,
     updateFilter,
-    applyFilters,
     resetFilters,
     isSearchMode,
     searchPage,
@@ -101,26 +99,12 @@ export default function TraineesPage() {
 
   return (
     <>
-      <Card className={searchStyles.filters} dir="rtl">
-        <Input
-          placeholder={c("label.search")}
-          value={filters.search}
-          onChange={(e) => updateFilter("search", e.target.value)}
-        />
-
-        <Button
-          variant="primary"
-          onClick={applyFilters}
-          loading={loading}
-          disabled={loading}
-        >
-          {c("action.search")}
-        </Button>
-
-        <Button variant="secondary" onClick={resetFilters} loading={loading}>
-          {c("action.reset")}
-        </Button>
-      </Card>
+      <SearchFilterBar search={{
+        label: c("label.search"),
+        value: filters.search,
+        onChange: (value) => updateFilter("search", value),
+        onClear: resetFilters,
+      }} />
 
       <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
         <Table

@@ -1,4 +1,11 @@
 {
+  "searchFilter": {
+    "allStatuses": "All Statuses",
+    "filters": "Filters",
+    "activeFilters": "Filters ({{count}} active)",
+    "clearSearch": "Clear search",
+    "removeFilter": "Remove filter: {{label}}"
+  },
   "attachmentDownloadFailed": "The attachment could not be downloaded. Please try again.",
   "appName": "Syriatel",
   "appTitle": "Training Management System",

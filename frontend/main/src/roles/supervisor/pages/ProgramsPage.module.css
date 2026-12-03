@@ -126,20 +126,7 @@
 }
 .review { background: light-dark(#f0eafe, var(--purple-50)); color: light-dark(#6b42a3, var(--purple-700)); text-align: center; }
 
-.search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: min(100%, 290px);
-  min-height: 44px;
-  padding-inline: 12px;
-  border: 1px solid var(--ink-200);
-  border-radius: 10px;
-  color: var(--ink-500);
-  background: var(--surface);
-}
-.search:focus-within { outline: 2px solid var(--red-600); outline-offset: 2px; }
-.search input { width: 100%; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--ink-900); }
+.rosterSearch { margin-block-end: 12px; }
 .selection {
   position: sticky;
   z-index: 5;

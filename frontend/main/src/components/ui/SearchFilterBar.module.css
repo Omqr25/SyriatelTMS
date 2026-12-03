@@ -1,0 +1,128 @@
+.bar,
+.embedded {
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: clamp(12px, 2vw, 16px);
+}
+
+.embedded {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.row,
+.embeddedRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.embeddedRow {
+  flex-wrap: wrap;
+  border-block-end: 1px solid var(--ink-200);
+}
+
+.embeddedRow > :first-child { flex: 1 1 min(calc(100% - 52px), 14rem); }
+
+.rowEnd {
+  flex: none;
+  margin-inline-start: auto;
+  padding-block: 4px;
+}
+
+.search {
+  flex: 1;
+  min-inline-size: 0;
+  position: relative;
+}
+
+.search input {
+  min-block-size: 42px;
+  padding-inline: 38px;
+}
+
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.searchIcon,
+.clear {
+  position: absolute;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}
+
+.searchIcon {
+  inset-inline-start: 12px;
+  color: var(--ink-500);
+  pointer-events: none;
+}
+
+.clear {
+  inset-inline-end: 4px;
+  padding: 6px;
+  background: transparent;
+  border-color: transparent;
+}
+
+.toggle {
+  position: relative;
+  flex: none;
+}
+
+.toggleButton {
+  inline-size: 42px;
+  block-size: 42px;
+  padding: 0;
+}
+
+.count {
+  position: absolute;
+  inset-block-start: -8px;
+  inset-inline-end: -7px;
+  pointer-events: none;
+}
+
+.count > span {
+  padding: 1px 5px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip {
+  max-inline-size: 100%;
+  border-radius: 999px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.chip > span,
+.actions button > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+.chip svg {
+  flex: none;
+}
+
+.panel {
+  border-block-start: 1px solid var(--ink-200);
+  padding-block-start: 12px;
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 12px;
+}

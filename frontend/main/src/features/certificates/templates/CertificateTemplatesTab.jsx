@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Archive, Copy, FileText, Plus, Search } from 'lucide-react';
+import { Archive, Copy, FileText, Plus } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import GuardedFormModal from '../../../components/ui/GuardedFormModal';
 import Loading from '../../../components/ui/Loading';
+import SearchFilterBar from '../../../components/ui/SearchFilterBar';
 import { Field, Input } from '../../../components/ui/Field';
 import { archiveCertificateTemplate, duplicateCertificateTemplate, getCertificateTemplate, listCertificateTemplates } from '../../../Api/certificateApi';
 import TemplateEditor from './TemplateEditor';
@@ -13,6 +14,7 @@ import styles from './Templates.module.css';
 export default function CertificateTemplatesTab({ guard }) {
   const { t } = useTranslation('certificates', { keyPrefix: 'templates' });
   const [search, setSearch] = useState('');
+  const [query, setQuery] = useState('');
   const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   const [result, setResult] = useState(null);
@@ -25,17 +27,34 @@ export default function CertificateTemplatesTab({ guard }) {
   const reload = () => setRevision(value => value + 1);
 
   useEffect(() => {
-    if (editor) return;
+    if (editor || search === query) return;
+    const timer = setTimeout(() => setQuery(search), 300);
+    return () => clearTimeout(timer);
+  }, [editor, search, query]);
+
+  useEffect(() => {
+    if (editor || search !== query) return;
     const controller = new AbortController();
-    const timer = setTimeout(() => {
-      setLoading(true);
-      listCertificateTemplates({ search: search.trim(), archived: archived ? 1 : 0, page }, controller.signal)
-        .then(data => { if (!controller.signal.aborted) setResult(data); })
-        .catch(async err => { if (!controller.signal.aborted) setError(await templateError(err, t('requestFailed'))); })
-        .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    }, search ? 300 : 0);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [search, archived, page, revision, editor, t]);
+    setLoading(true);
+    listCertificateTemplates({ search: query.trim(), archived: archived ? 1 : 0, page }, controller.signal)
+      .then(data => { if (!controller.signal.aborted) setResult(data); })
+      .catch(async err => {
+        if (controller.signal.aborted) return;
+        const message = await templateError(err, t('requestFailed'));
+        if (!controller.signal.aborted) setError(message);
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [search, query, archived, page, revision, editor, t]);
+
+  function changeSearch(value) {
+    setSearch(value); setPage(1); setError('');
+    if (!value) setQuery('');
+  }
+
+  function changeArchived(value) {
+    setArchived(value); setQuery(search); setPage(1); setError('');
+  }
 
   async function perform(callback) {
     setBusy(true); setError('');
@@ -53,17 +72,13 @@ export default function CertificateTemplatesTab({ guard }) {
 
   return <div className={styles.stack}>
     <div className={styles.toolbar}>
-      <div className={styles.search}>
-        <Search aria-hidden size={17} />
-        <Input aria-label={t('search')} placeholder={t('search')} maxLength={255} value={search} onChange={event => {
-          setSearch(event.target.value); setPage(1); setError('');
-        }} />
-      </div>
-      <label className={styles.check}><input type="checkbox" checked={archived} onChange={event => {
-        setArchived(event.target.checked); setPage(1); setError('');
-      }} />{t('showArchived')}</label>
       <Button icon={Plus} onClick={() => setEditor({ mode: 'create', template: null })}>{t('create')}</Button>
     </div>
+    <SearchFilterBar search={{ label: t('search'), value: search, maxLength: 255, onChange: changeSearch }}
+      activeFilters={archived ? [{ key: 'archived', label: t('showArchived'), onRemove: () => changeArchived(false) }] : []}>
+      <label className={styles.check}><input type="checkbox" checked={archived}
+        onChange={event => changeArchived(event.target.checked)} />{t('showArchived')}</label>
+    </SearchFilterBar>
     {error && <div className={styles.actions} role="alert"><span>{error}</span>
       <Button size="sm" variant="soft" onClick={() => { setError(''); reload(); }}>{t('retry')}</Button></div>}
     {loading && !result ? <Loading /> : <div className={styles.cards} aria-busy={loading}>

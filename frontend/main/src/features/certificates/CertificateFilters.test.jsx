@@ -1,0 +1,95 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, expect, it, vi } from "vitest";
+import * as api from "../../Api/certificateApi";
+import CertificateArchiveTab from "./CertificateArchiveTab";
+import CertificateIssuanceTab from "./CertificateIssuanceTab";
+import CertificateTemplatesTab from "./templates/CertificateTemplatesTab";
+
+vi.mock("../../Api/certificateApi");
+vi.mock("./templates/TemplateEditor", () => ({ default: () => null }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: translate, i18n: { dir: () => "ltr", language: "en" } }),
+}));
+const translate = (key) => key;
+const click = (name) => fireEvent.click(screen.getByRole("button", { name }));
+const tick = (ms) => act(async () => vi.advanceTimersByTime(ms));
+
+async function open(component, url = "/") {
+  vi.useFakeTimers();
+  await act(async () => render(<MemoryRouter initialEntries={[url]} future={{
+    v7_startTransition: true, v7_relativeSplatPath: true,
+  }}>{component}</MemoryRouter>));
+}
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
+
+it("debounces template search and applies the archive filter immediately", async () => {
+  api.listCertificateTemplates.mockResolvedValue({ data: [], last_page: 1 });
+  await open(<CertificateTemplatesTab />);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Sample" } });
+  await tick(299);
+  expect(api.listCertificateTemplates).toHaveBeenCalledTimes(1);
+  await tick(1);
+  expect(api.listCertificateTemplates.mock.lastCall[0]).toMatchObject({ search: "Sample", archived: 0, page: 1 });
+
+  click("searchFilter.filters");
+  await act(async () => fireEvent.click(screen.getByRole("checkbox")));
+  expect(api.listCertificateTemplates.mock.lastCall[0]).toMatchObject({ search: "Sample", archived: 1, page: 1 });
+  await act(async () => click("searchFilter.removeFilter"));
+  expect(api.listCertificateTemplates.mock.lastCall[0].archived).toBe(0);
+});
+
+it("keeps issuance selectors visible and applies status immediately without narrowing bulk issuance or stopping polling", async () => {
+  api.getIssuanceOptions.mockResolvedValue({
+    programs: [{ id: 7, name: "Program", end_date: "2026-01-01" }],
+    versions: [{ id: 9, name: "Template", version: 1 }],
+  });
+  api.getIssuanceRoster.mockResolvedValue({
+    ready_ids: [1, 2], counts: { ready: 2, queued: 1 }, batches: [],
+    name_window: {}, roster: { data: [], last_page: 1 },
+  });
+  api.postIssuance.mockResolvedValue({ trainee_ids: [1, 2], blocked: [] });
+  await open(<CertificateIssuanceTab />, "/?program=7");
+
+  expect(screen.getAllByRole("combobox")).toHaveLength(2);
+  fireEvent.change(screen.getByRole("combobox", { name: "issuance.templateVersion" }), { target: { value: "9" } });
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Sample" } });
+  click("searchFilter.filters");
+  await act(async () => fireEvent.change(screen.getByRole("combobox", { name: "issuance.status" }), { target: { value: "failed" } }));
+  expect(api.getIssuanceRoster.mock.lastCall.slice(0, 2)).toEqual(["7", { search: "Sample", status: "failed", page: 1 }]);
+  await tick(3000);
+  expect(api.getIssuanceRoster).toHaveBeenCalledTimes(3);
+  click("issuance.all");
+  await act(async () => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "issuance.review" })));
+  expect(api.postIssuance).toHaveBeenCalledWith("7", "plan", { template_version_id: 9, mode: "all" });
+});
+
+it("keeps archive selection and all-download scope when search hides the selected row", async () => {
+  api.getArchiveCertificates.mockImplementation(async (_, { search }) => ({
+    program: { name: "Program" }, total: 2, results: { last_page: 2, data: search ? [] : [{ id: 1, trainee_name: "Alice" }] },
+  }));
+  api.getCertificatePackages.mockResolvedValue([]);
+  api.requestCertificatePackage.mockResolvedValue({ id: 3, status: "queued", format: "zip" });
+  await open(<CertificateArchiveTab />, "/?archiveProgram=7");
+  fireEvent.click(screen.getByRole("checkbox", { name: "issuance.selectTrainee" }));
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Hidden" } });
+  await tick(300);
+  expect(screen.queryByText("Alice")).toBeNull();
+  expect(screen.getByRole("button", { name: "archive.downloadSelected.zip" }).disabled).toBe(false);
+  expect(screen.queryByRole("button", { name: "action.reset" })).toBeNull();
+  await act(async () => click("2"));
+  expect(api.getArchiveCertificates.mock.lastCall[1].page).toBe(2);
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Cancelled draft" } });
+  await act(async () => click("searchFilter.clearSearch"));
+  await tick(300);
+  expect(api.getArchiveCertificates.mock.calls.some(([, query]) => query.search === "Cancelled draft")).toBe(false);
+  expect(api.getArchiveCertificates.mock.lastCall[1]).toEqual({ search: "", page: 1 });
+  expect(screen.getByRole("checkbox", { name: "issuance.selectTrainee" }).checked).toBe(true);
+  await act(async () => click("archive.downloadAll.zip"));
+  expect(api.requestCertificatePackage).toHaveBeenCalledWith("7", expect.objectContaining({ format: "zip", selection: "all" }));
+});

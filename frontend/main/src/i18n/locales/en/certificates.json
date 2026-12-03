@@ -99,7 +99,7 @@
     "version": "Version {{version}}",
     "search": "Search trainees",
     "status": "Certificate status",
-    "allStatuses": "All statuses",
+    "allStatuses": "All Statuses",
     "reset": "Reset filters",
     "noRows": "No trainees match these filters.",
     "selected": "Issue Selected",
