@@ -12,10 +12,30 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: var(--page-stack-gap, 16px);
+  align-items: start;
 }
 .metadata > *, .toolGroup > * { min-inline-size: 0; }
-.tools { align-items: end; gap: 8px 16px; }
-.toolGroup { align-items: end; gap: 8px; max-inline-size: 100%; }
+.tools {
+  gap: 8px 12px;
+  min-inline-size: 0;
+  padding: 8px;
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-md);
+  background: var(--ink-100);
+}
+.toolGroup { gap: 8px; max-inline-size: 100%; }
+.toolGroup + .toolGroup {
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid var(--ink-300);
+}
+.toolGroup label {
+  flex-direction: row;
+  align-items: center;
+}
+.tools :is(button, select) { block-size: 36px; }
+.tools select { padding: 4px 8px; }
+.tools .iconTool { inline-size: 36px; padding: 0; }
+.proofTool { margin-inline-start: auto; }
 .card h3 { margin: 0; }
 .check { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-700); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--page-stack-gap, 16px); }
@@ -23,7 +43,7 @@
 .cardHeading { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
 .cardIcon { flex: 0 0 auto; color: var(--ink-700); background: var(--ink-100); border-radius: 10px; padding: 9px; display: grid; }
 .muted, .pageDimensions { color: var(--ink-500); margin: 0; font-size: .9rem; }
-.pageDimensions { margin-inline-start: auto; align-self: center; }
+.pageDimensions { margin-block-start: 8px; text-align: center; }
 .warning { color: var(--red-700); background: var(--red-50); padding: 8px 12px; border-radius: 8px; margin: 0; }
 .workspaceRegion { container-type: inline-size; min-inline-size: 0; }
 .workspace { display: grid; grid-template-columns: minmax(0, 3fr) minmax(270px, 2fr); gap: 16px; align-items: start; }

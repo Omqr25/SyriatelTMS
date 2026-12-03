@@ -1,7 +1,5 @@
 .page {
   width: 100%;
-  max-width: 620px;
-  margin-inline-end: auto;
   padding: clamp(16px, 4vw, 32px);
   border-radius: var(--radius-lg);
 }
@@ -42,6 +40,7 @@
 }
 
 .form {
+  max-inline-size: 34rem;
   display: grid;
   gap: 17px;
   margin-block-start: 20px;

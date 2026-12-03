@@ -46,6 +46,12 @@
   gap: 8px;
 }
 
+.brandRow .sidebarClose {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
 .logoLink {
   align-self: flex-start;
 }

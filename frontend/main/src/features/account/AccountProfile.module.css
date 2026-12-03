@@ -2,8 +2,6 @@
   display: grid;
   gap: var(--page-section-gap, 24px);
   width: 100%;
-  max-width: 1120px;
-  margin-inline-end: auto;
 }
 
 .hero {

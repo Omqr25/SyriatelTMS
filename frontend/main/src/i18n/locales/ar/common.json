@@ -1,4 +1,14 @@
 {
+  "fileUpload": {
+    "browse": "استعراض الملفات",
+    "replace": "استبدال الملف",
+    "remove": "إزالة الملف",
+    "dropHint": "أو أفلت ملفًا هنا.",
+    "oneFile": "اختر ملفًا واحدًا.",
+    "invalidType": "نوع الملف غير مدعوم.",
+    "emptyFile": "الملف فارغ.",
+    "tooLarge": "اختر ملفًا بحجم لا يتجاوز {{size}}."
+  },
   "searchFilter": {
     "allStatuses": "جميع الحالات",
     "filters": "عوامل التصفية",

@@ -1,7 +1,8 @@
 .page,
+.workflow,
 .section {
   display: grid;
-  gap: 16px;
+  gap: var(--page-stack-gap, 16px);
   min-width: 0;
 }
 
@@ -21,13 +22,13 @@
 
 .fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(0, 24rem) minmax(0, 32rem);
   gap: 12px;
   align-items: end;
 }
 
-.fields input {
-  min-width: 0;
+.fields > button {
+  justify-self: start;
 }
 
 .heading,
@@ -63,4 +64,33 @@
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+div.fullscreenOverlay {
+  --import-gutter: 28px;
+  padding: 0;
+}
+
+[role="dialog"].fullscreenDialog {
+  inline-size: 100%;
+  block-size: 100%;
+  max-inline-size: none;
+  max-block-size: none;
+  border-radius: 0;
+  overscroll-behavior: contain;
+}
+
+.fullscreenDialog > header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+
+.fullscreenDialog > div {
+  padding: var(--import-gutter);
+}
+
+@media (max-width: 960px) {
+  div.fullscreenOverlay { --import-gutter: 16px; }
 }

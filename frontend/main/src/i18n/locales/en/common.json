@@ -1,4 +1,14 @@
 {
+  "fileUpload": {
+    "browse": "Browse files",
+    "replace": "Replace file",
+    "remove": "Remove file",
+    "dropHint": "Or drop a file here.",
+    "oneFile": "Choose one file.",
+    "invalidType": "This file type is unsupported.",
+    "emptyFile": "The file is empty.",
+    "tooLarge": "Choose a file up to {{size}}."
+  },
   "searchFilter": {
     "allStatuses": "All Statuses",
     "filters": "Filters",

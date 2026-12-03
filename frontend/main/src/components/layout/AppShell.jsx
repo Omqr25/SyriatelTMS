@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { LogOut, Menu, PanelLeftClose, PanelRightClose, Settings } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, Menu, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
@@ -37,7 +37,7 @@ export default function AppShell({ module }) {
 
 function ShellContent({ module, passwordChangeRequired = false }) {
   const { t, i18n } = useTranslation();
-  const ClosePanel = i18n.dir() === "rtl" ? PanelRightClose : PanelLeftClose;
+  const ClosePanel = i18n.dir() === "rtl" ? ChevronRight : ChevronLeft;
   const { logout } = useAuth();
   const { pathname, search } = useLocation();
   const params = new URLSearchParams(search);
@@ -114,7 +114,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
             >
               <Logo height={50} />
             </Link>
-            <button type="button" ref={closeButton} className="headerControl"
+            <button type="button" ref={closeButton} className={`headerControl ${styles.sidebarClose}`}
               aria-label={t('action.closeMenu')} onClick={() => changeSidebar(false)}>
               <ClosePanel size={20} aria-hidden="true" />
             </button>

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   confirmEnglishScores,
@@ -13,7 +15,11 @@ import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
-import { Field, Input, Select } from "../../../components/ui/Field";
+import FileUpload from "../../../components/ui/FileUpload";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
+import GuardedFormModal from "../../../components/ui/GuardedFormModal";
+import Modal from "../../../components/ui/Modal";
+import { Field, Select } from "../../../components/ui/Field";
 import Pagination from "../../../components/ui/Pagination";
 import Table from "../../../components/ui/Table";
 import styles from "./EnglishScoreImportsPage.module.css";
@@ -161,7 +167,17 @@ function ImportHistory({ onSelect, refreshKey }) {
   );
 }
 
-export default function EnglishScoreImportsPage() {
+function ImportReport({ batch }) {
+  return (
+    <>
+      <p className={styles.description}><bdi>{batch.file_name}</bdi> · {batch.uploader_name}</p>
+      <BatchSummary summary={batch.summary} />
+      <BatchRows key={batch.id} batch={batch} />
+    </>
+  );
+}
+
+function ImportWorkflow({ onClose, onConfirmed }) {
   const { t, i18n } = useTranslation("englishScores");
   const [programs, setPrograms] = useState([]);
   const [programId, setProgramId] = useState("");
@@ -173,7 +189,6 @@ export default function EnglishScoreImportsPage() {
   const [error, setError] = useState("");
   const [programError, setProgramError] = useState(false);
   const [programRetry, setProgramRetry] = useState(0);
-  const [historyRevision, setHistoryRevision] = useState(0);
 
   useEffect(() => {
     const request = new AbortController();
@@ -218,7 +233,9 @@ export default function EnglishScoreImportsPage() {
     const confirmed = await confirmEnglishScores(preview.id, replaceExisting, i18n.language);
     setPreview(null);
     setReport(confirmed);
-    setHistoryRevision((value) => value + 1);
+    setProgramId("");
+    setFile(null);
+    onConfirmed();
     if (confirmed.summary.counts.applied) {
       try {
         localStorage.setItem(ENGLISH_SCORES_CHANGED, String(confirmed.id));
@@ -228,74 +245,98 @@ export default function EnglishScoreImportsPage() {
     }
   });
 
-  return (
-    <div className={styles.page}>
-      <Card className={styles.section}>
-        <div className={styles.heading}>
-          <h2>{t("newImport")}</h2>
-          <Button size="sm" variant="secondary" loading={busy === "template"} disabled={!!busy}
-            onClick={() => run("template", downloadEnglishScoreTemplate)}>
-            {t("downloadTemplate")}
-          </Button>
-        </div>
-        <p className={styles.description}>{t("instructions")}</p>
-        {programError && (
-          <div role="alert" className={styles.heading}>
-            {t("loadError")}
-            <Button size="sm" variant="secondary" onClick={() => setProgramRetry((value) => value + 1)}>{t("retry")}</Button>
+  const selectFile = (selected) => {
+    setFile(selected);
+    setPreview(null);
+    setError("");
+  };
+
+  return createPortal(
+    <GuardedFormModal title={t("newImport")} onClose={onClose}
+      isDirty={Boolean(programId || file || preview || busy)} isSubmitting={Boolean(busy)}
+      showCloseButton={!busy} dialogClassName={styles.fullscreenDialog} overlayClassName={styles.fullscreenOverlay}>
+      <div className={styles.workflow}>
+        <Card className={styles.section}>
+          <div className={styles.heading}>
+            <Button size="sm" variant="secondary" loading={busy === "template"} disabled={!!busy}
+              onClick={() => run("template", downloadEnglishScoreTemplate)}>
+              {t("downloadTemplate")}
+            </Button>
           </div>
+          <p className={styles.description}>{t("instructions")}</p>
+          {programError && (
+            <div role="alert" className={styles.heading}>
+              {t("loadError")}
+              <Button size="sm" variant="secondary" onClick={() => setProgramRetry((value) => value + 1)}>{t("retry")}</Button>
+            </div>
+          )}
+          <form className={styles.fields} onSubmit={createPreview}>
+            <Field label={t("program")}>
+              <Select value={programId} required disabled={!!busy} onChange={(event) => {
+                setProgramId(event.target.value);
+                setPreview(null);
+              }}>
+                <option value="">{t("selectProgram")}</option>
+                {programs.map((program) => <option value={program.id} key={program.id}>{program.name}</option>)}
+              </Select>
+            </Field>
+            <FileUpload label={t("workbook")} accept=".xlsx" maxBytes={5 * 1024 ** 2}
+              file={file} disabled={Boolean(busy)} onSelect={selectFile} onRemove={() => selectFile(null)} />
+            <Button type="submit" loading={busy === "preview"} disabled={!programId || !file || !!busy}>{t("preview")}</Button>
+          </form>
+          {error && <p role="alert" className={styles.error}>{error}</p>}
+        </Card>
+
+        {preview && (
+          <Card className={styles.section}>
+            <h2>{t("previewFor", { program: preview.program_name })}</h2>
+            <BatchSummary summary={preview.summary} />
+            <BatchRows key={preview.id} batch={preview} />
+            <div className={styles.heading}>
+              {preview.summary.counts.replacement > 0 && (
+                <label className={styles.checkbox}>
+                  <input type="checkbox" checked={replaceExisting} disabled={!!busy} onChange={(event) => setReplaceExisting(event.target.checked)} />
+                  {t("replaceExisting")}
+                </label>
+              )}
+              <Button onClick={confirm} loading={busy === "confirm"} disabled={!!busy}>{t("confirm")}</Button>
+            </div>
+          </Card>
         )}
-        <form className={styles.fields} onSubmit={createPreview}>
-          <Field label={t("program")}>
-            <Select value={programId} required disabled={!!busy} onChange={(event) => {
-              setProgramId(event.target.value);
-              setPreview(null);
-            }}>
-              <option value="">{t("selectProgram")}</option>
-              {programs.map((program) => <option value={program.id} key={program.id}>{program.name}</option>)}
-            </Select>
-          </Field>
-          <Field label={t("workbook")}>
-            <Input type="file" accept=".xlsx" required disabled={!!busy} onChange={(event) => {
-              setFile(event.target.files[0] ?? null);
-              setPreview(null);
-            }} />
-          </Field>
-          <Button type="submit" loading={busy === "preview"} disabled={!programId || !file || !!busy}>{t("preview")}</Button>
-        </form>
-        {error && <p role="alert" className={styles.error}>{error}</p>}
-      </Card>
 
-      {preview && (
-        <Card className={styles.section}>
-          <h2>{t("previewFor", { program: preview.program_name })}</h2>
-          <BatchSummary summary={preview.summary} />
-          <BatchRows key={preview.id} batch={preview} />
-          <div className={styles.heading}>
-            {preview.summary.counts.replacement > 0 && (
-              <label className={styles.checkbox}>
-                <input type="checkbox" checked={replaceExisting} disabled={!!busy} onChange={(event) => setReplaceExisting(event.target.checked)} />
-                {t("replaceExisting")}
-              </label>
-            )}
-            <Button onClick={confirm} loading={busy === "confirm"} disabled={!!busy}>{t("confirm")}</Button>
-          </div>
-        </Card>
-      )}
+        {report && (
+          <Card className={styles.section}>
+            <div className={styles.heading}>
+              <h2>{t("reportFor", { program: report.program_name })}</h2>
+              <Button size="sm" variant="secondary" onClick={() => setReport(null)}>{t("closeReport")}</Button>
+            </div>
+            <ImportReport batch={report} />
+          </Card>
+        )}
+      </div>
+    </GuardedFormModal>,
+    document.body,
+  );
+}
 
-      {report && (
-        <Card className={styles.section}>
-          <div className={styles.heading}>
-            <h2>{t("reportFor", { program: report.program_name })}</h2>
-            <Button size="sm" variant="secondary" onClick={() => setReport(null)}>{t("closeReport")}</Button>
-          </div>
-          <p className={styles.description}><bdi>{report.file_name}</bdi> · {report.uploader_name}</p>
-          <BatchSummary summary={report.summary} />
-          <BatchRows key={report.id} batch={report} />
-        </Card>
-      )}
+export default function EnglishScoreImportsPage() {
+  const { t } = useTranslation("englishScores");
+  const [importOpen, setImportOpen] = useState(false);
+  const [report, setReport] = useState(null);
+  const [historyRevision, setHistoryRevision] = useState(0);
 
+  return (
+    <div className={styles.page} data-page-scroll="">
       <ImportHistory onSelect={setReport} refreshKey={historyRevision} />
+      <FloatingActionButton icon={Upload} onClick={() => setImportOpen(true)}>{t("importScores")}</FloatingActionButton>
+      {importOpen && <ImportWorkflow onClose={() => setImportOpen(false)}
+        onConfirmed={() => setHistoryRevision((value) => value + 1)} />}
+      {report && createPortal(
+        <Modal title={t("reportFor", { program: report.program_name })} onClose={() => setReport(null)}>
+          <div className={styles.section}><ImportReport batch={report} /></div>
+        </Modal>,
+        document.body,
+      )}
     </div>
   );
 }

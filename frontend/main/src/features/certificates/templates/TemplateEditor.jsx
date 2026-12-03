@@ -1,6 +1,8 @@
+import { ArrowLeft, ArrowRight, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../../../components/ui/Button';
+import FileUpload from '../../../components/ui/FileUpload';
 import Loading from '../../../components/ui/Loading';
 import Modal from '../../../components/ui/Modal';
 import { Field, Input, Select } from '../../../components/ui/Field';
@@ -34,7 +36,7 @@ function resized(boxes, oldPage, newPage) {
 }
 
 export default function TemplateEditor({ template, mode, onClose, onSaved, guard }) {
-  const { t } = useTranslation('certificates', { keyPrefix: 'templates' });
+  const { t, i18n } = useTranslation('certificates', { keyPrefix: 'templates' });
   const [baseline, setBaseline] = useState(() => initialState(template));
   const [history, setHistory] = useState(() => ({ past: [], present: baseline, future: [] }));
   const { present: draft } = history;
@@ -56,6 +58,8 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
   const dirty = editable && JSON.stringify(draft) !== JSON.stringify(baseline);
   const families = [...new Set(boxes.map(box => box.font))].sort().join(',');
   const box = boxes[selected];
+  const hasBackground = Boolean(page && background);
+  const hasBackgroundHistory = history.past.some(state => state.background) || history.future.some(state => state.background);
 
   useEffect(() => {
     let active = true;
@@ -153,16 +157,30 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
     finally { setBusy(false); }
   }
 
-  async function upload(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
+  async function upload(file) {
     await run(async () => {
       const source = await uploadCertificateBackground(file);
       change(current => ({
         ...current, background: { token: source.token, mime: source.mime },
+        backgroundFile: { name: file.name, size: file.size },
         configuration: { page: source.page, boxes: resized(current.configuration.boxes, current.configuration.page, source.page) },
       }));
+    });
+  }
+
+  function removeDraftBackground() {
+    setError('');
+    change(current => {
+      const savedPage = baseline.configuration.page;
+      return {
+        ...current,
+        background: baseline.background,
+        backgroundFile: baseline.backgroundFile,
+        configuration: savedPage ? {
+          page: savedPage,
+          boxes: resized(current.configuration.boxes, current.configuration.page, savedPage),
+        } : current.configuration.boxes.length ? current.configuration : baseline.configuration,
+      };
     });
   }
 
@@ -170,7 +188,7 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
     event.preventDefault();
     await run(async () => {
       const saved = await saveCertificateTemplate(id, { ...payload(), name: draft.name, ...(id && { base_version: version }) });
-      const state = initialState(saved);
+      const state = { ...initialState(saved), backgroundFile: draft.backgroundFile };
       setId(saved.id); setVersion(saved.version_id);
       setBaseline(state);
       setHistory({ past: [], present: state, future: [] });
@@ -185,47 +203,52 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
     step(event.shiftKey ? 'redo' : 'undo');
   }}>
     <header className={styles.editorHeader}>
-      <Button variant="soft" onClick={() => { if (!guard.current || guard.current()) onClose(); }}>{t('back')}</Button>
+      <Button variant="secondary" size="sm" aria-label={t('back')} title={t('back')}
+        icon={i18n.dir() === 'rtl' ? ArrowRight : ArrowLeft}
+        onClick={() => { if (!guard.current || guard.current()) onClose(); }} disabled={busy} />
       <h2>{t(editable ? (id ? 'edit' : 'create') : 'preview')}</h2>
-      {editable && <Button type="submit" form="certificate-template-form" disabled={!dirty || !page || busy || !draft.name.trim()} loading={busy}>{t('save')}</Button>}
+      {editable && <Button type="submit" form="certificate-template-form" disabled={!dirty || !hasBackground || busy || !draft.name.trim()} loading={busy}>{t('save')}</Button>}
     </header>
     {error && <p role="alert" className={styles.warning}>{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <form id="certificate-template-form" className={styles.metadata} onSubmit={save}>
       <Field label={t('name')}><Input required maxLength={255} value={draft.name} disabled={!editable || busy}
         onChange={event => change(current => ({ ...current, name: event.target.value }))} /></Field>
-      {editable && <Field label={t('background')}><Input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png" onChange={upload} disabled={busy} /></Field>}
+      {editable && <FileUpload label={t('background')}
+        accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/jpeg,image/png" maxBytes={5 * 1024 ** 2}
+        file={draft.backgroundFile} onSelect={upload} disabled={busy}
+        onRemove={background?.token ? removeDraftBackground : undefined} />}
     </form>
-    {page ? <>
-      <div className={styles.tools}>
-        {editable && <div className={styles.toolGroup}>
-          <Button size="sm" variant="soft" disabled={busy || boxes.length >= 30} onClick={() => {
-            setSelected(boxes.length); transformBoxes(previous => [...previous, newBox(page)]);
-          }}>{t('addBox')}</Button>
-          <Button size="sm" variant="soft" disabled={!history.past.length || busy} onClick={() => step('undo')}>{t('undo')}</Button>
-          <Button size="sm" variant="soft" disabled={!history.future.length || busy} onClick={() => step('redo')}>{t('redo')}</Button>
-        </div>}
-        <div className={styles.toolGroup}>
-          <Field label={t('zoom')}><Select aria-label={t('zoom')} value={zoom} onChange={event => setZoom(Number(event.target.value))}>
-            {[50, 75, 100, 125, 150, 200].map(value => <option key={value} value={value}>{value}%</option>)}
-          </Select></Field>
-          <Field label={t('sample')}><Select aria-label={t('sample')} value={sample} onChange={event => setSample(event.target.value)}>
-            <option value="short">{t('shortSample')}</option><option value="long">{t('longSample')}</option>
-          </Select></Field>
-        </div>
-        <div className={styles.toolGroup}>
-          <Button size="sm" variant="soft" disabled={busy || !assets} onClick={() => run(async () => {
-            setProof(URL.createObjectURL(await getCertificateProof({ ...payload(), sample })));
-          })}>{t('proof')}</Button>
-        </div>
-        <span dir="ltr" className={styles.pageDimensions}>{page.width.toFixed(1)} × {page.height.toFixed(1)} mm</span>
-      </div>
+    {(hasBackground || hasBackgroundHistory) && <div className={styles.tools}>
+      {editable && <div className={styles.toolGroup}>
+        <Button size="sm" variant="soft" disabled={!hasBackground || busy || boxes.length >= 30} onClick={() => {
+          setSelected(boxes.length); transformBoxes(previous => [...previous, newBox(page)]);
+        }}>{t('addBox')}</Button>
+        <Button size="sm" variant="soft" className={styles.iconTool} icon={Undo2} aria-label={t('undo')} title={t('undo')}
+          disabled={!history.past.length || busy} onClick={() => step('undo')} />
+        <Button size="sm" variant="soft" className={styles.iconTool} icon={Redo2} aria-label={t('redo')} title={t('redo')}
+          disabled={!history.future.length || busy} onClick={() => step('redo')} />
+      </div>}
+      {hasBackground && <div className={styles.toolGroup}>
+        <Field label={t('zoom')}><Select aria-label={t('zoom')} value={zoom} onChange={event => setZoom(Number(event.target.value))}>
+          {[50, 75, 100, 125, 150, 200].map(value => <option key={value} value={value}>{value}%</option>)}
+        </Select></Field>
+        <Field label={t('sample')}><Select aria-label={t('sample')} value={sample} onChange={event => setSample(event.target.value)}>
+          <option value="short">{t('shortSample')}</option><option value="long">{t('longSample')}</option>
+        </Select></Field>
+      </div>}
+      {hasBackground && <Button size="sm" variant="soft" className={styles.proofTool} disabled={busy || !assets} onClick={() => run(async () => {
+        setProof(URL.createObjectURL(await getCertificateProof({ ...payload(), sample })));
+      })}>{t('proof')}</Button>}
+    </div>}
+    {hasBackground ?
       <div className={styles.workspaceRegion}>
         <div className={editable ? styles.workspace : styles.readOnly}>
           <div>
             {assets && fontsReady && !loadingImage && backgroundUrl && <CertificateCanvas page={page} boxes={boxes} selected={selected}
               select={setSelected} move={move} background={backgroundUrl} assets={assets} sample={sample} zoom={zoom} editable={editable && !busy} t={t} />}
             {loadingImage && <Loading />}
+            <p className={styles.pageDimensions}><bdi>{page.width.toFixed(1)} × {page.height.toFixed(1)} mm</bdi></p>
           </div>
           {editable && assets && <aside aria-label={t('properties')}>
             <TemplateInspector key={selected} box={box} page={page} change={patch => move(selected, patch)} placeholders={assets.placeholders} t={t}
@@ -233,7 +256,7 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
           </aside>}
         </div>
       </div>
-    </> : <p className={styles.muted}>{t('backgroundHint')}</p>}
+      : <p className={styles.muted}>{t('backgroundHint')}</p>}
     {proof && <Modal title={t('proof')} onClose={() => setProof(null)}>
       <iframe src={proof} title={t('proof')} className={styles.proof} />
       <a href={proof} download="certificate-proof.pdf">{t('downloadProof')}</a>

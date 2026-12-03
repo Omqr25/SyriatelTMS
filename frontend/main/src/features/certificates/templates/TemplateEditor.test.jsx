@@ -6,7 +6,7 @@ import { getCertificateBackground, uploadCertificateBackground } from '../../../
 import { backgroundImage, certificateAssets, loadCertificateFonts } from './previewAssets';
 
 const { stableTranslate } = vi.hoisted(() => ({ stableTranslate: key => key }));
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: stableTranslate }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: stableTranslate, i18n: { language: 'en', dir: () => 'ltr' } }) }));
 vi.mock('../../../Api/certificateApi', () => ({
   uploadCertificateBackground: vi.fn(),
   getCertificateBackground: vi.fn(),
@@ -52,7 +52,7 @@ describe('TemplateEditor PDF background preview', () => {
 
     render(<TemplateEditor template={null} mode="create" guard={{ current: null }} onClose={vi.fn()} onSaved={vi.fn()} />);
 
-    const fileInput = await screen.findByLabelText('background');
+    const fileInput = await screen.findByLabelText('background', { selector: 'input' });
     fireEvent.change(fileInput, { target: { files: [uploadedPdf] } });
 
     await waitFor(() => {
@@ -81,7 +81,7 @@ describe('TemplateEditor PDF background preview', () => {
 
     render(<TemplateEditor template={null} mode="create" guard={{ current: null }} onClose={vi.fn()} onSaved={vi.fn()} />);
 
-    const fileInput = await screen.findByLabelText('background');
+    const fileInput = await screen.findByLabelText('background', { selector: 'input' });
     fireEvent.change(fileInput, { target: { files: [uploadedPdf] } });
 
     const alert = await screen.findByRole('alert');

@@ -3,8 +3,6 @@
   grid-template-columns: minmax(0, 1fr);
   gap: var(--page-stack-gap, 16px);
   width: 100%;
-  max-width: 960px;
-  margin-inline: auto;
   min-width: 0;
   color: var(--ink-900);
 }

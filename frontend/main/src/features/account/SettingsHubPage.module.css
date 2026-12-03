@@ -2,8 +2,6 @@
   display: grid;
   gap: var(--page-stack-gap, 16px);
   width: 100%;
-  max-width: 700px;
-  margin-inline-end: auto;
 }
 
 .icon {
