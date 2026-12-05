@@ -20,6 +20,7 @@ class Interview extends Model
         'duration_minutes',
         'end_time',
         'schedule_version',
+        'cancelled_at',
         'location',
         'latitude',
         'longitude',
@@ -36,6 +37,7 @@ class Interview extends Model
             'end_time' => 'datetime',
             'latitude' => 'float',
             'longitude' => 'float',
+            'cancelled_at' => 'datetime',
             'evaluation' => 'decimal:2',
             'evaluation_feedback' => 'array',
         ];

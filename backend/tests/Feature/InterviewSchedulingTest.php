@@ -139,6 +139,49 @@ class InterviewSchedulingTest extends TestCase
         $this->patchJson($url, $new)->assertForbidden();
     }
 
+    public function test_hr_can_cancel_an_appointment_and_book_it_again_without_duplicate_rows(): void
+    {
+        $hr = auth('api')->user();
+        $trainer = $this->trainer();
+        $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        $application = $this->application($trainer);
+        $url = "/api/v1/application/{$application->id}/interview";
+        $appointment = ['trainer_id' => $trainer->id, 'time' => '2026-12-02 10:00', 'duration_minutes' => 60, 'location' => 'HQ'];
+        $this->postJson($url, $appointment)->assertOk();
+        $interview = $application->interviews()->sole();
+        $cancel = "$url/{$interview->id}/cancel";
+
+        Queue::fake();
+        $this->actingAs($trainer->user, 'api');
+        $this->patchJson($cancel, ['schedule_version' => 0])->assertForbidden();
+        $this->actingAs($hr, 'api');
+        $this->patchJson($cancel, ['schedule_version' => 1])->assertConflict();
+        Queue::assertNothingPushed();
+        $this->assertNull($interview->fresh()->cancelled_at);
+
+        $this->patchJson($cancel, ['schedule_version' => 0])->assertOk();
+        $this->patchJson($cancel, ['schedule_version' => 0])->assertBadRequest();
+        $this->assertNotNull($interview->fresh()->cancelled_at);
+        $this->assertSame('qualified', $application->fresh()->status->value);
+        Queue::assertPushed(SendInterviewEmailJob::class, 1);
+        Queue::assertPushed(SendInterviewEmailJob::class, fn ($job) =>
+            $job->recipient === 'applicant' && $job->cancelled && $job->scheduleVersion === 1);
+        $notification = Notification::where('event_key', "interview:{$interview->id}:1")->sole();
+        $this->assertSame([$trainer->user_id], $notification->notified()->pluck('notified_id')->all());
+        $this->getJson('/api/v1/application/interviewApplications')->assertOk()->assertJsonCount(0, 'data');
+
+        $this->postJson($url, $appointment)->assertOk();
+        $this->getJson('/api/v1/application/interviewApplications')->assertOk()->assertJsonCount(1, 'data');
+        $this->actingAs($trainer->user, 'api');
+        $replacement = $application->interviews()->latest('id')->firstOrFail();
+        $this->getJson('/api/v1/application/trainer/interview')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $replacement->id);
+        $this->travelTo($interview->time);
+        $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
+            'evaluation' => 80, 'feedback' => $this->feedback(),
+        ])->assertBadRequest();
+    }
+
     public function test_interview_duration_is_validated_and_persisted(): void
     {
         $trainer = $this->trainer();

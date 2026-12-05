@@ -20,6 +20,13 @@ export async function rescheduleInterviewApi(applicationId, interviewId, data, l
   return response.data;
 }
 
+export async function cancelInterviewApi(applicationId, interviewId, version, language) {
+  const response = await api.patch(`application/${applicationId}/interview/${interviewId}/cancel`, {
+    schedule_version: version,
+  }, { headers: { "Accept-Language": language } });
+  return response.data;
+}
+
 export async function getInterviewFeedback(id, signal, language) {
   const response = await api.get(`application/interviews/${id}/feedback`, {
     signal,

@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
-import { CalendarClock, Notebook, UserPlus } from 'lucide-react';
-import { getAllInterviewApi } from '../../../Api/HrApi/interviewApi';
+import { CalendarClock, Notebook, UserPlus, X } from 'lucide-react';
+import { cancelInterviewApi, getAllInterviewApi } from '../../../Api/HrApi/interviewApi';
 import { acceptApplicant } from '../../../Api/HrApi/applicantsApi';
 import { activeTraineeAccountApi } from '../../../Api/HrApi/traineesApi';
 import Button from '../../../components/ui/Button';
 import Loading from '../../../components/ui/Loading';
+import Modal from '../../../components/ui/Modal';
 import HrPageActions from '../components/HrPageActions';
 import Table from '../../../components/ui/Table';
 import InterviewFeedbackModal from '../../../features/interviews/InterviewFeedbackModal';
@@ -25,6 +26,10 @@ export default function InterviewsPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [pendingId, setPendingId] = useState(null);
   const [appointment, setAppointment] = useState(null);
+  const [cancellation, setCancellation] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState('');
+  const cancelInFlight = useRef(false);
 
   const getAllInterviews = useCallback(async () => {
     try {
@@ -61,13 +66,40 @@ export default function InterviewsPage() {
     setSearch(next, { replace: id === null });
   }
 
+  async function confirmCancellation() {
+    if (cancelInFlight.current) return;
+    cancelInFlight.current = true;
+    setCancelling(true);
+    setCancelError('');
+    try {
+      const { id, interview_id, schedule_version } = cancellation;
+      const result = await cancelInterviewApi(id, interview_id, schedule_version, i18n.language);
+      setInterviews((rows) => rows.filter((row) => row.id !== id));
+      setCancellation(null);
+      toast.success(result.message || t('interviews.cancelled'));
+      await getAllInterviews();
+    } catch (error) {
+      setCancelError(error.response?.data?.message || t('interviews.cancelError'));
+    } finally {
+      cancelInFlight.current = false;
+      setCancelling(false);
+    }
+  }
+
   const columns = [
     {
       key: 'applicant', header: t('interviews.applicant'),
       render: (row) => <strong className={styles.strong}>{row.name}</strong>,
     },
     { key: 'supervisor', header: t('interviews.supervisor'), render: (row) => row.supervisor?.name ?? '—' },
-    { key: 'time', header: t('interviews.dateTime') },
+    {
+      key: 'date', header: t('interviews.date'),
+      render: (row) => <bdi>{row.starts_at?.slice(0, 10) || row.time?.split(' ')[0] || '—'}</bdi>,
+    },
+    {
+      key: 'time', header: t('interviews.time'),
+      render: (row) => <bdi>{row.starts_at?.slice(11, 16) || row.time?.split(' ')[1] || '—'}</bdi>,
+    },
     { key: 'location', header: t('interviews.location') },
     {
       key: 'status', header: t('common:label.status'),
@@ -79,14 +111,19 @@ export default function InterviewsPage() {
         : <span className={styles.muted}>{t('interviews.pendingRating')}</span>,
     },
     {
-      key: 'actions', header: t('common:label.actions'),
+      key: 'actions', header: t('common:label.actions'), headerClassName: styles.interviewActionsHeader,
       render: (row) => (
         <div className={evaluationStyles.tableActions}>
           {row.status === 'for interview' && row.evaluation == null && row.interview_id &&
             row.starts_at && row.supervisor?.id && Number.isInteger(row.schedule_version) && (
-              <Button size="sm" variant="secondary" icon={CalendarClock} onClick={() => setAppointment(row)}>
-                {t('interviews.reschedule')}
-              </Button>
+              <>
+                <Button size="sm" variant="secondary" icon={CalendarClock} onClick={() => setAppointment(row)}>
+                  {t('interviews.reschedule')}
+                </Button>
+                <Button size="sm" variant="soft" icon={X}
+                  aria-label={t('interviews.cancelTitle', { name: row.name })}
+                  onClick={() => { setCancelError(''); setCancellation(row); }} />
+              </>
           )}
           {row.interview_id && row.evaluation != null && (
             <Button size="sm" variant="secondary" icon={Notebook} onClick={() => showFeedback(row.interview_id)}>
@@ -122,6 +159,23 @@ export default function InterviewsPage() {
         <ScheduleInterviewModal key={appointment.interview_id}
           applicant={{ id: appointment.id, name: appointment.name, supervisors: appointment.supervisor }}
           appointment={appointment} onClose={() => setAppointment(null)} update={getAllInterviews} />
+      )}
+      {cancellation && (
+        <Modal title={t('interviews.cancelTitle', { name: cancellation.name })}
+          onClose={() => { if (!cancelInFlight.current) setCancellation(null); }}>
+          <div className={styles.interviewCancellation}>
+            <p>{t('interviews.cancelPrompt')}</p>
+            {cancelError && <p role="alert">{cancelError}</p>}
+            <div className={evaluationStyles.tableActions}>
+              <Button variant="secondary" disabled={cancelling} onClick={() => setCancellation(null)}>
+                {t('interviews.keepAppointment')}
+              </Button>
+              <Button variant="danger" loading={cancelling} onClick={confirmCancellation}>
+                {t('interviews.confirmCancellation')}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
     </>
   );

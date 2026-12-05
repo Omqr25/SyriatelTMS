@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getAllInterviewApi, getInterviewFeedback, rescheduleInterviewApi } from '../../Api/HrApi/interviewApi';
+import { getAllInterviewApi, getInterviewFeedback, rescheduleInterviewApi, cancelInterviewApi } from '../../Api/HrApi/interviewApi';
 import { acceptApplicant } from '../../Api/HrApi/applicantsApi';
 import { getMyInterview, SetInterviewResult } from '../../Api/SupervisorApi/supervisorApi';
 import HrInterviews from '../../roles/hr/pages/InterviewsPage';
@@ -175,7 +175,7 @@ it('prefills the pending appointment, keeps edits on conflict and refreshes afte
     starts_at: '2026-12-02T10:00:00+03:00', duration_minutes: 60, schedule_version: 0, location: 'HQ',
   };
   getAllInterviewApi.mockResolvedValueOnce({ data: [row] })
-    .mockResolvedValueOnce({ data: [{ ...row, time: '26-12-02 11:00', schedule_version: 1 }] });
+    .mockResolvedValueOnce({ data: [{ ...row, time: '26-12-02 11:00', starts_at: '2026-12-02T11:00:00+03:00', schedule_version: 1 }] });
   rescheduleInterviewApi.mockRejectedValueOnce({ response: { data: { message: 'Supervisor has another interview.' } } })
     .mockResolvedValueOnce({ data: {} });
   render(<MemoryRouter><HrInterviews /></MemoryRouter>);
@@ -191,9 +191,34 @@ it('prefills the pending appointment, keeps edits on conflict and refreshes afte
   await dialog.findByText('Supervisor has another interview.');
   expect(time.value).toBe('11:00');
   fireEvent.click(save);
-  await screen.findByText('26-12-02 11:00');
+  await screen.findByText('11:00');
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(rescheduleInterviewApi).toHaveBeenLastCalledWith(4, 21, {
     trainer_id: '7', time: '2026-12-02 11:00', duration_minutes: 60, location: 'HQ', schedule_version: 0,
   }, 'en');
+});
+
+it('splits the appointment date and time and asks for confirmation before cancelling', async () => {
+  const row = {
+    id: 4, name: context.applicant_name, status: 'for interview', interview_id: 21,
+    supervisor: { id: 7, name: context.interviewer_name }, time: '26-12-02 10:00',
+    starts_at: '2026-12-02T10:00:00+03:00', duration_minutes: 60, schedule_version: 2, location: 'HQ',
+  };
+  getAllInterviewApi.mockResolvedValueOnce({ data: [row] }).mockResolvedValueOnce({ data: [] });
+  cancelInterviewApi.mockResolvedValue({ message: 'Interview cancelled' });
+  render(<MemoryRouter><HrInterviews /></MemoryRouter>);
+
+  const cancel = await screen.findByRole('button', { name: 'Cancel interview for Sample Applicant' });
+  expect(screen.getByRole('columnheader', { name: 'Date' })).toBeTruthy();
+  expect(screen.getByRole('columnheader', { name: 'Time' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: '2026-12-02' })).toBeTruthy();
+  expect(screen.getByRole('cell', { name: '10:00' })).toBeTruthy();
+  fireEvent.click(cancel);
+  fireEvent.click(screen.getByRole('button', { name: 'Keep appointment' }));
+  expect(cancelInterviewApi).not.toHaveBeenCalled();
+  fireEvent.click(cancel);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel interview', exact: true }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(cancelInterviewApi).toHaveBeenCalledWith(4, 21, 2, 'en');
+  expect(screen.queryByRole('button', { name: 'Reschedule' })).toBeNull();
 });

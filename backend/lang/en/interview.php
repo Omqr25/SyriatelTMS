@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'cancelled_title' => 'Interview cancelled',
+    'cancelled_notice' => 'The interview with :name scheduled for :time has been cancelled.',
+    'cannot_cancel' => 'Only a pending interview can be cancelled.',
     'cannot_reschedule' => 'Only a pending interview can be rescheduled.',
     'schedule_changed' => 'This interview was updated. Refresh the list and reopen it to edit the latest appointment.',
     'scheduling_future' => 'Choose an interview start time in the future.',

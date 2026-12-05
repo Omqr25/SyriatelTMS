@@ -64,6 +64,27 @@ class InterviewEmailDeliveryTest extends TestCase
         Mail::assertSentCount(1);
     }
 
+    public function test_cancellation_email_replaces_pending_appointment_mail(): void
+    {
+        Mail::fake();
+        [$application, $interview] = $this->appointment();
+        $old = new SendInterviewEmailJob($application, $interview, 'applicant');
+        $interview->update(['cancelled_at' => now(), 'schedule_version' => 1]);
+        $old->handle();
+        Mail::assertNothingSent();
+
+        (new SendInterviewEmailJob($application, $interview, 'applicant', cancelled: true))->handle();
+        Mail::assertSent(InterviewScheduledMail::class, function ($mail) {
+            $html = $mail->render();
+            return $mail->hasTo('applicant@gmail.com')
+                && $mail->envelope()->subject === 'Cancelled Syriatel Interview Appointment'
+                && str_contains($html, 'You do not need to attend.')
+                && str_contains($html, '2026-12-01')
+                && ! str_contains($html, 'Please make sure to attend');
+        });
+        Mail::assertSentCount(1);
+    }
+
     public function test_supervisor_transport_failure_does_not_prevent_applicant_delivery(): void
     {
         [$application, $interview] = $this->appointment();

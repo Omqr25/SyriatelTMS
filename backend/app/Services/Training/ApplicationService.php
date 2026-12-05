@@ -269,6 +269,9 @@ class ApplicationService
                 '=',
                 'interviews.application_id',
             )
+            ->whereNull('interviews.cancelled_at')
+            ->where('interviews.id', Interview::query()->selectRaw('MAX(id)')
+                ->whereColumn('application_id', 'applications.id'))
             ->select('applications.*')
             ->orderByRaw('CASE WHEN interviews.time >= ? THEN 0 ELSE 1 END', [
                 now(),
@@ -487,11 +490,43 @@ class ApplicationService
         }, 3);
     }
 
+    public function cancelInterview(int $applicationId, int $interviewId, int $version): void
+    {
+        DB::transaction(function () use ($applicationId, $interviewId, $version) {
+            $application = $this->lockedApplication($applicationId);
+            $trainerId = $application->interviews()->whereKey($interviewId)->value('trainer_id');
+            if ($trainerId === null) {
+                throw new ErrorException(__('application.interviewNotFound'), ApiCode::NOT_FOUND);
+            }
+
+            $supervisor = Trainer::lockForUpdate()->findOrFail($trainerId);
+            $interview = $application->interviews()->latest('id')->lockForUpdate()->first();
+            if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $interview?->id !== $interviewId
+                || $interview->cancelled_at !== null || $interview->evaluation !== null) {
+                throw new ErrorException(__('interview.cannot_cancel'), ApiCode::BAD_REQUEST);
+            }
+            if ($interview->scheduleVersion() !== $version) {
+                throw new ErrorException(__('interview.schedule_changed'), 409);
+            }
+
+            $interview->update(['cancelled_at' => now(), 'schedule_version' => $version + 1]);
+            $application->update(['status' => ApplicationStatus::QUALIFIED]);
+            $this->queueInterviewEmails($application, $interview, cancelled: true);
+            $this->inbox->publish(
+                auth('api')->user(), [$supervisor->user_id], 'interview', $interview->id.':'.$interview->scheduleVersion(),
+                __('interview.cancelled_title'),
+                __('interview.cancelled_notice', ['name' => $application->full_name, 'time' => $interview->time->format('Y-m-d H:i')]),
+                ['interview_id' => $interview->id, 'application_id' => $applicationId],
+            );
+        }, 3);
+    }
+
     private function ensureInterviewSlotIsFree(int $trainerId, Carbon $start, Carbon $end, ?int $exceptId = null): void
     {
         $pending_interviews = Interview::where('trainer_id', $trainerId)
             ->when($exceptId !== null, fn ($query) => $query->where('id', '!=', $exceptId))
             ->whereNull('evaluation')
+            ->whereNull('cancelled_at')
             ->whereRelation('application', 'status', '!=', ApplicationStatus::REJECTED->value)
             ->where('time', '>', $start->copy()->subMinutes(Interview::MAX_DURATION_MINUTES))
             ->where('time', '<', $end)
@@ -510,14 +545,14 @@ class ApplicationService
         }
     }
 
-    private function queueInterviewEmails(Application $application, Interview $interview, bool $rescheduled = false): void
+    private function queueInterviewEmails(Application $application, Interview $interview, bool $rescheduled = false, bool $cancelled = false): void
     {
         // Each recipient retries independently: supervisor mail failure cannot
         // prevent the applicant from receiving their appointment details.
-        DB::afterCommit(static function () use ($application, $interview, $rescheduled): void {
-            foreach (['applicant', 'supervisor'] as $recipient) {
+        DB::afterCommit(static function () use ($application, $interview, $rescheduled, $cancelled): void {
+            foreach (($cancelled ? ['applicant'] : ['applicant', 'supervisor']) as $recipient) {
                 try {
-                    Bus::dispatch(new SendInterviewEmailJob($application, $interview, $recipient, $rescheduled));
+                    Bus::dispatch(new SendInterviewEmailJob($application, $interview, $recipient, $rescheduled, $cancelled));
                 } catch (Throwable $error) {
                     Log::warning('Could not queue interview email.', [
                         'application_id' => $application->id,
@@ -546,7 +581,7 @@ class ApplicationService
             Gate::forUser($user)->authorize('setResult', $interview);
             $application = $this->lockedApplication($interview->application_id);
             $latest = $application->interviews()->latest('id')->lockForUpdate()->first();
-            if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $latest?->id !== $interview->id) {
+            if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $latest?->id !== $interview->id || $latest->cancelled_at !== null) {
                 throw new ErrorException(
                     __('application.invalidStatusForResult'),
                     ApiCode::BAD_REQUEST,
@@ -724,6 +759,7 @@ class ApplicationService
 
         return $trainer
             ->interviews()
+            ->whereNull('cancelled_at')
             ->whereHas('application', function ($query) use (
                 $training_program,
             ) {
