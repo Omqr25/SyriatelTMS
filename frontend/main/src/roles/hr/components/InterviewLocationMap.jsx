@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
-import { LocateFixed } from "lucide-react";
+import { Check, LocateFixed, MapPin } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import Button from "../../../components/ui/Button";
+import Modal from "../../../components/ui/Modal";
 import styles from "./ScheduleInterviewModal.module.css";
 
 const DEFAULT_LATITUDE = 33.5138;
@@ -25,7 +28,13 @@ function roundCoord(value) {
   return Number(value.toFixed(7));
 }
 
-export default function InterviewLocationMap({ latitude, longitude, onChange, disabled = false }) {
+export default function InterviewLocationMap({
+  latitude,
+  longitude,
+  onChange,
+  onClose,
+  disabled = false,
+}) {
   const { t } = useTranslation("hr");
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -107,13 +116,30 @@ export default function InterviewLocationMap({ latitude, longitude, onChange, di
       sync(pos.lat, pos.lng);
     });
 
-    const resizeTimer = window.setTimeout(() => {
+    function invalidate() {
       if (!cancelled) map.invalidateSize();
-    }, 0);
+    }
+
+    const frameId = typeof window.requestAnimationFrame === "function"
+      ? window.requestAnimationFrame(invalidate)
+      : null;
+    const resizeTimer = window.setTimeout(invalidate, 0);
+    const settleTimer = window.setTimeout(invalidate, 180);
+    const resizeObserver = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(invalidate)
+      : null;
+    resizeObserver?.observe(element);
+    window.addEventListener("resize", invalidate);
 
     return () => {
       cancelled = true;
+      if (frameId != null && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(frameId);
+      }
       window.clearTimeout(resizeTimer);
+      window.clearTimeout(settleTimer);
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", invalidate);
       map.remove();
       mapRef.current = null;
       markerRef.current = null;
@@ -152,26 +178,63 @@ export default function InterviewLocationMap({ latitude, longitude, onChange, di
     );
   }
 
-  return (
-    <div className={styles.mapPanel}>
-      <div className={styles.mapToolbar}>
-        <p className={styles.mapHint}>{locating ? t("applicants.locating") : t("applicants.mapHint")}</p>
-        <button
-          type="button"
-          className={styles.mapButton}
-          onClick={handleLocateMe}
-          disabled={disabled || locating}
-        >
-          <LocateFixed size={15} aria-hidden="true" />
-          <span>{t("applicants.useCurrentLocation")}</span>
-        </button>
+  const displayLat = (latitude != null ? Number(latitude) : DEFAULT_LATITUDE).toFixed(5);
+  const displayLng = (longitude != null ? Number(longitude) : DEFAULT_LONGITUDE).toFixed(5);
+
+  const content = (
+    <Modal
+      title={t("applicants.mapPickerTitle")}
+      onClose={onClose}
+      onBackdropClick={onClose}
+      zIndex={70}
+      overlayClassName={styles.mapModalOverlay}
+      dialogClassName={styles.mapModalDialog}
+    >
+      <div className={styles.mapPanel}>
+        <div className={styles.mapToolbar}>
+          <p className={styles.mapHint}>{locating ? t("applicants.locating") : t("applicants.mapHint")}</p>
+          <button
+            type="button"
+            className={styles.mapButton}
+            onClick={handleLocateMe}
+            disabled={disabled || locating}
+          >
+            <LocateFixed size={15} aria-hidden="true" />
+            <span>{t("applicants.useCurrentLocation")}</span>
+          </button>
+        </div>
+        {geoError && <p className={styles.mapGeoError} role="status">{geoError}</p>}
+        <div
+          ref={containerRef}
+          className={styles.mapCanvas}
+          aria-label={t("applicants.mapHint")}
+        />
+        <div className={styles.mapFooter}>
+          <div className={styles.mapCoordsDisplay} aria-live="polite">
+            <MapPin size={15} aria-hidden="true" />
+            <span className={styles.mapCoordsLabel}>{t("applicants.coordinatesLabel")}:</span>
+            <span dir="ltr" className={styles.mapCoordValue}>{displayLat}</span>
+            <span aria-hidden="true">·</span>
+            <span dir="ltr" className={styles.mapCoordValue}>{displayLng}</span>
+          </div>
+          <div className={styles.mapFooterActions}>
+            <Button type="button" variant="secondary" onClick={onClose}>
+              {t("applicants.closeMap")}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              icon={Check}
+              onClick={onClose}
+              disabled={disabled}
+            >
+              {t("applicants.confirmLocation")}
+            </Button>
+          </div>
+        </div>
       </div>
-      {geoError && <p className={styles.mapGeoError} role="status">{geoError}</p>}
-      <div
-        ref={containerRef}
-        className={styles.mapCanvas}
-        aria-label={t("applicants.mapHint")}
-      />
-    </div>
+    </Modal>
   );
+
+  return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 }

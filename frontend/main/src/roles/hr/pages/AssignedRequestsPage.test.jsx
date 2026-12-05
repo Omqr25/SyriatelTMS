@@ -279,3 +279,42 @@ it("lets HR open the map defaulted to current location, adjust pin, and submit c
     Object.defineProperty(navigator, "geolocation", { configurable: true, value: originalGeo });
   }
 });
+
+it("opens the map in a full-screen dialog and closes only the map on Escape, backdrop click, or Confirm", async () => {
+  renderPage();
+  const interviewDialog = await screen.findByRole("dialog");
+  fireEvent.change(screen.getByLabelText("applicants.interviewLocation"), { target: { value: "Damascus Office" } });
+
+  const openMapButton = screen.getByRole("button", { name: "applicants.pickOnMap" });
+  openMapButton.focus();
+  fireEvent.click(openMapButton);
+
+  let mapDialog = screen.getByRole("dialog", { name: "applicants.mapPickerTitle" });
+  expect(screen.getAllByRole("dialog")).toHaveLength(2);
+  expect(screen.getByRole("button", { name: "applicants.useCurrentLocation" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "applicants.confirmLocation" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "applicants.closeMap" })).toBeTruthy();
+
+  // Pressing Escape closes only the map dialog and restores focus to the Open map button.
+  fireEvent.keyDown(document.activeElement, { key: "Escape" });
+  expect(screen.queryByRole("dialog", { name: "applicants.mapPickerTitle" })).toBeNull();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(document.activeElement).toBe(openMapButton);
+  expect(screen.getByLabelText("applicants.interviewLocation").value).toBe("Damascus Office");
+
+  // Clicking the map overlay backdrop closes only the map without shaking the underlying form modal.
+  fireEvent.click(openMapButton);
+  mapDialog = screen.getByRole("dialog", { name: "applicants.mapPickerTitle" });
+  fireEvent.mouseDown(mapDialog.parentElement);
+  fireEvent.mouseUp(mapDialog.parentElement);
+  expect(screen.queryByRole("dialog", { name: "applicants.mapPickerTitle" })).toBeNull();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(interviewDialog.getAttribute("data-shaking")).toBeNull();
+
+  // Clicking Confirm location closes only the map and keeps the selected coordinates in the form.
+  fireEvent.click(openMapButton);
+  fireEvent.click(screen.getByRole("button", { name: "applicants.confirmLocation" }));
+  expect(screen.queryByRole("dialog", { name: "applicants.mapPickerTitle" })).toBeNull();
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  expect(screen.getByText("33.51380, 36.27650")).toBeTruthy();
+});

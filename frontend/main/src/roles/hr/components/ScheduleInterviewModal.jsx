@@ -225,120 +225,123 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
   }
 
   return (
-    <GuardedFormModal
-      title={t(appointment ? "interviews.rescheduleTitle" : "applicants.interviewTitle", { name: applicant.full_name || applicant.name })}
-      initialValues={initialValues}
-      currentValues={values}
-      isSubmitting={loading}
-      onClose={onClose}
-      onDiscard={() => {
-        setValues(initialValues);
-        setMapOpen(false);
-      }}
-      confirmOnBackdrop
-      overlayClassName={styles.overlay}
-      dialogClassName={styles.dialog}
-    >
-      {({ forceClose }) => (
-        <form className={styles.form} noValidate aria-busy={loading} onSubmit={(event) => handleSubmit(event, forceClose)}>
-          <div className={styles.fieldGroup}>
-            <InterviewListbox
-              id={fieldId("trainer_id")}
-              label={t("applicants.supervisorName")}
-              placeholder={t("applicants.chooseSupervisor")}
-              value={values.trainer_id}
-              options={supervisors}
-              onChange={(value) => updateField("trainer_id", value)}
-              onBlur={() => touch("trainer_id")}
-              disabled={loading}
-              errorId={errorId("trainer_id")}
-              searchLabel={supervisors.length > 6 ? t("applicants.searchInterviewSupervisors") : undefined}
-              emptyLabel={t("applicants.noInterviewSupervisors")}
-            />
-            {fieldError("trainer_id")}
-          </div>
-          <div className={styles.dateTime}>
-            <div className={styles.field}>
-              <label htmlFor={fieldId("date")}>{t("applicants.interviewDate")}</label>
-              <Input type="date" min={clock.date} {...inputProps("date")} />
-              {fieldError("date")}
-            </div>
-            <div className={styles.field}>
-              <label htmlFor={fieldId("time")}>{t("applicants.interviewTime")}</label>
-              <Input type="time" min={values.date === clock.date ? clock.minTimeToday : OPENING_TIME}
-                max={LAST_START_TIME} {...inputProps("time")} />
-              {fieldError("time")}
-            </div>
-          </div>
-          <div className={styles.fieldGroup}>
-            <InterviewListbox
-              id={fieldId("duration_minutes")}
-              label={t("applicants.interviewDuration")}
-              value={values.duration_minutes}
-              options={durations}
-              icon={Hourglass}
-              onChange={(value) => updateField("duration_minutes", value)}
-              onBlur={() => touch("duration_minutes")}
-              disabled={loading}
-              errorId={errorId("duration_minutes")}
-            />
-            {fieldError("duration_minutes")}
-          </div>
-          <div className={styles.field}>
-            <label htmlFor={fieldId("location")}>{t("applicants.interviewLocation")}</label>
-            <div className={styles.inputIcon}>
-              <MapPin size={18} className={styles.fieldIcon} aria-hidden="true" />
-              <Input type="text" maxLength={255} {...inputProps("location")} />
-            </div>
-            {fieldError("location")}
-            <div className={styles.mapActions}>
-              <button
-                type="button"
-                className={styles.mapButton}
-                onClick={() => setMapOpen((open) => !open)}
+    <>
+      <GuardedFormModal
+        title={t(appointment ? "interviews.rescheduleTitle" : "applicants.interviewTitle", { name: applicant.full_name || applicant.name })}
+        initialValues={initialValues}
+        currentValues={values}
+        isSubmitting={loading}
+        onClose={onClose}
+        onDiscard={() => {
+          setValues(initialValues);
+          setMapOpen(false);
+        }}
+        confirmOnBackdrop
+        overlayClassName={styles.overlay}
+        dialogClassName={styles.dialog}
+      >
+        {({ forceClose }) => (
+          <form className={styles.form} noValidate aria-busy={loading} onSubmit={(event) => handleSubmit(event, forceClose)}>
+            <div className={styles.fieldGroup}>
+              <InterviewListbox
+                id={fieldId("trainer_id")}
+                label={t("applicants.supervisorName")}
+                placeholder={t("applicants.chooseSupervisor")}
+                value={values.trainer_id}
+                options={supervisors}
+                onChange={(value) => updateField("trainer_id", value)}
+                onBlur={() => touch("trainer_id")}
                 disabled={loading}
-                aria-expanded={mapOpen}
-              >
-                <Map size={15} aria-hidden="true" />
-                <span>{t(mapOpen ? "applicants.hideMap" : "applicants.pickOnMap")}</span>
-              </button>
-              {values.latitude != null && values.longitude != null && (
-                <div className={styles.coordsBadge}>
-                  <span dir="ltr">{Number(values.latitude).toFixed(5)}, {Number(values.longitude).toFixed(5)}</span>
-                  <button
-                    type="button"
-                    className={styles.clearPin}
-                    onClick={clearCoordinates}
-                    disabled={loading}
-                    aria-label={t("applicants.clearPin")}
-                    title={t("applicants.clearPin")}
-                  >
-                    <X size={14} aria-hidden="true" />
-                  </button>
-                </div>
-              )}
-            </div>
-            {mapOpen && (
-              <InterviewLocationMap
-                latitude={values.latitude}
-                longitude={values.longitude}
-                onChange={updateCoordinates}
-                disabled={loading}
+                errorId={errorId("trainer_id")}
+                searchLabel={supervisors.length > 6 ? t("applicants.searchInterviewSupervisors") : undefined}
+                emptyLabel={t("applicants.noInterviewSupervisors")}
               />
-            )}
-            {fieldError("latitude") || fieldError("longitude")}
-          </div>
-          <div className={styles.liveRegion} aria-live="polite">
-            {supervisor && !localErrors.date && !localErrors.time &&
-              <AppointmentSummary date={values.date} time={values.time} duration={values.duration_minutes}
-                name={supervisor.label} locale={locale} />}
-          </div>
-          {submitError && <p className={styles.submitError} role="alert">{submitError}</p>}
-          <Button type="submit" className={styles.confirm} loading={loading} disabled={!canSubmit}>
-            {t(appointment ? "interviews.saveReschedule" : "applicants.confirmInterview")}
-          </Button>
-        </form>
+              {fieldError("trainer_id")}
+            </div>
+            <div className={styles.dateTime}>
+              <div className={styles.field}>
+                <label htmlFor={fieldId("date")}>{t("applicants.interviewDate")}</label>
+                <Input type="date" min={clock.date} {...inputProps("date")} />
+                {fieldError("date")}
+              </div>
+              <div className={styles.field}>
+                <label htmlFor={fieldId("time")}>{t("applicants.interviewTime")}</label>
+                <Input type="time" min={values.date === clock.date ? clock.minTimeToday : OPENING_TIME}
+                  max={LAST_START_TIME} {...inputProps("time")} />
+                {fieldError("time")}
+              </div>
+            </div>
+            <div className={styles.fieldGroup}>
+              <InterviewListbox
+                id={fieldId("duration_minutes")}
+                label={t("applicants.interviewDuration")}
+                value={values.duration_minutes}
+                options={durations}
+                icon={Hourglass}
+                onChange={(value) => updateField("duration_minutes", value)}
+                onBlur={() => touch("duration_minutes")}
+                disabled={loading}
+                errorId={errorId("duration_minutes")}
+              />
+              {fieldError("duration_minutes")}
+            </div>
+            <div className={styles.field}>
+              <label htmlFor={fieldId("location")}>{t("applicants.interviewLocation")}</label>
+              <div className={styles.inputIcon}>
+                <MapPin size={18} className={styles.fieldIcon} aria-hidden="true" />
+                <Input type="text" maxLength={255} {...inputProps("location")} />
+              </div>
+              {fieldError("location")}
+              <div className={styles.mapActions}>
+                <button
+                  type="button"
+                  className={styles.mapButton}
+                  onClick={() => setMapOpen((open) => !open)}
+                  disabled={loading}
+                  aria-expanded={mapOpen}
+                >
+                  <Map size={15} aria-hidden="true" />
+                  <span>{t(mapOpen ? "applicants.hideMap" : "applicants.pickOnMap")}</span>
+                </button>
+                {values.latitude != null && values.longitude != null && (
+                  <div className={styles.coordsBadge}>
+                    <span dir="ltr">{Number(values.latitude).toFixed(5)}, {Number(values.longitude).toFixed(5)}</span>
+                    <button
+                      type="button"
+                      className={styles.clearPin}
+                      onClick={clearCoordinates}
+                      disabled={loading}
+                      aria-label={t("applicants.clearPin")}
+                      title={t("applicants.clearPin")}
+                    >
+                      <X size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                )}
+              </div>
+              {fieldError("latitude") || fieldError("longitude")}
+            </div>
+            <div className={styles.liveRegion} aria-live="polite">
+              {supervisor && !localErrors.date && !localErrors.time &&
+                <AppointmentSummary date={values.date} time={values.time} duration={values.duration_minutes}
+                  name={supervisor.label} locale={locale} />}
+            </div>
+            {submitError && <p className={styles.submitError} role="alert">{submitError}</p>}
+            <Button type="submit" className={styles.confirm} loading={loading} disabled={!canSubmit}>
+              {t(appointment ? "interviews.saveReschedule" : "applicants.confirmInterview")}
+            </Button>
+          </form>
+        )}
+      </GuardedFormModal>
+      {mapOpen && (
+        <InterviewLocationMap
+          latitude={values.latitude}
+          longitude={values.longitude}
+          onChange={updateCoordinates}
+          onClose={() => setMapOpen(false)}
+          disabled={loading}
+        />
       )}
-    </GuardedFormModal>
+    </>
   );
 }
