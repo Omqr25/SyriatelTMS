@@ -87,7 +87,7 @@ export function NotificationProvider({ accessToken, userId, role, children }) {
         if (seen.size > 100) seen.delete(seen.values().next().value);
       }
       refresh();
-      const announcementChanged = data.type === "announcement" || data.type === "announcement_sync";
+      const announcementChanged = ["announcement", "announcement_sync", "survey_published"].includes(data.type);
       if (announcementChanged) setAnnouncementRevision((value) => value + 1);
       return data.type !== "announcement_sync" && !localStorage.getItem(optOutKey);
     };

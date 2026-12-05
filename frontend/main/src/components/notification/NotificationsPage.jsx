@@ -27,7 +27,7 @@ const SEARCH_DEBOUNCE_MS = 300;
 function matchesTab(item, tab) {
   if (tab === "unread") return !item.read;
   if (tab === "action") return isActionableType(item.type);
-  if (tab === "announcements") return item.type === "announcement";
+  if (tab === "announcements") return item.type === "announcement" || item.type === "survey_published";
   return true;
 }
 

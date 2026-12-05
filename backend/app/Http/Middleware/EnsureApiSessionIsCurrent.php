@@ -20,7 +20,11 @@ class EnsureApiSessionIsCurrent
             throw new AuthenticationException(guards: ['api']);
         }
 
-        if ($user->hasCompletedTraining()) {
+        $guard = Auth::guard('api');
+        $payload = $guard->getToken() ? $guard->payload() : null;
+        $surveyOnly = $payload?->get('survey_only') === true;
+        if (($surveyOnly || $user->hasCompletedTraining())
+            && ! ($surveyOnly && $request->routeIs('trainee.surveys.*', 'auth.logout'))) {
             throw new TrainingProgramEnded;
         }
 
@@ -29,8 +33,7 @@ class EnsureApiSessionIsCurrent
         }
 
         // Tokens issued before this claim was introduced belong to version zero.
-        $guard = Auth::guard('api');
-        $version = $guard->getToken() ? $guard->payload()->get('session_version') : null;
+        $version = $payload?->get('session_version');
         if (($version ?? 0) !== (int) $user->session_version) {
             throw new AuthenticationException(guards: ['api']);
         }

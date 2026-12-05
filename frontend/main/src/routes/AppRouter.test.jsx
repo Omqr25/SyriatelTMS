@@ -80,3 +80,34 @@ it('opens password settings right after login with a temporary password', async 
   expect(screen.getByLabelText('Current path').textContent).toBe('/login');
   expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
 });
+
+it('keeps an exit survey session in surveys and allows logout', async () => {
+  const claims = { sub: 42, exp: Math.floor(Date.now() / 1000) + 600, roles: ['TRAINEE'], survey_only: true };
+  localStorage.setItem(ACCESS_TOKEN_KEY, `header.${btoa(JSON.stringify(claims))}.signature`);
+  const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { data: [] } });
+  open('/trainee/announcements');
+
+  expect(await screen.findByText('There are no surveys for you yet.')).toBeTruthy();
+  expect(screen.getByLabelText('Current path').textContent).toBe('/trainee/surveys');
+  expect(screen.queryByRole('link', { name: 'Announcements' })).toBeNull();
+  expect(get.mock.calls.map(([path]) => path)).toEqual(['trainee/surveys']);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
+  await screen.findByRole('button', { name: 'Log in' });
+  expect(screen.getByLabelText('Current path').textContent).toBe('/login');
+});
+
+it('returns a trainee to the requested survey after sign-in', async () => {
+  const claims = { sub: 42, exp: Math.floor(Date.now() / 1000) + 600, roles: ['TRAINEE'], survey_only: true };
+  const token = `header.${btoa(JSON.stringify(claims))}.signature`;
+  vi.spyOn(api, 'post').mockResolvedValue({ data: { data: { token } } });
+  const get = vi.spyOn(api, 'get').mockResolvedValue({ data: { data: {
+    title: 'Exit survey', status: 'open', participation_status: 'pending', questions: [],
+  } } });
+  open('/trainee/surveys/12');
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('heading', { name: 'Exit survey' })).toBeTruthy();
+  expect(screen.getByLabelText('Current path').textContent).toBe('/trainee/surveys/12');
+  expect(get.mock.calls.map(([path]) => path)).toEqual(['trainee/surveys/12']);
+});

@@ -1,5 +1,5 @@
 import {  useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/ui/Button";
 import { Field, Input } from "../../components/ui/Field";
@@ -11,19 +11,28 @@ import {  roleRegistry, ROLES } from "../../roles";
 import styles from "./LoginPage.module.css";
 import { toast } from "react-toastify";
 import { roleEntryPath, TRAINING_PROGRAM_ENDED } from "./auth.utils";
+import { isTraineeSurveyDetailPath } from "../surveys/surveyPresentation";
 
 export default function LoginPage() {
   const { t } = useTranslation("auth");
   const c = (key) => t(key, { ns: "common" });
   const { user, login } = useAuth();
   const navigate = useNavigate();
+  const { state } = useLocation();
   const [role, setRole] = useState(ROLES.HR);
   const [loading, setLoading] = useState(false);
 
+  function loginDestination(module, user) {
+    const returnPath = state?.surveyReturn;
+    if (module?.role === ROLES.TRAINEE && user.must_change_password !== true && isTraineeSurveyDetailPath(returnPath)) {
+      return returnPath;
+    }
+    return roleEntryPath(module?.basePath, user) ?? "/";
+  }
 
   if (user)
     return (
-      <Navigate to={roleEntryPath(roleRegistry[user.roles[0]]?.basePath, user) ?? "/"} replace />
+      <Navigate to={loginDestination(roleRegistry[user.roles[0]], user)} replace />
     );
 
   const handleSubmit = async (e) => {
@@ -45,7 +54,7 @@ export default function LoginPage() {
         throw new Error("هذا الدور غير مدعوم حاليًا");
       }
 
-      navigate(roleEntryPath(module.basePath, user), {
+      navigate(loginDestination(module, user), {
         replace: true,
       });
     } catch (error) {

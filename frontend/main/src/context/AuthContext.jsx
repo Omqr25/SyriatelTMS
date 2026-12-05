@@ -48,7 +48,7 @@ async function revokeSession(token) {
   let deadline;
   try {
     await Promise.race([
-      revokeBrowserRegistration(token),
+      revokeBrowserRegistration(token, { serverRevoked: decodeJwt(token)?.survey_only === true }),
       new Promise((resolve) => { deadline = window.setTimeout(resolve, 3000); }),
     ]);
   } finally {

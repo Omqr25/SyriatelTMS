@@ -4,15 +4,20 @@ import { useAuth } from '../context/AuthContext';
 import LoginPage from '../features/auth/LoginPage';
 import PasswordRecoveryPage from '../features/auth/PasswordRecoveryPage';
 import { roleEntryPath } from '../features/auth/auth.utils';
+import { isTraineeSurveyDetailPath, traineeSurveysPath } from '../features/surveys/surveyPresentation';
 import { roleRegistry } from '../roles';
 
 /** يمنع الوصول إلا لمن يملك الدور المطلوب */
 function RequireRole({ role, children }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  if (!user) return <Navigate to="/login" replace />;
+  const isSurvey = isTraineeSurveyDetailPath(pathname);
+  if (!user) return <Navigate to="/login" state={isSurvey ? { surveyReturn: pathname } : undefined} replace />;
   const destination = roleEntryPath(roleRegistry[user.roles[0]]?.basePath, user);
   if (user.roles[0] !== role) return <Navigate to={destination ?? '/login'} replace />;
+  if (role === 'TRAINEE' && user.survey_only === true && !isSurvey && pathname.replace(/\/$/, '') !== traineeSurveysPath) {
+    return <Navigate to={traineeSurveysPath} replace />;
+  }
   if (user.must_change_password === true && pathname !== destination) return <Navigate to={destination} replace />;
   return children;
 }

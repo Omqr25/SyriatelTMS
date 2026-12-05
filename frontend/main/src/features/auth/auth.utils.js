@@ -35,5 +35,6 @@ export const PASSWORD_SETTINGS_PATH = 'settings/password';
 export const TRAINING_PROGRAM_ENDED = 'training_program_ended';
 
 export function roleEntryPath(basePath, user) {
+  if (basePath === '/trainee' && user?.survey_only === true) return '/trainee/surveys';
   return basePath && (user?.must_change_password === true ? `${basePath}/${PASSWORD_SETTINGS_PATH}` : basePath);
 }

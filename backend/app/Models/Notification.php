@@ -12,6 +12,14 @@ class Notification extends Model
 
     public const ANNOUNCEMENT_SYNC = 'announcement_sync';
 
+    public const SURVEY_PUBLISHED = 'survey_published';
+
+    public const SURVEY_REMINDER = 'survey_reminder';
+
+    public const SURVEY_CLOSING_SOON = 'survey_closing_soon';
+
+    public const SURVEY_TYPES = [self::SURVEY_PUBLISHED, self::SURVEY_REMINDER, self::SURVEY_CLOSING_SOON];
+
     protected $fillable = [
         'title',
         'description',

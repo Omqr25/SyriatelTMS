@@ -179,7 +179,7 @@ export default function AnnouncementsPage() {
           <Card key={announcement.id}>
             <div className={styles.top}>
               <h4>{announcement.title}</h4>
-              <Badge>{announcement.department_name || allTrainees}</Badge>
+              <Badge>{announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}</Badge>
             </div>
             <p className={styles.details}>{announcement.description}</p>
             <div className={styles.footer}>
@@ -197,12 +197,14 @@ export default function AnnouncementsPage() {
                   </span>
                 )}
               </div>
-              <div className={styles.actions}>
-                <Button size="sm" variant="secondary" icon={Pencil}
-                  onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>
-                <Button size="sm" variant="soft" icon={Trash2}
-                  onClick={() => openDialog("delete", announcement)}>{t("announcements.delete")}</Button>
-              </div>
+              {!announcement.survey_id && (
+                <div className={styles.actions}>
+                  <Button size="sm" variant="secondary" icon={Pencil}
+                    onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>
+                  <Button size="sm" variant="soft" icon={Trash2}
+                    onClick={() => openDialog("delete", announcement)}>{t("announcements.delete")}</Button>
+                </div>
+              )}
             </div>
           </Card>
         ))}

@@ -2,6 +2,7 @@ import layout from "../../../../components/layout/PageLayout.module.css";
 import { useCallback } from "react";
 import { Clock } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import Badge from "../../../../components/ui/Badge";
 import Card from "../../../../components/ui/Card";
 import styles from "./AnnouncementPage.module.css";
@@ -10,6 +11,21 @@ import Loading from "../../../../components/ui/Loading.jsx";
 
 import { useNotifications } from "../../../../context/NotificationContext";
 import { getAnnouncementsTraineeApi } from "../../../../Api/Trainee/announcementApi";
+import { effectiveSurveyStatus, statusTone, surveyTimeFormatter, traineeSurveyPath } from "../../../../features/surveys/surveyPresentation";
+
+function SurveyAnnouncement({ announcement, locale, t }) {
+  const path = traineeSurveyPath(announcement.survey_id);
+  if (!path) return null;
+  const closesAt = announcement.survey_closes_at;
+  const status = effectiveSurveyStatus({ status: announcement.survey_status ?? "open", closes_at: closesAt });
+  return (
+    <div className={styles.surveyActions}>
+      <Badge tone={statusTone(status)}>{t(`traineeSurvey:status.${status}`)}</Badge>
+      {closesAt && <span>{t("traineeSurvey:closesAt", { date: surveyTimeFormatter(locale).format(new Date(closesAt)) })}</span>}
+      <Link to={path}>{t(status === "open" ? "traineeSurvey:open" : "traineeSurvey:view")}</Link>
+    </div>
+  );
+}
 
 export default function AnnouncementsPage() {
   const { t, i18n } = useTranslation("hr");
@@ -50,6 +66,7 @@ export default function AnnouncementsPage() {
                   </span>
                 )}
               </div>
+              <SurveyAnnouncement announcement={a} locale={i18n.language} t={t} />
             </Card>
           ))}
         </section>
