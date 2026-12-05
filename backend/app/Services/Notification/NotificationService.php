@@ -19,6 +19,9 @@ class NotificationService
         'reevaluation_request_created',
         'vacation_request_created',
         'vacation_request_decided',
+        Notification::SURVEY_PUBLISHED,
+        Notification::SURVEY_REMINDER,
+        Notification::SURVEY_CLOSING_SOON,
     ];
 
     public function sent(User $user, int $limit): LengthAwarePaginator
@@ -39,7 +42,7 @@ class NotificationService
         match ($filter) {
             'unread' => $query->whereNull('notifieds.read_at'),
             'action' => $query->whereIn('notifications.type', self::ACTIONABLE_TYPES),
-            'announcements' => $query->where('notifications.type', 'announcement'),
+            'announcements' => $query->whereIn('notifications.type', ['announcement', Notification::SURVEY_PUBLISHED]),
             default => null,
         };
 
@@ -88,7 +91,9 @@ class NotificationService
         }
 
         $user->notified()->whereNull('read_at')
-            ->whereIn('notification_id', Notification::forAnnouncements($announcementIds)->select('id'))
+            ->whereIn('notification_id', Notification::forAnnouncements($announcementIds)
+                ->orWhere(fn (Builder $query) => $query->where('type', Notification::SURVEY_PUBLISHED)
+                    ->whereIn('metadata->announcement_id', $announcementIds))->select('id'))
             ->update(['read_at' => now(), 'read' => true]);
     }
 }

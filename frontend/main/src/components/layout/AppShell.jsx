@@ -28,6 +28,7 @@ function readDesktopSidebarPreference() {
 export default function AppShell({ module }) {
   const { token, user } = useAuth();
   if (user?.must_change_password === true) return <ShellContent module={module} passwordChangeRequired />;
+  if (module.role === 'TRAINEE' && user?.survey_only === true) return <ShellContent module={module} surveyOnly />;
   return (
     <NotificationProvider key={token} accessToken={token} userId={user?.sub} role={module.role}>
       <ShellContent module={module} />
@@ -35,7 +36,7 @@ export default function AppShell({ module }) {
   );
 }
 
-function ShellContent({ module, passwordChangeRequired = false }) {
+function ShellContent({ module, passwordChangeRequired = false, surveyOnly = false }) {
   const { t, i18n } = useTranslation();
   const ClosePanel = i18n.dir() === "rtl" ? ChevronRight : ChevronLeft;
   const { logout } = useAuth();
@@ -51,6 +52,8 @@ function ShellContent({ module, passwordChangeRequired = false }) {
   const closeButton = useRef(null);
   const focusNext = useRef(null);
   const sidebarVisible = isMobile ? menuOpen : !desktopHidden;
+  const navigation = surveyOnly ? module.nav.filter(({ path }) => path === 'surveys') : module.nav;
+  const entryPath = passwordChangeRequired ? PASSWORD_SETTINGS_PATH : surveyOnly ? 'surveys' : 'dashboard';
 
   useEffect(() => {
     const media = window.matchMedia?.(MOBILE_SIDEBAR);
@@ -108,8 +111,8 @@ function ShellContent({ module, passwordChangeRequired = false }) {
           <div className={styles.brandRow}>
             <Link
               className={styles.logoLink}
-              to={`${module.basePath}/${passwordChangeRequired ? PASSWORD_SETTINGS_PATH : 'dashboard'}`}
-              aria-label={passwordChangeRequired ? t('appTitle') : `${t('appTitle')} · ${t('hr:nav.dashboard')}`}
+              to={`${module.basePath}/${entryPath}`}
+              aria-label={passwordChangeRequired || surveyOnly ? t('appTitle') : `${t('appTitle')} · ${t('hr:nav.dashboard')}`}
               onClick={() => setMenuOpen(false)}
             >
               <Logo height={50} />
@@ -123,7 +126,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
         </div>
 
         {!passwordChangeRequired && <nav className={styles.nav}>
-          {module.nav.map(({ path, icon: Icon, labelKey }) => (
+          {navigation.map(({ path, icon: Icon, labelKey }) => (
             <NavLink
               key={path}
               to={`${module.basePath}/${path}`}
@@ -166,7 +169,7 @@ function ShellContent({ module, passwordChangeRequired = false }) {
             )}
           </div>
 
-          {!passwordChangeRequired && <div className={styles.tools}>
+          {!passwordChangeRequired && !surveyOnly && <div className={styles.tools}>
             <NotificationBellMenu
               basePath={module.basePath}
               role={module.role}

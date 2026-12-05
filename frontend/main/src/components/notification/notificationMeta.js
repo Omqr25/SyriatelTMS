@@ -4,11 +4,15 @@ import {
   CalendarClock,
   CalendarRange,
   ClipboardCheck,
+  ClipboardList,
   FileCheck2,
   Megaphone,
   Sparkles,
   Users,
 } from "lucide-react";
+import { traineeSurveyPath, traineeSurveysPath } from "../../features/surveys/surveyPresentation";
+
+const SURVEY_TYPES = ["survey_published", "survey_reminder", "survey_closing_soon"];
 
 const DESTINATIONS = {
   HR: {
@@ -41,6 +45,7 @@ export const ACTIONABLE_TYPES = [
   "reevaluation_request_created",
   "vacation_request_created",
   "vacation_request_decided",
+  ...SURVEY_TYPES,
 ];
 
 const ACTIONABLE_TYPE_SET = new Set(ACTIONABLE_TYPES);
@@ -63,6 +68,9 @@ const NOTIFICATION_META_MAP = {
   interview: { category: "interview", tone: "blue", Icon: Users },
   interview_evaluated: { category: "interview", tone: "blue", Icon: FileCheck2 },
   announcement: { category: "announcement", tone: "purple", Icon: Megaphone },
+  survey_published: { category: "announcement", tone: "purple", Icon: ClipboardList },
+  survey_reminder: { category: "announcement", tone: "purple", Icon: ClipboardList },
+  survey_closing_soon: { category: "announcement", tone: "amber", Icon: CalendarClock },
 };
 
 const RELATIVE_UNITS = [
@@ -95,6 +103,10 @@ function parseValidDate(value) {
  */
 export function destination(notification, role) {
   if (!notification) return undefined;
+
+  if (role === "TRAINEE" && SURVEY_TYPES.includes(notification.type)) {
+    return traineeSurveyPath(notification.metadata?.survey_id) ?? traineeSurveysPath;
+  }
 
   if (role === "HR" && notification.type === "interview_evaluated") {
     const interview = positiveId(notification.metadata?.interview_id);

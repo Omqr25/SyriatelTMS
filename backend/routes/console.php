@@ -1,6 +1,8 @@
 <?php
 
 use App\Jobs\TestQueueJob;
+use App\Services\Surveys\SurveyLifecycle;
+use App\Services\Surveys\SurveyReminderService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Mail;
@@ -41,6 +43,14 @@ Schedule::command('applicant-exports:reconcile')->everyMinute()->withoutOverlapp
 
 Schedule::command('model:prune', ['--model' => [\App\Models\EnglishScoreImport::class]])->daily();
 Schedule::command('notifications:deliver')->everyMinute()->withoutOverlapping(10)->runInBackground();
+Artisan::command('surveys:lifecycle', function (SurveyLifecycle $lifecycle) {
+    $lifecycle->tick();
+})->purpose('Open scheduled surveys and close expired surveys');
+Artisan::command('surveys:send-reminders', function (SurveyReminderService $reminders) {
+    $reminders->run();
+})->purpose('Send due daily and closing-soon survey reminders');
+Schedule::command('surveys:lifecycle')->everyMinute()->withoutOverlapping(5);
+Schedule::command('surveys:send-reminders')->everyFifteenMinutes()->withoutOverlapping(10);
 Schedule::command('training-programs:remind-hr')->hourly()->withoutOverlapping();
 Schedule::command('evaluations:expire-requests')->everyMinute()->withoutOverlapping();
 Schedule::command('training-programs:update-status')

@@ -1,0 +1,100 @@
+.survey,
+.message {
+  display: grid;
+  gap: 12px;
+}
+
+.heading,
+.footer,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.heading,
+.footer {
+  justify-content: space-between;
+}
+
+.description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink-700);
+}
+
+.link,
+.clear {
+  justify-self: start;
+  color: var(--red-700);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.clear {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.link:focus-visible,
+.clear:focus-visible {
+  outline: 2px solid var(--red-700);
+  outline-offset: 4px;
+}
+
+.question {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.prompt {
+  padding: 0;
+  overflow-wrap: anywhere;
+  font-weight: 700;
+}
+
+.required,
+.error { color: var(--red-700); }
+
+.required,
+.helper { font-size: 0.875rem; }
+
+.helper { color: var(--ink-700); }
+.helper:empty { display: none; }
+
+.question textarea { resize: vertical; }
+.question input[type="text"] { max-inline-size: 16rem; }
+
+.choices,
+.ratings { display: grid; gap: 6px; }
+
+.ratings { grid-template-columns: repeat(auto-fit, minmax(64px, max-content)); }
+
+.choice {
+  display: flex;
+  align-items: center;
+  min-block-size: 40px;
+  gap: 8px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.ratings .choice {
+  padding-inline: 10px;
+  border: 1px solid var(--ink-200);
+  border-radius: 20px;
+}
+
+.ratings .choice:has(:checked) { border-color: var(--red-700); }
+.choice input { accent-color: var(--red-700); }
+.question:disabled .choice { cursor: default; }
+.message > button { justify-self: start; }

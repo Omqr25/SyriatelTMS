@@ -2,11 +2,15 @@
 
 namespace App\Services\Auth;
 
+use App\Enums\SurveyParticipationStatus;
+use App\Enums\SurveyStatus;
+use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Exceptions\TrainingProgramEnded;
 use App\Helpers\ApiCode;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\Survey;
 use App\Models\User;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
@@ -44,7 +48,8 @@ class AuthService
             throw new ErrorException(__('auth.password'),ApiCode::UNAUTHORIZED);
         }
 
-        if ($user->hasCompletedTraining()) {
+        $surveyOnly = $user->hasCompletedTraining();
+        if ($surveyOnly && ! $this->canAccessExitSurvey($user)) {
             throw new TrainingProgramEnded;
         }
 
@@ -59,6 +64,7 @@ class AuthService
 
         $token = JWTAuth::claims([
             'roles' => $roles,
+            ...($surveyOnly ? ['survey_only' => true] : []),
         ])->fromUser($user);
 
         return [
@@ -66,6 +72,22 @@ class AuthService
             'user' => $user,
         ];
     }
+    private function canAccessExitSurvey(User $user): bool
+    {
+        return $user->status === UserStatus::ACTIVE
+            && ! $user->must_change_password
+            && $user->roles()->where('role', UserRole::TRAINEE->value)->exists()
+            && Survey::query()
+                ->where('include_completed_trainees', true)
+                ->where('status', SurveyStatus::OPEN)
+                ->where('opens_at', '<=', now())
+                ->where('closes_at', '>', now())
+                ->whereHas('recipients', fn ($query) => $query
+                    ->where('user_id', $user->id)
+                    ->whereIn('participation_status', [SurveyParticipationStatus::PENDING, SurveyParticipationStatus::DRAFT]))
+                ->exists();
+    }
+
     public function logout(){
         JWTAuth::invalidate(JWTAuth::getToken());
     }

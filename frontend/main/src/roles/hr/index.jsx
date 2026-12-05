@@ -5,6 +5,7 @@ import {
   Building2, FileText, GraduationCap, LayoutDashboard, ListChecks, Megaphone, Users, BookLock,
 } from "lucide-react";
 import HrTabbedPage, { LegacyHrRoute } from "./components/HrTabbedPage";
+import HrSurveysPage from "../../features/surveys/hr/HrSurveysPage";
 import AnnouncementsPage from "./pages/AnnouncementsPage";
 import ApplicantsPage from "./pages/ApplicantsPage";
 import EnglishScoreImportsPage from "./pages/EnglishScoreImportsPage";
@@ -39,6 +40,7 @@ const traineesTabs = [
 const contentTabs = [
   { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage, listLayout: true },
   { id: "gallery", label: "navigation.photoGallery", Component: GalleryPage, listLayout: true },
+  { id: "surveys", label: "navigation.surveys", Component: HrSurveysPage, listLayout: true },
 ];
 const organizationTabs = [
   { id: "departments", label: "nav.departments", Component: DepartmentsPage, listLayout: true },
@@ -54,6 +56,7 @@ const legacyRoutes = [
   ["attendance", "trainees", "attendance", "attendance"],
   ["announcements", "content", "announcements"],
   ["gallery", "content", "gallery"],
+  ["surveys", "content", "surveys"],
   ["supervisors", "organization", "supervisors"],
   ["departments", "organization", "departments"],
   ["registration", "training-programs"],

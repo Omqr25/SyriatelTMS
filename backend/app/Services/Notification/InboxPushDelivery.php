@@ -2,8 +2,13 @@
 
 namespace App\Services\Notification;
 
+use App\Enums\SurveyParticipationStatus;
+use App\Enums\SurveyStatus;
 use App\Enums\UserRole;
+use App\Models\Notification;
 use App\Models\Notified;
+use App\Models\Survey;
+use App\Services\Surveys\SurveyRoster;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -69,6 +74,12 @@ class InboxPushDelivery
         try {
             $recipient = Notified::with(['notification', 'user.roles'])->find($delivery->notified_id);
             if ($recipient) {
+                if ($this->surveyPushObsolete($recipient)) {
+                    $claimed->update(['outcome' => 'cancelled', 'lease_token' => null, 'leased_until' => null]);
+
+                    return;
+                }
+
                 $result = $this->send($recipient, $remaining);
                 $remaining = $result['retry'];
                 $accepted += $result['accepted'];
@@ -148,6 +159,11 @@ class InboxPushDelivery
                 'inbox_path' => $path,
             ],
         ];
+        if (in_array($notification->type, Notification::SURVEY_TYPES, true) && isset($notification->metadata['survey_id'])) {
+            $surveyId = (int) $notification->metadata['survey_id'];
+            $message['data']['survey_id'] = (string) $surveyId;
+            $message['data']['inbox_path'] = '/trainee/surveys/'.$surveyId;
+        }
 
         $messaging = app(Messaging::class);
         foreach (array_chunk($devices->keys()->map(fn ($token) => (string) $token)->all(), FcmChannel::TOKENS_PER_REQUEST) as $tokens) {
@@ -195,6 +211,25 @@ class InboxPushDelivery
         $result['error'] = $result['retry'] ? ($result['error'] ?? 'device_delivery_failed') : null;
 
         return $result;
+    }
+
+    private function surveyPushObsolete(Notified $recipient): bool
+    {
+        $notification = $recipient->notification;
+        if (! in_array($notification->type, Notification::SURVEY_TYPES, true)) {
+            return false;
+        }
+
+        $survey = Survey::find($notification->metadata['survey_id'] ?? null);
+        if (! $survey || $survey->status !== SurveyStatus::OPEN || $survey->closes_at <= now()) {
+            return true;
+        }
+
+        $participation = $survey->recipients()->where('user_id', $recipient->notified_id)
+            ->whereIn('participation_status', [SurveyParticipationStatus::PENDING, SurveyParticipationStatus::DRAFT])
+            ->whereNull('excluded_at')->first();
+
+        return ! $participation || ! app(SurveyRoster::class)->isEligible($survey, $participation->trainee_id);
     }
 
     private function fail(Builder $claimed, int $id, string $error, array $updates = []): void

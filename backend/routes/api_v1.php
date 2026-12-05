@@ -14,6 +14,8 @@ use App\Http\Controllers\Notification\NotificationController;
 use App\Http\Controllers\Organization\DepartmentController;
 use App\Http\Controllers\Organization\TraineeController;
 use App\Http\Controllers\Organization\TrainerController;
+use App\Http\Controllers\Survey\HrSurveyController;
+use App\Http\Controllers\Survey\TraineeSurveyController;
 use App\Http\Controllers\Task\ProgramController;
 use App\Http\Controllers\Task\TaskController;
 use App\Http\Controllers\Training\ApplicationController;
@@ -89,6 +91,40 @@ Route::prefix('v1')->group(function () {
             Route::patch('{id}/read', [NotificationController::class, 'markAsRead'])->whereNumber('id');
 
         });
+
+        Route::prefix('hr/surveys')->middleware(['role:HR', UseRequestLocale::class])
+            ->controller(HrSurveyController::class)->group(function () {
+                Route::get('/', 'index');
+                Route::post('/', 'store');
+                Route::get('history', 'history');
+                Route::get('eligible-count', 'eligibleCount');
+                Route::prefix('{survey}')->where(['survey' => '[0-9]+'])->group(function () {
+                    Route::get('/', 'show');
+                    Route::put('/', 'update');
+                    Route::delete('/', 'destroy');
+                    Route::post('/', 'archive');
+                    Route::post('clone', 'clone');
+                    Route::post('publish', 'publish');
+                    Route::post('unpublish', 'unpublish');
+                    Route::patch('deadline', 'deadline');
+                    Route::post('close', 'close');
+                    Route::post('archive', 'archive');
+                    Route::get('analytics', 'analytics');
+                    Route::get('responses', 'responses');
+                    Route::get('export', 'export');
+                });
+            });
+
+        Route::prefix('trainee/surveys')->name('trainee.surveys.')
+            ->middleware(['role:TRAINEE', UseRequestLocale::class])
+            ->controller(TraineeSurveyController::class)->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::prefix('{id}')->where(['id' => '[0-9]+'])->group(function () {
+                    Route::get('/', 'show')->name('show');
+                    Route::put('draft', 'saveDraft')->name('draft');
+                    Route::post('submit', 'submit')->name('submit');
+                });
+            });
 
         Route::prefix('certificates')->middleware('role:HR,TRAINEE')->group(function () {
             Route::prefix('templates')->middleware(['role:HR', UseRequestLocale::class])

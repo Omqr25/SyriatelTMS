@@ -2,8 +2,10 @@ import { Navigate } from "react-router-dom";
 import { TraineeAttendancePage } from "../../features/attendance/AttendancePage";
 import CertificatesPage from '../../features/certificates/CertificatesPage';
 import { accountRoutes } from '../../features/account/accountRoutes';
+import TraineeSurveysPage from '../../features/surveys/TraineeSurveysPage';
+import TraineeSurveyPage from '../../features/surveys/TraineeSurveyPage';
 import {
-  Megaphone,CalendarCheck,Star,CalendarX,LayoutDashboard
+  Megaphone,CalendarCheck,Star,CalendarX,LayoutDashboard,ClipboardList
 } from 'lucide-react';
  
 import ProfilePage from"./pages/profile/ProfilePage";
@@ -31,6 +33,7 @@ export const traineeModule = {
       icon: Megaphone, 
       labelKey: 'hr:nav.announcements', 
       Component: AnnouncementPage },
+    { path: 'surveys', icon: ClipboardList, labelKey: 'traineeSurvey:title', Component: TraineeSurveysPage },
     { path: 'evaluation', 
       icon: Star, 
       labelKey: 'hr:nav.evaluation', 
@@ -45,6 +48,7 @@ export const traineeModule = {
   accountNav: accountRoutes(ProfilePage),
 
   extraRoutes:[
+    { path: "surveys/:surveyId", Component: TraineeSurveyPage },
     { path: "notification", labelKey: "hr:nav.notification", Component: NotificationsPage },
     { path: "absences", Component: () => <Navigate to="/trainee/attendance" replace /> },
     { path: "vacations", Component: () => <Navigate to="/trainee/attendance?tab=leave" replace /> },

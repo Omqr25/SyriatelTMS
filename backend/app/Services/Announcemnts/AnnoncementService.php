@@ -124,7 +124,10 @@ class AnnoncementService
 
     private function ownedAnnouncement(User $sender, int $id): Announcement
     {
-        return Announcement::where('publisher_id', $sender->id)->lockForUpdate()->findOrFail($id);
+        $announcement = Announcement::where('publisher_id', $sender->id)->lockForUpdate()->findOrFail($id);
+        abort_if($announcement->survey_id !== null, 409, __('survey_lifecycle.announcement_read_only'));
+
+        return $announcement;
     }
 
     private function addAudience(Announcement $announcement, Collection $recipientIds): void
@@ -164,7 +167,7 @@ class AnnoncementService
             $announcements = Announcement::withWhereHas(
                 'traineeAudience',
                 fn ($query) => $query->where('audience_id', $trainee->id),
-            )->with('publisher')->latest()->orderByDesc('id')->get();
+            )->with(['publisher', 'survey'])->latest()->orderByDesc('id')->get();
 
             $unread = $announcements->pluck('traineeAudience')->where('read', false);
             if ($unread->isNotEmpty()) {
@@ -182,7 +185,7 @@ class AnnoncementService
     public function getSentByMe(User $user)
     {
         return Announcement::where('publisher_id', $user->id)
-            ->with(['publisher', 'department'])->withCount('audiences')
+            ->with(['publisher', 'department', 'survey'])->withCount('audiences')
             ->latest()->orderByDesc('id')->get();
     }
 }

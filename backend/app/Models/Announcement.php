@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Announcement extends Model
 {
@@ -14,9 +15,25 @@ class Announcement extends Model
         'description',
         'publisher_id',
         'department_id',
+        'training_program_id',
+        'survey_id',
     ];
 
-    protected $casts = ['department_id' => 'integer'];
+    protected $casts = [
+        'department_id' => 'integer',
+        'training_program_id' => 'integer',
+        'survey_id' => 'integer',
+    ];
+
+    public function trainingProgram(): BelongsTo
+    {
+        return $this->belongsTo(TrainingProgram::class);
+    }
+
+    public function survey(): BelongsTo
+    {
+        return $this->belongsTo(Survey::class);
+    }
 
     public function publisher()
     {

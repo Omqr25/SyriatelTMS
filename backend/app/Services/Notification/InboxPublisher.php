@@ -20,7 +20,7 @@ class InboxPublisher
         string $title,
         string $description,
         array $metadata = [],
-    ): void {
+    ): Notification {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('Inbox events must be published inside the business transaction.');
         }
@@ -55,5 +55,7 @@ class InboxPublisher
                 }
             });
         }
+
+        return $notification;
     }
 }

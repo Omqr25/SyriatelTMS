@@ -25,6 +25,7 @@ vi.mock("./pages/TraineesPage", () => ({ default: () => <p>Trainee list content<
 vi.mock("./pages/EvaluationsPage", () => ({ default: () => <p>Evaluation content</p> }));
 vi.mock("../../features/attendance/AttendancePage", async (original) => ({ ...await original(), HrAttendancePage: () => <p>Attendance content</p> }));
 vi.mock("./pages/AnnouncementsPage", () => ({ default: () => <p>Announcements content</p> }));
+vi.mock("../../features/surveys/hr/HrSurveysPage", () => ({ default: () => <p>Surveys content</p> }));
 vi.mock("./pages/GalleryPage", () => ({ default: () => <p>Gallery content</p> }));
 vi.mock("./pages/SupervisorsPage", () => ({ default: () => <p>Supervisors content</p> }));
 vi.mock("./pages/DepartmentsPage", () => ({ default: () => <p>Departments content</p> }));
@@ -67,6 +68,7 @@ const sidebar = [
   ]],
   ["Content Management", "إدارة المحتوى", "content", [
     ["Announcements", "الإعلانات", "Announcements"], ["Photo Gallery", "معرض الصور", "Gallery"],
+    ["Surveys", "الاستبيانات", "Surveys"],
   ]],
   ["Organizational Structure", "الهيكل التنظيمي", "organization", [
     ["Departments", "الأقسام", "Departments"], ["Supervisors", "المشرفون", "Supervisors"],
@@ -195,6 +197,7 @@ it.each([
   ["attendance?tab=leave&trainee=42&date=2026-11-25", "trainees", "attendance", { trainee: "42", date: "2026-11-25", record_type: "leave" }],
   ["announcements", "content", "announcements", {}],
   ["gallery", "content", "gallery", {}],
+  ["surveys?survey=12#preview", "content", "surveys", { survey: "12" }, "#preview"],
   ["supervisors", "organization", "supervisors", {}],
   ["departments", "organization", "departments", {}],
   ["registration?filter=archived", "training-programs", null, { filter: "archived" }],
