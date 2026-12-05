@@ -122,4 +122,16 @@ class InterviewEmailDeliveryTest extends TestCase
         config(['mail.default' => 'smtp', 'mail.from.address' => 'sender@example.org', 'mail.mailers.smtp.host' => 'smtp.example.org', 'mail.mailers.smtp.password' => 'do-not-print', 'queue.default' => 'database']);
         $this->artisan('interviews:mail-check')->expectsOutputToContain('persistent queue worker')->assertSuccessful();
     }
+
+    public function test_email_includes_google_maps_link_and_coordinates_when_available(): void
+    {
+        [$application, $interview] = $this->appointment();
+        $withoutCoords = (new InterviewScheduledMail($application, $interview))->render();
+        $this->assertStringNotContainsString('https://www.google.com/maps/search/?api=1&query=', $withoutCoords);
+
+        $interview->update(['latitude' => 33.5138, 'longitude' => 36.2765]);
+        $withCoords = (new InterviewScheduledMail($application, $interview->fresh()))->render();
+        $this->assertStringContainsString('https://www.google.com/maps/search/?api=1&amp;query=33.5138,36.2765', $withCoords);
+        $this->assertStringContainsString('33.5138, 36.2765', $withCoords);
+    }
 }

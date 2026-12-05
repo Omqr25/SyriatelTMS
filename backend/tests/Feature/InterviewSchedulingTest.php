@@ -560,4 +560,58 @@ class InterviewSchedulingTest extends TestCase
         $this->assertSame(1, $application->interviews()->count());
         $this->assertDatabaseHas('notifications', ['type' => 'interview']);
     }
+
+    public function test_scheduling_and_rescheduling_persists_valid_coordinates_and_rejects_invalid_ones(): void
+    {
+        $trainer = $this->trainer();
+        $application = $this->application($trainer);
+        $url = "/api/v1/application/{$application->id}/interview";
+        $base = [
+            'trainer_id' => $trainer->id,
+            'time' => '2026-12-02 10:00',
+            'duration_minutes' => 60,
+            'location' => 'Syriatel HQ',
+        ];
+
+        $this->postJson($url, $base + ['latitude' => 33.5138])->assertUnprocessable()->assertJsonValidationErrors('longitude');
+        $this->postJson($url, $base + ['latitude' => 91, 'longitude' => 36.2765])->assertUnprocessable()->assertJsonValidationErrors('latitude');
+        $this->postJson($url, $base + ['latitude' => 33.5138, 'longitude' => 181])->assertUnprocessable()->assertJsonValidationErrors('longitude');
+
+        $this->postJson($url, $base + ['latitude' => 33.5138123, 'longitude' => 36.2765456])
+            ->assertOk()
+            ->assertJsonPath('data.latitude', 33.5138123)
+            ->assertJsonPath('data.longitude', 36.2765456)
+            ->assertJsonPath('data.google_maps_url', 'https://www.google.com/maps/search/?api=1&query=33.5138123,36.2765456');
+
+        $interview = $application->interviews()->sole();
+        $this->getJson('/api/v1/application/interviewApplications')->assertOk()
+            ->assertJsonFragment([
+                'interview_id' => $interview->id,
+                'latitude' => 33.5138123,
+                'longitude' => 36.2765456,
+                'google_maps_url' => 'https://www.google.com/maps/search/?api=1&query=33.5138123,36.2765456',
+            ]);
+
+        Queue::fake();
+        $this->patchJson("{$url}/{$interview->id}", $base + [
+            'schedule_version' => 0,
+            'latitude' => 33.5200,
+            'longitude' => 36.2800,
+        ])->assertOk()
+            ->assertJsonPath('data.latitude', 33.52)
+            ->assertJsonPath('data.longitude', 36.28);
+        $this->assertSame(1, $interview->fresh()->schedule_version);
+        Queue::assertPushed(SendInterviewEmailJob::class, 2);
+
+        $this->patchJson("{$url}/{$interview->id}", $base + [
+            'schedule_version' => 1,
+            'latitude' => null,
+            'longitude' => null,
+        ])->assertOk()
+            ->assertJsonPath('data.latitude', null)
+            ->assertJsonPath('data.longitude', null)
+            ->assertJsonPath('data.google_maps_url', null);
+        $this->assertNull($interview->fresh()->latitude);
+        $this->assertNull($interview->fresh()->longitude);
+    }
 }

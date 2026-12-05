@@ -243,3 +243,39 @@ it("returns focus to the opener and confirms before discarding from the backdrop
   fireEvent.mouseUp(dialog.parentElement);
   expect(screen.getAllByRole("dialog")).toHaveLength(2);
 });
+
+it("lets HR open the map defaulted to current location, adjust pin, and submit coordinates", async () => {
+  createInterviewApi.mockResolvedValue({ message: "Scheduled" });
+  const originalGeo = navigator.geolocation;
+  Object.defineProperty(navigator, "geolocation", {
+    configurable: true,
+    value: {
+      getCurrentPosition: vi.fn((success) => success({ coords: { latitude: 33.5189123, longitude: 36.2812345 } })),
+    },
+  });
+
+  try {
+    renderPage();
+    await screen.findByRole("dialog");
+
+    fireEvent.click(screen.getByRole("button", { name: "applicants.pickOnMap" }));
+    expect(await screen.findByText("33.51891, 36.28123")).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText("applicants.interviewDate"), { target: { value: "2026-12-06" } });
+    fireEvent.change(screen.getByLabelText("applicants.interviewTime"), { target: { value: "10:00" } });
+    fireEvent.change(screen.getByLabelText("applicants.interviewLocation"), { target: { value: "Damascus Office" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "applicants.confirmInterview" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(createInterviewApi).toHaveBeenCalledWith(42, {
+      trainer_id: "7",
+      time: "2026-12-06 10:00",
+      duration_minutes: 30,
+      location: "Damascus Office",
+      latitude: 33.5189123,
+      longitude: 36.2812345,
+    }, "en");
+  } finally {
+    Object.defineProperty(navigator, "geolocation", { configurable: true, value: originalGeo });
+  }
+});

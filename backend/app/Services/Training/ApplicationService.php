@@ -399,6 +399,8 @@ class ApplicationService
                 'duration_minutes' => $duration,
                 'end_time' => $end,
                 'location' => $data['location'],
+                'latitude' => isset($data['latitude']) ? round((float) $data['latitude'], 7) : null,
+                'longitude' => isset($data['longitude']) ? round((float) $data['longitude'], 7) : null,
             ]);
 
             $application->update([
@@ -439,7 +441,26 @@ class ApplicationService
                 throw new ErrorException(__('interview.scheduling_future'), ApiCode::BAD_REQUEST);
             }
             $duration = (int) $data['duration_minutes'];
-            if ($interview->time->eq($start) && $interview->durationMinutes() === $duration && $interview->location === $data['location']) {
+            $latitude = array_key_exists('latitude', $data)
+                ? ($data['latitude'] !== null ? round((float) $data['latitude'], 7) : null)
+                : $interview->latitude;
+            $longitude = array_key_exists('longitude', $data)
+                ? ($data['longitude'] !== null ? round((float) $data['longitude'], 7) : null)
+                : $interview->longitude;
+            $sameLatitude = $interview->latitude === null
+                ? $latitude === null
+                : ($latitude !== null && round((float) $interview->latitude, 7) === $latitude);
+            $sameLongitude = $interview->longitude === null
+                ? $longitude === null
+                : ($longitude !== null && round((float) $interview->longitude, 7) === $longitude);
+
+            if (
+                $interview->time->eq($start)
+                && $interview->durationMinutes() === $duration
+                && $interview->location === $data['location']
+                && $sameLatitude
+                && $sameLongitude
+            ) {
                 return $interview->setRelation('application', $application)->load(['trainer.user.roles', 'trainer.department']);
             }
 
@@ -450,6 +471,8 @@ class ApplicationService
                 'duration_minutes' => $duration,
                 'end_time' => $end,
                 'location' => $data['location'],
+                'latitude' => $latitude,
+                'longitude' => $longitude,
                 'schedule_version' => $interview->scheduleVersion() + 1,
             ]);
 

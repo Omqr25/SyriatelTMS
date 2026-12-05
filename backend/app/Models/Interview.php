@@ -21,6 +21,8 @@ class Interview extends Model
         'end_time',
         'schedule_version',
         'location',
+        'latitude',
+        'longitude',
         'evaluation',
         'interview_note',
         'evaluation_feedback',
@@ -32,9 +34,29 @@ class Interview extends Model
             'time' => 'datetime',
             'duration_minutes' => 'integer',
             'end_time' => 'datetime',
+            'latitude' => 'float',
+            'longitude' => 'float',
             'evaluation' => 'decimal:2',
             'evaluation_feedback' => 'array',
         ];
+    }
+
+    public function googleMapsUrl(): ?string
+    {
+        if ($this->latitude === null || $this->longitude === null) {
+            return null;
+        }
+
+        return sprintf(
+            'https://www.google.com/maps/search/?api=1&query=%s,%s',
+            $this->formatCoordinate((float) $this->latitude),
+            $this->formatCoordinate((float) $this->longitude),
+        );
+    }
+
+    private function formatCoordinate(float $value): string
+    {
+        return preg_replace('/\.?0+$/', '', sprintf('%.7F', $value)) ?? (string) $value;
     }
 
     public function durationMinutes(): int

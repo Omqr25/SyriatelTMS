@@ -29,6 +29,8 @@ class StoreInterviewRequest extends FormRequest
             'time' => ['required', 'date', 'after:now'],
             'duration_minutes' => 'required|integer|min:15|max:180',
             'location' => ['required', 'string', 'max:255'],
+            'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
             ...($this->isMethod('PATCH') ? ['schedule_version' => 'required|integer|min:0'] : []),
         ];
     }
@@ -37,6 +39,8 @@ class StoreInterviewRequest extends FormRequest
     {
         return [
             'duration_minutes.*' => __('interview.duration_range'),
+            'latitude.*' => __('interview.invalid_coordinates'),
+            'longitude.*' => __('interview.invalid_coordinates'),
         ];
     }
 

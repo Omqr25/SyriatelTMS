@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { CalendarCheck, Hourglass, MapPin } from "lucide-react";
+import { CalendarCheck, Hourglass, Map, MapPin, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { createInterviewApi, rescheduleInterviewApi } from "../../../Api/HrApi/interviewApi";
@@ -7,10 +7,11 @@ import Button from "../../../components/ui/Button";
 import { Input } from "../../../components/ui/Field";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import InterviewListbox from "./InterviewListbox";
+import InterviewLocationMap from "./InterviewLocationMap";
 import styles from "./ScheduleInterviewModal.module.css";
 
 const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180];
-const FIELD_NAMES = ["trainer_id", "date", "time", "duration_minutes", "location"];
+const FIELD_NAMES = ["trainer_id", "date", "time", "duration_minutes", "location", "latitude", "longitude"];
 const OPENING_TIME = "08:30";
 const LAST_START_TIME = "15:00";
 const damascusClock = new Intl.DateTimeFormat("en-GB", {
@@ -33,6 +34,11 @@ function validationKeys(values, clock) {
   const weekday = new Date(`${values.date}T00:00:00Z`).getUTCDay();
   const outsideHours = values.time < OPENING_TIME || values.time > LAST_START_TIME;
   const pastTime = values.date === clock.date && values.time < clock.minTimeToday;
+  const hasLat = values.latitude != null;
+  const hasLng = values.longitude != null;
+  const invalidCoords = hasLat !== hasLng
+    || (hasLat && (values.latitude < -90 || values.latitude > 90))
+    || (hasLng && (values.longitude < -180 || values.longitude > 180));
   return {
     trainer_id: !values.trainer_id ? "supervisor" : null,
     date: !values.date ? "date" : values.date < clock.date ? "pastDate"
@@ -40,6 +46,8 @@ function validationKeys(values, clock) {
     time: !values.time ? "time" : outsideHours ? "outsideHours" : pastTime ? "pastTime" : null,
     duration_minutes: !Number.isInteger(values.duration_minutes) || values.duration_minutes < 15 || values.duration_minutes > 180 ? "duration" : null,
     location: !values.location.trim() ? "location" : values.location.length > 255 ? "locationLength" : null,
+    latitude: invalidCoords ? "coordinates" : null,
+    longitude: invalidCoords ? "coordinates" : null,
   };
 }
 
@@ -80,8 +88,11 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
     time: appointment?.starts_at.slice(11, 16) ?? "",
     duration_minutes: appointment?.duration_minutes ?? 30,
     location: appointment?.location ?? t("applicants.defaultLocation").trim(),
+    latitude: appointment?.latitude ?? null,
+    longitude: appointment?.longitude ?? null,
   }));
   const [values, setValues] = useState(initialValues);
+  const [mapOpen, setMapOpen] = useState(false);
   const [clock, setClock] = useState(schedulingClock);
   const [touched, setTouched] = useState({});
   const [serverErrors, setServerErrors] = useState({});
@@ -110,6 +121,17 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
     setValues((previous) => ({ ...previous, [key]: value }));
     setServerErrors((previous) => ({ ...previous, [key]: undefined, ...(key === "date" ? { time: undefined } : {}) }));
     setSubmitError("");
+  }
+
+  function updateCoordinates({ latitude, longitude }) {
+    setValues((previous) => ({ ...previous, latitude, longitude }));
+    setServerErrors((previous) => ({ ...previous, latitude: undefined, longitude: undefined }));
+    setSubmitError("");
+  }
+
+  function clearCoordinates() {
+    updateCoordinates({ latitude: null, longitude: null });
+    setMapOpen(false);
   }
 
   function touch(key) {
@@ -167,6 +189,13 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
         duration_minutes: values.duration_minutes,
         location: values.location.trim(),
       };
+      if (values.latitude != null && values.longitude != null) {
+        payload.latitude = values.latitude;
+        payload.longitude = values.longitude;
+      } else if (appointment?.latitude != null || appointment?.longitude != null) {
+        payload.latitude = null;
+        payload.longitude = null;
+      }
       if (appointment) {
         await rescheduleInterviewApi(applicant.id, appointment.interview_id, {
           ...payload, schedule_version: appointment.schedule_version,
@@ -202,7 +231,10 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
       currentValues={values}
       isSubmitting={loading}
       onClose={onClose}
-      onDiscard={() => setValues(initialValues)}
+      onDiscard={() => {
+        setValues(initialValues);
+        setMapOpen(false);
+      }}
       confirmOnBackdrop
       overlayClassName={styles.overlay}
       dialogClassName={styles.dialog}
@@ -259,6 +291,42 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
               <Input type="text" maxLength={255} {...inputProps("location")} />
             </div>
             {fieldError("location")}
+            <div className={styles.mapActions}>
+              <button
+                type="button"
+                className={styles.mapButton}
+                onClick={() => setMapOpen((open) => !open)}
+                disabled={loading}
+                aria-expanded={mapOpen}
+              >
+                <Map size={15} aria-hidden="true" />
+                <span>{t(mapOpen ? "applicants.hideMap" : "applicants.pickOnMap")}</span>
+              </button>
+              {values.latitude != null && values.longitude != null && (
+                <div className={styles.coordsBadge}>
+                  <span dir="ltr">{Number(values.latitude).toFixed(5)}, {Number(values.longitude).toFixed(5)}</span>
+                  <button
+                    type="button"
+                    className={styles.clearPin}
+                    onClick={clearCoordinates}
+                    disabled={loading}
+                    aria-label={t("applicants.clearPin")}
+                    title={t("applicants.clearPin")}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
+              )}
+            </div>
+            {mapOpen && (
+              <InterviewLocationMap
+                latitude={values.latitude}
+                longitude={values.longitude}
+                onChange={updateCoordinates}
+                disabled={loading}
+              />
+            )}
+            {fieldError("latitude") || fieldError("longitude")}
           </div>
           <div className={styles.liveRegion} aria-live="polite">
             {supervisor && !localErrors.date && !localErrors.time &&

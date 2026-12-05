@@ -38,6 +38,15 @@
     {{ $interview->location }}
 </p>
 
+@if ($mapsUrl = $interview->googleMapsUrl())
+<p>
+    <strong>Map Location:</strong>
+    <a href="{{ $mapsUrl }}">{{ $mapsUrl }}</a>
+    <br>
+    <small>Coordinates: {{ $interview->latitude }}, {{ $interview->longitude }}</small>
+</p>
+@endif
+
 <p>
     Please make sure to attend at the scheduled time.
 </p>

@@ -112,10 +112,18 @@
       "outsideHours": "Choose a start time from 08:30 to 15:00 Damascus time.",
       "duration": "Select an interview duration.",
       "location": "Enter the interview location.",
-      "locationLength": "Enter a location of 255 characters or fewer."
+      "locationLength": "Enter a location of 255 characters or fewer.",
+      "coordinates": "Choose valid map coordinates."
     },
     "interviewLocation": "Location",
     "defaultLocation": "Syriatel HQ ",
+    "pickOnMap": "Open map",
+    "hideMap": "Hide map",
+    "useCurrentLocation": "Use my location",
+    "clearPin": "Clear pin",
+    "mapHint": "Click on the map or drag the pin to choose the exact interview point.",
+    "locating": "Detecting your current location...",
+    "locationUnavailable": "Could not access your current location. Click the map to place a pin.",
     "empty": "No applicants match your search",
     "toast": {
       "rejected": "Application rejected",

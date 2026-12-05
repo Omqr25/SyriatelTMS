@@ -26,6 +26,9 @@ class InterviewApplicationResource extends JsonResource
             'duration_minutes' => $this->latestInterview?->durationMinutes(),
             'schedule_version' => $this->latestInterview?->scheduleVersion(),
             'location'=>$this->latestInterview?->location,
+            'latitude' => $this->latestInterview?->latitude,
+            'longitude' => $this->latestInterview?->longitude,
+            'google_maps_url' => $this->latestInterview?->googleMapsUrl(),
             'evaluation' => $this->latestInterview?->evaluation,
             'interview_note' => $this->latestInterview?->interview_note,
         ];
