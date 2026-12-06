@@ -1,53 +1,7 @@
-.stat {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.statLabel {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink-500);
-}
-.statValue {
-  font-size: 32px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-.statIcon {
-  display: grid;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
-  background: var(--red-50);
-  color: var(--red-600);
-}
-
-.placementsLink {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  align-self: start;
-  color: var(--red-800);
-  font-weight: 700;
-}
-
 .columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
   gap: 20px;
-}
-.heading {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-block-end: 14px;
-  font-size: 15px;
-  font-weight: 700;
-}
-.heading svg {
-  color: var(--red-600);
 }
 .list {
   display: flex;

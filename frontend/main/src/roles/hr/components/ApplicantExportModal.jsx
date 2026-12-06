@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CircleAlert, Download, FileArchive, FileSpreadsheet, FileText, Plus, Users } from "lucide-react";
 import Button from "../../../components/ui/Button";
-import Badge from "../../../components/ui/Badge";
+import StatusBadge from "../../../components/ui/StatusBadge";
 import { Field, Select } from "../../../components/ui/Field";
 import Modal from "../../../components/ui/Modal";
 import {
@@ -11,7 +11,6 @@ import {
 } from "../../../Api/HrApi/applicantExportsApi";
 import styles from "./ApplicantExportModal.module.css";
 
-const tones = { ready: "green", queued: "blue", running: "blue", failed: "red", empty: "amber" };
 const processing = ["queued", "running"];
 const recoverable = ["failed", "cancelled"];
 const active = (item) => [item.capture_state, item.excel_state, item.documents_state].some((state) => processing.includes(state));
@@ -180,7 +179,7 @@ export default function ApplicantExportModal({ program, onClose }) {
     return kind === "documents" && state === "none" && item.capture_state !== "ready" ? item.capture_state : state;
   }
 
-  const badge = (state) => <Badge tone={tones[state]}>{t(`state.${state}`)}</Badge>;
+  const badge = (state) => <StatusBadge domain="export" status={state}>{t(`state.${state}`)}</StatusBadge>;
   const excelState = stateFor(snapshot, "excel");
   const documentState = stateFor(snapshot, "documents");
   const selectionExpired = Boolean(selection && !snapshot && status);

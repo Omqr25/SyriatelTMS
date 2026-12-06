@@ -1,16 +1,14 @@
+import AnnouncementCard, { AnnouncementGrid } from "../../../features/announcements/AnnouncementCard";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
 import { Clock, Megaphone } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
-import Card from "../../../components/ui/Card";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 
-import styles from "./AnnouncementsPage.module.css";
 import useAnnouncements from "../../../hooks/useAnnouncements.js";
 import Loading from "../../../components/ui/Loading.jsx";
 import { getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi } from "../../../Api/SupervisorApi/supervisorApi";
@@ -50,20 +48,17 @@ export default function AnnouncementsPage() {
           {t("announcements.send")}
         </FloatingActionButton>
 
-        <div className={styles.list}>
+        <AnnouncementGrid>
           {announcements.map((a) => (
-            <Card key={a.id}>
-              <div className={styles.top}>
-                <h4>{a.title}</h4>
-                <Badge>{t("announcements.assignedTrainees")}</Badge>
-              </div>
-              <p className={styles.details}>{a.description}</p>
-              <span className={styles.date}>
+            <AnnouncementCard key={a.id} title={a.title} description={a.description}
+            audience={t("announcements.assignedTrainees")}
+            dates={<>
+              <span>
                 <Clock size={14} /> {a.announced_at}
               </span>
-            </Card>
+            </>} />
           ))}
-        </div>
+        </AnnouncementGrid>
 
         {showAdd && (
           <GuardedFormModal

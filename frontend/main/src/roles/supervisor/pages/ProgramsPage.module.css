@@ -35,7 +35,7 @@
 }
 .heroBody { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .heroBody p { margin-block-start: 8px; white-space: pre-wrap; }
-.heroIcon, .tileIcon, .avatar {
+.heroIcon, .tileIcon {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -46,7 +46,7 @@
   color: var(--red-700);
 }
 .heroIcon { width: 54px; height: 54px; border-radius: 15px; }
-.avatar { border-radius: 50%; background: var(--ink-100); color: var(--ink-700); }
+
 .meta {
   display: inline-flex;
   align-items: center;
@@ -57,13 +57,17 @@
 }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .page .sectionTitle { margin-block-end: 14px; }
-.milestoneGrid, .taskGrid {
+.taskGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 266px), 1fr));
   gap: 14px;
 }
 .milestoneGrid, .roster { list-style: none; padding: 0; margin: 0; }
-.milestoneGrid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+.milestoneGrid { --card-min: 15rem; align-items: stretch; }
+.programCard { min-inline-size: 0; }
+.programDescription { white-space: pre-wrap; margin-block-start: 8px; }
+.milestones { border-block-start: 1px solid var(--ink-200); padding-block-start: 14px; }
+.milestones h2, .rosterHeading h2, .sectionHeader h2, .heroBody h1 { font-size: 18px; }
 .milestoneGrid li { min-width: 0; }
 .milestoneGrid > li:only-child { max-inline-size: 22rem; }
 .milestoneCard {
@@ -83,7 +87,7 @@
 }
 .milestoneCard h3 { font-size: 16px; }
 .milestoneCard p { margin-block-start: 5px; font-size: 13px; }
-.milestoneCard:hover, .traineeRow:hover, .disclosure:hover { border-color: var(--red-400, light-dark(#d6a4a4, var(--red-200))); }
+.traineeRow:hover, .disclosure:hover { border-color: var(--red-400, light-dark(#d6a4a4, var(--red-200))); }
 .milestoneCard > svg, .personLink > svg { color: var(--ink-500); flex-shrink: 0; }
 :global([dir="rtl"]) .directional { transform: scaleX(-1); }
 .breadcrumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; }
@@ -203,15 +207,3 @@
 }
 .memberLink:hover { background: var(--ink-50, light-dark(#f8f9fb, var(--ink-100))); }
 .memberLink svg { color: var(--ink-500); flex-shrink: 0; }
-.memberStatus {
-  background: var(--ink-100);
-  color: var(--ink-700);
-  border-radius: 999px;
-  padding: 4px 9px;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-}
-.memberStatus[data-status="completed"] { background: light-dark(#e6f5ec, var(--green-50)); color: light-dark(#237446, var(--green-700)); }
-.memberStatus[data-status="for review"] { background: light-dark(#f0eafe, var(--purple-50)); color: light-dark(#6b42a3, var(--purple-700)); }
-.memberStatus[data-status="need fix"], .memberStatus[data-status="overdue"] { background: light-dark(#fff0e7, var(--red-50)); color: light-dark(#9a4717, var(--amber-700)); }

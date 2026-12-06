@@ -2,9 +2,9 @@ import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Archive, ArchiveRestore, CalendarDays, CircleAlert, ClipboardList, Download, Pencil, Plus, School, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
-import Badge from "../../../components/ui/Badge";
+import StatusBadge from "../../../components/ui/StatusBadge";
 import Button from "../../../components/ui/Button";
-import Card from "../../../components/ui/Card";
+import Card, { CardBody, CardHeader, CardIcon } from "../../../components/ui/Card";
 import { Field, Input, Select } from "../../../components/ui/Field";
 import fieldStyles from "../../../components/ui/Field.module.css";
 import form from "../../../components/ui/Form.module.css";
@@ -16,7 +16,7 @@ import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import useModalCloseGuard from "../../../hooks/useModalCloseGuard";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
-import ProgramActions from "../components/ProgramActions";
+import OverflowMenu from "../../../components/ui/OverflowMenu";
 import ApplicantExportModal from "../components/ApplicantExportModal";
 import ApplicationFormEditor from "../components/ApplicationFormEditor";
 import useRegistration from "../../../hooks/HrHooks/useRegistration";
@@ -30,8 +30,6 @@ const dateLabels = {
 };
 
 const phases = ["upcoming", "registration_open", "registration_closed", "in_progress", "completed", "archived"];
-
-const phaseTones = { registration_open: "green", in_progress: "blue", upcoming: "amber" };
 
 const dateFormatter = new Intl.DateTimeFormat("en-AU", {
   day: "numeric",
@@ -306,32 +304,34 @@ export default function Registration() {
         <div className={styles.grid}>
           {visiblePrograms.map((program) => (
             <Card key={program.id} className={styles.card}>
-              <div className={`${styles.flex} ${styles.programHeading}`}>
-                <School color="#e60000" size={22} />
-                <h3>{program.name}</h3>
-                <Badge tone={phaseTones[program.phase]}>{t(`registration.phases.${program.phase}`)}</Badge>
-              </div>
-              {Object.entries(dateLabels).map(([key, label]) => (
-                <div key={key} className={styles.flex}>
-                  <span className={styles.bold}>{t(`registration.${label}`)}:</span>
-                  <p className={styles.value} dir="ltr">{formatDate(program[key])}</p>
-                </div>
-              ))}
-              <ProgramActions program={program} actions={[
-                { label: t("applicantExports.open"), icon: Download, run: () => setExportProgram(program) },
-                ...(canManage ? [
-                  { label: t("registration.edit"), icon: Pencil, run: () => setEditor({ program }) },
-                  { label: t("applicationForm.manage"), icon: ClipboardList, run: () => setFormProgram(program) },
-                  ...(canArchive ? [{
-                    label: t(program.archived_at ? "registration.restore" : "registration.archive"),
-                    icon: program.archived_at ? ArchiveRestore : Archive,
-                    run: () => setAction({ type: program.archived_at ? "restore" : "archive", program }),
-                  }] : []),
-                  { label: t("registration.delete"), icon: Trash2, destructive: true,
-                    reason: program.delete_block ? t(`registration.blocks.${program.delete_block}`) : null,
-                    run: () => setAction({ type: "delete", program }) },
-                ] : []),
-              ]} />
+              <CardHeader icon={<CardIcon icon={School} />} title={program.name} actions={
+                <OverflowMenu label={t("registration.programActions", { name: program.name })} actions={[
+                  { label: t("applicantExports.open"), icon: Download, run: () => setExportProgram(program) },
+                  ...(canManage ? [
+                    { label: t("registration.edit"), icon: Pencil, run: () => setEditor({ program }) },
+                    { label: t("applicationForm.manage"), icon: ClipboardList, run: () => setFormProgram(program) },
+                    ...(canArchive ? [{
+                      label: t(program.archived_at ? "registration.restore" : "registration.archive"),
+                      icon: program.archived_at ? ArchiveRestore : Archive,
+                      run: () => setAction({ type: program.archived_at ? "restore" : "archive", program }),
+                    }] : []),
+                    { label: t("registration.delete"), icon: Trash2, destructive: true,
+                      reason: program.delete_block ? t(`registration.blocks.${program.delete_block}`) : null,
+                      run: () => setAction({ type: "delete", program }) },
+                  ] : []),
+                ]} />
+              } />
+              <CardBody>
+                <StatusBadge domain="registration" status={program.phase}>{t(`registration.phases.${program.phase}`)}</StatusBadge>
+                <dl className={styles.programDates}>
+                  {Object.entries(dateLabels).map(([key, label]) => (
+                    <div key={key}>
+                      <dt className={styles.bold}>{t(`registration.${label}`)}:</dt>
+                      <dd className={styles.value} dir="ltr">{formatDate(program[key])}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </CardBody>
             </Card>
           ))}
         </div>

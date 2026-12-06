@@ -1,10 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { EllipsisVertical } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import styles from "./ProgramActions.module.css";
+import styles from "./OverflowMenu.module.css";
 
-export default function ProgramActions({ program, actions }) {
-  const { t } = useTranslation("hr");
+export default function OverflowMenu({ label, actions, disabled = false }) {
   const [open, setOpen] = useState(false);
   const container = useRef(null);
   const trigger = useRef(null);
@@ -45,8 +43,8 @@ export default function ProgramActions({ program, actions }) {
 
   return (
     <div className={styles.anchor} ref={container}>
-      <button type="button" ref={trigger} className={styles.trigger}
-        aria-label={t("registration.programActions", { name: program.name })} aria-haspopup="menu"
+      <button type="button" ref={trigger} className={styles.trigger} disabled={disabled}
+        aria-label={label} aria-haspopup="menu"
         aria-expanded={open} aria-controls={open ? id : undefined}
         onClick={() => open ? close() : setOpen(true)}
         onKeyDown={(event) => {
@@ -59,16 +57,16 @@ export default function ProgramActions({ program, actions }) {
         <EllipsisVertical size={19} aria-hidden="true" />
       </button>
       {open && (
-        <div id={id} className={styles.menu} role="menu" aria-label={t("registration.programActions", { name: program.name })}
+        <div id={id} className={styles.menu} role="menu" aria-label={label}
           ref={menu} onKeyDown={navigate}>
-          {actions.map(({ label, icon: Icon, run, destructive, reason }) => (
+          {actions.map(({ label, icon: Icon, run, destructive, reason }, index) => (
             <div key={label} role="none" className={destructive ? styles.destructive : undefined}>
               <button type="button" role="menuitem" tabIndex={-1} aria-disabled={reason ? true : undefined}
-                className={styles.action} aria-describedby={reason ? `${id}-reason` : undefined}
+                className={styles.action} aria-describedby={reason ? `${id}-reason-${index}` : undefined}
                 onClick={() => { if (!reason) { close(); run(); } }}>
-                <Icon size={16} aria-hidden="true" />{label}
+                {Icon && <Icon size={16} aria-hidden="true" />}{label}
               </button>
-              {reason && <small id={`${id}-reason`} className={styles.reason}>{reason}</small>}
+              {reason && <small id={`${id}-reason-${index}`} className={styles.reason}>{reason}</small>}
             </div>
           ))}
         </div>

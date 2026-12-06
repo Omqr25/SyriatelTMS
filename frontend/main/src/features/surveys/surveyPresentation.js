@@ -1,13 +1,3 @@
-const STATUSES = {
-  pending: "blue",
-  draft: "amber",
-  submitted: "green",
-  closed: "neutral",
-  archived: "neutral",
-  excluded: "neutral",
-  open: "blue",
-};
-
 export const traineeSurveysPath = "/trainee/surveys";
 
 export function isTraineeSurveyDetailPath(path) {
@@ -33,8 +23,4 @@ export function effectiveSurveyStatus(survey, now = Date.now()) {
   if (survey.status === "open" && Date.parse(survey.closes_at) <= now) return "closed";
   if (survey.status !== "open") return survey.status;
   return survey.participation_status ?? survey.status;
-}
-
-export function statusTone(status) {
-  return STATUSES[status] ?? "neutral";
 }

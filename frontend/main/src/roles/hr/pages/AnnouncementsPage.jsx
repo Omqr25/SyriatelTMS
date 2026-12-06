@@ -1,9 +1,8 @@
+import AnnouncementCard, { AnnouncementGrid } from "../../../features/announcements/AnnouncementCard";
 import { Clock, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
-import Card from "../../../components/ui/Card";
 import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
@@ -180,41 +179,32 @@ export default function AnnouncementsPage() {
       <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
         {t("announcements.send")}
       </FloatingActionButton>
-      <div className={styles.list}>
+      <AnnouncementGrid>
         {announcements.map((announcement) => (
-          <Card key={announcement.id}>
-            <div className={styles.top}>
-              <h4>{announcement.title}</h4>
-              <Badge>{announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}</Badge>
-            </div>
-            <p className={styles.details}>{announcement.description}</p>
-            <div className={styles.footer}>
-              <div className={styles.dates}>
-                <span className={styles.date}>
+          <AnnouncementCard key={announcement.id} title={announcement.title} description={announcement.description}
+            audience={announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}
+            dates={<>
+              <span>
                   <Clock size={14} aria-hidden="true" /> {t("announcements.published")}
                   <time dateTime={announcement.created_at}>
                     {announcement.created_at ? dateFormat.format(new Date(announcement.created_at)) : announcement.announced_at}
                   </time>
                 </span>
                 {announcement.updated_at && announcement.updated_at !== announcement.created_at && (
-                  <span className={styles.date}>
+                  <span>
                     {t("announcements.updated")}
                     <time dateTime={announcement.updated_at}>{dateFormat.format(new Date(announcement.updated_at))}</time>
                   </span>
                 )}
-              </div>
-              {!announcement.survey_id && (
-                <div className={styles.actions}>
-                  <Button size="sm" variant="secondary" icon={Pencil}
-                    onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>
-                  <Button size="sm" variant="soft" icon={Trash2}
-                    onClick={() => openDialog("delete", announcement)}>{t("announcements.delete")}</Button>
-                </div>
-              )}
-            </div>
-          </Card>
+            </>}
+            actions={!announcement.survey_id && <>
+              <Button size="sm" variant="secondary" icon={Pencil}
+                onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>
+              <Button size="sm" variant="soft" icon={Trash2}
+                onClick={() => openDialog("delete", announcement)}>{t("announcements.delete")}</Button>
+            </>} />
         ))}
-      </div>
+      </AnnouncementGrid>
 
       {dialog && dialog.type !== "delete" && (
         <AnnouncementFormModal

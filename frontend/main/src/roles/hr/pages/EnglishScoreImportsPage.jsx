@@ -14,6 +14,7 @@ import {
 } from "../../../Api/HrApi/englishScoreImportsApi";
 import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
 import Badge from "../../../components/ui/Badge";
+import StatusBadge from "../../../components/ui/StatusBadge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import FileUpload from "../../../components/ui/FileUpload";
@@ -24,11 +25,6 @@ import { Field, Select } from "../../../components/ui/Field";
 import Pagination from "../../../components/ui/Pagination";
 import Table from "../../../components/ui/Table";
 import styles from "./EnglishScoreImportsPage.module.css";
-
-const ROW_TONES = {
-  ready: "blue", replacement: "amber", applied: "green",
-  unchanged: "neutral", duplicate: "neutral", replacement_skipped: "amber",
-};
 
 function useImportPageData(fetchData, page, refreshKey) {
   const [result, setResult] = useState({ data: [], totalPages: 0, loading: true });
@@ -62,9 +58,9 @@ function BatchSummary({ summary }) {
       </div>
       <div className={styles.chips}>
         {Object.entries(summary.counts).map(([status, count]) => (
-          <Badge key={status} tone={ROW_TONES[status] ?? "red"}>
+          <StatusBadge key={status} domain="scoreImport" status={status}>
             {t(`rowStatus.${status}`)} · {count}
-          </Badge>
+          </StatusBadge>
         ))}
       </div>
     </>
@@ -103,7 +99,7 @@ function BatchRows({ batch }) {
     { key: "score", align: "center", compact: true, header: t("workbookScore"), render: (row) => <bdi>{row.score ?? (row.score_input || "—")}</bdi> },
     {
       key: "status", align: "center", compact: true, header: t("result"),
-      render: (row) => <Badge tone={ROW_TONES[row.status] ?? "red"}>{t(`rowStatus.${row.reason ?? row.status}`)}</Badge>,
+      render: (row) => <StatusBadge domain="scoreImport" status={row.status}>{t(`rowStatus.${row.reason ?? row.status}`)}</StatusBadge>,
     },
   ];
 

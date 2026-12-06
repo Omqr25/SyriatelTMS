@@ -32,33 +32,6 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
 }
-.badge {
-  display: inline-flex;
-  border-radius: 24px;
-  padding: 7px 12px;
-  background: light-dark(#eef2f6, var(--ink-100));
-  color: light-dark(#46556b, var(--blue-700));
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.badge[data-status="in progress"] {
-  background: light-dark(#e9f2ff, var(--blue-50));
-  color: light-dark(#205da2, var(--blue-700));
-}
-.badge[data-status="need fix"],
-.badge[data-status="overdue"] {
-  background: light-dark(#fff0e7, var(--red-50));
-  color: light-dark(#9a4717, var(--amber-700));
-}
-.badge[data-status="completed"] {
-  background: light-dark(#e6f5ec, var(--green-50));
-  color: light-dark(#237446, var(--green-700));
-}
-.badge[data-status="for review"] {
-  background: light-dark(#f0eafe, var(--purple-50));
-  color: light-dark(#6b42a3, var(--purple-700));
-}
 .steps {
   list-style: none;
   padding: 18px;

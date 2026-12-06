@@ -1,18 +1,11 @@
 import Button from "../../../components/ui/Button";
 import Badge from "../../../components/ui/Badge";
+import StatusBadge from "../../../components/ui/StatusBadge";
 import { formatSurveyDate } from "./surveyFields";
 import styles from "./HrSurveys.module.css";
 
-const tones = {
-  draft: "neutral",
-  scheduled: "blue",
-  open: "green",
-  closed: "amber",
-  archived: "neutral",
-};
-
 export function SurveyStatus({ survey, t }) {
-  return <Badge tone={tones[survey.status]}>{t(`status.${survey.status}`)}</Badge>;
+  return <StatusBadge domain="survey" status={survey.status}>{t(`status.${survey.status}`)}</StatusBadge>;
 }
 
 export function SurveySummary({ survey, t, locale }) {

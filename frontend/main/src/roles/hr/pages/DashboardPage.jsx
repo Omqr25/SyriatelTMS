@@ -1,3 +1,5 @@
+import StatCard from "../../../components/ui/StatCard";
+import cardStyles from "../../../components/ui/Card.module.css";
 import layout from "../../../components/layout/PageLayout.module.css";
 import {
   Building2,
@@ -9,7 +11,7 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import Card from "../../../components/ui/Card";
+import Card, { CardHeader, CardIcon, CardBody } from "../../../components/ui/Card";
 import Button from "../../../components/ui/Button";
 import StatusBadge from "../components/StatusBadge";
 import styles from "./DashboardPage.module.css";
@@ -53,48 +55,18 @@ export default function DashboardPage() {
       </Card>
     ) : (
       <>
-        <div className={layout.metricGrid}>
-          <Card as={Link} to="/hr/applicants?tab=list" className={`${styles.stat} ${layout.metricLink}`}>
-            <div>
-              <p className={styles.statLabel}>{t("dashboard.currentApplicants")}</p>
-              <p className={styles.statValue}>
-                {Data?.statistics?.total_applicants}
-              </p>
-            </div>
-            <span className={styles.statIcon}>
-              <Users size={22} />
-            </span>
-          </Card>
+        <div className={`${cardStyles.grid} ${cardStyles.stats}`}>
+          <StatCard as={Link} interactive to="/hr/applicants?tab=list"
+            label={t("dashboard.currentApplicants")} value={Data?.statistics?.total_applicants} icon={Users} />
 
-          <Card as={Link} to="/hr/trainees?tab=list" className={`${styles.stat} ${layout.metricLink}`}>
-            <div>
-              <p className={styles.statLabel}>{t("dashboard.activeTrainees")}</p>
-              <p className={styles.statValue}>{Data?.statistics?.trainees}</p>
-            </div>
-            <span className={styles.statIcon}>
-              <GraduationCap size={22} />
-            </span>
-          </Card>
+          <StatCard as={Link} interactive to="/hr/trainees?tab=list"
+            label={t("dashboard.activeTrainees")} value={Data?.statistics?.trainees} icon={GraduationCap} />
 
-          <Card as={Link} to="/hr/admissions?tab=interviews" className={`${styles.stat} ${layout.metricLink}`}>
-            <div>
-              <p className={styles.statLabel}>{t("dashboard.upcomingInterviews")}</p>
-              <p className={styles.statValue}>{Data?.statistics?.interviews}</p>
-            </div>
-            <span className={styles.statIcon}>
-              <CalendarCheck size={22} />
-            </span>
-          </Card>
+          <StatCard as={Link} interactive to="/hr/admissions?tab=interviews"
+            label={t("dashboard.upcomingInterviews")} value={Data?.statistics?.interviews} icon={CalendarCheck} />
 
-          <Card as={Link} to="/hr/organization?tab=departments" className={`${styles.stat} ${layout.metricLink}`}>
-            <div>
-              <p className={styles.statLabel}>{t("nav.departments")}</p>
-              <p className={styles.statValue}>{Data?.statistics?.departments}</p>
-            </div>
-            <span className={styles.statIcon}>
-              <Building2 size={22} />
-            </span>
-          </Card>
+          <StatCard as={Link} interactive to="/hr/organization?tab=departments"
+            label={t("nav.departments")} value={Data?.statistics?.departments} icon={Building2} />
         </div>
 
         <Link className={styles.placementsLink} to="/hr/placements">
@@ -103,10 +75,8 @@ export default function DashboardPage() {
 
         <div className={styles.columns}>
           <Card>
-            <h2 className={styles.heading}>
-              <Clock size={18} /> {t("dashboard.latestApplicants")}
-            </h2>
-            <ul className={styles.list}>
+            <CardHeader titleAs="h2" title={t("dashboard.latestApplicants")} icon={<CardIcon icon={Clock} />} />
+            <CardBody><ul className={styles.list}>
               {Data?.recent_applicants?.map((a) => (
                 <li key={a.id} className={styles.item}>
                   <div>
@@ -120,14 +90,12 @@ export default function DashboardPage() {
               {Data?.recent_applicants?.length === 0 && (
                 <li className={styles.empty}>{t("dashboard.noApplicants")}</li>
               )}
-            </ul>
+            </ul></CardBody>
           </Card>
 
           <Card>
-            <h2 className={styles.heading}>
-              <CalendarCheck size={18} /> {t("dashboard.upcomingInterviews")}
-            </h2>
-            <ul className={styles.list}>
+            <CardHeader titleAs="h2" title={t("dashboard.upcomingInterviews")} icon={<CardIcon icon={CalendarCheck} />} />
+            <CardBody><ul className={styles.list}>
               {Data?.upcoming_interviews?.map((i) => (
                 <li key={i.id} className={styles.item}>
                   <div>
@@ -145,7 +113,7 @@ export default function DashboardPage() {
               {Data?.upcoming_interviews?.length === 0 && (
                 <li className={styles.empty}>{t("dashboard.noUpcoming")}</li>
               )}
-            </ul>
+            </ul></CardBody>
           </Card>
         </div>
       </>

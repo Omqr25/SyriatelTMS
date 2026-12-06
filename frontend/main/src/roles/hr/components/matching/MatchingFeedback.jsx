@@ -1,13 +1,11 @@
 import { useTranslation } from "react-i18next";
-import Badge from "../../../../components/ui/Badge";
+import StatusBadge from "../../../../components/ui/StatusBadge";
 import Button from "../../../../components/ui/Button";
 import styles from "./MatchingPlacements.module.css";
 
-const STATUS_TONES = { queued: "blue", running: "blue", pending: "blue", completed: "green", failed: "red" };
-
 export function MatchingStatus({ status, namespace = "runStatus" }) {
   const { t } = useTranslation("matching");
-  return <Badge tone={STATUS_TONES[status]}>{t([`${namespace}.${status}`, "statusUnknown"])}</Badge>;
+  return <StatusBadge domain="matching" status={status}>{t([`${namespace}.${status}`, "statusUnknown"])}</StatusBadge>;
 }
 
 export function MatchingLoadError({ retry }) {

@@ -1,3 +1,7 @@
+import Card, { CardBody, CardHeader, CardIcon } from "../../../components/ui/Card";
+import cardStyles from "../../../components/ui/Card.module.css";
+import OverflowMenu from "../../../components/ui/OverflowMenu";
+import ProgressBar from "../../../components/ui/PorgressBar";
 import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, CalendarDays, Layers3, Plus, SquarePen, Trash2 } from "lucide-react";
@@ -85,43 +89,46 @@ export default function ProgramsPage() {
               </Select>
             </Field>
           )}
-          <section className={styles.hero}>
-            <span className={styles.heroIcon}><Layers3 size={26} aria-hidden="true" /></span>
-            <div className={styles.heroBody}>
-              <h2>{program.title}</h2>
-              {program.description && <p>{program.description}</p>}
+          <Card className={styles.programCard}>
+            <CardHeader titleAs="h2" title={program.title} icon={<CardIcon icon={Layers3} />} actions={
+              <OverflowMenu label={t("hr:registration.programActions", { name: program.title })} actions={[
+                { label: t("editProgram"), icon: SquarePen, run: () => setDialog("edit") },
+                { label: t("deleteProgram"), icon: Trash2, destructive: true,
+                  run: () => { setDeleteError(""); setDialog("delete"); } },
+              ]} />
+            }>
+              {program.description && <p className={styles.programDescription}>{program.description}</p>}
               {i18nDate && <span className={styles.meta}><CalendarDays size={16} aria-hidden="true" />{t("deadline", { date: i18nDate })}</span>}
-            </div>
-            <div className={styles.actions}>
-              <Button variant="secondary" size="sm" icon={SquarePen} onClick={() => setDialog("edit")}>{t("editProgram")}</Button>
-              <Button variant="soft" size="sm" icon={Trash2} onClick={() => { setDeleteError(""); setDialog("delete"); }}>{t("deleteProgram")}</Button>
-            </div>
-          </section>
-
-          <section aria-labelledby="milestone-list-title">
-            <h2 id="milestone-list-title" className={styles.sectionTitle}>{t("milestones")}</h2>
-            {program.phases?.length ? (
-              <ul className={styles.milestoneGrid}>
-                {program.phases.map(phase => {
-                  const tasks = phase.tasks ?? [];
-                  const assigned = tasks.filter(task => task.trainee);
-                  const completed = assigned.filter(task => task.status === "completed").length;
-                  return (
-                    <li key={phase.id}>
-                      <Link className={styles.milestoneCard} to={"/supervisor/programs/" + program.id + "/milestones/" + phase.id}>
-                        <span className={styles.tileIcon}><Layers3 size={20} aria-hidden="true" /></span>
-                        <div>
-                          <h3>{phase.name}</h3>
-                          <p>{assigned.length ? t("progressText", { completed, total: assigned.length }) : t("noAssignments")}</p>
-                        </div>
-                        <ArrowRight className={styles.directional} size={18} aria-hidden="true" />
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : <div className={styles.empty}><p>{t("noMilestones")}</p></div>}
-          </section>
+            </CardHeader>
+            <CardBody>
+              <section className={styles.milestones} aria-labelledby="milestone-list-title">
+                <h2 id="milestone-list-title" className={styles.sectionTitle}>{t("milestones")}</h2>
+                {program.phases?.length ? (
+                  <ul className={`${cardStyles.grid} ${styles.milestoneGrid}`}>
+                    {program.phases.map(phase => {
+                      const tasks = phase.tasks ?? [];
+                      const assigned = tasks.filter(task => task.trainee);
+                      const completed = assigned.filter(task => task.status === "completed").length;
+                      return (
+                        <li key={phase.id}>
+                          <Card as={Link} interactive className={styles.milestoneCard} to={"/supervisor/programs/" + program.id + "/milestones/" + phase.id}>
+                            <span className={styles.tileIcon}><Layers3 size={20} aria-hidden="true" /></span>
+                            <div>
+                              <h3>{phase.name}</h3>
+                              <p>{assigned.length ? t("progressText", { completed, total: assigned.length }) : t("noAssignments")}</p>
+                              {assigned.length > 0 && <ProgressBar height={5} tone="green" locale={i18n.language}
+                                label={t("progressText", { completed, total: assigned.length })} value={completed / assigned.length * 100} />}
+                            </div>
+                            <ArrowRight className={styles.directional} size={18} aria-hidden="true" />
+                          </Card>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : <div className={styles.empty}><p>{t("noMilestones")}</p></div>}
+              </section>
+            </CardBody>
+          </Card>
         </>
       )}
 

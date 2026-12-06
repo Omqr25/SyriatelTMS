@@ -1,0 +1,14 @@
+.grid { --card-min: 20rem; }
+.metadata {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-block-start: 6px;
+  color: var(--ink-700);
+  font-size: 13px;
+}
+.metadata > span { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; max-inline-size: 100%; }
+.metadata > span svg { flex: none; }
+.metadata > span:last-child { white-space: normal; }
+.description { white-space: pre-wrap; color: var(--ink-700); font-size: 14px; }

@@ -1,24 +1,5 @@
-.progress {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    width: 100%;
-    min-width: 0;
-    pointer-events: none;
-}
-
-.progress-track {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    border-radius: 8px;
-}
-
-.progress-value {
-    flex-shrink: 0;
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--ink-700);
-}
-
-
+.progress { display: flex; align-items: center; gap: 8px; min-inline-size: 0; }
+.track { flex: 1; min-inline-size: 0; overflow: hidden; border-radius: 999px; background: var(--ink-200); }
+.fill { display: block; block-size: 100%; background: var(--red-600); }
+.progress[data-tone="green"] .fill { background: var(--green-700); }
+.value { flex: none; font-size: 13px; font-weight: 600; color: var(--ink-700); }

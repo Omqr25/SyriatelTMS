@@ -13,7 +13,7 @@ import { Field, Input, Select } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import Pagination from "../../../components/ui/Pagination";
 import SearchFilterBar from "../../../components/ui/SearchFilterBar";
-import Badge from "../../../components/ui/Badge";
+import StatusBadge from "../../../components/ui/StatusBadge";
 
 export default function TraineesPage() {
   const { t } = useTranslation("hr");
@@ -96,7 +96,7 @@ export default function TraineesPage() {
       align: "center",
       compact: true,
       header: c("label.status"),
-      render: () => <Badge tone={completed ? "neutral" : "green"}>{t(`trainees.status.${appliedFilters.status}`)}</Badge>,
+      render: () => <StatusBadge tone={completed ? "neutral" : "green"}>{t(`trainees.status.${appliedFilters.status}`)}</StatusBadge>,
     },
     ...(!completed ? [{
       key: "actions",

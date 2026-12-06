@@ -1,3 +1,4 @@
+import StatusBadge from "../../../components/ui/StatusBadge";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
@@ -292,13 +293,9 @@ export default function TaskDetailsPage() {
             <p className={styles.subtitle}>{t("task.details")}</p>
           </div>
 
-          <span
-            className={`${styles.status} ${
-              styles[`status_${normalizedStatus}`] || ""
-            }`}
-          >
+          <StatusBadge domain="task" status={task.status ? String(task.status).trim().toLowerCase() : "pending"}>
             {statusLabels[normalizedStatus] || t("task.status.unknown")}
-          </span>
+          </StatusBadge>
         </header>
 
         <Card>

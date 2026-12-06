@@ -1,8 +1,4 @@
-.anchor {
-  position: absolute;
-  inset-block-start: 12px;
-  inset-inline-end: 12px;
-}
+.anchor { position: relative; flex: none; }
 
 .anchor:has(.menu) {
   z-index: 20;

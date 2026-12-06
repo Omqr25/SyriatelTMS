@@ -1,7 +1,7 @@
 import TableActionButton from "../../components/ui/TableActionButton";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Eye, Pencil, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import Badge from "../../components/ui/Badge";
+import StatusBadge from "../../components/ui/StatusBadge";
 import Button from "../../components/ui/Button";
 import Loading from "../../components/ui/Loading";
 import Pagination from "../../components/ui/Pagination";
@@ -14,11 +14,6 @@ const compactColumns = new Set([
   "total_absences", "excused_absences", "unexcused_absences", "approved_leaves", "actions",
 ]);
 const countKeys = ["total_absences", "excused_absences", "unexcused_absences"];
-
-const tones = {
-  excused: "green", unexcused: "red",
-  pending: "amber", accepted: "green", rejected: "red", cancelled: "neutral", expired: "neutral",
-};
 
 export function AbsenceCounts({ counts }) {
   const { t } = useTranslation("attendance");
@@ -76,7 +71,7 @@ export default function AttendanceTable({
     };
   };
 
-  const status = (value) => <Badge tone={tones[value]}>{t(`status.${value}`)}</Badge>;
+  const status = (value) => <StatusBadge domain="attendance" status={value}>{t(`status.${value}`)}</StatusBadge>;
   const recordButton = (id) => (
     <TableActionButton icon={Eye} label={t("action.viewRecord")} onClick={() => openRecord(id)} />
   );

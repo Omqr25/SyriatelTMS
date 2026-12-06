@@ -36,12 +36,8 @@
 .tools select { padding: 4px 8px; }
 .tools .iconTool { inline-size: 36px; padding: 0; }
 .proofTool { margin-inline-start: auto; }
-.card h3 { margin: 0; }
 .check { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-700); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--page-stack-gap, 16px); }
-.card { border: 1px solid var(--ink-200); background: var(--surface); border-radius: 12px; padding: 16px; display: grid; gap: 16px; }
-.cardHeading { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
-.cardIcon { flex: 0 0 auto; color: var(--ink-700); background: var(--ink-100); border-radius: 10px; padding: 9px; display: grid; }
 .muted, .pageDimensions { color: var(--ink-500); margin: 0; font-size: .9rem; }
 .pageDimensions { margin-block-start: 8px; text-align: center; }
 .warning { color: var(--red-700); background: var(--red-50); padding: 8px 12px; border-radius: 8px; margin: 0; }

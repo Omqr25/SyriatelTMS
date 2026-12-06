@@ -1,3 +1,5 @@
+import { CardIcon } from "../../../components/ui/Card";
+import StatusBadge from "../../../components/ui/StatusBadge";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ChevronDown, ClipboardList, Layers3, Plus, UserRound, UsersRound } from "lucide-react";
@@ -175,7 +177,7 @@ function Workspace({ programId, milestoneId }) {
                           </label>
                         ) : <span className={styles.checkbox} />}
                         <Link to={pathname + "?trainee=" + encodeURIComponent(id)} className={styles.personLink}>
-                          <span className={styles.avatar}><UserRound size={19} aria-hidden="true" /></span>
+                          <CardIcon icon={UserRound} tone="neutral" size={40} />
                           <span className={styles.personInfo}>
                             <strong>{person.name}</strong>
                             <small>{t("taskCount", { count: person.tasks.length })}{!person.eligible && candidates.data && " · " + t("previousAssignee")}</small>
@@ -227,9 +229,9 @@ function AssignmentGroup({ tasks, returnTo, initiallyOpen }) {
                 <strong>{task.trainee.name}</strong>
                 {task.name !== name && <small>{task.name}</small>}
               </span>
-              <span className={styles.memberStatus} data-status={task.status}>
+              <StatusBadge domain="task" status={task.status}>
                 {t("taskWorkspace:statuses." + task.status)}
-              </span>
+              </StatusBadge>
               <ArrowRight className={styles.directional} size={16} aria-hidden="true" />
             </Link>
           </li>

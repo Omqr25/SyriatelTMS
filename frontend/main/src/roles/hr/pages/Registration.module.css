@@ -28,7 +28,9 @@
 }
 
 
-.programHeading { padding-inline-end: 32px; }
+.programDates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 12px 0; gap: 12px; font-size: 13px; }
+.programDates > div:nth-child(even) { border-inline-start: 1px solid var(--ink-200); padding-inline-start: 12px; }
+.programDates dd { margin: 4px 0 0; text-align: match-parent; }
 
 .card h3 { overflow-wrap: anywhere; }
 

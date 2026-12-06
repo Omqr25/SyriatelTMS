@@ -1,3 +1,5 @@
+import StatCard from "../../../components/ui/StatCard";
+import cardStyles from "../../../components/ui/Card.module.css";
 import layout from "../../../components/layout/PageLayout.module.css";
 import { Link } from "react-router-dom";
 import {
@@ -5,9 +7,7 @@ import {
   GraduationCap,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import Card from "../../../components/ui/Card";
 
-import styles from "./DashboardPage.module.css";
 
 import { useEffect, useState } from "react";
 
@@ -41,26 +41,12 @@ export default function DashboardPage() {
       <Loading />
     ) : (
       <>
-        <div className={layout.metricGrid}>
-          <Card as={Link} to="/supervisor/programs" className={`${styles.stat} ${layout.metricLink}`}>
-            <div>
-              <p className={styles.statLabel}>{t("nav.tasks")}</p>
-              <p className={styles.statValue}>{Data?.tasks_count}</p>
-            </div>
-            <span className={styles.statIcon}>
-              <ClipboardList size={22} />
-            </span>
-          </Card>
+        <div className={`${cardStyles.grid} ${cardStyles.stats} ${cardStyles.twoColumns}`}>
+          <StatCard as={Link} interactive to="/supervisor/programs"
+            label={t("nav.tasks")} value={Data?.tasks_count} icon={ClipboardList} />
 
-          <Card as={Link} to="/supervisor/trainees" className={`${styles.stat} ${layout.metricLink}`}>
-            <div>
-              <p className={styles.statLabel}>{t("nav.trainees")}</p>
-              <p className={styles.statValue}>{Data?.trainees_count}</p>
-            </div>
-            <span className={styles.statIcon}>
-              <GraduationCap size={22} />
-            </span>
-          </Card>
+          <StatCard as={Link} interactive to="/supervisor/trainees"
+            label={t("nav.trainees")} value={Data?.trainees_count} icon={GraduationCap} />
         </div>
       </>
     )}

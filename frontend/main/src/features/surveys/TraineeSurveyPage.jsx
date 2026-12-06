@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import layout from "../../components/layout/PageLayout.module.css";
 import Badge from "../../components/ui/Badge";
+import StatusBadge from "../../components/ui/StatusBadge";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import Loading from "../../components/ui/Loading";
@@ -11,7 +12,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import useEvaluationDiscardGuard from "../evaluation/useEvaluationDiscardGuard";
 import SurveyQuestionField from "./SurveyQuestionField";
 import { getTraineeSurvey, saveSurveyDraft, submitSurvey } from "./traineeSurveyApi";
-import { effectiveSurveyStatus, statusTone, surveyTimeFormatter, traineeSurveysPath } from "./surveyPresentation";
+import { effectiveSurveyStatus, surveyTimeFormatter, traineeSurveysPath } from "./surveyPresentation";
 import styles from "./TraineeSurveys.module.css";
 
 const AUTOSAVE_DELAY = 1600;
@@ -203,7 +204,7 @@ function SurveyForm({ id }) {
           <PageHeader title={<bdi>{survey.title}</bdi>} />
           <Card className={styles.survey}>
             <div className={styles.heading}>
-              <Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>
+              <StatusBadge domain="surveyParticipation" status={status}>{t(`status.${status}`)}</StatusBadge>
               {canRespond && <Countdown remainingMs={remaining} />}
             </div>
             {survey.description && <p dir="auto" className={styles.description}>{survey.description}</p>}

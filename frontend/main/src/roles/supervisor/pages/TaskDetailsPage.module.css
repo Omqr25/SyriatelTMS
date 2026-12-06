@@ -35,59 +35,6 @@
   font-size: 14px;
 }
 
-.status {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  min-height: 34px;
-  padding: 6px 14px;
-  border-radius: 20px;
-  background: light-dark(#f3f4f6, var(--ink-100));
-  color: light-dark(#444, var(--ink-900));
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.status_PENDING {
-  background: light-dark(#fff4d6, var(--amber-50));
-  color: light-dark(#8a6100, var(--amber-700));
-}
-
-.status_IN_PROGRESS {
-  background: light-dark(#e8f2ff, var(--blue-50));
-  color: light-dark(#1758a6, var(--blue-700));
-}
-
-.status_SUBMITTED,
-.status_FOR_REVIEW {
-  background: light-dark(#f0eafe, var(--purple-50));
-  color: light-dark(#6b42a3, var(--purple-700));
-}
-
-.status_COMPLETED {
-  background: light-dark(#dff5e5, var(--green-50));
-  color: light-dark(#176534, var(--green-700));
-}
-
-.status_NEED_FIX,
-.status_REVISION_REQUIRED {
-  background: light-dark(#fff0e5, var(--red-50));
-  color: light-dark(#a3470b, var(--amber-700));
-}
-
-.status_OVERDUE {
-  background: light-dark(#fee2e2, var(--red-50));
-  color: light-dark(#991b1b, var(--red-700));
-}
-
-.status_CANCELLED,
-.status_UNKNOWN {
-  background: light-dark(#f3f4f6, var(--ink-100));
-  color: light-dark(#666, var(--ink-700));
-}
-
 .section {
   padding: 22px 0;
   border-bottom: 1px solid light-dark(#eee, var(--ink-200));

@@ -1,3 +1,4 @@
+import StatusBadge from "../../../../components/ui/StatusBadge";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -142,9 +143,9 @@ export default function TaskDetailsPage() {
           <h1>{task.name}</h1>
           <p>{t("intro")}</p>
         </div>
-        <span className={styles.badge} data-status={status}>
+        <StatusBadge domain="task" status={status}>
           {t(`statuses.${status}`)}
-        </span>
+        </StatusBadge>
       </header>
       <ol className={styles.steps} aria-label={t("progress")}>
         {steps.map((value, index) => (
@@ -268,12 +269,9 @@ export default function TaskDetailsPage() {
                     </div>
                     {evidence.feedback ? (
                       <div className={styles.feedback}>
-                        <span
-                          className={styles.badge}
-                          data-status={evidence.feedback.status}
-                        >
+                        <StatusBadge domain="task" status={evidence.feedback.status}>
                           {t(`statuses.${evidence.feedback.status}`)}
-                        </span>
+                        </StatusBadge>
                         <h3>{t("feedback")}</h3>
                         <p className={styles.prose}>
                           {evidence.feedback.feedback}

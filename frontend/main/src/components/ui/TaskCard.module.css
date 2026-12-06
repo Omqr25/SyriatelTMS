@@ -1,0 +1,20 @@
+.card { display: flex; flex-direction: column; min-inline-size: 0; padding: 18px; }
+.card > header + div { margin-block-end: 14px; }
+.card > footer { margin-block-start: auto; }
+.arrow { flex: none; color: var(--ink-500); }
+:global([dir="rtl"]) .arrow { transform: scaleX(-1); }
+.description {
+  color: var(--ink-700);
+  margin-block-start: 6px;
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.info, .stats { display: flex; flex-wrap: wrap; gap: 6px 12px; color: var(--ink-700); font-size: 13px; }
+.info { flex-direction: column; }
+.info > span, .stats > span { display: inline-flex; align-items: center; gap: 6px; min-inline-size: 0; }
+.info svg, .stats svg { flex: none; }
+.stats { margin-inline-start: auto; }
+@media (max-width: 480px) { .card { padding: 14px; } }
