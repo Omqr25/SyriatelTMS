@@ -28,7 +28,8 @@ export function ProgramWorkspace({ children, history }) {
   const explicit = params.get("training_program_id");
   const programs = result ?? [];
   const eligible = programs.filter((item) => !item.archived_at && (item.lifecycle_phase ?? item.phase) !== "completed");
-  const automatic = explicit ? null : storedId() ?? (eligible.length === 1 ? String(eligible[0].id) : null);
+  const legacyProgram = params.get("tab") === "matching" ? params.get("program") : null;
+  const automatic = explicit ? null : legacyProgram ?? storedId() ?? (eligible.length === 1 ? String(eligible[0].id) : null);
   const selected = programs.find((item) => String(item.id) === (explicit ?? automatic));
 
   useEffect(() => {
@@ -50,7 +51,9 @@ export function ProgramWorkspace({ children, history }) {
 
     setParams((current) => {
       const next = new URLSearchParams(current);
-      for (const key of ["page", "survey", "schedule", "trainee", "program", "history_id"]) next.delete(key);
+      if (!replace) {
+        for (const key of ["page", "survey", "schedule", "feedback", "trainee", "program", "history_id", "run"]) next.delete(key);
+      }
       if (id) next.set("training_program_id", id);
       else next.delete("training_program_id");
       return next;

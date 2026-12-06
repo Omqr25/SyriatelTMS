@@ -642,7 +642,7 @@ class ApplicationService
                 $this->inbox->publish(
                     $user, $hr, 'interview_evaluated', (string) $interview->id,
                     __('interview.notification_title'), __('interview.notification_description'),
-                    ['interview_id' => $interview->id],
+                    ['training_program_id' => $application->training_program_id, 'interview_id' => $interview->id],
                 );
             }
 

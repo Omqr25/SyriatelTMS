@@ -110,7 +110,11 @@ export function destination(notification, role) {
 
   if (role === "HR" && notification.type === "interview_evaluated") {
     const interview = positiveId(notification.metadata?.interview_id);
-    return interview ? `/hr/interviews?feedback=${interview}` : "/hr/interviews";
+    const program = positiveId(notification.metadata?.training_program_id);
+    const url = new URLSearchParams();
+    if (interview) url.set("feedback", interview);
+    if (program) url.set("training_program_id", program);
+    return url.size ? `/hr/interviews?${url}` : "/hr/interviews";
   }
   if (role === "HR" && notification.type === "matching_allocation_completed") {
     const program = positiveId(notification.metadata?.program_id);
