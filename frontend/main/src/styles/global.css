@@ -99,10 +99,16 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
+  /* Toastify uses animation completion to dismiss timed toasts. */
+  *:not(.Toastify__progress-bar--animated),
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+  }
+
+  *,
+  *::before,
+  *::after {
     transition-duration: 0.01ms !important;
   }
 }
