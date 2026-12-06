@@ -1,0 +1,26 @@
+.action {
+  display: inline-flex;
+  vertical-align: middle;
+}
+
+.action .button {
+  inline-size: 44px;
+  min-block-size: 44px;
+  padding: 0;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 81;
+  pointer-events: none;
+  translate: -50% 0;
+  inline-size: max-content;
+  max-inline-size: 13rem;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--ink-900);
+  color: var(--surface);
+  font-size: 0.75rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
