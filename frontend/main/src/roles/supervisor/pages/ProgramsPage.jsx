@@ -48,7 +48,10 @@ export default function ProgramsPage() {
       programs.reload();
       details.reload();
     } catch (error) {
-      setDeleteError(error.response?.data?.message || t("loadError"));
+      const response = error.response?.data;
+      setDeleteError(response?.errors?.program?.length
+        ? t("hr:program.removeWithTasksError")
+        : response?.message || t("loadError"));
     } finally {
       setDeleting(false);
     }

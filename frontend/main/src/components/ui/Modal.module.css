@@ -77,7 +77,19 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--ink-300) transparent;
+  --modal-scroll-thumb: color-mix(in srgb, var(--ink-300) 70%, var(--surface));
+  scrollbar-color: var(--modal-scroll-thumb) transparent;
+}
+
+@supports selector(::-webkit-scrollbar) {
+  .standard > .body {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+
+  .standard > .body::-webkit-scrollbar { width: 5px; height: 5px; }
+  .standard > .body::-webkit-scrollbar-thumb { background: var(--modal-scroll-thumb); }
+  .standard > .body::-webkit-scrollbar-thumb:hover { background: var(--ink-500); }
 }
 
 .footer {

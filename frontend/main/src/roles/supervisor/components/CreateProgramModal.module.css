@@ -136,15 +136,6 @@
   margin-top: 25px;
 }
 
-.footer {
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 12px;
-  padding-top: 18px;
-  border-top: 1px solid light-dark(#e8edf4, var(--ink-200));
-}
-
 .error {
   margin: 0;
   padding: 12px 14px;
@@ -194,11 +185,4 @@
     margin-top: 24px;
   }
 
-  .footer {
-    flex-wrap: wrap;
-  }
-
-  .footer > button {
-    flex: 1;
-  }
 }

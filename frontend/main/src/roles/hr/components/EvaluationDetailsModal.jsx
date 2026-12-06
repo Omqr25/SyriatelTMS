@@ -7,7 +7,7 @@ export default function EvaluationDetailsModal({ isOpen = true, onClose, evaluat
   if (!isOpen) return null;
 
   return (
-    <Modal title={t("savedTitle")} onClose={onClose}>
+    <Modal size="large" title={t("savedTitle")} onClose={onClose}>
       {evaluation ? <EvaluationResult evaluation={evaluation} showHiring /> : <p>{t("empty")}</p>}
     </Modal>
   );
