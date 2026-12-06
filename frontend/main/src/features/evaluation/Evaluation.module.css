@@ -124,3 +124,14 @@
 .history summary::-webkit-details-marker { display: none; }
 .history[open] summary { margin-block-end: 12px; }
 .history[open] summary svg { transform: rotate(180deg); }
+
+button.evaluateAction {
+  --evaluate-accent: light-dark(#365d82, #9abfe0);
+  color: var(--evaluate-accent);
+  border-color: color-mix(in srgb, var(--evaluate-accent) 64%, var(--surface));
+  background: color-mix(in srgb, var(--evaluate-accent) 16%, var(--surface));
+}
+
+button.evaluateAction:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--evaluate-accent) 22%, var(--surface));
+}

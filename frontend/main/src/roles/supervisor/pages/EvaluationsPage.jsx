@@ -69,7 +69,7 @@ function EvaluationList() {
             },
           })}/>
       ) : trainee.evaluation_eligibility?.allowed && !trainee.historical ? (
-        <TableActionButton icon={Star} variant="info" label={t("evaluate")}
+        <TableActionButton icon={Star} variant="info" className={evaluationStyles.evaluateAction} label={t("evaluate")}
           onClick={() => navigate(`/supervisor/evaluations/${trainee.id}/evaluate`)} />
       ) : trainee.evaluation_eligibility?.reason ?? "—",
     },
