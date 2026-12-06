@@ -51,11 +51,6 @@
   border-radius: var(--radius-md);
 }
 
-.email {
-  display: inline-block;
-  min-inline-size: 10rem;
-}
-
 .section bdi {
   overflow-wrap: anywhere;
 }

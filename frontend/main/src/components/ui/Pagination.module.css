@@ -115,3 +115,14 @@
     width: 25px;
   }
 }
+@media (max-width: 600px) {
+  .pagination { max-inline-size: 100%; }
+  .pages {
+    min-inline-size: 0;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .pageButton,
+  .arrowButton,
+  .ellipsis { flex-shrink: 0; }
+}

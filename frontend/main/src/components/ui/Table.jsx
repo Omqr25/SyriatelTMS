@@ -1,24 +1,33 @@
 import styles from './Table.module.css';
 
+function cellClass(column, localClass) {
+  return [
+    column.align === 'center' && styles.center,
+    column.compact && styles.compact,
+    localClass,
+  ].filter(Boolean).join(' ');
+}
+
 /**
- * columns: [{ key, header, render?(row), className?, headerClassName?, ariaSort? }]
+ * Columns support align: 'start' | 'center', and compact no-wrap cells.
+ * Custom renderers keep control of cell contents.
  */
 export default function Table({ columns, rows, rowKey = 'id', emptyText }) {
   return (
-    <div className={styles.wrap}>
+    <div className={`${styles.wrap} ${styles.sharedWrap}`}>
       <table className={styles.table}>
-        <thead>
+        <thead className={styles.header}>
           <tr>
             {columns.map((c) => (
-              <th key={c.key} className={c.headerClassName} aria-sort={c.ariaSort}>{c.header}</th>
+              <th key={c.key} scope="col" className={cellClass(c, c.headerClassName)} aria-sort={c.ariaSort}>{c.header}</th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className={styles.body}>
           {rows.map((row) => (
-            <tr key={row[rowKey]}>
+            <tr className={styles.dataRow} key={row[rowKey]}>
               {columns.map((c) => (
-                <td key={c.key} className={c.className}>
+                <td key={c.key} className={cellClass(c, c.className)}>
                   {c.render ? c.render(row) : row[c.key]}
                 </td>
               ))}

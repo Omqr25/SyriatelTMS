@@ -8,7 +8,8 @@
 .counters { display: flex; flex-wrap: wrap; gap: 8px; }
 .counters span { border: 1px solid var(--ink-200); border-radius: 8px; padding: 6px 10px; }
 .counters strong { margin-inline-start: 4px; }
-.subtext { display: block; color: var(--ink-500); margin-block-start: 3px; }
+.subtext, .failureDetail { display: block; color: var(--ink-500); margin-block-start: 3px; }
+.failureDetail { white-space: normal; overflow-wrap: anywhere; }
 .namePanel { border: 1px solid var(--ink-200); border-radius: 8px; padding: 14px; margin-block-end: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .namePanel > .actions > button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
 .namePanel form { align-items: end; }

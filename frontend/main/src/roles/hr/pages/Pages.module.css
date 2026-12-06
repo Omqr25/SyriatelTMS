@@ -6,6 +6,5 @@
 .id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: var(--red-700); }
 .searchCard { padding: 16px; }
 
-thead th.interviewActionsHeader { text-align: center; }
 .interviewCancellation { display: grid; gap: 16px; }
 .interviewCancellation [role="alert"] { color: var(--red-700); }

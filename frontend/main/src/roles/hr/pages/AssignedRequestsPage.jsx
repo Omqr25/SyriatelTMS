@@ -52,6 +52,8 @@ export default function AssignedRequestsPage() {
     },
     {
       key: "status",
+      align: "center",
+      compact: true,
       header: t("label.status", { ns: "common" }),
       render: (a) => t(`status.applicant.${a.status}`, { ns: "common" }),
     },
@@ -66,6 +68,8 @@ export default function AssignedRequestsPage() {
     },
     {
       key: "actions",
+      align: "center",
+      compact: true,
       header: t("label.actions", { ns: "common" }),
       render: (a) =>
         a.status === "qualified" && (

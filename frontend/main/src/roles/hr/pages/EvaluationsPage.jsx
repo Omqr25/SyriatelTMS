@@ -60,11 +60,15 @@ export default function EvaluationsPage() {
     },
     {
       key: "rating",
+      align: "center",
+      compact: true,
       header: t("evaluation:overall"),
       render: ({ overall_rating }) => <bdi>{overall_rating == null ? "—" : `${overall_rating} / 5`}</bdi>,
     },
     {
       key: "action",
+      align: "center",
+      compact: true,
       header: t("label.actions", { ns: "common" }),
       render: (tr) => (
         <TableActionButton icon={Eye} label={t("action.viewDetails", { ns: "common" })}

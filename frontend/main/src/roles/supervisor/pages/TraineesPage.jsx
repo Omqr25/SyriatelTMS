@@ -17,6 +17,8 @@ export default function TraineesPage() {
   const columns = [
     {
       key: "id",
+      align: "center",
+      compact: true,
       header: t("trainees.traineeId"),
       render: (tr) => <span className={styles.id}>#{tr.id}</span>,
     },
