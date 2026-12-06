@@ -2,8 +2,10 @@
 
 namespace App\Services\Training;
 
+use App\Enums\TrainingProgramOperation;
 use App\Enums\TrainingProgramStatus;
 use App\Exceptions\ErrorException;
+use App\Exceptions\ProgramLifecycleConflict;
 use App\Helpers\ApiCode;
 use App\Jobs\CloseTrainingApplicationsJob;
 use App\Jobs\CompleteTraineesJob;
@@ -22,26 +24,28 @@ class TrainingProgramService
 
     private const LINKS = ['applications', 'programs', 'certificates', 'publishedApplicationForm'];
 
-    public function __construct(private ProgramDateChangeNotifier $dateChanges) {}
+    public function __construct(
+        private ProgramDateChangeNotifier $dateChanges,
+        private ProgramLifecycleGuard $lifecycle,
+    ) {}
 
     public function upcomingTrainingProgram()
     {
-        $today = today()->toDateString();
-        $training_program = TrainingProgram::whereNull('archived_at')
+        $today = today(TrainingProgram::TIMEZONE)->toDateString();
+        $training_program = TrainingProgram::operational()
             ->where('application_start_date', '<=', $today)
             ->where('application_end_date', '>=', $today)
             ->orderBy('application_start_date', 'desc')
             ->first();
         if (! $training_program) {
-            $training_program = TrainingProgram::whereNull('archived_at')
+            $training_program = TrainingProgram::operational()
                 ->where('application_start_date', '>', $today)
                 ->where('application_end_date', '>=', $today)
                 ->orderBy('application_start_date', 'asc')
                 ->first();
         }
         if (! $training_program) {
-            $training_program = TrainingProgram::whereNull('archived_at')
-                ->whereDate('end_date', '>=', $today)
+            $training_program = TrainingProgram::operational()
                 ->orderBy('start_date', 'asc')
                 ->first();
         }
@@ -54,13 +58,13 @@ class TrainingProgramService
         return DB::transaction(function () use ($data, $actor) {
             $this->lockCalendar();
             $program = new TrainingProgram(Arr::except($data, ['draft']));
-            $program->archived_at = ! empty($data['draft']) ? now() : null;
+            $program->drafted_at = ! empty($data['draft']) ? now() : null;
             $program->description ??= '';
             $this->validateCalendar($program);
             $this->applyRegistrationStatus($program);
             $program->save();
             $this->audit($program, $actor, 'create', null, $this->snapshot($program));
-            if (! $program->archived_at) {
+            if ($program->isVisible()) {
                 $this->scheduleTransitions($program, self::DATES);
             }
 
@@ -75,8 +79,8 @@ class TrainingProgramService
             $program = TrainingProgram::lockForUpdate()->findOrFail($id);
             $this->checkRevision($program, $data['expected_revision'] ?? null);
             $before = $this->snapshot($program);
-            $alreadyEnded = $program->hasEnded();
-            // Latch the old schedule before replacing it, even if no worker ran.
+            $this->lifecycle->ensureAllowed($program, TrainingProgramOperation::EditCalendar);
+            // Latch the old registration state before replacing its dates.
             $this->applyRegistrationStatus($program);
             $program->fill(Arr::only($data, $program->getFillable()));
             $program->description ??= '';
@@ -84,11 +88,6 @@ class TrainingProgramService
             $changedDates = array_intersect(self::DATES, array_keys($program->getDirty()));
             if ($changedDates && $program->applications()->exists() && empty($data['confirm_date_change'])) {
                 throw new ErrorException(__('training_program.confirm_dates'), 409, ['reason' => 'confirm_dates']);
-            }
-
-            if ($alreadyEnded && in_array('end_date', $changedDates, true) && ! $program->hasEnded()) {
-                // Settle the stored end date before an extension can reopen access after a missed job.
-                (new CompleteTraineesJob($program))->handle();
             }
 
             $this->applyRegistrationStatus($program);
@@ -112,18 +111,23 @@ class TrainingProgramService
             $this->lockCalendar();
             $program = TrainingProgram::lockForUpdate()->findOrFail($id);
             $this->checkRevision($program, $revision);
-            if ((bool) $program->archived_at !== $archive) {
+            if ($program->isDraft() ? ! $archive : (bool) $program->archived_at !== $archive) {
                 $before = $this->snapshot($program);
+                $publishing = $program->isDraft();
                 $this->applyRegistrationStatus($program);
+                $program->drafted_at = null;
                 $program->archived_at = $archive ? now() : null;
-                if (! $archive) {
+                if ($publishing && $program->hasEnded()) {
+                    throw new ProgramLifecycleConflict('INVALID_PROGRAM_PHASE');
+                }
+                if (! $archive && ! $program->hasEnded()) {
                     $this->validateCalendar($program);
                 }
                 $this->applyRegistrationStatus($program);
                 $program->revision++;
                 $program->save();
-                $this->audit($program, $actor, $archive ? 'archive' : 'restore', $before, $this->snapshot($program));
-                if (! $archive) {
+                $this->audit($program, $actor, $publishing ? 'publish' : ($archive ? 'archive' : 'restore'), $before, $this->snapshot($program));
+                if (! $archive && ! $program->hasEnded()) {
                     $this->scheduleTransitions($program, self::DATES);
                 }
             }
@@ -138,6 +142,7 @@ class TrainingProgramService
             $this->lockCalendar();
             $program = TrainingProgram::lockForUpdate()->findOrFail($id);
             $this->checkRevision($program, $expectedRevision);
+            $this->lifecycle->ensureAllowed($program, TrainingProgramOperation::EditCalendar);
             $block = $program->loadExists(self::LINKS)->deletionBlock();
             if ($block) {
                 throw new ErrorException(__("training_program.delete_{$block}"), 409, ['reason' => $block]);
@@ -177,10 +182,10 @@ class TrainingProgramService
         if ($samePeriod->contains(fn ($name) => $normalize($name) === $normalize($program->name))) {
             throw ValidationException::withMessages(['name' => __('training_program.duplicate')]);
         }
-        if ($program->archived_at) {
+        if (! $program->isVisible()) {
             return;
         }
-        $others->whereNull('archived_at');
+        $others->visible();
         foreach ([['application_start_date', 'application_end_date'], ['start_date', 'end_date']] as [$start, $end]) {
             if ((clone $others)->whereDate($start, '<=', $dates[$end])->whereDate($end, '>=', $dates[$start])->exists()) {
                 throw ValidationException::withMessages([$start => __('training_program.overlap')]);
@@ -191,7 +196,7 @@ class TrainingProgramService
     private function applyRegistrationStatus(TrainingProgram $program): void
     {
         if ($program->status === TrainingProgramStatus::OPEN
-            || (! $program->archived_at && today()->gte($program->application_start_date))) {
+            || ($program->isVisible() && today(TrainingProgram::TIMEZONE)->toDateString() >= $program->application_start_date->toDateString())) {
             $program->registration_has_opened = true;
         }
         $program->status = $program->registrationStatus();
@@ -214,6 +219,8 @@ class TrainingProgramService
     {
         $fields = $program->only(['name', 'description', 'registration_has_opened', 'revision']);
         $fields['archived_at'] = $program->archived_at?->toIso8601String();
+        $fields['drafted_at'] = $program->drafted_at?->toIso8601String();
+        $fields['completed_on'] = $program->completed_on?->toDateString();
         foreach (self::DATES as $date) {
             $fields[$date] = $program->$date->toDateString();
         }
@@ -249,14 +256,14 @@ class TrainingProgramService
 
     public function findAll(bool $withManagement = false, bool $includeArchived = false)
     {
-        return TrainingProgram::query()->when(! $includeArchived, fn ($q) => $q->whereNull('archived_at'))
+        return TrainingProgram::query()->when(! $includeArchived, fn ($q) => $q->visible())
             ->when($withManagement, fn ($q) => $q->withExists(self::LINKS))
             ->latest()->orderByDesc('id')->get();
     }
 
     public function find(int $training_program_id): TrainingProgram
     {
-        $trainingProgram = TrainingProgram::whereNull('archived_at')->find($training_program_id);
+        $trainingProgram = TrainingProgram::visible()->find($training_program_id);
         if (! $trainingProgram) {
             throw new ErrorException(__('training_program.not_found'), ApiCode::NOT_FOUND);
         }
@@ -271,13 +278,13 @@ class TrainingProgramService
 
     public function openForRegistration(): ?TrainingProgram
     {
-        return TrainingProgram::whereNull('archived_at')
-            ->whereDate('application_start_date', '<=', today())->whereDate('application_end_date', '>=', today())
+        return TrainingProgram::operational()
+            ->whereDate('application_start_date', '<=', today(TrainingProgram::TIMEZONE))->whereDate('application_end_date', '>=', today(TrainingProgram::TIMEZONE))
             ->latest()->first();
     }
 
     public function openProgram(): ?TrainingProgram
     {
-        return TrainingProgram::whereNull('archived_at')->where('status', TrainingProgramStatus::OPEN)->latest()->first();
+        return TrainingProgram::operational()->where('status', TrainingProgramStatus::OPEN)->latest()->first();
     }
 }

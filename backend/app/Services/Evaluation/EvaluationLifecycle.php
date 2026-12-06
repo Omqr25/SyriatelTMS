@@ -37,7 +37,7 @@ class EvaluationLifecycle
         if (! $program || ! $program->start_date || ! $program->end_date || $program->end_date->lt($program->start_date)) {
             return 'evaluation.invalid_enrollment';
         }
-        if ($program->archived_at) {
+        if (! $program->isVisible()) {
             return 'evaluation.archived_program';
         }
         if (! in_array($trainee->status, [TraineeStatus::ACTIVE, TraineeStatus::COMPLETED], true)) {

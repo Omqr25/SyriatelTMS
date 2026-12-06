@@ -46,7 +46,7 @@ class AllocationRuns
 
         return DB::transaction(function () use ($program, $userId) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
-            if ($program->archived_at !== null) {
+            if (! $program->isVisible()) {
                 throw new AllocationProblem('program_archived');
             }
             if (AllocationRun::forProgram($program->id)->inProgress()->exists()) {
@@ -86,7 +86,7 @@ class AllocationRuns
 
         return DB::transaction(function () use ($program, $applicationId, $positionId, $userId) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
-            if ($program->archived_at !== null) {
+            if (! $program->isVisible()) {
                 throw new AllocationProblem('program_archived');
             }
             $application = $program->applications()->lockForUpdate()->findOrFail($applicationId);

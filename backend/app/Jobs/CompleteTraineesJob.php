@@ -40,6 +40,13 @@ class CompleteTraineesJob implements ShouldQueue
             VacationRequest::where('status', VacationRequestStatus::PENDING)
                 ->whereHas('trainee.application', fn ($query) => $query->where('training_program_id', $program->id))
                 ->update(['status' => VacationRequestStatus::EXPIRED]);
+
+            if ($program->completed_on === null) {
+                $program->completed_on = $program->completionAt()->toDateString();
+                if (! $program->save()) {
+                    throw new RuntimeException('Program completion was cancelled.');
+                }
+            }
         }, 3);
     }
 

@@ -73,7 +73,7 @@ class AllocationSnapshot
     {
         return DB::transaction(function () use ($run) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($run->program_id);
-            if ($program->archived_at !== null) {
+            if (! $program->isVisible()) {
                 throw new AllocationProblem('program_archived');
             }
             $applications = $program->applications()->where('extraction_status', 'completed')

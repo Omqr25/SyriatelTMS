@@ -127,7 +127,7 @@ class ApplicationWorkflowTest extends TestCase
 
     public function test_activation_without_assignment_returns_a_client_error_instead_of_crashing(): void
     {
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create(['status' => 'accepted']);
+        $application = Application::factory()->forProgram($this->registrationClosedProgram())->create(['status' => 'accepted']);
         $this->getJson(
             "/api/v1/application/activateTrainee/{$application->id}",
         )->assertStatus(400);
@@ -158,7 +158,7 @@ class ApplicationWorkflowTest extends TestCase
             'department_id' => $department->id,
             'user_id' => User::factory()->create()->id,
         ]);
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create(['status' => 'accepted']);
+        $application = Application::factory()->forProgram($this->registrationClosedProgram())->create(['status' => 'accepted']);
         $application
             ->assigns()
             ->create(['trainer_id' => $trainer->id, 'status' => 'assigned']);
@@ -188,6 +188,17 @@ class ApplicationWorkflowTest extends TestCase
         $this->postJson("/api/v1/trainee/fire/{$trainee->id}", [
             'reason' => 'Duplicate',
         ])->assertStatus(400);
+    }
+
+    private function registrationClosedProgram(): TrainingProgram
+    {
+        return TrainingProgram::factory()->create([
+            'application_start_date' => today()->subDays(7),
+            'application_end_date' => today()->subDay(),
+            'start_date' => today()->addDay(),
+            'end_date' => today()->addDays(30),
+            'status' => 'Closed',
+        ]);
     }
 
     public function test_assignment_notifies_only_the_selected_supervisor_once(): void

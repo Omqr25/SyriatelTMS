@@ -27,18 +27,18 @@ class RemindHrOfUpcomingRegistration extends Command
 
         $today = today();
         $deadline = $today->copy()->addWeek();
-        TrainingProgram::whereDate('application_start_date', '>', $today->toDateString())
+        TrainingProgram::whereNull('completed_on')->whereDate('application_start_date', '>', $today->toDateString())
             ->whereDate('application_start_date', '<=', $deadline->toDateString())
             ->select('id')->eachById(function (TrainingProgram $candidate) use ($inbox, $hr, $today, $deadline) {
                 DB::transaction(function () use ($candidate, $inbox, $hr, $today, $deadline) {
                     $program = TrainingProgram::lockForUpdate()->find($candidate->id);
-                    if (! $program || $program->application_start_date->lte($today)
+                    if (! $program || $program->hasEnded() || $program->application_start_date->lte($today)
                         || $program->application_start_date->gt($deadline)) {
                         return;
                     }
 
                     $date = $program->application_start_date->toDateString();
-                    $action = $program->archived_at
+                    $action = ! $program->isVisible()
                         ? ' Review and publish the program to enable registration.'
                         : '';
                     $inbox->publish(

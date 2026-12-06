@@ -186,7 +186,7 @@ final class TrainingCompletionDeactivationTest extends TestCase
         $this->assertSame(ApplicationStatus::ACCEPTED, $unactivated->fresh()->status);
     }
 
-    public function test_extending_after_a_missed_midnight_cutoff_does_not_restore_access(): void
+    public function test_extension_is_denied_after_cutoff_even_before_completion_runs(): void
     {
         Queue::fake();
         $program = $this->cycle();
@@ -201,7 +201,10 @@ final class TrainingCompletionDeactivationTest extends TestCase
         $this->flushHeaders()->actingAs($this->member('HR'), 'api');
         $this->putJson("/api/v1/training_program/{$program->id}", [
             'end_date' => '2030-07-22', 'confirm_date_change' => true,
-        ])->assertOk()->assertJsonPath('data.end_date', '2030-07-22');
+        ])->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->assertSame('2030-07-14', $program->fresh()->end_date->toDateString());
+        $this->assertSame(UserStatus::ACTIVE, $trainee->user->fresh()->status);
+        $this->artisan('training-programs:update-status')->assertSuccessful();
         $this->assertCompleted($trainee);
         $this->assertSame(1, $trainee->user->fresh()->session_version);
         $this->bearer($jwt)->getJson(self::SESSION)->assertUnauthorized();
@@ -259,7 +262,7 @@ final class TrainingCompletionDeactivationTest extends TestCase
         $hr = $this->member('HR');
         $this->at('2030-07-15 00:00:00');
         $this->actingAs($hr, 'api')->getJson("/api/v1/application/activateTrainee/{$application->id}")
-            ->assertBadRequest()->assertJsonPath('message', __('training_program.activation_ended'));
+            ->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
         $this->assertSame(ApplicationStatus::ACCEPTED, $application->fresh()->status);
         $this->assertNull($application->trainee()->first());
         $this->assertDatabaseMissing('users', ['email' => $application->email]);

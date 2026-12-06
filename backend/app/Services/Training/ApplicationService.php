@@ -4,6 +4,8 @@ namespace App\Services\Training;
 
 use App\Enums\ApplicationAttachmentTypes;
 use App\Enums\ApplicationStatus;
+use App\Enums\TrainingProgramOperation;
+use App\Exceptions\ProgramLifecycleConflict;
 use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
@@ -63,6 +65,7 @@ class ApplicationService
         protected TrainingProgramService $trainingProgramService,
         protected InboxPublisher $inbox,
         protected ApplicationAnswerService $applicationAnswers,
+        protected ProgramLifecycleGuard $lifecycle,
     ) {
         //
     }
@@ -94,8 +97,9 @@ class ApplicationService
 
             $application = DB::transaction(function () use ($data, $formId, $answers, $paths, &$commitAttempted) {
                 $program = TrainingProgram::lockForUpdate()->findOrFail($data['training_program_id']);
-                if ($program->phase() !== 'registration_open') {
-                    throw new ErrorException(__('training_program.registration_closed'), 409, ['reason' => 'registration_closed']);
+                if ($denial = $this->lifecycle->denial($program, TrainingProgramOperation::Apply)) {
+                    // Older guest clients use this reason to refresh a closed intake form.
+                    throw new ProgramLifecycleConflict($denial, 'registration_closed');
                 }
                 $form = $this->applicationAnswers->resolveForm($program, $formId, $answers);
                 $values = $form ? $this->applicationAnswers->validate($form, $answers) : [];
@@ -676,16 +680,17 @@ class ApplicationService
 
         return DB::transaction(function () use ($application_id, $programId) {
             // Serialize new enrollments with program date edits and completion.
-            $program = TrainingProgram::lockForUpdate()->find($programId);
+            $applicationProgram = TrainingProgram::lockForUpdate()->find($programId);
             $application = $this->lockedApplication($application_id);
+            if ($applicationProgram === null) {
+                throw new ErrorException(__('training_program.not_found'), ApiCode::NOT_FOUND);
+            }
+            $this->lifecycle->ensureAllowed($applicationProgram, TrainingProgramOperation::Recruit, (int) $application->training_program_id);
             if ($application->status !== ApplicationStatus::ACCEPTED) {
                 throw new ErrorException(
                     __('application.activateError'),
                     ApiCode::BAD_REQUEST,
                 );
-            }
-            if (! $program || (int) $application->training_program_id !== (int) $program->id || $program->hasEnded()) {
-                throw new ErrorException(__('training_program.activation_ended'), ApiCode::BAD_REQUEST);
             }
             $trainer = $application->assigns()->latest('id')->first()?->trainer;
             $department = $trainer?->department;

@@ -230,7 +230,7 @@ Route::prefix('v1')->group(function () {
             Route::get('dashboard/hr', [DashboardController::class, 'HR']);
             Route::get('/reports/training_cycle', [DashboardController::class, 'trainingCycle',]);
             Route::get('evaluation/allEvaluations',[EvaluationController::class,'findAll']);
-            Route::prefix('training_program')->group(function () {
+            Route::prefix('training_program')->middleware(UseRequestLocale::class)->group(function () {
                 Route::get('management/list', [TrainingProgramController::class, 'management']);
                 Route::get('{training_program_id}/application-form', [ApplicationFormController::class, 'show']);
                 Route::put('{training_program_id}/application-form', [ApplicationFormController::class, 'save'])

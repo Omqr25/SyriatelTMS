@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\TrainingProgramPhase;
 use App\Enums\TrainingProgramStatus;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -37,6 +39,8 @@ class TrainingProgram extends Model
             'registration_has_opened' => 'boolean',
             'revision' => 'integer',
             'archived_at' => 'datetime',
+            'drafted_at' => 'datetime',
+            'completed_on' => 'immutable_date',
         ];
     }
 
@@ -67,37 +71,67 @@ class TrainingProgram extends Model
 
     public function completionAt(): CarbonImmutable
     {
-        return CarbonImmutable::parse($this->end_date->toDateString(), self::TIMEZONE)->addDay()->startOfDay();
+        return $this->completed_on !== null
+            ? CarbonImmutable::parse($this->completed_on->toDateString(), self::TIMEZONE)
+            : CarbonImmutable::parse($this->end_date->toDateString(), self::TIMEZONE)->addDay();
     }
 
     public function hasEnded(): bool
     {
-        return now(self::TIMEZONE)->gte($this->completionAt());
+        return ! $this->isDraft() && ($this->completed_on !== null || now(self::TIMEZONE)->gte($this->completionAt()));
+    }
+
+    public function isDraft(): bool
+    {
+        return $this->drafted_at !== null;
+    }
+
+    public function isVisible(): bool
+    {
+        return ! $this->isDraft() && $this->archived_at === null;
+    }
+
+    public function scopeVisible(Builder $query): Builder
+    {
+        return $query->whereNull('drafted_at')->whereNull('archived_at');
+    }
+
+    public function scopeOperational(Builder $query): Builder
+    {
+        return $query->visible()
+            ->whereNull('completed_on')
+            ->where('end_date', '>=', today(self::TIMEZONE)->toDateString());
+    }
+
+    public function lifecyclePhase(): TrainingProgramPhase
+    {
+        $today = today(self::TIMEZONE)->toDateString();
+
+        return match (true) {
+            $this->hasEnded() => TrainingProgramPhase::Completed,
+            $this->isDraft(), $today < $this->application_start_date->toDateString() => TrainingProgramPhase::Upcoming,
+            $today <= $this->application_end_date->toDateString() => TrainingProgramPhase::RegistrationOpen,
+            $today < $this->start_date->toDateString() => TrainingProgramPhase::RegistrationClosed,
+            default => TrainingProgramPhase::InProgress,
+        };
     }
 
     public function phase(): string
     {
-        $today = today();
-
-        return match (true) {
-            $this->archived_at !== null => 'archived',
-            $today->lt($this->application_start_date) => 'upcoming',
-            $today->lte($this->application_end_date) => 'registration_open',
-            $today->lt($this->start_date) => 'registration_closed',
-            $today->lte($this->end_date) => 'in_progress',
-            default => 'completed',
-        };
+        // Existing clients group drafts and administrative archives together.
+        return $this->isVisible() ? $this->lifecyclePhase()->value : 'archived';
     }
 
     public function registrationStatus(): TrainingProgramStatus
     {
-        return $this->phase() === 'registration_open' ? TrainingProgramStatus::OPEN : TrainingProgramStatus::CLOSED;
+        return $this->isVisible() && $this->lifecyclePhase() === TrainingProgramPhase::RegistrationOpen
+            ? TrainingProgramStatus::OPEN : TrainingProgramStatus::CLOSED;
     }
 
     // Call on a model loaded with the relationship existence flags.
     public function deletionBlock(): ?string
     {
-        if ($this->archived_at) {
+        if (! $this->isVisible()) {
             return 'archived';
         }
         if ($this->registration_has_opened || today()->gte($this->application_start_date) || $this->status === TrainingProgramStatus::OPEN) {

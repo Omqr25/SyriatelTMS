@@ -84,7 +84,7 @@ class MatchingPositionController extends Controller
     private function programForWrite(TrainingProgram $program): TrainingProgram
     {
         $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
-        abort_if($program->archived_at !== null, 409, __('matching_positions.archived'));
+        abort_if(! $program->isVisible(), 409, __('matching_positions.archived'));
 
         return $program;
     }

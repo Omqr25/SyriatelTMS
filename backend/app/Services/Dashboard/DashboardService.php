@@ -36,9 +36,8 @@ class DashboardService
         // Include recruitment, the registration-to-training gap and ongoing training.
         // Registration status alone does not describe the training cycle.
         $currentPrograms = TrainingProgram::query()
-            ->whereNull('archived_at')
+            ->operational()
             ->whereDate('application_start_date', '<=', $today)
-            ->whereDate('end_date', '>=', $today)
             ->select('id');
 
         $applications = Application::whereIn('training_program_id', $currentPrograms);

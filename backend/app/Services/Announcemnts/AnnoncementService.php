@@ -43,7 +43,7 @@ class AnnoncementService
                     ->when($trainerId !== null, fn (Builder $query) => $query->where('trainer_id', $trainerId))
                     ->when($departmentId !== null, fn (Builder $query) => $query->where('department_id', $departmentId))
                     ->whereHas('application.trainingProgram', fn (Builder $query) => $query
-                        ->whereNull('archived_at')->whereDate('end_date', '>=', today()));
+                        ->operational());
             })
             ->pluck('id');
     }

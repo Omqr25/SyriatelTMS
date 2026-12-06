@@ -25,7 +25,7 @@ final class CertificateRoster
 
     public function cutoff(TrainingProgram $program): CarbonImmutable
     {
-        return CarbonImmutable::parse($program->end_date->toDateString(), config('app.timezone'))->addDay();
+        return $program->completionAt();
     }
 
     /** Call after locking the training program inside a transaction. */
