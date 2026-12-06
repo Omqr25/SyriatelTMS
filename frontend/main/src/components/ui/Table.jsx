@@ -1,15 +1,5 @@
 import styles from './Table.module.css';
 
-export function TableEmail({ value }) {
-  if (!value) return value;
-  return (
-    <details className={styles.email}>
-      <summary title={value}><bdi>{value}</bdi></summary>
-      <bdi className={styles.fullEmail}>{value}</bdi>
-    </details>
-  );
-}
-
 function cellClass(column, localClass) {
   return [
     column.align === 'center' && styles.center,
@@ -19,7 +9,7 @@ function cellClass(column, localClass) {
 }
 
 /**
- * Columns support align: 'start' | 'center', compact, and email for plain email values.
+ * Columns support align: 'start' | 'center', and compact no-wrap cells.
  * Custom renderers keep control of cell contents.
  */
 export default function Table({ columns, rows, rowKey = 'id', emptyText }) {
@@ -38,7 +28,7 @@ export default function Table({ columns, rows, rowKey = 'id', emptyText }) {
             <tr className={styles.dataRow} key={row[rowKey]}>
               {columns.map((c) => (
                 <td key={c.key} className={cellClass(c, c.className)}>
-                  {c.render ? c.render(row) : c.email ? <TableEmail value={row[c.key]} /> : row[c.key]}
+                  {c.render ? c.render(row) : row[c.key]}
                 </td>
               ))}
             </tr>

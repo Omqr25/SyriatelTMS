@@ -22,7 +22,7 @@ import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Modal from "../../../components/ui/Modal";
 import { Field, Select } from "../../../components/ui/Field";
 import Pagination from "../../../components/ui/Pagination";
-import Table, { TableEmail } from "../../../components/ui/Table";
+import Table from "../../../components/ui/Table";
 import styles from "./EnglishScoreImportsPage.module.css";
 
 const ROW_TONES = {
@@ -98,7 +98,7 @@ function BatchRows({ batch }) {
 
   const columns = [
     { key: "row_number", align: "center", compact: true, header: t("row") },
-    { key: "email", header: t("email"), render: (row) => row.email ? <TableEmail value={row.email} /> : "—" },
+    { key: "email", header: t("email"), render: (row) => <bdi>{row.email || "—"}</bdi> },
     { key: "previous_score", align: "center", compact: true, header: t("previousScore"), render: (row) => <bdi>{row.previous_score ?? "—"}</bdi> },
     { key: "score", align: "center", compact: true, header: t("workbookScore"), render: (row) => <bdi>{row.score ?? (row.score_input || "—")}</bdi> },
     {

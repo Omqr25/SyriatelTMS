@@ -35,7 +35,6 @@
 .body td.center { text-align: center; }
 .header th.compact,
 .body td.compact {
-  width: 1%;
   white-space: nowrap;
   overflow-wrap: normal;
 }
@@ -43,19 +42,3 @@
 /* Existing action groups stay on one line and retain their own button styles. */
 .body td.center > div { justify-content: center; }
 .body td.compact > div { flex-wrap: nowrap; }
-
-.email {
-  inline-size: fit-content;
-  max-inline-size: min(16rem, 55vw);
-}
-.email summary {
-  cursor: pointer;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.fullEmail {
-  display: block;
-  user-select: text;
-  overflow-wrap: anywhere;
-}

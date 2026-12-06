@@ -9,7 +9,7 @@ import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import GuardedFormModal from '../../components/ui/GuardedFormModal';
 import Pagination from '../../components/ui/Pagination';
-import Table, { TableEmail } from '../../components/ui/Table';
+import Table from '../../components/ui/Table';
 import { getIssuanceOptions, getIssuanceRoster, postIssuance, updateIssuanceTrainee } from '../../Api/certificateApi';
 import useCertificateSelection from './useCertificateSelection';
 import styles from './CertificatesPage.module.css';
@@ -202,7 +202,7 @@ export default function CertificateIssuanceTab() {
         render: row => <input type="checkbox" checked={row.status === 'ready' && isSelected(row.id)}
           aria-label={t('issuance.selectTrainee', { name: row.name })}
           disabled={row.status !== 'ready'} onChange={() => toggle(row.id)} /> },
-        { key: 'name', header: t('trainee'), render: row => <><bdi>{row.name}</bdi><div className={styles.subtext}><TableEmail value={row.email} /></div></> },
+        { key: 'name', header: t('trainee'), render: row => <><bdi>{row.name}</bdi><small className={styles.subtext}><bdi>{row.email}</bdi></small></> },
         { key: 'certificate_name', header: t('issuance.nameTitle'), render: row => row.certificate_name ? <bdi lang="en">{row.certificate_name}</bdi> : '—' },
         { key: 'status', header: t('issuance.status'), render: row => <>
           {t(`issuance.statuses.${row.status}`)}

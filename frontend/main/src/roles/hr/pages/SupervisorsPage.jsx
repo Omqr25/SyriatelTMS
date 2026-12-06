@@ -147,7 +147,7 @@ export default function SupervisorsPage() {
       header: t("label.name", { ns: "common" }),
       render: (s) => <strong className={styles.strong}>{s.name}</strong>,
     },
-    { key: "email", email: true, header: t("label.email", { ns: "common" }) },
+    { key: "email", header: t("label.email", { ns: "common" }) },
     {
       key: "department",
       header: t("label.department", { ns: "common" }),

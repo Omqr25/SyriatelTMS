@@ -120,7 +120,7 @@ export default function ApplicantsPage() {
         </button>
       ),
     },
-    { key: "email", email: true, header: c("label.email") },
+    { key: "email", header: c("label.email") },
     {
       key: "gpa",
       align: "center",

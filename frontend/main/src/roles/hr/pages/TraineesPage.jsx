@@ -79,7 +79,7 @@ export default function TraineesPage() {
       header: t("label.name", { ns: "common" }),
       render: (tr) => <strong className={styles.strong}>{tr.name}</strong>,
     },
-    { key: "email", email: true, header: t("label.email", { ns: "common" }) },
+    { key: "email", header: t("label.email", { ns: "common" }) },
     {
       key: "department",
       header: t("label.department", { ns: "common" }),

@@ -7,7 +7,7 @@ import Card from '../../components/ui/Card';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import Loading from '../../components/ui/Loading';
 import Pagination from '../../components/ui/Pagination';
-import Table, { TableEmail } from '../../components/ui/Table';
+import Table from '../../components/ui/Table';
 import {
   downloadCertificatePackage, getArchiveCertificates, getCertificateArchive, getCertificatePackages,
   requestCertificatePackage, retryCertificatePackage,
@@ -121,7 +121,7 @@ function ArchiveProgram({ program }) {
           render: row => <input type="checkbox" aria-label={t('issuance.selectTrainee', { name: row.trainee_name })}
             checked={selection.isSelected(row.id)} onChange={() => selection.toggle(row.id)} /> },
           { key: 'trainee_name', header: t('trainee'), render: row => <><bdi>{row.trainee_name}</bdi>
-            <div className={styles.subtext}><TableEmail value={row.email} /></div></> },
+            <small className={styles.subtext}><bdi>{row.email}</bdi></small></> },
           { key: 'trainee_id', align: 'center', compact: true, header: t('archive.traineeId') },
           { key: 'number', align: 'center', compact: true, header: t('archive.number'), render: row => row.number ? <bdi>{row.number}</bdi> : '—' },
           { key: 'issue_date', align: 'center', compact: true, header: t('issuedOn') },

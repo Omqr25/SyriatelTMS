@@ -44,7 +44,7 @@ function EvaluationList() {
       header: t("common:label.name"),
       render: (trainee) => <strong className={styles.strong}>{trainee.name}</strong>,
     },
-    { key: "email", email: true, header: t("common:label.email") },
+    { key: "email", header: t("common:label.email") },
     {
       key: "status",
       align: "center",
