@@ -120,9 +120,11 @@ export default function ApplicantsPage() {
         </button>
       ),
     },
-    { key: "email", header: c("label.email") },
+    { key: "email", email: true, header: c("label.email") },
     {
       key: "gpa",
+      align: "center",
+      compact: true,
       ...sortableHeader("gpa", c("label.gpa")),
       render: (a) => (
         <ApplicantScore
@@ -136,6 +138,8 @@ export default function ApplicantsPage() {
     },
     {
       key: "english_test_score",
+      align: "center",
+      compact: true,
       ...sortableHeader("english_test_score", t("englishScores:score")),
       render: (a) => (
         <ApplicantScore
@@ -150,11 +154,15 @@ export default function ApplicantsPage() {
     },
     {
       key: "status",
+      align: "center",
+      compact: true,
       ...sortableHeader("status", c("label.status")),
       render: (a) => <StatusBadge status={a.status} />,
     },
     {
       key: "actions",
+      align: "center",
+      compact: true,
       header: c("label.actions"),
       render: (a) => (
         <div className={styles.actions}>

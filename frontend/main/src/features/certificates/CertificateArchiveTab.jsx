@@ -7,7 +7,7 @@ import Card from '../../components/ui/Card';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import Loading from '../../components/ui/Loading';
 import Pagination from '../../components/ui/Pagination';
-import Table from '../../components/ui/Table';
+import Table, { TableEmail } from '../../components/ui/Table';
 import {
   downloadCertificatePackage, getArchiveCertificates, getCertificateArchive, getCertificatePackages,
   requestCertificatePackage, retryCertificatePackage,
@@ -115,17 +115,17 @@ function ArchiveProgram({ program }) {
           <Button variant="soft" disabled={selection.selected === 0} onClick={selection.clear}>{t('archive.deselectAll')}</Button>
         </div>
         <Table rows={archive.results.data} emptyText={t('archive.noResults')} columns={[
-          { key: 'select', header: <input type="checkbox" aria-label={t('archive.selectAll')} checked={selection.allChecked}
+          { key: 'select', align: 'center', compact: true, header: <input type="checkbox" aria-label={t('archive.selectAll')} checked={selection.allChecked}
             disabled={!archive.total} onChange={selection.toggleAll}
             ref={input => { if (input) input.indeterminate = selection.selected > 0 && !selection.allChecked; }} />,
           render: row => <input type="checkbox" aria-label={t('issuance.selectTrainee', { name: row.trainee_name })}
             checked={selection.isSelected(row.id)} onChange={() => selection.toggle(row.id)} /> },
           { key: 'trainee_name', header: t('trainee'), render: row => <><bdi>{row.trainee_name}</bdi>
-            <small className={styles.subtext}><bdi>{row.email}</bdi></small></> },
-          { key: 'trainee_id', header: t('archive.traineeId') },
-          { key: 'number', header: t('archive.number'), render: row => row.number ? <bdi>{row.number}</bdi> : '—' },
-          { key: 'issue_date', header: t('issuedOn') },
-          { key: 'actions', header: t('actions'), render: certificate => <CertificateFileButtons certificate={certificate} /> },
+            <div className={styles.subtext}><TableEmail value={row.email} /></div></> },
+          { key: 'trainee_id', align: 'center', compact: true, header: t('archive.traineeId') },
+          { key: 'number', align: 'center', compact: true, header: t('archive.number'), render: row => row.number ? <bdi>{row.number}</bdi> : '—' },
+          { key: 'issue_date', align: 'center', compact: true, header: t('issuedOn') },
+          { key: 'actions', align: 'center', compact: true, header: t('actions'), render: certificate => <CertificateFileButtons certificate={certificate} /> },
         ]} />
         <Pagination currentPage={page} totalPages={archive.results.last_page} onPageChange={setPage} />
         <ProgramPackages program={program} total={archive.total} selection={selection} />

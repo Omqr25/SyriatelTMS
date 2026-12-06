@@ -9,7 +9,7 @@ import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import GuardedFormModal from '../../components/ui/GuardedFormModal';
 import Pagination from '../../components/ui/Pagination';
-import Table from '../../components/ui/Table';
+import Table, { TableEmail } from '../../components/ui/Table';
 import { getIssuanceOptions, getIssuanceRoster, postIssuance, updateIssuanceTrainee } from '../../Api/certificateApi';
 import useCertificateSelection from './useCertificateSelection';
 import styles from './CertificatesPage.module.css';
@@ -181,7 +181,7 @@ export default function CertificateIssuanceTab() {
       </div>}
       <SearchFilterBar search={{ label: t('issuance.search'), value: search, maxLength: 200, onChange: setSearch }}
         activeFilters={status ? [{
-          key: 'status', label: t(`issuance.statuses.${status}`), onRemove: () => changeStatus(''),
+          key: 'status', align: 'center', compact: true, label: t(`issuance.statuses.${status}`), onRemove: () => changeStatus(''),
         }] : []} onReset={resetFilters}>
         <Field label={t('issuance.status')}><Select value={status} onChange={event => changeStatus(event.target.value)}>
           <option value="">{t('issuance.allStatuses')}</option>
@@ -196,19 +196,19 @@ export default function CertificateIssuanceTab() {
       </div>
       {notice && <p role="status">{notice}</p>}
       {roster && <Table rows={rows} emptyText={t('issuance.noRows')} columns={[
-        { key: 'select', header: <input type="checkbox" checked={allChecked} disabled={!readyIds.length}
+        { key: 'select', align: 'center', compact: true, header: <input type="checkbox" checked={allChecked} disabled={!readyIds.length}
           aria-label={t('issuance.selectAll')} ref={input => { if (input) input.indeterminate = selected > 0 && !allChecked; }}
           onChange={selection.toggleAll} />,
         render: row => <input type="checkbox" checked={row.status === 'ready' && isSelected(row.id)}
           aria-label={t('issuance.selectTrainee', { name: row.name })}
           disabled={row.status !== 'ready'} onChange={() => toggle(row.id)} /> },
-        { key: 'name', header: t('trainee'), render: row => <><bdi>{row.name}</bdi><small className={styles.subtext}><bdi>{row.email}</bdi></small></> },
+        { key: 'name', header: t('trainee'), render: row => <><bdi>{row.name}</bdi><div className={styles.subtext}><TableEmail value={row.email} /></div></> },
         { key: 'certificate_name', header: t('issuance.nameTitle'), render: row => row.certificate_name ? <bdi lang="en">{row.certificate_name}</bdi> : '—' },
         { key: 'status', header: t('issuance.status'), render: row => <>
           {t(`issuance.statuses.${row.status}`)}
-          {row.status === 'failed' && <small className={styles.subtext}>{t(`issuance.failures.${row.failure_code}`, { defaultValue: t('failed') })}</small>}
+          {row.status === 'failed' && <small className={styles.failureDetail}>{t(`issuance.failures.${row.failure_code}`, { defaultValue: t('failed') })}</small>}
         </> },
-        { key: 'actions', header: t('actions'), render: row => <div className={styles.actions}>{rowActions(row)}</div> },
+        { key: 'actions', align: 'center', compact: true, header: t('actions'), render: row => <div className={styles.actions}>{rowActions(row)}</div> },
       ]} />}
       <Pagination currentPage={page} totalPages={roster?.roster.last_page} onPageChange={setPage} />
       {!!roster?.batches.length && <section className={styles.namePanel}>

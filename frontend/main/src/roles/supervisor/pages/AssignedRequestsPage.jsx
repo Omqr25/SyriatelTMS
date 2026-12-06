@@ -88,16 +88,22 @@ export default function AssignedRequestsPage() {
     },
     {
       key: "status",
+      align: "center",
+      compact: true,
       header: t("label.status", { ns: "common" }),
       render: (a) => t(`status.applicant.${a.status}`, { ns: "common" }),
     },
     {
       key: "gpa",
+      align: "center",
+      compact: true,
       header: t("label.gpa", { ns: "common" }),
       render: (a) => <span className={styles.accent}>{a.gpa}</span>,
     },
     {
       key: "actions",
+      align: "center",
+      compact: true,
       header: t("label.actions", { ns: "common" }),
       render: (a) => (
         <div className="flexCenter gap8">

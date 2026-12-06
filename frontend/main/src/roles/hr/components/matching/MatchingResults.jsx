@@ -168,9 +168,9 @@ function PlacementResults({ run, program, positions, locks, canLock, onLockChang
         ? <span className={styles.muted}>{t([`unassigned.${row.unassigned_reason}`, "unassigned.generic"])}</span>
         : <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi>,
     },
-    { key: "score", header: t("score"), render: (row) => <bdi>{formatScore(row.score, i18n.language)}</bdi> },
+    { key: "score", align: "center", compact: true, header: t("score"), render: (row) => <bdi>{formatScore(row.score, i18n.language)}</bdi> },
     {
-      key: "flags", header: t("review"), render: (row) => (
+      key: "flags", align: "center", compact: true, header: t("review"), render: (row) => (
         <div className={styles.controls}>
           {row.uncertainty_flag && <Badge tone="amber">{t("needsReview")}</Badge>}
           {row.is_locked && <Badge tone="blue">{t("lockedInRun")}</Badge>}
@@ -179,7 +179,7 @@ function PlacementResults({ run, program, positions, locks, canLock, onLockChang
       ),
     },
     {
-      key: "detail", header: t("actions"), render: (row) => (
+      key: "detail", align: "center", compact: true, header: t("actions"), render: (row) => (
         <TableActionButton icon={Eye} label={t("detail.openFor", { applicant: row.application_name ?? t("applicationById", { id: row.application_id }) })}
           onClick={() => setDetail(row)} />
       ),
@@ -204,7 +204,7 @@ function PlacementResults({ run, program, positions, locks, canLock, onLockChang
           <Table
             columns={[
               { key: "position_title", header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
-              ...["min_seats", "max_seats", "assigned_count", "deficit"].map((key) => ({ key, header: t(`positions.${key}`), render: (row) => number.format(row[key]) })),
+              ...["min_seats", "max_seats", "assigned_count", "deficit"].map((key) => ({ key, align: "center", compact: true, header: t(`positions.${key}`), render: (row) => number.format(row[key]) })),
             ]}
             rows={run.unfilled_positions}
             rowKey="position_id"
@@ -276,7 +276,7 @@ export function MatchingLocks({ program, locks, canEdit, onChange }) {
   ];
 
   if (canEdit) columns.push({
-    key: "action", header: t("actions"), render: (row) => (
+    key: "action", align: "center", compact: true, header: t("actions"), render: (row) => (
       <TableActionButton icon={LockKeyholeOpen} variant="danger" label={t("locks.remove")}
           disabled={busy !== null} loading={busy === row.application_id} onClick={() => remove(row.application_id)} />
     ),

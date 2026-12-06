@@ -41,8 +41,8 @@ export default function CertificatesPage() {
 
   const columns = [
     { key: 'program_name', header: t('program') },
-    { key: 'issue_date', header: t('issuedOn') },
-    { key: 'actions', header: t('actions'), render: certificate => <CertificateFileButtons certificate={certificate} /> },
+    { key: 'issue_date', align: 'center', compact: true, header: t('issuedOn') },
+    { key: 'actions', align: 'center', compact: true, header: t('actions'), render: certificate => <CertificateFileButtons certificate={certificate} /> },
   ];
 
   return <CertificateFileProvider><section className={layout.stack} data-page-scroll="">

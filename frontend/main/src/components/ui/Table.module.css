@@ -26,3 +26,36 @@
 .table tbody tr:last-child td { border-block-end: 0; }
 .table tbody tr:hover td { background: light-dark(#fafafb, var(--ink-100)); }
 .empty { text-align: center !important; padding: 36px 16px !important; color: var(--ink-500); }
+
+/* These rules apply to the shared Table, keeping specialized evaluation tables intact. */
+.sharedWrap { min-inline-size: 0; max-inline-size: 100%; }
+.dataRow { height: 64px; }
+.body .dataRow > td { overflow-wrap: anywhere; }
+.header th.center,
+.body td.center { text-align: center; }
+.header th.compact,
+.body td.compact {
+  width: 1%;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* Existing action groups stay on one line and retain their own button styles. */
+.body td.center > div { justify-content: center; }
+.body td.compact > div { flex-wrap: nowrap; }
+
+.email {
+  inline-size: fit-content;
+  max-inline-size: min(16rem, 55vw);
+}
+.email summary {
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fullEmail {
+  display: block;
+  user-select: text;
+  overflow-wrap: anywhere;
+}

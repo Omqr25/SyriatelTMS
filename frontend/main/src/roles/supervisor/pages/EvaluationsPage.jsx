@@ -44,19 +44,25 @@ function EvaluationList() {
       header: t("common:label.name"),
       render: (trainee) => <strong className={styles.strong}>{trainee.name}</strong>,
     },
-    { key: "email", header: t("common:label.email") },
+    { key: "email", email: true, header: t("common:label.email") },
     {
       key: "status",
+      align: "center",
+      compact: true,
       header: t("common:label.status"),
       render: (trainee) => t(trainee.evaluation ? "evaluated" : "notEvaluated"),
     },
     {
       key: "rating",
+      align: "center",
+      compact: true,
       header: t("overall"),
       render: ({ evaluation }) => <bdi>{evaluation?.overall_rating == null ? "—" : `${evaluation.overall_rating} / 5`}</bdi>,
     },
     {
       key: "action",
+      align: "center",
+      compact: true,
       header: t("common:label.actions"),
       render: (trainee) => trainee.evaluation ? (
         <TableActionButton icon={Eye} label={`${t("common:action.viewDetails")}: ${trainee.name}`}

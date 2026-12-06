@@ -46,10 +46,10 @@ export default function InterviewsPage() {
       key: 'applicant', header: t('interviews.applicant'),
       render: (row) => <strong className={styles.strong}>{row.application.full_name}</strong>,
     },
-    { key: 'time', header: t('interviews.dateTime') },
+    { key: 'time', align: 'center', compact: true, header: t('interviews.dateTime') },
     { key: 'location', header: t('interviews.location') },
     {
-      key: 'actions', header: t('common:label.actions'),
+      key: 'actions', align: 'center', compact: true, header: t('common:label.actions'),
       render: (row) => {
         if (row.application.status !== 'for interview') return t('common:status.applicant.interviewed');
         const start = Date.parse(row.starts_at);

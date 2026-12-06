@@ -22,7 +22,7 @@ import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Modal from "../../../components/ui/Modal";
 import { Field, Select } from "../../../components/ui/Field";
 import Pagination from "../../../components/ui/Pagination";
-import Table from "../../../components/ui/Table";
+import Table, { TableEmail } from "../../../components/ui/Table";
 import styles from "./EnglishScoreImportsPage.module.css";
 
 const ROW_TONES = {
@@ -97,12 +97,12 @@ function BatchRows({ batch }) {
   };
 
   const columns = [
-    { key: "row_number", header: t("row") },
-    { key: "email", header: t("email"), render: (row) => <bdi className={styles.email}>{row.email || "—"}</bdi> },
-    { key: "previous_score", header: t("previousScore"), render: (row) => <bdi>{row.previous_score ?? "—"}</bdi> },
-    { key: "score", header: t("workbookScore"), render: (row) => <bdi>{row.score ?? (row.score_input || "—")}</bdi> },
+    { key: "row_number", align: "center", compact: true, header: t("row") },
+    { key: "email", header: t("email"), render: (row) => row.email ? <TableEmail value={row.email} /> : "—" },
+    { key: "previous_score", align: "center", compact: true, header: t("previousScore"), render: (row) => <bdi>{row.previous_score ?? "—"}</bdi> },
+    { key: "score", align: "center", compact: true, header: t("workbookScore"), render: (row) => <bdi>{row.score ?? (row.score_input || "—")}</bdi> },
     {
-      key: "status", header: t("result"),
+      key: "status", align: "center", compact: true, header: t("result"),
       render: (row) => <Badge tone={ROW_TONES[row.status] ?? "red"}>{t(`rowStatus.${row.reason ?? row.status}`)}</Badge>,
     },
   ];
@@ -145,10 +145,10 @@ function ImportHistory({ onSelect, refreshKey }) {
     { key: "program_name", header: t("program") },
     { key: "file_name", header: t("workbook"), render: (batch) => <bdi>{batch.file_name}</bdi> },
     { key: "uploader_name", header: t("uploader") },
-    { key: "confirmed_at", header: t("confirmed"), render: (batch) => date.format(new Date(batch.confirmed_at)) },
-    { key: "applied", header: t("applied"), render: (batch) => batch.summary.counts.applied ?? 0 },
+    { key: "confirmed_at", align: "center", compact: true, header: t("confirmed"), render: (batch) => date.format(new Date(batch.confirmed_at)) },
+    { key: "applied", align: "center", compact: true, header: t("applied"), render: (batch) => batch.summary.counts.applied ?? 0 },
     {
-      key: "actions", header: t("result"),
+      key: "actions", align: "center", compact: true, header: t("result"),
       render: (batch) => <TableActionButton icon={FileText} label={t("viewReport")} onClick={() => onSelect(batch)} />,
     },
   ];

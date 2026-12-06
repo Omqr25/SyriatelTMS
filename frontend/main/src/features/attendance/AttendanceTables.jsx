@@ -9,6 +9,10 @@ import Table from "../../components/ui/Table";
 import styles from "./AttendancePage.module.css";
 import applicantStyles from "../../roles/hr/pages/ApplicantsPage.module.css";
 
+const compactColumns = new Set([
+  "date", "classification", "start_date", "end_date", "status", "submitted_at",
+  "total_absences", "excused_absences", "unexcused_absences", "approved_leaves", "actions",
+]);
 const countKeys = ["total_absences", "excused_absences", "unexcused_absences"];
 
 const tones = {
@@ -49,13 +53,15 @@ export default function AttendanceTable({
   const direction = sort?.direction || defaultSort[1];
 
   const column = (key, sortKey = key, render) => {
+    const layout = compactColumns.has(key) ? { align: "center", compact: true } : {};
     const active = activeSort === sortKey;
     const label = t(`field.${key}`);
-    if (!onSort || !sortKey) return { key, header: label, render };
+    if (!onSort || !sortKey) return { ...layout, key, header: label, render };
 
     const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
 
     return {
+      ...layout,
       key,
       header: (
         <button className={applicantStyles.sortHeader} type="button" onClick={() =>

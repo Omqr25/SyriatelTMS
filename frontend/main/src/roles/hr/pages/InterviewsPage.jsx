@@ -94,25 +94,25 @@ export default function InterviewsPage() {
     },
     { key: 'supervisor', header: t('interviews.supervisor'), render: (row) => row.supervisor?.name ?? '—' },
     {
-      key: 'date', header: t('interviews.date'),
+      key: 'date', align: 'center', compact: true, header: t('interviews.date'),
       render: (row) => <bdi>{row.starts_at?.slice(0, 10) || row.time?.split(' ')[0] || '—'}</bdi>,
     },
     {
-      key: 'time', header: t('interviews.time'),
+      key: 'time', align: 'center', compact: true, header: t('interviews.time'),
       render: (row) => <bdi>{row.starts_at?.slice(11, 16) || row.time?.split(' ')[1] || '—'}</bdi>,
     },
     { key: 'location', header: t('interviews.location') },
     {
-      key: 'status', header: t('common:label.status'),
+      key: 'status', align: 'center', compact: true, header: t('common:label.status'),
       render: (row) => <StatusBadge kind="applicant" status={row.status} />,
     },
     {
-      key: 'rating', header: t('interviews.rating'),
+      key: 'rating', align: 'center', compact: true, header: t('interviews.rating'),
       render: (row) => row.evaluation != null ? <span className={styles.good}>{row.evaluation} %</span>
         : <span className={styles.muted}>{t('interviews.pendingRating')}</span>,
     },
     {
-      key: 'actions', header: t('common:label.actions'), headerClassName: styles.interviewActionsHeader,
+      key: 'actions', align: 'center', compact: true, header: t('common:label.actions'),
       render: (row) => (
         <div className={evaluationStyles.tableActions}>
           {row.status === 'for interview' && row.evaluation == null && row.interview_id &&

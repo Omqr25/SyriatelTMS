@@ -17,6 +17,8 @@ export default function TraineesPage() {
   const columns = [
     {
       key: "id",
+      align: "center",
+      compact: true,
       header: t("trainees.traineeId"),
       render: (tr) => <span className={styles.id}>#{tr.id}</span>,
     },
@@ -25,7 +27,7 @@ export default function TraineesPage() {
       header: t("label.name", { ns: "common" }),
       render: (tr) => <strong className={styles.strong}>{tr.name}</strong>,
     },
-    { key: "email", header: t("label.email", { ns: "common" }) },
+    { key: "email", email: true, header: t("label.email", { ns: "common" }) },
     {
       key: "department",
       header: t("label.department", { ns: "common" }),

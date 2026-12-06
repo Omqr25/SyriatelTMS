@@ -7,7 +7,7 @@ import styles from "./Evaluation.module.css";
 export default function EvaluationHistory({ columns, rows, emptyText, requests = false }) {
   const { t } = useTranslation("evaluation");
   const historyColumns = [
-    { key: "training_program_id", header: t("trainingProgramId"), render: (row) => row.training_program_id ?? "—" },
+    { key: "training_program_id", align: "center", compact: true, header: t("trainingProgramId"), render: (row) => row.training_program_id ?? "—" },
     ...columns,
   ];
 
