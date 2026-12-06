@@ -11,7 +11,7 @@
 }
 .dialog {
   width: 100%;
-  max-width: 660px;
+  max-width: var(--modal-width, 660px);
   max-height: 92vh;
   overflow: auto;
   background: var(--surface);
@@ -54,4 +54,43 @@
   0%, 100% { transform: translateX(0); }
   20%, 60% { transform: translateX(-6px); }
   40%, 80% { transform: translateX(6px); }
+}
+
+.centered { padding: 12px; }
+.small { --modal-width: 420px; }
+.large { --modal-width: 800px; }
+
+.standard {
+  display: flex;
+  flex-direction: column;
+  max-height: min(90dvh, calc(100dvh - 24px));
+  overflow: hidden;
+}
+
+.standard > .header, .standard > .footer { flex: none; }
+.standard .header h3 { min-inline-size: 0; overflow-wrap: anywhere; }
+.standard .close { flex-shrink: 0; }
+
+.standard > .body {
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-300) transparent;
+}
+
+.footer {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  border-block-start: 1px solid var(--ink-200);
+}
+
+.footer > button {
+  max-inline-size: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

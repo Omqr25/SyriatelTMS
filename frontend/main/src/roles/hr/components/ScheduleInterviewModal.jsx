@@ -227,6 +227,7 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
   return (
     <>
       <GuardedFormModal
+        legacyLayout
         title={t(appointment ? "interviews.rescheduleTitle" : "applicants.interviewTitle", { name: applicant.full_name || applicant.name })}
         initialValues={initialValues}
         currentValues={values}

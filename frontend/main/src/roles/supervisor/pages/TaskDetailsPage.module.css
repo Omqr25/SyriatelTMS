@@ -368,13 +368,6 @@
   line-height: 1.7;
 }
 
-.modalActions {
-  display: flex;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 @media (max-width: 600px) {
   .page {
     gap: var(--page-stack-gap, 16px);
@@ -416,11 +409,6 @@
 
   .submission {
     padding: 12px;
-  }
-
-  .modalActions {
-    flex-direction: column-reverse;
-    align-items: stretch;
   }
 
   .actionHint {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../components/ui/Button";
 import { Field, Input, Select, Textarea } from "../../components/ui/Field";
@@ -7,7 +7,6 @@ import form from "../../components/ui/Form.module.css";
 import { isFormDirty } from "../../utils/formEquality";
 import { AttendanceError } from "./AttendanceTables";
 import useAttendanceData from "./useAttendanceData";
-import styles from "./AttendancePage.module.css";
 
 function getInitialValues(action, row) {
   if (action === "recordAbsence") {
@@ -28,6 +27,7 @@ function getInitialValues(action, row) {
 
 export default function AttendanceDialog({ dialog, close, submit, busy, bounds }) {
   const { t } = useTranslation("attendance");
+  const formId = useId();
   const { action, row } = dialog;
   const participants = useAttendanceData(action === "recordAbsence" ? "absence/eligible-trainees" : null);
   const absence = action === "recordAbsence" || action === "editAbsence";
@@ -59,65 +59,66 @@ export default function AttendanceDialog({ dialog, close, submit, busy, bounds }
   return (
     <GuardedFormModal
       title={t(`action.${action}`)}
+      size={confirmation ? "small" : "medium"}
+      footer={({ requestClose }) => (
+        <>
+          <Button variant="secondary" disabled={busy} onClick={requestClose}>{t("common:action.cancel")}</Button>
+          <Button type="submit" form={formId} loading={busy} disabled={!canRecord}>
+            {confirmation ? t(`action.${action}`) : t("action.save", { ns: "common" })}
+          </Button>
+        </>
+      )}
       isDirty={dirty}
       isSubmitting={busy}
       onClose={close}
       onDiscard={() => setValues(initialValues)}
     >
-      {({ requestClose }) => (
-        <form className={form.form} onSubmit={onSubmit}>
-          {confirmation && <p>{t(`confirmation.${action}`)}</p>}
-          {action === "recordAbsence" && (
-            <Field label={t("field.name")}>
-              <Select
-                name="trainee"
-                required
-                disabled={!canRecord}
-                value={values.trainee ?? ""}
-                onChange={(event) => updateField("trainee", event.target.value)}
-              >
-                <option value="" disabled>{t(participants.pending ? "loading" : canRecord ? "selectTrainee" : "noEligibleTrainees")}</option>
-                {participants.result?.data.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-              </Select>
-            </Field>
-          )}
-          {participants.error && <AttendanceError reload={participants.reload} />}
-          {!confirmation && (
-            <Field label={t("field.reason")}>
-              <Textarea
-                name="reason"
-                value={values.reason ?? ""}
-                onChange={(event) => updateField("reason", event.target.value)}
-                required
-                maxLength={action === "editLeave" ? 2000 : 255}
-              />
-            </Field>
-          )}
-          {leave && (
-            <div className={styles.dates}>
-              {["start_date", "end_date"].map((key) => (
-                <Field key={key} label={t(`field.${key}`)}>
-                  <Input
-                    name={key}
-                    type="date"
-                    value={values[key] ?? ""}
-                    onChange={(event) => updateField(key, event.target.value)}
-                    min={bounds?.earliest_leave_date}
-                    max={bounds?.latest_leave_date}
-                    required
-                  />
-                </Field>
-              ))}
-            </div>
-          )}
-          <div className={styles.dialogActions}>
-            <Button variant="secondary" disabled={busy} onClick={requestClose}>{t("action.close", { ns: "common" })}</Button>
-            <Button type="submit" loading={busy} disabled={!canRecord}>
-              {confirmation ? t(`action.${action}`) : t("action.save", { ns: "common" })}
-            </Button>
+      <form id={formId} className={form.form} onSubmit={onSubmit}>
+        {confirmation && <p>{t(`confirmation.${action}`)}</p>}
+        {action === "recordAbsence" && (
+          <Field localizeValidation label={t("field.name")}>
+            <Select
+              name="trainee"
+              required
+              disabled={!canRecord}
+              value={values.trainee ?? ""}
+              onChange={(event) => updateField("trainee", event.target.value)}
+            >
+              <option value="" disabled>{t(participants.pending ? "loading" : canRecord ? "selectTrainee" : "noEligibleTrainees")}</option>
+              {participants.result?.data.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        {participants.error && <AttendanceError reload={participants.reload} />}
+        {!confirmation && (
+          <Field localizeValidation label={t("field.reason")}>
+            <Textarea
+              name="reason"
+              value={values.reason ?? ""}
+              onChange={(event) => updateField("reason", event.target.value)}
+              required
+              maxLength={action === "editLeave" ? 2000 : 255}
+            />
+          </Field>
+        )}
+        {leave && (
+          <div className={form.row}>
+            {["start_date", "end_date"].map((key) => (
+              <Field key={key} localizeValidation label={t(`field.${key}`)}>
+                <Input
+                  name={key}
+                  type="date"
+                  value={values[key] ?? ""}
+                  onChange={(event) => updateField(key, event.target.value)}
+                  min={bounds?.earliest_leave_date}
+                  max={bounds?.latest_leave_date}
+                  required
+                />
+              </Field>
+            ))}
           </div>
-        </form>
-      )}
+        )}
+      </form>
     </GuardedFormModal>
   );
 }

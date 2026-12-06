@@ -5,7 +5,7 @@ import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import form from "../../../components/ui/Form.module.css";
 import useDepartments from "../../../hooks/HrHooks/useDepartments";
 import useSupervisors from "../../../hooks/HrHooks/useSupervisors";
-import { useEffect, useMemo, useState } from "react";
+import { useId, useEffect, useMemo, useState } from "react";
 import { toast } from "react-toastify";
 
 export default function AssignDepartmentModal({
@@ -15,6 +15,7 @@ export default function AssignDepartmentModal({
   actionLoading,
 }) {
   const { t } = useTranslation("hr");
+  const formId = useId();
 
   const { Departments } = useDepartments();
   const { supervisors, loading } = useSupervisors();
@@ -57,6 +58,14 @@ export default function AssignDepartmentModal({
   return (
     <GuardedFormModal
       title={t("applicants.assignTitle", { name: applicant.full_name })}
+      footer={({ requestClose }) => (
+        <>
+          <Button variant="secondary" disabled={actionLoading} onClick={requestClose}>{t("common:action.cancel")}</Button>
+          <Button type="submit" form={formId} loading={actionLoading}>
+            {t("action.save", { ns: "common" })}
+          </Button>
+        </>
+      )}
       initialValues={initialValues}
       currentValues={currentValues}
       isSubmitting={actionLoading}
@@ -67,8 +76,8 @@ export default function AssignDepartmentModal({
       }}
     >
       {({ forceClose }) => (
-        <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
-          <Field label={t("applicants.chooseDept")}>
+        <form id={formId} className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+          <Field localizeValidation label={t("applicants.chooseDept")}>
             <Select
               onChange={(e) => {
                 setDepartmentId(e.target.value);
@@ -85,7 +94,7 @@ export default function AssignDepartmentModal({
               ))}
             </Select>
           </Field>
-          <Field label={t("applicants.chooseSupervisor")}>
+          <Field localizeValidation label={t("applicants.chooseSupervisor")}>
             <Select
               name="supervisorId"
               required
@@ -109,9 +118,6 @@ export default function AssignDepartmentModal({
               ))}
             </Select>
           </Field>
-          <Button type="submit" loading={actionLoading}>
-            {t("action.save", { ns: "common" })}
-          </Button>
         </form>
       )}
     </GuardedFormModal>

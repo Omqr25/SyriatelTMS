@@ -16,6 +16,7 @@ export default function ApplicantDetailsModal({
   const c = (key) => t(key, { ns: "common" });
   return (
     <Modal
+      size="large"
       title={t("applicants.detailsTitle", { name: applicant.full_name })}
       onClose={onClose}
     > 

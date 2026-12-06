@@ -116,13 +116,16 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
         <MatchingPositionEditor position={editor.position} departments={departments} readOnly={readOnly} onSave={save} onClose={() => setEditor(null)} />
       )}
       {removing && (
-        <Modal title={t("positions.remove")} onClose={() => !busy && setRemoving(null)}>
+        <Modal size="small" title={t("positions.remove")} onClose={() => !busy && setRemoving(null)}
+          footer={
+            <>
+              <Button variant="secondary" disabled={Boolean(busy)} onClick={() => setRemoving(null)}>{t("common:action.cancel")}</Button>
+              <Button variant="danger" loading={Boolean(busy)} onClick={remove}>{t("positions.remove")}</Button>
+            </>
+          }
+        >
           <p>{t("positions.confirmDelete", { title: removing.title })}</p>
           {deleteError && <p role="alert" className={styles.error}>{deleteError}</p>}
-          <div className={styles.actions}>
-            <Button variant="secondary" disabled={Boolean(busy)} onClick={() => setRemoving(null)}>{t("common:action.cancel")}</Button>
-            <Button variant="danger" loading={Boolean(busy)} onClick={remove}>{t("positions.remove")}</Button>
-          </div>
         </Modal>
       )}
     </Card>

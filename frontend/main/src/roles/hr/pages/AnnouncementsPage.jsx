@@ -1,5 +1,5 @@
 import { Clock, Megaphone, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
@@ -34,6 +34,7 @@ function AnnouncementFormModal({
   }), [editing]);
   const [values, setValues] = useState(initialValues);
   const [validationError, setValidationError] = useState(false);
+  const formId = useId();
 
   const updateField = (key, value) => {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -65,10 +66,19 @@ function AnnouncementFormModal({
       isSubmitting={loadingCreate}
       onClose={onClose}
       onDiscard={() => setValues(initialValues)}
+      footer={({ requestClose }) => (
+        <>
+          <Button variant="secondary" onClick={requestClose} disabled={loadingCreate}>{t("common:action.cancel")}</Button>
+          <Button type="submit" form={formId} loading={loadingCreate}>
+            {t(editing ? "announcements.saveChanges" : "announcements.send")}
+          </Button>
+        </>
+      )}
     >
-      {({ requestClose, forceClose }) => (
-        <form className={form.form} onSubmit={(event) => handleSubmit(event, forceClose)}>
-          <Field label={t("announcements.title")}>
+      {({ forceClose }) => (
+        <form id={formId} className={form.form} onSubmit={(event) => handleSubmit(event, forceClose)}>
+          <Field label={t("announcements.title")} localizeValidation
+            error={validationError && !values.title.trim() ? t("common:formValidation.required") : undefined}>
             <Input
               name="title"
               value={values.title}
@@ -78,7 +88,8 @@ function AnnouncementFormModal({
               disabled={loadingCreate}
             />
           </Field>
-          <Field label={t("announcements.details")}>
+          <Field label={t("announcements.details")} localizeValidation
+            error={validationError && !values.details.trim() ? t("common:formValidation.required") : undefined}>
             <Textarea
               name="details"
               value={values.details}
@@ -105,13 +116,6 @@ function AnnouncementFormModal({
             </Select>
           </Field>
           {departmentsError && <p role="alert" className={styles.error}>{t("announcements.departmentsError")}</p>}
-          {validationError && <p role="alert" className={styles.error}>{t("announcements.required")}</p>}
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={requestClose} disabled={loadingCreate}>{t("common:action.cancel")}</Button>
-            <Button type="submit" loading={loadingCreate}>
-              {t(editing ? "announcements.saveChanges" : "announcements.send")}
-            </Button>
-          </div>
         </form>
       )}
     </GuardedFormModal>
@@ -225,14 +229,13 @@ export default function AnnouncementsPage() {
         />
       )}
       {dialog?.type === "delete" && (
-        <Modal title={t("announcements.delete")} onClose={closeDialog}>
-          <div className={form.form}>
-            <p>{t("announcements.deleteWarning", { title: editing.title })}</p>
-            <div className={styles.actions}>
-              <Button variant="secondary" onClick={closeDialog} disabled={loadingCreate}>{t("common:action.cancel")}</Button>
-              <Button icon={Trash2} loading={loadingCreate} onClick={confirmDelete}>{t("announcements.confirmDelete")}</Button>
-            </div>
-          </div>
+        <Modal size="small" title={t("announcements.delete")} onClose={closeDialog} footer={
+          <>
+            <Button variant="secondary" onClick={closeDialog} disabled={loadingCreate}>{t("common:action.cancel")}</Button>
+            <Button icon={Trash2} loading={loadingCreate} onClick={confirmDelete}>{t("announcements.confirmDelete")}</Button>
+          </>
+        }>
+          <p>{t("announcements.deleteWarning", { title: editing.title })}</p>
         </Modal>
       )}
     </>

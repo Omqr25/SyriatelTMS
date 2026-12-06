@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import form from "../../../../components/ui/Form.module.css";
+import { useId, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import EvaluationResult from "../../../../features/evaluation/EvaluationResult";
 import BlocArea from "../../../../components/ui/Bloc_Area.jsx";
@@ -11,6 +12,7 @@ import styles from "./EvaluationPage.module.css";
 
 export default function EvaluationPage() {
   const { t } = useTranslation("trainee");
+  const formId = useId();
   const {
     reEvaluationForm,
     loadingAction,
@@ -70,12 +72,20 @@ export default function EvaluationPage() {
       {reEvaluationForm && (
         <GuardedFormModal
           title={t("evaluation.reEvaluationRequest")}
+          footer={({ requestClose }) => (
+            <>
+              <Button variant="secondary" disabled={reEvaluationState} onClick={requestClose}>{t("common:action.cancel")}</Button>
+              <Button type="submit" form={formId} loading={reEvaluationState} disabled={reEvaluationState}>
+                {t("evaluation.send")}
+              </Button>
+            </>
+          )}
           isDirty={reEvaluationReason !== ""}
           isSubmitting={reEvaluationState}
           onClose={closeTheForm}
         >
-          <form className={styles.modalContent} onSubmit={reEvaluationFunction}>
-            <Field label={t("evaluation.reason")}>
+          <form id={formId} className={form.form} onSubmit={reEvaluationFunction}>
+            <Field localizeValidation label={t("evaluation.reason")}>
               <Input
                 required
                 minLength={10}
@@ -85,9 +95,6 @@ export default function EvaluationPage() {
                 onChange={(event) => setReEvaluationReason(event.target.value)}
               />
             </Field>
-            <Button type="submit" loading={reEvaluationState} disabled={reEvaluationState}>
-              {t("evaluation.send")}
-            </Button>
           </form>
         </GuardedFormModal>
       )}

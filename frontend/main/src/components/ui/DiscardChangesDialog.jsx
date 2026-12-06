@@ -37,16 +37,9 @@ export default function DiscardChangesDialog({
       zIndex={80}
       initialFocusRef={keepEditingRef}
       showCloseButton={false}
-      dialogClassName={styles.dialog}
-    >
-      <div className={styles.content}>
-        <div className={styles.notice}>
-          <span className={styles.icon} aria-hidden="true">
-            <AlertTriangle size={20} />
-          </span>
-          <p className={styles.message}>{resolvedMessage}</p>
-        </div>
-        <div className={styles.actions}>
+      size="small"
+      footer={
+        <>
           <Button
             ref={keepEditingRef}
             type="button"
@@ -62,7 +55,14 @@ export default function DiscardChangesDialog({
           >
             {resolvedDiscard}
           </Button>
-        </div>
+        </>
+      }
+    >
+      <div className={styles.notice}>
+        <span className={styles.icon} aria-hidden="true">
+          <AlertTriangle size={20} />
+        </span>
+        <p className={styles.message}>{resolvedMessage}</p>
       </div>
     </Modal>
   );

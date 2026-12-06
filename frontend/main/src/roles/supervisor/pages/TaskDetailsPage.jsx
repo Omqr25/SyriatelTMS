@@ -524,16 +524,13 @@ export default function TaskDetailsPage() {
       </div>
 
       {deleteModel && (
-        <Modal
+        <Modal size="small"
           onClose={() => {
             if (!loadingDelete) setDeleteModel(false);
           }}
           title={t("modal.deleteTitle", { ns: "common" })}
-        >
-          <div className={styles.deleteContent}>
-            <p>{t("task.confirmDelete")}</p>
-
-            <div className={styles.modalActions}>
+          footer={
+            <>
               <Button
                 onClick={() => setDeleteModel(false)}
                 disabled={loadingDelete}
@@ -552,7 +549,11 @@ export default function TaskDetailsPage() {
               >
                 {t("modal.delete", { ns: "common" })}
               </Button>
-            </div>
+            </>
+          }
+        >
+          <div className={styles.deleteContent}>
+            <p>{t("task.confirmDelete")}</p>
           </div>
         </Modal>
       )}

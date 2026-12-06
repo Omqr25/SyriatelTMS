@@ -252,25 +252,31 @@ export default function ApplicantsPage() {
 
       {modal?.type === "reject" && (
         <Modal
+          size="small"
           title={t("applicants.reject")}
           onClose={() => !actionLoading && closeModal()}
+          footer={
+            <>
+              <Button variant="secondary" disabled={actionLoading} onClick={closeModal}>{c("action.cancel")}</Button>
+              <Button
+                variant="danger"
+                loading={actionLoading}
+                onClick={async () => {
+                  const result = await reject(modal.applicant.id);
+                  if (result) {
+                    toast.success(t("applicants.toast.rejected"));
+                    closeModal();
+                  }
+                }}
+              >
+                {t("applicants.reject")}
+              </Button>
+            </>
+          }
         >
           <p>
             {t("applicants.confirmReject", { name: modal.applicant.full_name })}
           </p>
-          <Button
-            variant="danger"
-            loading={actionLoading}
-            onClick={async () => {
-              const result = await reject(modal.applicant.id);
-              if (result) {
-                toast.success(t("applicants.toast.rejected"));
-                closeModal();
-              }
-            }}
-          >
-            {t("applicants.reject")}
-          </Button>
         </Modal>
       )}
       {modal?.type === "details" && applicant && (

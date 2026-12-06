@@ -37,6 +37,9 @@ export default function GuardedFormModal({
   zIndex,
   initialFocusRef,
   showCloseButton = true,
+  size,
+  legacyLayout,
+  footer,
   children,
 }) {
   const guard = useModalCloseGuard({
@@ -66,6 +69,9 @@ export default function GuardedFormModal({
     <ModalGuardContext.Provider value={contextValue}>
       <Modal
         title={title}
+        size={size}
+        legacyLayout={legacyLayout}
+        footer={typeof footer === "function" ? footer(contextValue) : footer}
         {...guard.modalProps}
         onBackdropClick={confirmOnBackdrop ? guard.handleCloseRequest : guard.modalProps.onBackdropClick}
         zIndex={zIndex}
