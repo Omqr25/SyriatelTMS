@@ -5,6 +5,7 @@ namespace App\Services\Surveys;
 use App\Enums\SurveyParticipationStatus;
 use App\Models\Notification;
 use App\Models\Survey;
+use App\Models\Trainee;
 use App\Services\Notification\InboxPublisher;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -29,10 +30,14 @@ class SurveyBroadcast
         ]);
 
         foreach ($trainees->chunk(300) as $batch) {
+            $departments = $survey->is_anonymous ? collect() : Trainee::whereKey($batch->pluck('id')->all())
+                ->with('department:id,name')->get(['id', 'department_id'])->keyBy('id');
             $survey->recipients()->insert($batch->map(fn ($trainee) => [
                 'survey_id' => $survey->id,
                 'trainee_id' => $trainee->id,
                 'user_id' => $trainee->user_id,
+                'department_snapshot_id' => $departments->get($trainee->id)?->department_id,
+                'department_snapshot_name' => $departments->get($trainee->id)?->department?->name,
                 'participation_status' => SurveyParticipationStatus::PENDING->value,
                 'enrolled_at' => $now,
                 'created_at' => $now,

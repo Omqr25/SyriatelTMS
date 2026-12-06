@@ -96,7 +96,7 @@ class AnnouncementDeliveryTest extends TestCase
     public function test_hr_edits_the_same_announcement_and_reconciles_audience_and_inbox(): void
     {
         $hr = $this->userWithRole('HR');
-        $program = TrainingProgram::factory()->create(['end_date' => today()->addWeek()]);
+        $program = TrainingProgram::factory()->create(['application_end_date' => today()->subDays(3), 'start_date' => today()->subDay(), 'end_date' => today()->addWeek()]);
         $department = Department::factory()->create();
         $trainer = Trainer::factory()->forUser($this->userWithRole('SUPERVISOR'))->forDepartment($department)->create();
         $otherTrainer = Trainer::factory()->forUser($this->userWithRole('SUPERVISOR'))
@@ -167,7 +167,7 @@ class AnnouncementDeliveryTest extends TestCase
         $hr = $this->userWithRole('HR');
         $trainer = Trainer::factory()->forUser($this->userWithRole('SUPERVISOR'))
             ->forDepartment(Department::factory()->create())->create();
-        $trainee = $this->enroll(TrainingProgram::factory()->create(['end_date' => today()->addDay()]), $trainer);
+        $trainee = $this->enroll(TrainingProgram::factory()->create(['application_end_date' => today()->subDays(3), 'start_date' => today()->subDay(), 'end_date' => today()->addDay()]), $trainer);
         $id = $this->actingAs($hr, 'api')->postJson(self::API.'hrSendAnnouncement', self::CONTENT)->assertOk()->json('data.id');
 
         foreach ([$trainer->user, $trainee] as $unauthorized) {

@@ -36,8 +36,8 @@ class SurveyWorkflowTest extends TestCase
 
     public function test_hr_can_publish_anonymous_cohort_survey_and_reuse_its_frozen_form(): void
     {
-        $program = TrainingProgram::factory()->create(['end_date' => today()->addMonth()]);
-        $otherProgram = TrainingProgram::factory()->create(['end_date' => today()->addMonth()]);
+        $program = TrainingProgram::factory()->create(['application_end_date' => today()->subDays(3), 'start_date' => today()->subDay(), 'end_date' => today()->addMonth()]);
+        $otherProgram = TrainingProgram::factory()->create(['application_end_date' => today()->subDays(3), 'start_date' => today()->subDay(), 'end_date' => today()->addMonth()]);
         $hr = $this->user('HR');
         $trainee = $this->enroll($program);
         $otherTrainee = $this->enroll($otherProgram);
@@ -108,7 +108,7 @@ class SurveyWorkflowTest extends TestCase
 
     public function test_only_active_completed_trainees_with_open_exit_surveys_can_sign_in_to_surveys(): void
     {
-        $program = TrainingProgram::factory()->create(['end_date' => today()->addWeek()]);
+        $program = TrainingProgram::factory()->create(['application_end_date' => today()->subDays(3), 'start_date' => today()->subDay(), 'end_date' => today()->addWeek()]);
         $hr = $this->user('HR');
         $alumnus = $this->enroll($program, TraineeStatus::COMPLETED);
         $inactive = $this->enroll($program, TraineeStatus::COMPLETED, ['status' => UserStatus::INACTIVE]);

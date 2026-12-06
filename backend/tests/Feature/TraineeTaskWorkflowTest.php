@@ -22,8 +22,8 @@ class TraineeTaskWorkflowTest extends TestCase
         Bus::fake([DeliverInboxPush::class]); Storage::fake('private');
         $department = Department::factory()->create();
         $this->trainer = Trainer::factory()->create(['user_id' => $this->user('SUPERVISOR')->id, 'department_id' => $department->id]);
-        $cycle = TrainingProgram::factory()->create();
-        $application = Application::factory()->create(['training_program_id' => $cycle->id]);
+        $cycle = TrainingProgram::factory()->create(['application_start_date' => today()->subDays(20), 'application_end_date' => today()->subDays(5), 'start_date' => today()->subDay(), 'end_date' => today()->addMonth()]);
+        $application = Application::factory()->create(['training_program_id' => $cycle->id, 'status' => 'active']);
         $this->trainee = Trainee::factory()->create(['user_id' => $this->user('TRAINEE')->id, 'trainer_id' => $this->trainer->id, 'department_id' => $department->id, 'application_id' => $application->id]);
         $program = Program::factory()->create(['trainer_id' => $this->trainer->id, 'department_id' => $department->id, 'training_program_id' => $cycle->id]);
         $phase = Milestone::factory()->create(['program_id' => $program->id]);
@@ -264,7 +264,8 @@ class TraineeTaskWorkflowTest extends TestCase
         $this->putJson($existing, ['phases' => []])->assertUnprocessable();
         $this->deleteJson($existing)->assertUnprocessable();
 
-        TrainingProgram::factory()->create(['end_date' => now()->addDays(30), 'created_at' => now()->addSecond()]);
+        $destination = TrainingProgram::factory()->create(['start_date' => today()->addDay(), 'end_date' => today()->addDays(30)]);
+        $this->withHeader('X-Training-Program', (string) $destination->id);
         $task = ['name' => 'Staged draft', 'deadline' => now()->addDays(2)->toIso8601String(), 'priority' => 1, 'trainee_ids' => []];
         $payload = ['title' => 'New program', 'description' => 'Training tasks', 'deadline' => now()->addDays(4)->toDateString(),
             'phases' => [['name' => 'First phase', 'tasks' => [$task]]]];

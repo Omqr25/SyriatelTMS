@@ -180,13 +180,13 @@ function LifecycleAction({ survey, action, busy, onSubmit, onCancel, t }) {
   );
 }
 
-export default function HrSurveyEditor({ id, programs, onClose, onChanged }) {
+export default function HrSurveyEditor({ id, programs, onClose, onChanged, readOnly = false }) {
   const { t, i18n } = useTranslation("hrSurvey");
   const locale = i18n.resolvedLanguage;
   const key = useRef(0);
   const nextKey = useCallback(() => ++key.current, []);
   const [survey, setSurvey] = useState(null);
-  const [fields, setFields] = useState(() => authoringFields(null, nextKey));
+  const [fields, setFields] = useState(() => ({ ...authoringFields(null, nextKey), ...(programs.length === 1 ? { training_program_id: String(programs[0].id) } : {}) }));
   const [initial, setInitial] = useState(fields);
   const [loading, setLoading] = useState(id != null);
   const [busy, setBusy] = useState(false);
@@ -197,7 +197,7 @@ export default function HrSurveyEditor({ id, programs, onClose, onChanged }) {
   const [notice, setNotice] = useState(null);
   const inFlight = useRef(false);
   const storedId = useRef(id);
-  const editable = !survey || survey.status === "draft";
+  const editable = !readOnly && (!survey || survey.status === "draft");
   const dirty = editable && isFormDirty(initial, fields);
   const guard = useModalCloseGuard({ isDirty: dirty, isSubmitting: busy, onClose });
 
@@ -287,7 +287,7 @@ export default function HrSurveyEditor({ id, programs, onClose, onChanged }) {
               {action && <LifecycleAction key={action} survey={survey} action={action} busy={busy} t={t}
                 onCancel={() => { setAction(null); setError(null); }}
                 onSubmit={(endpoint, data) => run(() => surveyAction(survey.id, endpoint, data, locale))} />}
-              {!action && (
+              {!action && !readOnly && (
                 <div className={styles.actions}>
                   {editable && <Button type="submit" form="hr-survey-draft" loading={busy} disabled={!dirty}>{t("saveDraft")}</Button>}
                   <ActionButtons survey={survey} busy={busy} dirty={dirty}

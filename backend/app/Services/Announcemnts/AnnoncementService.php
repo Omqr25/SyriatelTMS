@@ -2,6 +2,11 @@
 
 namespace App\Services\Announcemnts;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
+use App\Services\Training\ProgramWorkspace;
+use App\Services\Training\TrainingProgramService;
+use App\Exceptions\ProgramLifecycleConflict;
 use App\Enums\TraineeStatus;
 use App\Enums\UserStatus;
 use App\Models\Announcement;
@@ -35,15 +40,15 @@ class AnnoncementService
         return $this->createAndNotify($sender, $data);
     }
 
-    private function eligibleRecipients(?int $trainerId = null, ?int $departmentId = null): Collection
+    private function eligibleRecipients(int $programId, ?int $trainerId = null, ?int $departmentId = null): Collection
     {
         return User::where('status', UserStatus::ACTIVE)
-            ->whereHas('trainee', function (Builder $query) use ($trainerId, $departmentId) {
+            ->whereHas('trainee', function (Builder $query) use ($programId, $trainerId, $departmentId) {
                 $query->where('status', TraineeStatus::ACTIVE)
                     ->when($trainerId !== null, fn (Builder $query) => $query->where('trainer_id', $trainerId))
                     ->when($departmentId !== null, fn (Builder $query) => $query->where('department_id', $departmentId))
                     ->whereHas('application.trainingProgram', fn (Builder $query) => $query
-                        ->operational());
+                        ->operational()->whereKey($programId));
             })
             ->pluck('id');
     }
@@ -52,13 +57,18 @@ class AnnoncementService
     {
         return DB::transaction(function () use ($sender, $data, $trainerId) {
             $departmentId = isset($data['department_id']) ? (int) $data['department_id'] : null;
-            $recipientIds = $this->eligibleRecipients($trainerId, $departmentId);
+            $selected = ProgramWorkspace::selected() ?? app(TrainingProgramService::class)->currentTrainingProgram();
+            abort_unless($selected, 422, __('announcements.no_recipients'));
+            $program = app(ProgramLifecycleGuard::class)->lock($selected->id);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Train);
+            $recipientIds = $this->eligibleRecipients($program->id, $trainerId, $departmentId);
             abort_if($recipientIds->isEmpty(), 422, __('announcements.no_recipients'));
 
             $announcement = Announcement::create([
                 'title' => $data['title'],
                 'description' => $data['description'],
                 'publisher_id' => $sender->id,
+                'training_program_id' => $program->id,
                 'department_id' => $departmentId,
             ]);
             $this->addAudience($announcement, $recipientIds);
@@ -78,7 +88,7 @@ class AnnoncementService
                 return $announcement->load(['publisher', 'department'])->loadCount('audiences');
             }
 
-            $eligible = $this->eligibleRecipients(departmentId: $announcement->department_id);
+            $eligible = $this->eligibleRecipients($announcement->training_program_id, departmentId: $announcement->department_id);
             $recipients = $announcement->isDirty('department_id') ? $eligible : $previous;
             abort_if($recipients->isEmpty() && $announcement->isDirty('department_id'), 422, __('announcements.no_recipients'));
 
@@ -124,7 +134,13 @@ class AnnoncementService
 
     private function ownedAnnouncement(User $sender, int $id): Announcement
     {
+        $target = Announcement::where('publisher_id', $sender->id)->findOrFail($id);
+        if (! $target->training_program_id) {
+            throw new ProgramLifecycleConflict('PROGRAM_CONTEXT_UNRESOLVED');
+        }
+        $program = app(ProgramLifecycleGuard::class)->lock($target->training_program_id);
         $announcement = Announcement::where('publisher_id', $sender->id)->lockForUpdate()->findOrFail($id);
+        app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Train, $announcement->training_program_id);
         abort_if($announcement->survey_id !== null, 409, __('survey_lifecycle.announcement_read_only'));
 
         return $announcement;
@@ -167,7 +183,9 @@ class AnnoncementService
             $announcements = Announcement::withWhereHas(
                 'traineeAudience',
                 fn ($query) => $query->where('audience_id', $trainee->id),
-            )->with(['publisher', 'survey'])->latest()->orderByDesc('id')->get();
+            )->where(fn ($query) => $query->whereNull('training_program_id')
+                ->orWhereHas('trainingProgram', fn ($query) => $query->operational()))
+                ->with(['publisher', 'survey'])->latest()->orderByDesc('id')->get();
 
             $unread = $announcements->pluck('traineeAudience')->where('read', false);
             if ($unread->isNotEmpty()) {
@@ -185,7 +203,8 @@ class AnnoncementService
     public function getSentByMe(User $user)
     {
         return Announcement::where('publisher_id', $user->id)
-            ->with(['publisher', 'department', 'survey'])->withCount('audiences')
+            ->when(ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
+            ->with(['publisher', 'department', 'survey', 'trainingProgram'])->withCount('audiences')
             ->latest()->orderByDesc('id')->get();
     }
 }

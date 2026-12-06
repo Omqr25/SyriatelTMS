@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Training\MatchingPositionRequest;
@@ -84,7 +86,7 @@ class MatchingPositionController extends Controller
     private function programForWrite(TrainingProgram $program): TrainingProgram
     {
         $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
-        abort_if(! $program->isVisible(), 409, __('matching_positions.archived'));
+        app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Setup);
 
         return $program;
     }

@@ -9,6 +9,11 @@ use App\Models\TrainingProgram;
 
 final class ProgramLifecycleGuard
 {
+    public function lock(int $id): TrainingProgram
+    {
+        return TrainingProgram::sharedLock()->findOrFail($id);
+    }
+
     /**
      * Call after role/ownership authorization. For writes, pass the owning program
      * reloaded under a lock in the same transaction as the write.
@@ -18,7 +23,9 @@ final class ProgramLifecycleGuard
         Operation $operation,
         ?int $expectedProgramId = null,
     ): void {
-        if ($denial = $this->denial($program, $operation, $expectedProgramId)) {
+        ProgramWorkspace::verifyOwner((int) $program->id);
+        $denial = $this->denial($program, $operation, $expectedProgramId);
+        if ($denial !== null) {
             throw new ProgramLifecycleConflict($denial);
         }
     }
@@ -43,11 +50,12 @@ final class ProgramLifecycleGuard
             return 'PROGRAM_ARCHIVED';
         }
         if ($program->isDraft()) {
-            return $operation === Operation::Prepare ? null : 'INVALID_PROGRAM_PHASE';
+            return in_array($operation, [Operation::Prepare, Operation::Setup], true) ? null : 'INVALID_PROGRAM_PHASE';
         }
 
         $allowed = match ($operation) {
             Operation::Prepare => $phase === Phase::Upcoming,
+            Operation::Setup => true,
             Operation::Apply => $phase === Phase::RegistrationOpen,
             Operation::Recruit => in_array($phase, [Phase::RegistrationOpen, Phase::RegistrationClosed, Phase::InProgress], true),
             Operation::Train => $phase === Phase::InProgress,

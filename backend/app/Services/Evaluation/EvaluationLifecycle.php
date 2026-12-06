@@ -20,7 +20,7 @@ class EvaluationLifecycle
 
     public static function historical(?TrainingProgram $program): bool
     {
-        return $program?->end_date && self::today()->gt($program->end_date->copy()->addDays(self::GRACE_DAYS));
+        return $program?->hasEnded() ?? false;
     }
 
     public static function status(ReevaluationRequest $request): EvaluationRequestStatus

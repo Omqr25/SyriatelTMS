@@ -49,9 +49,6 @@
 </p>
 @endif
 
-<p>
-    Please make sure to attend at the scheduled time.
-</p>
 @unless ($cancelled)
     <p>Please make sure to attend at the scheduled time.</p>
 @endunless

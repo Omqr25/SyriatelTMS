@@ -35,7 +35,7 @@ class DismissedTraineeSessionTest extends TestCase
             'department_id' => $department->id,
         ]);
         $application = Application::factory()->create([
-            'training_program_id' => TrainingProgram::factory()->create()->id,
+            'training_program_id' => TrainingProgram::factory()->create(['application_start_date' => today()->subDays(20), 'application_end_date' => today()->subDays(5), 'start_date' => today()->subDay(), 'end_date' => today()->addMonth()])->id,
             'cv' => 'application/cv.pdf',
         ]);
         Storage::disk('private')->put($application->cv, 'CV contents');

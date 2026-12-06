@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class TrainingProgram extends Model
@@ -47,6 +48,16 @@ class TrainingProgram extends Model
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);
+    }
+
+    public function enrollments(): HasManyThrough
+    {
+        return $this->hasManyThrough(Trainee::class, Application::class);
+    }
+
+    public function completedEnrollments(): HasManyThrough
+    {
+        return $this->enrollments()->where('trainees.status', \App\Enums\TraineeStatus::COMPLETED);
     }
 
     public function applicationForm(): HasOne
@@ -109,10 +120,11 @@ class TrainingProgram extends Model
 
         return match (true) {
             $this->hasEnded() => TrainingProgramPhase::Completed,
-            $this->isDraft(), $today < $this->application_start_date->toDateString() => TrainingProgramPhase::Upcoming,
+            $this->isDraft() => TrainingProgramPhase::Upcoming,
+            $today >= $this->start_date->toDateString() => TrainingProgramPhase::InProgress,
+            $today < $this->application_start_date->toDateString() => TrainingProgramPhase::Upcoming,
             $today <= $this->application_end_date->toDateString() => TrainingProgramPhase::RegistrationOpen,
-            $today < $this->start_date->toDateString() => TrainingProgramPhase::RegistrationClosed,
-            default => TrainingProgramPhase::InProgress,
+            default => TrainingProgramPhase::RegistrationClosed,
         };
     }
 

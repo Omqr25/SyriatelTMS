@@ -2,6 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Models\TrainingProgram;
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Models\Application;
 use App\Services\Matching\CandidateMetadata;
 use App\Services\Matching\MatchingServiceException;
@@ -32,6 +35,10 @@ class IngestApplicationCvJob implements ShouldQueue
     public function handle(MatchingServiceClient $client): void
     {
         $application = Application::query()->withStoredCv()->find($this->applicationId);
+        if ($application && app(ProgramLifecycleGuard::class)->denial($application->trainingProgram, TrainingProgramOperation::Recruit)) {
+            return;
+        }
+
         if ($application === null) {
             return;
         }
@@ -180,8 +187,12 @@ class IngestApplicationCvJob implements ShouldQueue
     private function persist(Application $application, array $metadata, array $attributes): void
     {
         DB::transaction(function () use ($application, $metadata, $attributes): void {
+            $program = TrainingProgram::sharedLock()->find($application->training_program_id);
+            if (! $program || app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
+                return;
+            }
             $current = Application::query()->lockForUpdate()->find($this->applicationId);
-            if ($current === null || $current->cv !== $application->cv
+            if ($current === null || $current->training_program_id !== $application->training_program_id || $current->cv !== $application->cv
                 || CandidateMetadata::for($current) !== $metadata
                 || ($current->extraction_status === 'completed' && (
                     $application->extraction_status !== 'completed'

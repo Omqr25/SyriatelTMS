@@ -2,6 +2,9 @@
 
 namespace App\Services\Task;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
+use App\Models\TrainingProgram;
 use App\Enums\TaskStatus;
 use App\Enums\UserRole;
 use App\Enums\TraineeStatus;
@@ -84,6 +87,7 @@ class TaskService
         $milestone = $this->findMilestone($milestoneId);
 
         return DB::transaction(function () use ($milestone, $user, $data) {
+            $this->cycleForPlan($milestone->program_id);
             $program = Program::lockForUpdate()->findOrFail($milestone->program_id);
             Gate::forUser($user)->authorize('update', $program);
             $phase = $program->milestones()->findOrFail($milestone->id);
@@ -97,6 +101,8 @@ class TaskService
     {
         $data['deadline'] = $this->validateDeadline($program, $data['deadline']);
         $ids = $data['trainee_ids'] ?? (isset($data['trainee_id']) ? [$data['trainee_id']] : []);
+        $cycle = app(ProgramLifecycleGuard::class)->lock($program->training_program_id);
+        app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, $ids === [] ? TrainingProgramOperation::Setup : TrainingProgramOperation::Train);
         $attachments = $data['attachments'] ?? [];
         unset($data['trainee_ids'], $data['trainee_id'], $data['attachments']);
 
@@ -125,10 +131,13 @@ class TaskService
     {
         return DB::transaction(function () use ($taskId, $data) {
             $existing = Task::findOrFail($taskId);
+            $cycle = $this->cycleForPlan($existing->milestone->program_id);
             $program = Program::lockForUpdate()->findOrFail($existing->milestone->program_id);
             $task = Task::lockForUpdate()->findOrFail($taskId);
             $user = auth('api')->user();
             Gate::forUser($user)->authorize('update', $task);
+            $operation = $task->trainee_id || isset($data['trainee_id']) ? TrainingProgramOperation::Train : TrainingProgramOperation::Setup;
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, $operation);
 
             if (isset($data['deadline'])) {
                 $data['deadline'] = $this->validateDeadline($program, $data['deadline']);
@@ -176,11 +185,23 @@ class TaskService
     public function delete(int $taskId): void
     {
         DB::transaction(function () use ($taskId) {
+            $cycle = $this->cycleForTask($taskId);
             $task = Task::lockForUpdate()->findOrFail($taskId);
             Gate::forUser(auth('api')->user())->authorize('delete', $task);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup);
             $task->attachments()->delete();
             $task->delete();
         });
+    }
+
+    private function cycleForPlan(int $planId): TrainingProgram
+    {
+        return app(ProgramLifecycleGuard::class)->lock(Program::findOrFail($planId)->training_program_id);
+    }
+
+    private function cycleForTask(int $taskId): TrainingProgram
+    {
+        return $this->cycleForPlan(Task::findOrFail($taskId)->milestone->program_id);
     }
 
     private function validateDeadline(Program $program, string $deadline): Carbon
@@ -220,8 +241,10 @@ class TaskService
     public function addFeedback(int $task_id, array $data, User $user)
     {
         return DB::transaction(function () use ($task_id, $data, $user) {
+            $cycle = $this->cycleForTask($task_id);
             $task = Task::whereKey($task_id)->lockForUpdate()->firstOrFail();
             Gate::forUser($user)->authorize('manageFeedback', $task);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Train);
             $evidence = $task->evidences()->latest('id')->first();
             abort_unless($task->status === TaskStatus::ForReview && $evidence
                 && (int) $evidence->id === (int) $data['evidence_id']
@@ -246,8 +269,10 @@ class TaskService
         $paths = [];
         try {
             return DB::transaction(function () use ($task_id, $user, $data, &$paths) {
+                $cycle = $this->cycleForTask($task_id);
                 $task = Task::whereKey($task_id)->lockForUpdate()->firstOrFail();
                 Gate::forUser($user)->authorize('submit', $task);
+                app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Train);
                 $revision = $task->status === TaskStatus::NeedFix;
                 if ($revision) {
                     $previous = $task->evidences()->latest('id')->first();
@@ -307,8 +332,10 @@ class TaskService
     public function startTask(int $task_id)
     {
         return DB::transaction(function () use ($task_id) {
+            $cycle = $this->cycleForTask($task_id);
             $task = Task::whereKey($task_id)->lockForUpdate()->firstOrFail();
             Gate::forUser(auth('api')->user())->authorize('start', $task);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Train);
             $task->update(['status' => TaskStatus::IN_PROGRESS, 'started_at' => now()]);
             return $task->fresh();
         });

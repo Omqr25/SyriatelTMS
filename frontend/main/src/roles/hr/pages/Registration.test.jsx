@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import Registration from "./Registration";
@@ -18,7 +19,7 @@ const program = {
 
 function openList(canArchive = false, fields = {}) {
   api.getProgramsApi.mockResolvedValue({ can_manage: true, can_archive: canArchive, programs: [{ ...program, ...fields }] });
-  render(<Registration />);
+  render(<MemoryRouter><Registration /></MemoryRouter>);
   return screen.findByRole("heading", { name: program.name });
 }
 
@@ -174,7 +175,7 @@ it("searches names and filters the lifecycle or archived programs without refetc
     program, { ...program, id: 8, name: "Summer Training", phase: "completed" },
     { ...program, id: 9, name: "Old Training", phase: "archived", archived_at: "2028-01-03", delete_block: "archived" },
   ] });
-  render(<Registration />);
+  render(<MemoryRouter><Registration /></MemoryRouter>);
   await screen.findByRole("heading", { name: program.name });
   const search = screen.getByRole("searchbox");
   fireEvent.change(search, { target: { value: " SUMMER " } });

@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\SurveyStatus;
+use App\Models\Survey;
 use App\Enums\TrainingProgramStatus;
 use App\Enums\VacationRequestStatus;
 use App\Jobs\CompleteTraineesJob;
@@ -44,6 +46,7 @@ class UpdateTrainingProgramStatuses extends Command
             ->where(function ($q) {
                 $q->whereNull('completed_on')
                     ->orWhereHas('applications', fn ($applications) => $applications->needingTrainingCompletion())
+                    ->orWhereIn('id', Survey::whereIn('status', [SurveyStatus::OPEN, SurveyStatus::SCHEDULED])->select('training_program_id'))
                     ->orWhereHas('applications.trainee.vacationRequests',
                         fn ($leaves) => $leaves->where('status', VacationRequestStatus::PENDING));
             })

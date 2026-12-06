@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Exceptions\ProgramLifecycleConflict;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\SurveyStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,6 +40,19 @@ class Survey extends Model
             'closed_early_at' => 'immutable_datetime',
             'closing_reminder_sent_at' => 'immutable_datetime',
         ];
+    }
+
+    public static function lockForLifecycle(int $id): self
+    {
+        $programId = self::whereKey($id)->value('training_program_id');
+        abort_unless($programId !== null, 404);
+        $program = app(ProgramLifecycleGuard::class)->lock($programId);
+        $survey = self::lockForUpdate()->findOrFail($id);
+        if ((int) $survey->training_program_id !== (int) $program->id) {
+            throw new ProgramLifecycleConflict('PROGRAM_CONTEXT_MISMATCH');
+        }
+
+        return $survey->setRelation('trainingProgram', $program);
     }
 
     public function creator(): BelongsTo

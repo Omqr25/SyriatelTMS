@@ -2,6 +2,8 @@
 
 namespace App\Services\Organization;
 
+use App\Services\Training\ProgramWorkspace;
+use App\Services\Attendance\AttendanceEnrollment;
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Enums\UserStatus;
@@ -32,8 +34,12 @@ class TraineeService
             'status' => ['sometimes', Rule::enum(TraineeStatus::class)->only([TraineeStatus::ACTIVE, TraineeStatus::COMPLETED])],
         ]);
 
+        $program = ProgramWorkspace::selected();
+        $historical = $program && ($program->hasEnded() || ! $program->isVisible());
+
         return Trainee::filter($filters)
-            ->where('status', $filters['status'] ?? TraineeStatus::ACTIVE)
+            ->when($program, fn ($query) => $query->whereHas('application', fn ($query) => $query->where('training_program_id', $program->id)))
+            ->when(! $historical || isset($filters['status']), fn ($query) => $query->where('status', $filters['status'] ?? TraineeStatus::ACTIVE))
             ->with(['user', 'department', 'trainer.user'])
             ->orderByDesc('id')
             ->paginate($filters['limit'] ?? 10)
@@ -84,7 +90,8 @@ class TraineeService
     public function fireTrainee(int $trainee_id, array $data,$actor)
     {
         return DB::transaction(function () use ($trainee_id, $data , $actor) {
-            $trainee = Trainee::lockForUpdate()->findOrFail($trainee_id);
+            $trainee = AttendanceEnrollment::lock($trainee_id);
+            AttendanceEnrollment::ensureProgramOpen($trainee);
             if ($trainee->status !== TraineeStatus::ACTIVE) {
                 throw new ErrorException(__('trainee.not_active'), 400);
             }

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'lifecycle_program_context_unresolved' => 'لا يوجد برنامج تدريبي موثّق لهذا السجل. السجل التاريخي للقراءة فقط.',
     'lifecycle_program_completed' => 'انتهى هذا البرنامج التدريبي. سجلاته متاحة للقراءة فقط.',
     'lifecycle_program_archived' => 'استعد البرنامج التدريبي قبل تعديل سجلاته التشغيلية.',
     'lifecycle_invalid_program_phase' => 'هذا الإجراء غير متاح في المرحلة الحالية من البرنامج التدريبي.',

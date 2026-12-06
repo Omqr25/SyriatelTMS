@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Models\TrainingProgram;
 use App\Models\Position;
 use App\Services\MatchingServiceClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -63,6 +64,8 @@ class SyncPositionEmbeddingJob implements ShouldQueue
     {
         return Position::query()->whereKey($this->positionId)
             ->where('embedding_revision', $this->revision)
-            ->where('embedding_status', 'pending');
+            ->where('embedding_status', 'pending')
+            ->whereIn('training_program_id', TrainingProgram::query()->whereNull('archived_at')
+                ->whereNull('completed_on')->where('end_date', '>=', today(TrainingProgram::TIMEZONE))->select('id'));
     }
 }

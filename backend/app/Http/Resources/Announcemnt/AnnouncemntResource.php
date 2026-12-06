@@ -32,6 +32,8 @@ class AnnouncemntResource extends JsonResource
             'department_id' => $this->department_id,
             'department_name' => $this->whenLoaded('department', fn () => $this->department?->name),
             'training_program_id' => $this->training_program_id,
+            'read_only' => $this->training_program_id === null || ($this->relationLoaded('trainingProgram')
+                && ($this->trainingProgram?->hasEnded() || ! $this->trainingProgram?->isVisible())),
             'survey_id' => $this->survey_id,
             'survey_status' => $surveyStatus?->value,
             'survey_path' => $survey ? '/trainee/surveys/'.$survey->id : null,

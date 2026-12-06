@@ -41,7 +41,7 @@ class SurveyStorageTest extends TestCase
 
     private function surveys(): array
     {
-        $program = TrainingProgram::factory()->create();
+        $program = TrainingProgram::factory()->create(['application_start_date' => today()->subDays(20), 'application_end_date' => today()->subDays(5), 'start_date' => today()->subDay(), 'end_date' => today()->addMonth()]);
         $author = User::factory()->create();
         $builder = app(SurveyBuilder::class);
         $data = [

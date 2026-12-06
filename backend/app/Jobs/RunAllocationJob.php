@@ -2,6 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Enums\TrainingProgramOperation;
+use App\Models\TrainingProgram;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\AllocationRun;
@@ -37,6 +40,13 @@ class RunAllocationJob implements ShouldQueue
     public function handle(AllocationSnapshot $builder, InboxPublisher $inbox): void
     {
         $run = DB::transaction(function () {
+            $programId = AllocationRun::whereKey($this->runId)->value('program_id');
+            $program = $programId ? TrainingProgram::sharedLock()->find($programId) : null;
+            if (! $program || app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
+                $this->markFailed('program_unavailable');
+
+                return null;
+            }
             $run = AllocationRun::query()->inProgress()->lockForUpdate()->find($this->runId);
             $run?->update(['status' => 'running']);
 
@@ -63,8 +73,16 @@ class RunAllocationJob implements ShouldQueue
     private function complete(array $snapshot, InboxPublisher $inbox): void
     {
         DB::transaction(function () use ($snapshot, $inbox) {
+            $programId = AllocationRun::whereKey($this->runId)->value('program_id');
+            $program = $programId ? TrainingProgram::sharedLock()->find($programId) : null;
             $run = AllocationRun::query()->inProgress()->lockForUpdate()->find($this->runId);
             if ($run === null) {
+                return;
+            }
+
+            if (! $program || app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
+                $this->markFailed('program_unavailable');
+
                 return;
             }
 

@@ -283,6 +283,13 @@ class TrainingProgramService
             ->latest()->first();
     }
 
+    public function currentTrainingProgram(): ?TrainingProgram
+    {
+        return TrainingProgram::operational()
+            ->where('start_date', '<=', today(TrainingProgram::TIMEZONE)->toDateString())
+            ->orderBy('start_date', 'desc')->orderByDesc('id')->first();
+    }
+
     public function openProgram(): ?TrainingProgram
     {
         return TrainingProgram::operational()->where('status', TrainingProgramStatus::OPEN)->latest()->first();

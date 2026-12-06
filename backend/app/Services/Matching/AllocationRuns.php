@@ -2,6 +2,8 @@
 
 namespace App\Services\Matching;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Jobs\RunAllocationJob;
 use App\Models\AllocationLock;
 use App\Models\AllocationRun;
@@ -46,9 +48,7 @@ class AllocationRuns
 
         return DB::transaction(function () use ($program, $userId) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
-            if (! $program->isVisible()) {
-                throw new AllocationProblem('program_archived');
-            }
+            app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
             if (AllocationRun::forProgram($program->id)->inProgress()->exists()) {
                 throw new AllocationProblem('run_in_progress');
             }
@@ -86,9 +86,7 @@ class AllocationRuns
 
         return DB::transaction(function () use ($program, $applicationId, $positionId, $userId) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
-            if (! $program->isVisible()) {
-                throw new AllocationProblem('program_archived');
-            }
+            app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
             $application = $program->applications()->lockForUpdate()->findOrFail($applicationId);
             $position = $program->positions()->findOrFail($positionId);
             if ($application->extraction_status !== 'completed' || blank($application->cv)) {
@@ -115,6 +113,7 @@ class AllocationRuns
     {
         DB::transaction(function () use ($program, $applicationId) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
             $program->applications()->findOrFail($applicationId, ['id']);
             AllocationLock::where('program_id', $program->id)->where('application_id', $applicationId)->delete();
         });

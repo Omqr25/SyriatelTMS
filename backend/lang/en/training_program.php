@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'lifecycle_program_context_unresolved' => 'This record has no verified training program. Its history is read-only.',
     'create' => 'Training program created successfully.',
     'update' => 'Training program updated successfully.',
     'delete' => 'Training program deleted successfully.',

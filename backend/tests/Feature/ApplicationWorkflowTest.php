@@ -37,7 +37,7 @@ class ApplicationWorkflowTest extends TestCase
         foreach (
             ['accepted', 'active', 'completed', 'fired', 'rejected'] as $status
         ) {
-            $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create([
+            $application = Application::factory()->forProgram($this->registrationClosedProgram())->create([
                 'status' => $status,
             ]);
             foreach (['accepted', 'rejected'] as $decision) {
@@ -175,6 +175,7 @@ class ApplicationWorkflowTest extends TestCase
         $this->getJson(
             "/api/v1/application/acceptOrRejectApplicant/{$application->id}/rejected",
         )->assertStatus(400);
+        $this->travel(2)->days();
         $this->postJson("/api/v1/trainee/fire/{$trainee->id}", [
             'reason' => 'Documented HR decision',
         ])->assertOk();
@@ -185,6 +186,7 @@ class ApplicationWorkflowTest extends TestCase
             'Documented HR decision',
             $trainee->fire()->firstOrFail()->reason,
         );
+        $this->travel(2)->days();
         $this->postJson("/api/v1/trainee/fire/{$trainee->id}", [
             'reason' => 'Duplicate',
         ])->assertStatus(400);

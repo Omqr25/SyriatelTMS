@@ -2,6 +2,8 @@
 
 namespace App\Services\Surveys;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\SurveyStatus;
 use App\Models\Survey;
 use Carbon\CarbonImmutable;
@@ -35,6 +37,9 @@ class SurveyLifecycle
             $closesAt = isset($data['closes_at'])
                 ? $this->parseDate($data['closes_at'], 'closes_at')
                 : $this->deadlineFromDuration($survey, $opensAt);
+            if ($closesAt > $survey->trainingProgram->completionAt()) {
+                throw ValidationException::withMessages(['closes_at' => __('survey_lifecycle.program_cutoff')]);
+            }
             if ($closesAt <= $opensAt) {
                 throw ValidationException::withMessages(['closes_at' => __('survey_lifecycle.close_after_open')]);
             }
@@ -59,6 +64,9 @@ class SurveyLifecycle
         return $this->mutate($id, function (Survey $survey, CarbonInterface $now) use ($closesAt) {
             $this->assertOpen($survey, $now);
             $deadline = $this->parseDate($closesAt, 'closes_at');
+            if ($deadline > $survey->trainingProgram->completionAt()) {
+                throw ValidationException::withMessages(['closes_at' => __('survey_lifecycle.program_cutoff')]);
+            }
             if ($deadline <= $survey->closes_at) {
                 throw ValidationException::withMessages(['closes_at' => __('survey_lifecycle.extend_only')]);
             }
@@ -120,7 +128,13 @@ class SurveyLifecycle
     private function advance(int $id): void
     {
         DB::transaction(function () use ($id) {
-            $survey = Survey::lockForUpdate()->find($id);
+            if (! Survey::whereKey($id)->exists()) {
+                return;
+            }
+            $survey = Survey::lockForLifecycle($id);
+            if (app(ProgramLifecycleGuard::class)->denial($survey->trainingProgram, TrainingProgramOperation::Train)) {
+                return;
+            }
             $now = now();
             if (! $survey || ! in_array($survey->status, [SurveyStatus::SCHEDULED, SurveyStatus::OPEN], true)) {
                 return;
@@ -151,7 +165,8 @@ class SurveyLifecycle
     private function mutate(int $id, callable $operation): Survey
     {
         return DB::transaction(function () use ($id, $operation) {
-            $survey = Survey::lockForUpdate()->findOrFail($id);
+            $survey = Survey::lockForLifecycle($id);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($survey->trainingProgram, TrainingProgramOperation::Train);
             $operation($survey, now()->toImmutable());
 
             return $survey;

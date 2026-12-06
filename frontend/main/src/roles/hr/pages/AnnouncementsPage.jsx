@@ -1,3 +1,4 @@
+import { useProgramWorkspace } from "../workspace/ProgramWorkspace";
 import { Clock, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -123,6 +124,8 @@ function AnnouncementFormModal({
 }
 
 export default function AnnouncementsPage() {
+  const program = useProgramWorkspace();
+  const canWrite = !program || (program.lifecycle_phase === "in_progress" && !program.archived_at);
   const { t, i18n } = useTranslation("hr");
   const { announcements, loading, loadingCreate, sendAnnouncement, mutateAnnouncement } = useAnnouncements(
     getAllAnnouncementsApi, sendAnnouncementsApi,
@@ -177,9 +180,9 @@ export default function AnnouncementsPage() {
 
   return (
     <>
-      <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
+      {canWrite && <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
         {t("announcements.send")}
-      </FloatingActionButton>
+      </FloatingActionButton>}
       <div className={styles.list}>
         {announcements.map((announcement) => (
           <Card key={announcement.id}>
@@ -203,7 +206,7 @@ export default function AnnouncementsPage() {
                   </span>
                 )}
               </div>
-              {!announcement.survey_id && (
+              {canWrite && !announcement.survey_id && !announcement.read_only && (
                 <div className={styles.actions}>
                   <Button size="sm" variant="secondary" icon={Pencil}
                     onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>

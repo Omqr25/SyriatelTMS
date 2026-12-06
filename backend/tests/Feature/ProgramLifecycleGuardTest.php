@@ -30,12 +30,12 @@ class ProgramLifecycleGuardTest extends TestCase
     public static function calendar(): array
     {
         return [
-            ['2030-01-09 20:59:59', Phase::Upcoming, [Operation::EditCalendar, Operation::Prepare]],
-            ['2030-01-09 21:00:00', Phase::RegistrationOpen, [Operation::EditCalendar, Operation::Apply, Operation::Recruit]],
-            ['2030-01-20 20:59:59', Phase::RegistrationOpen, [Operation::EditCalendar, Operation::Apply, Operation::Recruit]],
-            ['2030-01-20 21:00:00', Phase::RegistrationClosed, [Operation::EditCalendar, Operation::Recruit]],
-            ['2030-01-31 21:00:00', Phase::InProgress, [Operation::EditCalendar, Operation::Recruit, Operation::Train]],
-            ['2030-02-28 20:59:59', Phase::InProgress, [Operation::EditCalendar, Operation::Recruit, Operation::Train]],
+            ['2030-01-09 20:59:59', Phase::Upcoming, [Operation::Setup, Operation::EditCalendar, Operation::Prepare]],
+            ['2030-01-09 21:00:00', Phase::RegistrationOpen, [Operation::Setup, Operation::EditCalendar, Operation::Apply, Operation::Recruit]],
+            ['2030-01-20 20:59:59', Phase::RegistrationOpen, [Operation::Setup, Operation::EditCalendar, Operation::Apply, Operation::Recruit]],
+            ['2030-01-20 21:00:00', Phase::RegistrationClosed, [Operation::Setup, Operation::EditCalendar, Operation::Recruit]],
+            ['2030-01-31 21:00:00', Phase::InProgress, [Operation::Setup, Operation::EditCalendar, Operation::Recruit, Operation::Train]],
+            ['2030-02-28 20:59:59', Phase::InProgress, [Operation::Setup, Operation::EditCalendar, Operation::Recruit, Operation::Train]],
             ['2030-02-28 21:00:00', Phase::Completed, []],
         ];
     }

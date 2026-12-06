@@ -29,6 +29,8 @@ trait AttendanceFixtures
         $department = Department::factory()->create(['name' => 'Attendance test '.Str::uuid()]);
         $trainer = Trainer::factory()->forUser($this->attendanceUser(UserRole::TRAINER))->forDepartment($department)->create();
         $program = TrainingProgram::factory()->create([
+            'application_start_date' => '2026-11-01',
+            'application_end_date' => '2026-11-20',
             'start_date' => '2026-11-22',
             'end_date' => '2026-12-15',
         ]);
