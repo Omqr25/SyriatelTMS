@@ -8,22 +8,41 @@
   font-weight: 700;
   line-height: 1.2;
   white-space: nowrap;
-  transition: background 0.15s, box-shadow 0.15s, border-color 0.15s;
+  transition: background 160ms, border-color 160ms, filter 160ms;
 }
-.btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn:disabled { opacity: 0.82; cursor: not-allowed; }
+.btn:disabled[aria-busy="true"] { opacity: 1; cursor: progress; }
+.btn[data-floating-action]:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn:focus-visible { outline: 2px solid var(--red-700); outline-offset: 3px; }
+.btn:active:not(:disabled, [data-floating-action]) { filter: brightness(0.92); }
 
 .md { padding: 10px 18px; font-size: 14px; }
 .sm { padding: 7px 12px; font-size: 12.5px; }
 .lg { padding: 13px 20px; font-size: 15px; }
 
-.primary { background: var(--red-600); color: #fff; box-shadow: var(--shadow-red); }
+.primary { background: var(--red-600); color: #fff; }
+.primary[data-floating-action] { box-shadow: var(--shadow-red); }
 .primary:hover:not(:disabled) { background: var(--action-hover); }
 
-.danger { background: var(--red-600); color: #fff; box-shadow: var(--shadow-red); }
-.danger:hover:not(:disabled) { background: var(--red-700); }
+.danger { background: var(--red-50); color: var(--red-700); border-color: var(--red-200); }
+.danger:hover:not(:disabled) { background: var(--red-100); }
+
+.ghost { background: transparent; color: var(--ink-700); }
+.ghost:hover:not(:disabled) { background: var(--ink-100); }
 
 .secondary { background: var(--surface); color: var(--ink-700); border-color: var(--ink-200); }
 .secondary:hover:not(:disabled) { background: var(--ink-100); }
+
+.info {
+  --info-accent: light-dark(#4e7599, #7fa9d0);
+  background: color-mix(in srgb, var(--info-accent) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--info-accent) 38%, var(--surface));
+  color: var(--info-accent);
+}
+.info:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--info-accent) 17%, var(--surface));
+}
+.btn.info:focus-visible { outline-color: var(--info-accent); }
 
 .soft { background: var(--red-50); color: var(--red-700); }
 .soft:hover:not(:disabled) { background: var(--red-100); }
@@ -38,3 +57,16 @@
 
 .spin { animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.loadingLabel { position: relative; }
+.loadingLabel > span { opacity: 0; }
+.loadingLabel .spin {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: none; }
+  .spin { animation: none; }
+}

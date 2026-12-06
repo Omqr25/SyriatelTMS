@@ -1,3 +1,5 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
+import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
 
@@ -6,7 +8,6 @@ import { useEffect, useState } from "react";
 import Loading from "../../../components/ui/Loading";
 import { getAllEvaluationApi } from "../../../Api/HrApi/hrApi";
 import { toast } from "react-toastify";
-import Button from "../../../components/ui/Button";
 import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
 import EvaluationDetailsModal from "../components/EvaluationDetailsModal";
 
@@ -66,10 +67,8 @@ export default function EvaluationsPage() {
       key: "action",
       header: t("label.actions", { ns: "common" }),
       render: (tr) => (
-        <Button size="sm" variant="" onClick={() => handelViewDetails(tr)}>
-          {" "}
-          {t("action.viewDetails", { ns: "common" })}{" "}
-        </Button>
+        <TableActionButton icon={Eye} label={t("action.viewDetails", { ns: "common" })}
+          onClick={() => handelViewDetails(tr)} />
       ),
     },
   ];

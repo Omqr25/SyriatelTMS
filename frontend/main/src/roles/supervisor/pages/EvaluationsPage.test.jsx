@@ -77,7 +77,7 @@ it("shows the pending count and request details, and returns to the re-evaluatio
   expect(within(panel).queryByRole("button", { name: /reject/i })).toBeNull();
   expect(within(panel).getByText("4.00 / 5")).toBeTruthy();
   const reviewButton = within(panel).getByRole("button", { name: "Review Request" });
-  expect(reviewButton.classList.contains(buttonStyles.primary)).toBe(true);
+  expect(reviewButton.classList.contains(buttonStyles.info)).toBe(true);
   fireEvent.click(reviewButton);
   const review = screen.getByRole("dialog", { name: "Review Request" });
   expect(within(review).getByText(request.reason)).toBeTruthy();

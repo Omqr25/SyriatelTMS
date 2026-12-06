@@ -1,3 +1,5 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
+import { UserMinus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
 
@@ -50,14 +52,13 @@ export default function TraineesPage() {
     setLoadingFire(true);
     console.log("tr", trainee);
     try {
-      const data = await fireTrainee(trainee.id, reason);
-      console.log("fireData", data);
-      toast.success(data.message);
+      await fireTrainee(trainee.id, reason);
+      toast.success(t("trainees.dismissed"));
       setReason("");
       forceClose();
     } catch (error) {
       const message =
-        error.response?.data?.message || error.message || "error in interview";
+        error.response?.data?.message || error.message || t("trainees.dismissFailed");
       console.log(message);
       toast.error(Array.isArray(message) ? message.join("، ") : message);
     } finally {
@@ -96,9 +97,8 @@ export default function TraineesPage() {
       key: "actions",
       header: t("label.actions", { ns: "common" }),
       render: (tr) => (
-        <Button size="sm" loading={""} onClick={() => handelFire(tr)}>
-          {t("trainees.dismiss")}
-        </Button>
+        <TableActionButton icon={UserMinus} variant="danger" label={t("trainees.dismiss")}
+          onClick={() => handelFire(tr)} />
       ),
     }] : []),
   ];
@@ -165,7 +165,7 @@ export default function TraineesPage() {
                 />
               </Field>
 
-              <Button type="submit" loading={loadingFire}>
+              <Button type="submit" variant="danger" loading={loadingFire}>
                 {t("action.save", { ns: "common" })}
               </Button>
             </form>

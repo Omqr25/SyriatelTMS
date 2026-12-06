@@ -1,6 +1,6 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
 import { useTranslation } from "react-i18next";
-import Button from "../../../components/ui/Button";
 import Table from "../../../components/ui/Table";
 
 import styles from "./Pages.module.css";
@@ -9,9 +9,8 @@ import { toast } from "react-toastify";
 import { useEffect, useState } from "react";
 import ApplicantAnswers from "../../hr/components/ApplicantAnswers";
 import ApplicantDetailsModal from "../../hr/components/ApplicantDetailsModal";
-import { Check } from "lucide-react";
+import { Check, Eye, X } from "lucide-react";
 import { getMyAssignApi } from "../../../Api/SupervisorApi/assignedApi";
-import { X } from "lucide-react";
 import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
 export default function AssignedRequestsPage() {
   const { t } = useTranslation("hr");
@@ -27,12 +26,12 @@ export default function AssignedRequestsPage() {
 
   const handelAcceptOrReject = async (id, type) => {
     try {
-      const data = await TrainerAcceptOrRejectApplication(id, type);
-      toast.success(data.message);
+      await TrainerAcceptOrRejectApplication(id, type);
+      toast.success(t(type === "accepted" ? "assigned.accepted" : "assigned.rejected"));
       await getMyApplicants(true)
     } catch (error) {
       const message =
-        error.response?.data?.message || error.message || "error in interview";
+        error.response?.data?.message || error.message || t("assigned.decisionFailed");
       toast.error(message);
     }
   };
@@ -101,30 +100,13 @@ export default function AssignedRequestsPage() {
       key: "actions",
       header: t("label.actions", { ns: "common" }),
       render: (a) => (
-        <div className="flexCenter gap8 ">
-          <Button
-            size="sm"
-            loading={a.id == actionLoading}
-            onClick={() => handleViewDetails(a)}
-            variant=""
-          >
-            {t("action.viewDetails", { ns: "common" })}
-          </Button>
-
-          <Button
-            size="sm"
-            loading={loadingAction==`accepted-${a.id}`}
-            variant="success"
-            onClick={() => { handelAcceptOrReject(a.id,"accepted") }}
-            icon={Check}
-          ></Button>
-
-          <Button
-            icon={X}
-            size="sm"
-            onClick={() => {handelAcceptOrReject(a.id,"rejected")}}
-            loading={loadingAction==`rejected-${a.id}`}
-          ></Button>
+        <div className="flexCenter gap8">
+          <TableActionButton icon={Eye} label={t("action.viewDetails", { ns: "common" })}
+            loading={a.id == actionLoading} onClick={() => handleViewDetails(a)} />
+          <TableActionButton icon={Check} variant="success" label={t("assigned.accept")}
+            loading={loadingAction === `accepted-${a.id}`} onClick={() => handelAcceptOrReject(a.id, "accepted")} />
+          <TableActionButton icon={X} variant="danger" label={t("assigned.reject")}
+            loading={loadingAction === `rejected-${a.id}`} onClick={() => handelAcceptOrReject(a.id, "rejected")} />
         </div>
       ),
     },

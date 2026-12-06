@@ -1,4 +1,7 @@
 {
+  "programCreated": "تم إنشاء خطة التدريب.",
+  "programUpdated": "تم تحديث خطة التدريب.",
+  "programDeleted": "تم حذف خطة التدريب.",
   "programs": "البرامج",
   "chooseProgram": "البرنامج التدريبي",
   "noPrograms": "أنشئ برنامجاً تدريبياً لإضافة المراحل.",

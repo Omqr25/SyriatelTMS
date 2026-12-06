@@ -115,7 +115,7 @@ export default function CreateProgramModal({
       const result = update
         ? await updateProgramApi(id, payload)
         : await createProgramApi(payload);
-      toast.success(result.message);
+      toast.success(t(update ? "milestoneWorkspace:programUpdated" : "milestoneWorkspace:programCreated"));
       guard.markSubmitted();
       await onSuccess?.(result.data);
       guard.forceClose();
@@ -252,16 +252,13 @@ export default function CreateProgramModal({
                   </ul>}
                 </div>}
 
-                <button
-                  type="button"
+                <Button size="sm" variant="danger" icon={Trash2}
                   className={styles.deleteButton}
                   onClick={() => removePhase(phase.id)}
                   disabled={phases.length === 1 || loading || Boolean(program2 && phase.tasks?.length)}
                   title={t("program.removePhase")}
                   aria-label={t("program.removePhase")}
-                >
-                  <Trash2 size={18} />
-                </button>
+                />
               </div>
             ))}
           </div>

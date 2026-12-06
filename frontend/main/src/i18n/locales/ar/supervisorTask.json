@@ -1,4 +1,8 @@
 {
+  "created": "تم إنشاء المهمة.",
+  "addAttachmentLink": "إضافة رابط مرفق",
+  "attachmentLink": "رابط المرفق {{number}}",
+  "removeAttachmentLink": "حذف رابط المرفق {{number}}",
   "draft": "مسودة",
   "assignees": "إسناد إلى متدربين",
   "draftHint": "اختر المتدربين لإنشاء مهمة مستقلة لكل منهم. اترك الخيارات فارغة لحفظ مسودة خاصة.",

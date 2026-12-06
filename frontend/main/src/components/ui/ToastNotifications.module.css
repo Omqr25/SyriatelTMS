@@ -1,0 +1,73 @@
+.container:global(.Toastify__toast-container) {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  inset-block-start: max(16px, env(safe-area-inset-top));
+  inline-size: min(24rem, calc(100vw - 32px));
+  max-block-size: min(48dvh, 30rem);
+  gap: 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  align-items: stretch;
+  padding: 4px;
+}
+
+.toast:global(.Toastify__toast) {
+  --toast-accent: var(--blue-700);
+  background: var(--surface);
+  color: var(--ink-900);
+  border: 1px solid var(--ink-300);
+  border-inline-start: 2px solid var(--toast-accent);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  inline-size: 100%;
+  min-block-size: 0;
+  max-block-size: none;
+  flex: none;
+  margin: 0;
+  padding: 8px 10px;
+  align-items: center;
+  font: inherit;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  touch-action: pan-y;
+}
+
+.toast:global(.Toastify__toast--success) { --toast-accent: var(--green-700); }
+.toast:global(.Toastify__toast--warning) { --toast-accent: var(--amber-700); }
+.toast:global(.Toastify__toast--error) { --toast-accent: var(--red-700); }
+
+.toast :global(.Toastify__toast-icon) { animation: none; }
+.semanticIcon { color: var(--toast-accent); }
+
+.close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-700);
+}
+.close:hover { background: var(--ink-100); }
+.close:focus-visible { outline-offset: -2px; }
+
+.enter { animation: fadeIn 160ms ease-out both; }
+.exit { animation: fadeOut 160ms ease-in both; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+@media (max-width: 600px) {
+  .container:global(.Toastify__toast-container) {
+    inset-block-start: calc(72px + env(safe-area-inset-top));
+    max-block-size: 34dvh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enter, .exit { animation-duration: 1ms; }
+}

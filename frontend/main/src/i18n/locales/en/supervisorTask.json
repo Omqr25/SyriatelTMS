@@ -1,4 +1,8 @@
 {
+  "created": "Task created.",
+  "addAttachmentLink": "Add attachment link",
+  "attachmentLink": "Attachment link {{number}}",
+  "removeAttachmentLink": "Remove attachment link {{number}}",
   "draft": "Draft",
   "assignees": "Assign trainees",
   "draftHint": "Select trainees to create an individual task for each. Leave everyone unchecked to save a private draft.",

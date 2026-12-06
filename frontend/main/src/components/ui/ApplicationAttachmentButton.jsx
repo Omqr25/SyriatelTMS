@@ -14,7 +14,11 @@ export default function ApplicationAttachmentButton({ applicationId, attachmentT
     try {
       await downloadApplicationAttachment(applicationId, attachmentType);
     } catch (error) {
-      if (error.response?.status !== 401) toast.error(t("attachmentDownloadFailed"));
+      if (error.response?.status !== 401) {
+        toast.error(t("attachmentDownloadFailed"), {
+          toastId: JSON.stringify(["application-attachment", applicationId, attachmentType]),
+        });
+      }
     } finally {
       setDownloading(false);
     }

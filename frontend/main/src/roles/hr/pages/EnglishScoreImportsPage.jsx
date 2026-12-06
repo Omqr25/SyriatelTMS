@@ -1,6 +1,7 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Upload } from "lucide-react";
+import { FileText, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   confirmEnglishScores,
@@ -148,7 +149,7 @@ function ImportHistory({ onSelect, refreshKey }) {
     { key: "applied", header: t("applied"), render: (batch) => batch.summary.counts.applied ?? 0 },
     {
       key: "actions", header: t("result"),
-      render: (batch) => <Button size="sm" variant="secondary" onClick={() => onSelect(batch)}>{t("viewReport")}</Button>,
+      render: (batch) => <TableActionButton icon={FileText} label={t("viewReport")} onClick={() => onSelect(batch)} />,
     },
   ];
   return (

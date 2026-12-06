@@ -124,8 +124,6 @@ button {
   color-scheme: light;
   --action-hover: #b80000;
   --success-action: #0b7a52;
-  --toastify-color-light: var(--surface);
-  --toastify-text-color-light: var(--ink-900);
 }
 
 :root[data-theme="dark"] {
@@ -153,10 +151,6 @@ button {
   --purple-700: #cfb1f3;
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 24%);
   --shadow-md: 0 10px 28px rgb(0 0 0 / 32%);
-}
-
-[data-theme="dark"] :is(.Toastify__close-button--light, .Toastify__toast-icon) {
-  color: var(--ink-700);
 }
 
 @keyframes modalShake {

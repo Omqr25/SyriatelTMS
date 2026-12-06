@@ -1,3 +1,4 @@
+import Button from "../../../components/ui/Button";
 import Badge from "../../../components/ui/Badge";
 import { formatSurveyDate } from "./surveyFields";
 import styles from "./HrSurveys.module.css";
@@ -71,7 +72,7 @@ export function SurveyFailure({ error, t, onReload }) {
       {messages.length > 0
         ? <ul>{messages.map((message, index) => <li key={index}>{message}</li>)}</ul>
         : <p>{stale ? t("stale") : response?.message ?? t("requestFailed")}</p>}
-      {onReload && <button type="button" className={styles.link} onClick={onReload}>{t("reload")}</button>}
+      {onReload && <Button size="sm" variant="ghost" onClick={onReload}>{t("reload")}</Button>}
     </div>
   );
 }

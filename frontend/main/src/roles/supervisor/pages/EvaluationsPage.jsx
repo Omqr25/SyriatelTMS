@@ -1,8 +1,9 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
+import { Eye, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import TabBar from "../../../components/ui/TabBar";
-import Button from "../../../components/ui/Button";
 import Loading from "../../../components/ui/Loading";
 import Table from "../../../components/ui/Table";
 import evaluationStyles from "../../../features/evaluation/Evaluation.module.css";
@@ -58,7 +59,7 @@ function EvaluationList() {
       key: "action",
       header: t("common:label.actions"),
       render: (trainee) => trainee.evaluation ? (
-        <Button size="sm" variant="secondary" aria-label={`${t("common:action.viewDetails")}: ${trainee.name}`}
+        <TableActionButton icon={Eye} label={`${t("common:action.viewDetails")}: ${trainee.name}`}
           onClick={() => setSelected({
             ...trainee.evaluation,
             profile: {
@@ -66,13 +67,10 @@ function EvaluationList() {
               trainee_name: trainee.evaluation.profile?.trainee_name ?? trainee.name,
               supervisor_name: trainee.evaluation.profile?.supervisor_name ?? trainee.supervisor,
             },
-          })}>
-          {t("common:action.viewDetails")}
-        </Button>
+          })}/>
       ) : trainee.evaluation_eligibility?.allowed && !trainee.historical ? (
-        <Button size="sm" onClick={() => navigate(`/supervisor/evaluations/${trainee.id}/evaluate`)}>
-          {t("evaluate")}
-        </Button>
+        <TableActionButton icon={Star} variant="info" className={evaluationStyles.evaluateAction} label={t("evaluate")}
+          onClick={() => navigate(`/supervisor/evaluations/${trainee.id}/evaluate`)} />
       ) : trainee.evaluation_eligibility?.reason ?? "—",
     },
   ];

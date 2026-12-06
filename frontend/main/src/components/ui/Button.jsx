@@ -12,6 +12,7 @@ const Button = forwardRef(function Button(
     type = "button",
     className = "",
     disabled,
+    disabledReason,
     children,
     ...rest
   },
@@ -32,16 +33,23 @@ const Button = forwardRef(function Button(
       type={type}
       className={classes}
       disabled={disabled || loading}
+      title={disabled ? disabledReason : undefined}
       {...rest}
+      aria-busy={loading || rest["aria-busy"]}
     >
-      
-      {loading ? (
-        <Loader2 size={16} className={styles.spin} />
+
+      {loading && (Icon || !children) ? (
+        <Loader2 size={16} className={styles.spin} aria-hidden="true" />
       ) : Icon ? (
-        <Icon size={16} />
+        <Icon size={16} aria-hidden="true" />
       ) : null}
 
-      {children && <span>{children}</span>}
+      {children && (loading && !Icon ? (
+        <span className={styles.loadingLabel}>
+          <span>{children}</span>
+          <Loader2 size={16} className={styles.spin} aria-hidden="true" />
+        </span>
+      ) : <span>{children}</span>)}
     </button>
   );
 });

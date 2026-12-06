@@ -1,4 +1,5 @@
 {
+  "toastFeedback": "Feedback notifications",
   "fileUpload": {
     "browse": "Browse files",
     "replace": "Replace file",

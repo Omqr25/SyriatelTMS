@@ -140,6 +140,11 @@
     "loadingSupervisors": "Loading supervisors..."
   },
   "assigned": {
+    "accept": "Accept application",
+    "reject": "Reject application",
+    "accepted": "Application accepted.",
+    "rejected": "Application rejected.",
+    "decisionFailed": "Could not save the application decision.",
     "scheduleUnavailable": "This applicant is no longer available for interview scheduling in Assigned Requests. Refresh the applicant details to check their status.",
     "applicant": "Applicant",
     "supervisor": "Responsible supervisor",
@@ -172,6 +177,7 @@
     "accepted": "Accepted & enrolled",
     "empty": "No interviews yet",
     "toast": {
+      "activated": "Trainee account activated.",
       "accepted": "Applicant accepted and enrolled as a trainee"
     }
   },
@@ -245,6 +251,8 @@
   },
 
   "trainees": {
+    "dismissed": "Trainee dismissed.",
+    "dismissFailed": "Could not dismiss the trainee.",
     "status": { "active": "Active", "completed": "Completed" },
     "dismiss": "Dismiss trainee",
     "traineeId": "Trainee ID",
@@ -254,6 +262,7 @@
     "loadError": "Unable to load trainees"
   },
   "departments": {
+    "created": "Department created.",
     "listTitle": "Approved departments",
     "add": "Add department",
     "name": "Department name",
@@ -264,6 +273,7 @@
     }
   },
   "supervisors": {
+    "created": "Supervisor created.",
     "listTitle": "Supervisors",
     "add": "Add supervisor",
     "absence": "Add Absence",
@@ -298,7 +308,9 @@
     "required": "Enter an announcement title and details.",
     "departmentsError": "The department list could not be loaded.",
     "toast": {
-      "sent": "Announcement sent"
+      "sent": "Announcement sent",
+      "updated": "Announcement updated",
+      "deleted": "Announcement deleted"
     }
   },
   "reports": {

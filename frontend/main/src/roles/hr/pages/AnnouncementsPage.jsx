@@ -155,6 +155,7 @@ export default function AnnouncementsPage() {
       ? mutateAnnouncement(
         () => updateAnnouncementApi(editing.id, body),
         (items, updated) => items.map((item) => item.id === updated.id ? updated : item),
+        t("announcements.toast.updated"),
       )
       : sendAnnouncement(body);
   }
@@ -163,6 +164,7 @@ export default function AnnouncementsPage() {
     const deleted = await mutateAnnouncement(
       () => deleteAnnouncementApi(editing.id),
       (items) => items.filter((item) => item.id !== editing.id),
+      t("announcements.toast.deleted"),
     );
     if (deleted) setDialog(null);
   }

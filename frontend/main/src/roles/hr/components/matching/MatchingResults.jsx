@@ -1,6 +1,7 @@
+import TableActionButton from "../../../../components/ui/TableActionButton";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LockKeyhole } from "lucide-react";
+import { Eye, LockKeyholeOpen, LockKeyhole } from "lucide-react";
 import { getMatchingRun, removePlacementLock, savePlacementLock } from "../../../../Api/HrApi/matchingApi";
 import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
@@ -179,9 +180,8 @@ function PlacementResults({ run, program, positions, locks, canLock, onLockChang
     },
     {
       key: "detail", header: t("actions"), render: (row) => (
-        <Button variant="secondary" size="sm" aria-label={t("detail.openFor", { applicant: row.application_name ?? t("applicationById", { id: row.application_id }) })} onClick={() => setDetail(row)}>
-          {t("common:action.viewDetails")}
-        </Button>
+        <TableActionButton icon={Eye} label={t("detail.openFor", { applicant: row.application_name ?? t("applicationById", { id: row.application_id }) })}
+          onClick={() => setDetail(row)} />
       ),
     },
   ];
@@ -277,7 +277,8 @@ export function MatchingLocks({ program, locks, canEdit, onChange }) {
 
   if (canEdit) columns.push({
     key: "action", header: t("actions"), render: (row) => (
-      <Button size="sm" variant="secondary" disabled={busy !== null} loading={busy === row.application_id} onClick={() => remove(row.application_id)}>{t("locks.remove")}</Button>
+      <TableActionButton icon={LockKeyholeOpen} variant="danger" label={t("locks.remove")}
+          disabled={busy !== null} loading={busy === row.application_id} onClick={() => remove(row.application_id)} />
     ),
   });
 

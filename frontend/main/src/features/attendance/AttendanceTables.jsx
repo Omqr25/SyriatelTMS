@@ -1,3 +1,4 @@
+import TableActionButton from "../../components/ui/TableActionButton";
 import { ArrowDown, ArrowUp, ArrowUpDown, Check, Eye, Pencil, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Badge from "../../components/ui/Badge";
@@ -71,14 +72,11 @@ export default function AttendanceTable({
 
   const status = (value) => <Badge tone={tones[value]}>{t(`status.${value}`)}</Badge>;
   const recordButton = (id) => (
-    <Button variant="secondary" size="sm" icon={Eye} onClick={() => openRecord(id)}>
-      {t("action.viewRecord")}
-    </Button>
+    <TableActionButton icon={Eye} label={t("action.viewRecord")} onClick={() => openRecord(id)} />
   );
   const action = (name, icon, row, variant = "secondary") => (
-    <Button variant={variant} size="sm" icon={icon} disabled={busy} onClick={() => act(name, row)}>
-      {t(`action.${name}`)}
-    </Button>
+    <TableActionButton variant={variant} icon={icon} label={t(`action.${name}`)}
+      disabled={busy} onClick={() => act(name, row)} />
   );
   const actions = (row, id) => (
     <div className={applicantStyles.actions}>
@@ -86,18 +84,18 @@ export default function AttendanceTable({
       {kind === "absence" && role === "SUPERVISOR" && row.can_manage && (
         <>
           {action("editAbsence", Pencil, row)}
-          {action("deleteAbsence", Trash2, row)}
+          {action("deleteAbsence", Trash2, row, "danger")}
         </>
       )}
       {kind === "leave" && role === "TRAINEE" && row.can_edit && action("editLeave", Pencil, row)}
-      {kind === "leave" && role === "TRAINEE" && row.can_cancel && action("cancelLeave", X, row)}
+      {kind === "leave" && role === "TRAINEE" && row.can_cancel && action("cancelLeave", X, row, "danger")}
       {kind === "leave" && role === "SUPERVISOR" && row.can_decide && (
         <>
           {action("approve", Check, row, "success")}
-          {action("reject", X, row, "primary")}
+          {action("reject", X, row, "danger")}
         </>
       )}
-      {kind === "leave" && role === "SUPERVISOR" && row.status === "accepted" && row.can_cancel && action("cancelApproved", X, row)}
+      {kind === "leave" && role === "SUPERVISOR" && row.status === "accepted" && row.can_cancel && action("cancelApproved", X, row, "danger")}
     </div>
   );
 

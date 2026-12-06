@@ -1,3 +1,5 @@
+import TableActionButton from "../../components/ui/TableActionButton";
+import { Eye, Download } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../../components/ui/Button';
@@ -56,7 +58,7 @@ export function CertificateFileButtons({ certificate }) {
   const { t } = useTranslation('certificates');
   const { busy, openFile } = useContext(CertificateFiles);
   return <div className={styles.actions}>
-    <Button disabled={busy} onClick={() => openFile(certificate, false)}>{t('preview')}</Button>
-    <Button disabled={busy} variant="soft" onClick={() => openFile(certificate, true)}>{t('download')}</Button>
+    <TableActionButton icon={Eye} label={t('preview')} disabled={busy} onClick={() => openFile(certificate, false)} />
+    <TableActionButton icon={Download} label={t('download')} disabled={busy} onClick={() => openFile(certificate, true)} />
   </div>;
 }

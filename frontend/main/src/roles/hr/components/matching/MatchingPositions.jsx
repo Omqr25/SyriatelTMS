@@ -1,6 +1,7 @@
+import TableActionButton from "../../../../components/ui/TableActionButton";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus, RefreshCw } from "lucide-react";
+import { Eye, Pencil, Trash2, Plus, RefreshCw } from "lucide-react";
 import { getDepartmentsApi } from "../../../../Api/HrApi/departmentsApi";
 import { deleteMatchingPosition, retryPositionEmbedding, saveMatchingPosition } from "../../../../Api/HrApi/matchingApi";
 import Button from "../../../../components/ui/Button";
@@ -81,18 +82,16 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
     {
       key: "actions", header: t("actions"), render: (row) => (
         <div className={styles.controls}>
-          <Button size="sm" variant="secondary" onClick={() => setEditor({ position: row })}>
-            {t(readOnly ? "positions.view" : "positions.edit")}
-          </Button>
+          <TableActionButton icon={readOnly ? Eye : Pencil} label={t(readOnly ? "positions.view" : "positions.edit")}
+            onClick={() => setEditor({ position: row })} />
           {!readOnly && (
             <>
-              <Button size="sm" variant="secondary" icon={RefreshCw} disabled={!enabled || Boolean(busy)} loading={busy === `retry-${row.id}`} onClick={() => retry(row)}>
-                {t(row.embedding_status === "completed" ? "positions.reindex" : "positions.retryIndexing")}
-              </Button>
-              <Button size="sm" variant="soft" disabled={Boolean(busy)} onClick={() => {
+              <TableActionButton icon={RefreshCw} label={t(row.embedding_status === "completed" ? "positions.reindex" : "positions.retryIndexing")}
+                disabled={!enabled || Boolean(busy)} loading={busy === `retry-${row.id}`} onClick={() => retry(row)} />
+              <TableActionButton icon={Trash2} variant="danger" label={t("positions.remove")} disabled={Boolean(busy)} onClick={() => {
                 setDeleteError("");
                 setRemoving(row);
-              }}>{t("positions.remove")}</Button>
+              }} />
             </>
           )}
         </div>
@@ -122,7 +121,7 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
           {deleteError && <p role="alert" className={styles.error}>{deleteError}</p>}
           <div className={styles.actions}>
             <Button variant="secondary" disabled={Boolean(busy)} onClick={() => setRemoving(null)}>{t("common:action.cancel")}</Button>
-            <Button loading={Boolean(busy)} onClick={remove}>{t("positions.remove")}</Button>
+            <Button variant="danger" loading={Boolean(busy)} onClick={remove}>{t("positions.remove")}</Button>
           </div>
         </Modal>
       )}
