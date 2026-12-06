@@ -34,7 +34,6 @@ export default function ToastNotifications() {
     newestOnTop
     draggable={false}
     closeOnClick={false}
-    hideProgressBar
     transition={transition}
     icon={ToastIcon}
     closeButton={({ closeToast }) => <button type="button" className={styles.close}

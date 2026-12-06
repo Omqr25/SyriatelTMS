@@ -71,3 +71,26 @@
 @media (prefers-reduced-motion: reduce) {
   .enter, .exit { animation-duration: 1ms; }
 }
+
+.toast :global(.Toastify__progress-bar--wrp) {
+  height: 3px;
+  border-end-start-radius: var(--radius-md);
+  border-end-end-radius: var(--radius-md);
+}
+
+.toast :global(.Toastify__progress-bar),
+.toast :global(.Toastify__progress-bar--bg) {
+  background: var(--toast-accent);
+}
+
+.toast :global(.Toastify__progress-bar--wrp[data-hidden="true"]):has(:global(.Toastify__progress-bar--controlled)) {
+  background: var(--toast-accent);
+  opacity: 0.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast :global(.Toastify__progress-bar--animated) { opacity: 0; }
+  .toast :global(.Toastify__progress-bar--wrp):has(:global(.Toastify__progress-bar--animated)) {
+    background: var(--toast-accent);
+  }
+}
