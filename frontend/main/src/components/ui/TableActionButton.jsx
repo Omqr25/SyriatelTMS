@@ -40,7 +40,7 @@ const TableActionButton = forwardRef(function TableActionButton(
       }}>
       <Button {...props} ref={ref} icon={icon} variant={variant} size="sm"
         aria-label={label} aria-description={props.disabled ? disabledReason : undefined}
-        className={[styles.button, className].filter(Boolean).join(" ")} />
+        className={[styles.button, variant === "success" && styles.positive, className].filter(Boolean).join(" ")} />
       {position && createPortal(
         <span className={styles.tooltip} style={position} aria-hidden="true">
           {label}{props.disabled && disabledReason ? ` · ${disabledReason}` : ""}

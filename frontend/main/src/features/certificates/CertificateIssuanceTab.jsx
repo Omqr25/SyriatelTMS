@@ -151,11 +151,11 @@ export default function CertificateIssuanceTab() {
 
   const rowActions = row => <>
     {row.status === 'ready' && <>
-      <TableActionButton icon={FileBadge} variant="primary" label={t('issuance.individual')} onClick={() => open('individual', row)} disabled={!version} />
+      <TableActionButton icon={FileBadge} label={t('issuance.individual')} onClick={() => open('individual', row)} disabled={!version} />
       <TableActionButton icon={CircleMinus} variant="danger" label={t('issuance.exclude')} onClick={() => open('exclude', row)} />
     </>}
     {row.status === 'excluded' && <TableActionButton icon={RotateCcw} variant="secondary" label={t('issuance.restore')} onClick={() => open('restore', row)} />}
-    {['excluded', 'fired'].includes(row.status) && <TableActionButton icon={FileWarning} variant="primary" label={t('issuance.override')} onClick={() => open('override', row)} disabled={!version} />}
+    {['excluded', 'fired'].includes(row.status) && <TableActionButton icon={FileWarning} label={t('issuance.override')} onClick={() => open('override', row)} disabled={!version} />}
     {row.status === 'failed' && <TableActionButton icon={RefreshCw} variant="secondary" label={t('retry')} onClick={() => open('retry', row)} />}
     {!row.certificate_name && !row.certificate_id && <TableActionButton icon={Pencil} variant="secondary" label={t('issuance.setName')} onClick={() => open('setName', row)} />}
   </>;

@@ -9,6 +9,12 @@
   padding: 0;
 }
 
+.action .positive {
+  background: var(--green-50);
+  border-color: color-mix(in srgb, var(--green-700) 30%, var(--surface));
+  color: var(--green-700);
+}
+
 .tooltip {
   position: fixed;
   z-index: 81;

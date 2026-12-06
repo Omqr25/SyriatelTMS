@@ -33,6 +33,17 @@
 .secondary { background: var(--surface); color: var(--ink-700); border-color: var(--ink-200); }
 .secondary:hover:not(:disabled) { background: var(--ink-100); }
 
+.info {
+  --info-accent: light-dark(#4e7599, #7fa9d0);
+  background: color-mix(in srgb, var(--info-accent) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--info-accent) 38%, var(--surface));
+  color: var(--info-accent);
+}
+.info:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--info-accent) 17%, var(--surface));
+}
+.btn.info:focus-visible { outline-color: var(--info-accent); }
+
 .soft { background: var(--red-50); color: var(--red-700); }
 .soft:hover:not(:disabled) { background: var(--red-100); }
 

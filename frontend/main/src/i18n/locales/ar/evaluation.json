@@ -17,7 +17,7 @@
   "tabs": { "evaluation": "التقييم", "reevaluation": "إعادة التقييم" },
   "evaluated": "تم التقييم",
   "notEvaluated": "لم يُقيّم",
-  "evaluate": "تقييم",
+  "evaluate": "إجراء التقييم",
   "pendingRequest": "قيد الانتظار",
   "requestDate": "تاريخ الطلب",
   "assessmentFor": "ما يجب تقييمه: {{name}}",

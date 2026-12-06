@@ -100,7 +100,7 @@ export default function Revaluation({ requests, refresh }) {
       header: t("label.actions", { ns: "common" }),
       render: (tr) => (
         <TableActionButton icon={reviewable(tr) ? ClipboardList : Eye} label={actionLabel(tr)}
-          variant={reviewable(tr) ? "primary" : "secondary"} onClick={() => review(tr)} />
+          variant={reviewable(tr) ? "info" : "secondary"} onClick={() => review(tr)} />
       ),
     },
   ];

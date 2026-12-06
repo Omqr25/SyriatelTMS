@@ -69,7 +69,7 @@ export default function AssignedRequestsPage() {
       header: t("label.actions", { ns: "common" }),
       render: (a) =>
         a.status === "qualified" && (
-          <TableActionButton icon={CalendarPlus} variant="primary" label={t("applicants.scheduleInterview")}
+          <TableActionButton icon={CalendarPlus} label={t("applicants.scheduleInterview")}
             onClick={(event) => {
               event.currentTarget.focus();
               setApplicant(a);

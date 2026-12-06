@@ -1,5 +1,5 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
-import { Eye, ClipboardCheck } from "lucide-react";
+import { Eye, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -69,7 +69,7 @@ function EvaluationList() {
             },
           })}/>
       ) : trainee.evaluation_eligibility?.allowed && !trainee.historical ? (
-        <TableActionButton icon={ClipboardCheck} variant="primary" label={t("evaluate")}
+        <TableActionButton icon={Star} variant="info" label={t("evaluate")}
           onClick={() => navigate(`/supervisor/evaluations/${trainee.id}/evaluate`)} />
       ) : trainee.evaluation_eligibility?.reason ?? "—",
     },
