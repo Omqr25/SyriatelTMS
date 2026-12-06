@@ -48,7 +48,10 @@ export default function ProgramsPage() {
       programs.reload();
       details.reload();
     } catch (error) {
-      setDeleteError(error.response?.data?.message || t("loadError"));
+      const response = error.response?.data;
+      setDeleteError(response?.errors?.program?.length
+        ? t("hr:program.removeWithTasksError")
+        : response?.message || t("loadError"));
     } finally {
       setDeleting(false);
     }
@@ -132,13 +135,16 @@ export default function ProgramsPage() {
         <CreateProgramModal program2={program} onClose={() => setDialog(null)} onSuccess={() => { programs.reload(); details.reload(); }} />
       )}
       {dialog === "delete" && program && (
-        <Modal title={t("deleteProgram")} onClose={() => { if (!deleting) setDialog(null); }}>
+        <Modal size="small" title={t("deleteProgram")} onClose={() => { if (!deleting) setDialog(null); }}
+          footer={
+            <>
+              <Button variant="secondary" disabled={deleting} onClick={() => setDialog(null)}>{t("common:action.cancel")}</Button>
+              <Button loading={deleting} onClick={deleteProgram}>{t("deleteProgram")}</Button>
+            </>
+          }
+        >
           <p>{t("confirmDeleteProgram", { name: program.title })}</p>
           {deleteError && <p className={styles.error} role="alert">{deleteError}</p>}
-          <div className={styles.dialogActions}>
-            <Button variant="secondary" disabled={deleting} onClick={() => setDialog(null)}>{t("common:action.cancel")}</Button>
-            <Button loading={deleting} onClick={deleteProgram}>{t("deleteProgram")}</Button>
-          </div>
         </Modal>
       )}
     </div>

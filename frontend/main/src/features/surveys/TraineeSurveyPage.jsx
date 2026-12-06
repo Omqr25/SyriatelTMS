@@ -264,20 +264,23 @@ function SurveyForm({ id }) {
         </>
       )}
       {confirmSubmit && (
-        <Modal title={t("confirmTitle")} onClose={() => setConfirmSubmit(false)}>
+        <Modal size="small" title={t("confirmTitle")} onClose={() => setConfirmSubmit(false)}
+          footer={
+            <>
+              <Button variant="secondary" onClick={() => setConfirmSubmit(false)}>{t("cancel")}</Button>
+              <Button
+                disabled={!canRespond}
+                onClick={() => {
+                  setConfirmSubmit(false);
+                  void persist("submit");
+                }}
+              >
+                {t("submit")}
+              </Button>
+            </>
+          }
+        >
           <p>{t("confirmBody")}</p>
-          <div className={styles.actions}>
-            <Button variant="secondary" onClick={() => setConfirmSubmit(false)}>{t("cancel")}</Button>
-            <Button
-              disabled={!canRespond}
-              onClick={() => {
-                setConfirmSubmit(false);
-                void persist("submit");
-              }}
-            >
-              {t("submit")}
-            </Button>
-          </div>
         </Modal>
       )}
     </div>

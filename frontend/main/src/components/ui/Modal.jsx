@@ -14,6 +14,9 @@ export default function Modal({
   showCloseButton = true,
   overlayClassName = '',
   dialogClassName = '',
+  size = 'medium',
+  legacyLayout = false,
+  footer,
   children,
 }) {
   const { t } = useTranslation();
@@ -92,13 +95,13 @@ export default function Modal({
 
   return (
     <div
-      className={[styles.overlay, overlayClassName].filter(Boolean).join(' ')}
+      className={[styles.overlay, !legacyLayout && styles.centered, overlayClassName].filter(Boolean).join(' ')}
       style={zIndex != null ? { zIndex } : undefined}
       onMouseDown={handleOverlayMouseDown}
       onMouseUp={handleOverlayMouseUp}
     >
       <div
-        className={[styles.dialog, shaking && styles.shake, dialogClassName].filter(Boolean).join(' ')}
+        className={[styles.dialog, !legacyLayout && styles.standard, styles[size], shaking && styles.shake, dialogClassName].filter(Boolean).join(' ')}
         ref={dialog}
         tabIndex={-1}
         role="dialog"
@@ -115,6 +118,7 @@ export default function Modal({
           )}
         </header>
         <div className={styles.body}>{children}</div>
+        {footer && <footer className={styles.footer}>{footer}</footer>}
       </div>
     </div>
   );

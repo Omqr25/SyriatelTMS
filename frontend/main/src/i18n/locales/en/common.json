@@ -1,4 +1,13 @@
 {
+  "formValidation": {
+    "required": "This field is required.",
+    "email": "Enter a valid email address.",
+    "tooShort": "Enter at least {{limit}} characters.",
+    "tooLong": "Enter at most {{limit}} characters.",
+    "min": "Enter a value no earlier or lower than {{limit}}.",
+    "max": "Enter a value no later or higher than {{limit}}.",
+    "invalid": "Enter a valid value."
+  },
   "toastFeedback": "Feedback notifications",
   "fileUpload": {
     "browse": "Browse files",

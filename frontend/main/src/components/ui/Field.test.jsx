@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { createRef, useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import i18n from "../../i18n";
 import { Field, Input, Select, Textarea } from "./Field";
 
 afterEach(cleanup);
@@ -65,4 +66,33 @@ it("retains native readonly and disabled behavior", () => {
   const program = screen.getByLabelText("Program");
   expect(program.disabled).toBe(true);
   expect(document.getElementById(program.getAttribute("aria-describedby")).textContent).toBe("Locked for this record.");
+});
+
+it("localizes native validation without submitting or replacing the control", async () => {
+  await i18n.changeLanguage("ar");
+  const submit = vi.fn(event => event.preventDefault());
+  try {
+    render(<>
+      <form id="localized-form" onSubmit={submit}>
+        <Field label="Email" localizeValidation>
+          <Input name="email" type="email" required />
+        </Field>
+      </form>
+      <button form="localized-form" type="submit">Save</button>
+    </>);
+    const input = screen.getByRole("textbox", { name: "Email" });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(submit).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(input);
+    expect(document.getElementById(input.getAttribute("aria-describedby")).textContent)
+      .toBe(i18n.t("formValidation.required"));
+    fireEvent.change(input, { target: { value: "invalid" } });
+    expect(screen.getByText(i18n.t("formValidation.email"))).toBeTruthy();
+    fireEvent.change(input, { target: { value: "example@example.test" } });
+    expect(input.getAttribute("aria-invalid")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(submit).toHaveBeenCalledOnce();
+  } finally {
+    await i18n.changeLanguage("en");
+  }
 });

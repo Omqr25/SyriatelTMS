@@ -1,6 +1,6 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { ClipboardList, Eye } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
 import styles from "./Pages.module.css";
@@ -19,6 +19,7 @@ function reviewable(request) {
 
 export default function Revaluation({ requests, refresh }) {
   const { t, i18n } = useTranslation("hr");
+  const formId = useId();
 
   const navigate = useNavigate();
   const [selected, setSelected] = useState(null);
@@ -127,6 +128,27 @@ export default function Revaluation({ requests, refresh }) {
           isSubmitting={busy}
           onClose={closeModal}
           onDiscard={closeModal}
+          size="large"
+          footer={pending ? ({ requestClose }) => rejecting ? (
+            <>
+              <Button variant="secondary" disabled={busy} onClick={() => {
+                setRejecting(false);
+                setReason("");
+                setError("");
+              }}>{t("common:action.cancel")}</Button>
+              <Button type="submit" form={formId} variant="danger" loading={busy} disabled={busy || !reason.trim()}>
+                {t("evaluation:confirmRejection")}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant="secondary" onClick={requestClose}>{t("common:action.cancel")}</Button>
+              <Button variant="secondary" onClick={() => setRejecting(true)}>{t("evaluation:rejectRequest")}</Button>
+              <Button onClick={() => navigate(`/supervisor/evaluations/re-evaluations/${selected.id}/evaluate`)}>
+                {t("evaluation:approveReevaluate")}
+              </Button>
+            </>
+          ) : null}
         >
           {({ forceClose }) => (
             <div className={resultStyles.page}>
@@ -144,29 +166,13 @@ export default function Revaluation({ requests, refresh }) {
                 ? <EvaluationResult evaluation={selected.evaluation} showHiring />
                 : <p>{t("evaluation:empty")}</p>}
               {selected.status === "pending" && !pending && selected.unavailable_reason && <p>{selected.unavailable_reason}</p>}
-              {pending && !rejecting && (
-                <div className={resultStyles.actions}>
-                  <Button variant="secondary" onClick={() => setRejecting(true)}>{t("evaluation:rejectRequest")}</Button>
-                  <Button onClick={() => navigate(`/supervisor/evaluations/re-evaluations/${selected.id}/evaluate`)}>
-                    {t("evaluation:approveReevaluate")}
-                  </Button>
-                </div>
-              )}
               {pending && rejecting && (
-                <form className={resultStyles.page} onSubmit={(event) => reject(event, forceClose)}>
-                  <Field label={t("evaluation:rejectionReason")}>
+                <form id={formId} className={resultStyles.page} onSubmit={(event) => reject(event, forceClose)}>
+                  <Field localizeValidation label={t("evaluation:rejectionReason")}>
                     <Textarea required maxLength={255} rows={3} value={reason} disabled={busy}
                       onChange={(event) => setReason(event.target.value)} />
                   </Field>
                   {error && <p role="alert" className={resultStyles.error}>{error}</p>}
-                  <div className={resultStyles.actions}>
-                    <Button variant="secondary" disabled={busy} onClick={() => {
-                      setRejecting(false);
-                      setReason("");
-                      setError("");
-                    }}>{t("common:action.cancel")}</Button>
-                    <Button type="submit" variant="danger" loading={busy} disabled={busy || !reason.trim()}>{t("evaluation:confirmRejection")}</Button>
-                  </div>
                 </form>
               )}
             </div>

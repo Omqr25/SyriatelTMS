@@ -255,7 +255,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
   return createPortal(
     <GuardedFormModal title={t("newImport")} onClose={onClose}
       isDirty={Boolean(programId || file || preview || busy)} isSubmitting={Boolean(busy)}
-      showCloseButton={!busy} dialogClassName={styles.importDialog}>
+      showCloseButton={!busy} size="large">
       <div className={styles.workflow}>
         <Card className={styles.section}>
           <div className={styles.templateAction}>

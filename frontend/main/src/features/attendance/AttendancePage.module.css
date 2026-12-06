@@ -6,7 +6,6 @@
 }
 
 .tabRow,
-.dialogActions,
 .error {
   display: flex;
   flex-wrap: wrap;
@@ -31,8 +30,7 @@
 }
 
 .counts,
-.identification,
-.dates {
+.identification {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 12px;
@@ -64,8 +62,4 @@
 
 .heading {
   margin-block: 8px 0;
-}
-
-.dialogActions {
-  justify-content: flex-end;
 }

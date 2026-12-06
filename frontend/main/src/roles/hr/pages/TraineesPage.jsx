@@ -6,7 +6,7 @@ import Table from "../../../components/ui/Table";
 import styles from "./Pages.module.css";
 import useTrainees from "../../../hooks/HrHooks/useTrainees";
 import Button from "../../../components/ui/Button";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { toast } from "react-toastify";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import { Field, Input, Select } from "../../../components/ui/Field";
@@ -17,6 +17,7 @@ import Badge from "../../../components/ui/Badge";
 
 export default function TraineesPage() {
   const { t } = useTranslation("hr");
+  const formId = useId();
   const c = (key, opts) => t(key, { ns: "common", ...opts });
   // const {  getDepartment } = useData();
   const { trainees, loading, fireTrainee,page,pagination ,setPage,
@@ -153,14 +154,22 @@ export default function TraineesPage() {
       {fireTraineeModel && (
         <GuardedFormModal
           title={t("label.fire", { ns: "common" }) + "-" + trainee.name}
+          footer={({ requestClose }) => (
+            <>
+              <Button variant="secondary" disabled={loadingFire} onClick={requestClose}>{t("common:action.cancel")}</Button>
+              <Button type="submit" form={formId} variant="danger" loading={loadingFire}>
+                {t("trainees.dismiss")}
+              </Button>
+            </>
+          )}
           isDirty={reason !== ""}
           isSubmitting={Boolean(loadingFire)}
           onClose={closeModal}
           onDiscard={() => setReason("")}
         >
           {({ forceClose }) => (
-            <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
-              <Field label={t("label.reason", { ns: "common" })}>
+            <form id={formId} className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+              <Field localizeValidation label={t("label.reason", { ns: "common" })}>
                 <Input
                   type="textarea"
                   row={3}
@@ -171,9 +180,6 @@ export default function TraineesPage() {
                 />
               </Field>
 
-              <Button type="submit" variant="danger" loading={loadingFire}>
-                {t("action.save", { ns: "common" })}
-              </Button>
             </form>
           )}
         </GuardedFormModal>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -76,6 +76,7 @@ export default function CreateTaskModal({
   const isEditMode = Boolean(task);
   const fixedRecipients = !isEditMode && recipients !== undefined;
   const { t } = useTranslation("common");
+  const formId = useId();
 
   const [myTrainees, setMyTrainees] = useState([]);
   const [candidateError, setCandidateError] = useState("");
@@ -216,11 +217,24 @@ export default function CreateTaskModal({
       isSubmitting={loading}
       onClose={onClose}
       onDiscard={() => setForm(initialValues)}
+      footer={({ requestClose }) => (
+        <>
+          <Button type="button" variant="secondary" onClick={requestClose} disabled={loading}>
+            {t("action.cancel", { ns: "common" })}
+          </Button>
+
+          <Button type="submit" form={formId} disabled={loading || (!isEditMode && loadingCandidates)} loading={loading}>
+            {isEditMode
+              ? t("action.update", { ns: "common" })
+              : t(form.trainee_ids.length ? "saveAssignment" : "saveDraft", { ns: "supervisorTask" })}
+          </Button>
+        </>
+      )}
     >
-      {({ requestClose, forceClose, markSubmitted }) => (
-        <form className={styles.form} onSubmit={(e) => handleSubmit(e, forceClose, markSubmitted)}>
+      {({ forceClose, markSubmitted }) => (
+        <form id={formId} className={styles.form} onSubmit={(e) => handleSubmit(e, forceClose, markSubmitted)}>
         {/* اسم المهمة */}
-        <Field label={t("task.name", { ns: "common" })}>
+        <Field localizeValidation label={t("task.name", { ns: "common" })}>
           <Input
             name="name"
             value={form.name}
@@ -231,7 +245,7 @@ export default function CreateTaskModal({
         </Field>
 
         {/* وصف المهمة */}
-        <Field label={t("task.description")}>
+        <Field localizeValidation label={t("task.description")}>
           <Textarea
             name="description"
             value={form.description}
@@ -241,7 +255,7 @@ export default function CreateTaskModal({
         </Field>
 
         {/* تاريخ الانتهاء */}
-        <Field label={t("task.deadline")}>
+        <Field localizeValidation label={t("task.deadline")}>
           <Input
             type="datetime-local"
             name="deadline"
@@ -252,7 +266,7 @@ export default function CreateTaskModal({
         </Field>
 
         {isEditMode ? (
-          <Field label={t("task.trainee")}>
+          <Field localizeValidation label={t("task.trainee")}>
             <Select
               name="trainee_id"
               value={form.trainee_id}
@@ -325,7 +339,7 @@ export default function CreateTaskModal({
         </div>
 
         {/* التعليمات */}
-        <Field label={t("task.instructions")}>
+        <Field localizeValidation label={t("task.instructions")}>
           <Textarea
             name="instructions"
             value={form.instructions}
@@ -397,7 +411,7 @@ export default function CreateTaskModal({
         </fieldset>
 
         {/* الأولوية */}
-        <Field label={t("task.priority")}>
+        <Field localizeValidation label={t("task.priority")}>
           <Select
             name="priority"
             value={form.priority}
@@ -418,18 +432,6 @@ export default function CreateTaskModal({
           </p>
         )}
 
-        {/* أزرار النموذج */}
-        <div className={styles.actions}>
-          <Button type="button" variant="secondary" onClick={requestClose} disabled={loading}>
-            {t("action.cancel", { ns: "common" })}
-          </Button>
-
-          <Button type="submit" disabled={loading || (!isEditMode && loadingCandidates)} loading={loading}>
-            {isEditMode
-              ? t("action.update", { ns: "common" })
-              : t(form.trainee_ids.length ? "saveAssignment" : "saveDraft", { ns: "supervisorTask" })}
-          </Button>
-        </div>
       </form>
       )}
     </GuardedFormModal>

@@ -454,6 +454,8 @@
     }
   },
   "program": {
+    "createTitle": "Create Training Plan",
+    "removeWithTasksError": "A phase or program containing tasks cannot be removed.",
     "listTitle": "Programs List",
     "add": "Add New Program",
     "name": "Program Name",

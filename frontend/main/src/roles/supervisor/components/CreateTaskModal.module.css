@@ -31,14 +31,6 @@
   min-width: 0;
 }
 
-.actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid light-dark(#eee, var(--ink-200));
-}
-
 .cancelButton,
 .submitButton {
   border: none;

@@ -158,19 +158,22 @@ export default function InterviewsPage() {
           appointment={appointment} onClose={() => setAppointment(null)} update={getAllInterviews} />
       )}
       {cancellation && (
-        <Modal title={t('interviews.cancelTitle', { name: cancellation.name })}
-          onClose={() => { if (!cancelInFlight.current) setCancellation(null); }}>
-          <div className={styles.interviewCancellation}>
-            <p>{t('interviews.cancelPrompt')}</p>
-            {cancelError && <p role="alert">{cancelError}</p>}
-            <div className={evaluationStyles.tableActions}>
+        <Modal size="small" title={t('interviews.cancelTitle', { name: cancellation.name })}
+          onClose={() => { if (!cancelInFlight.current) setCancellation(null); }}
+          footer={
+            <>
               <Button variant="secondary" disabled={cancelling} onClick={() => setCancellation(null)}>
                 {t('interviews.keepAppointment')}
               </Button>
               <Button variant="danger" loading={cancelling} onClick={confirmCancellation}>
                 {t('interviews.confirmCancellation')}
               </Button>
-            </div>
+            </>
+          }
+        >
+          <div className={styles.interviewCancellation}>
+            <p>{t('interviews.cancelPrompt')}</p>
+            {cancelError && <p role="alert">{cancelError}</p>}
           </div>
         </Modal>
       )}

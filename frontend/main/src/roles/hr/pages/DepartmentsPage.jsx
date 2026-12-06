@@ -1,5 +1,5 @@
 import { Building2, MapPin, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
@@ -19,6 +19,7 @@ const INITIAL_VALUES = { name: '', location: '' };
 
 export default function DepartmentsPage() {
   const { t } = useTranslation('hr');
+  const formId = useId();
 
   const [showAdd, setShowAdd] = useState(false);
   const [values, setValues] = useState(INITIAL_VALUES);
@@ -82,6 +83,12 @@ export default function DepartmentsPage() {
       {showAdd && (
         <GuardedFormModal
           title={t('departments.add')}
+          footer={({ requestClose }) => (
+            <>
+              <Button variant="secondary" disabled={loadingCreate} onClick={requestClose}>{t("common:action.cancel")}</Button>
+              <Button type="submit" form={formId} loading={loadingCreate}>{t('action.save', { ns: 'common' })}</Button>
+            </>
+          )}
           initialValues={INITIAL_VALUES}
           currentValues={values}
           isSubmitting={loadingCreate}
@@ -89,8 +96,8 @@ export default function DepartmentsPage() {
           onDiscard={() => setValues(INITIAL_VALUES)}
         >
           {({ forceClose }) => (
-            <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
-              <Field label={t('departments.name')}>
+            <form id={formId} className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+              <Field localizeValidation label={t('departments.name')}>
                 <Input
                   name="name"
                   required
@@ -98,7 +105,7 @@ export default function DepartmentsPage() {
                   onChange={(e) => setValues((prev) => ({ ...prev, name: e.target.value }))}
                 />
               </Field>
-              <Field label={t('departments.location')}>
+              <Field localizeValidation label={t('departments.location')}>
                 <Input
                   name="location"
                   required
@@ -106,7 +113,6 @@ export default function DepartmentsPage() {
                   onChange={(e) => setValues((prev) => ({ ...prev, location: e.target.value }))}
                 />
               </Field>
-              <Button type="submit" loading={loadingCreate}>{t('action.save', { ns: 'common' })}</Button>
             </form>
           )}
         </GuardedFormModal>

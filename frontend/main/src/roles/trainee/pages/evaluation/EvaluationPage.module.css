@@ -62,14 +62,6 @@
     outline-offset: 3px;
 }
 
-.modalContent {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    width: 100%;
-    min-width: 0;
-}
-
 @media (max-width: 650px) {
     .evaluation {
         gap: 20px;

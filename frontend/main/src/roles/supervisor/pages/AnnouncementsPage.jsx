@@ -1,7 +1,7 @@
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
 import { Clock, Megaphone } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
@@ -19,6 +19,7 @@ const INITIAL_VALUES = { title: "", details: "" };
 
 export default function AnnouncementsPage() {
   const { t } = useTranslation("hr");
+  const formId = useId();
   const { announcements, loading, loadingCreate, sendAnnouncement } = useAnnouncements(
     getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi,
   );
@@ -67,6 +68,14 @@ export default function AnnouncementsPage() {
         {showAdd && (
           <GuardedFormModal
             title={t("announcements.send")}
+            footer={({ requestClose }) => (
+              <>
+                <Button variant="secondary" disabled={loadingCreate} onClick={requestClose}>{t("common:action.cancel")}</Button>
+                <Button type="submit" form={formId} loading={loadingCreate}>
+                  {t("action.save", { ns: "common" })}
+                </Button>
+              </>
+            )}
             initialValues={INITIAL_VALUES}
             currentValues={values}
             isSubmitting={loadingCreate}
@@ -74,8 +83,8 @@ export default function AnnouncementsPage() {
             onDiscard={() => setValues(INITIAL_VALUES)}
           >
             {({ forceClose }) => (
-              <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
-                <Field label={t("announcements.title")}>
+              <form id={formId} className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+                <Field localizeValidation label={t("announcements.title")}>
                   <Input
                     name="title"
                     required
@@ -84,7 +93,7 @@ export default function AnnouncementsPage() {
                     onChange={(e) => setValues((prev) => ({ ...prev, title: e.target.value }))}
                   />
                 </Field>
-                <Field label={t("announcements.details")}>
+                <Field localizeValidation label={t("announcements.details")}>
                   <Textarea
                     name="details"
                     required
@@ -93,9 +102,6 @@ export default function AnnouncementsPage() {
                     onChange={(e) => setValues((prev) => ({ ...prev, details: e.target.value }))}
                   />
                 </Field>
-                <Button type="submit" loading={loadingCreate}>
-                  {t("action.save", { ns: "common" })}
-                </Button>
               </form>
             )}
           </GuardedFormModal>

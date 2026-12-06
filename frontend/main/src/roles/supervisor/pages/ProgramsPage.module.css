@@ -55,8 +55,7 @@
   color: var(--ink-700);
   font-size: 13px;
 }
-.actions, .dialogActions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.dialogActions { justify-content: flex-end; margin-block-start: 20px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .page .sectionTitle { margin-block-end: 14px; }
 .milestoneGrid, .taskGrid {
   display: grid;

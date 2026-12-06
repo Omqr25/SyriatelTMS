@@ -1,11 +1,12 @@
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Button from "../../../components/ui/Button";
 import { Field, Textarea } from "../../../components/ui/Field";
 
+import form from "../../../components/ui/Form.module.css";
 import styles from "./TaskFeedbackModal.module.css";
 
 export default function TaskFeedbackModal({
@@ -15,6 +16,7 @@ export default function TaskFeedbackModal({
   loading = false,
 }) {
   const { t } = useTranslation();
+  const formId = useId();
 
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
@@ -57,10 +59,31 @@ export default function TaskFeedbackModal({
       isSubmitting={loading}
       onClose={onClose}
       onDiscard={() => setFeedback("")}
+      footer={({ requestClose }) => (
+        <>
+          <Button
+            variant="secondary"
+            onClick={requestClose}
+            disabled={loading}
+          >
+            {t("action.cancel", "إلغاء")}
+          </Button>
+
+          <Button
+            type="submit" form={formId}
+            variant="primary"
+            loading={loading}
+          >
+            {isEvaluation
+              ? t("task.confirmEvaluation", "تأكيد التقييم")
+              : t("task.confirmRevision", "إرسال طلب الإصلاح")}
+          </Button>
+        </>
+      )}
     >
-      {({ requestClose, markSubmitted }) => (
-        <form className={styles.form} onSubmit={(e) => handleSubmit(e, markSubmitted)}>
-          <Field label={t("task.feedback", "الملاحظات")}>
+      {({ markSubmitted }) => (
+        <form id={formId} className={form.form} onSubmit={(e) => handleSubmit(e, markSubmitted)}>
+          <Field localizeValidation label={t("task.feedback", "الملاحظات")}>
             <Textarea
               value={feedback}
               onChange={(e) => setFeedback(e.target.value)}
@@ -87,26 +110,6 @@ export default function TaskFeedbackModal({
               {Array.isArray(error) ? error.join(", ") : error}
             </p>
           )}
-
-          <div className={styles.actions}>
-            <Button
-              variant="secondary"
-              onClick={requestClose}
-              disabled={loading}
-            >
-              {t("action.cancel", "إلغاء")}
-            </Button>
-
-            <Button
-              type="submit"
-              variant="primary"
-              loading={loading}
-            >
-              {isEvaluation
-                ? t("task.confirmEvaluation", "تأكيد التقييم")
-                : t("task.confirmRevision", "إرسال طلب الإصلاح")}
-            </Button>
-          </div>
         </form>
       )}
     </GuardedFormModal>

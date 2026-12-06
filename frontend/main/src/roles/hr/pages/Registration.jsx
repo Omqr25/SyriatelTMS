@@ -357,12 +357,15 @@ export default function Registration() {
       )}
       {exportProgram && <ApplicantExportModal key={exportProgram.id} program={exportProgram} onClose={() => setExportProgram(null)} />}
       {action && (
-        <Modal title={t(`registration.${action.type}`)} onClose={() => !pending.current && setAction(null)}>
+        <Modal size="small" title={t(`registration.${action.type}`)} onClose={() => !pending.current && setAction(null)}
+          footer={
+            <>
+              <Button variant="secondary" disabled={busy} onClick={() => setAction(null)}>{t("common:action.cancel")}</Button>
+              <Button loading={busy} onClick={confirmAction}>{t(`registration.${action.type}`)}</Button>
+            </>
+          }
+        >
           <p>{t(`registration.confirmAction.${action.type}`, { name: action.program.name })}</p>
-          <div className={styles.flex}>
-            <Button variant="secondary" disabled={busy} onClick={() => setAction(null)}>{t("common:action.cancel")}</Button>
-            <Button loading={busy} onClick={confirmAction}>{t(`registration.${action.type}`)}</Button>
-          </div>
         </Modal>
       )}
     </>

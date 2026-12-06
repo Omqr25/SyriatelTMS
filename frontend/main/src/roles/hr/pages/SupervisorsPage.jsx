@@ -1,5 +1,5 @@
 import { Plus } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useId, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
 import { Field, Input, Select } from "../../../components/ui/Field";
@@ -17,6 +17,7 @@ import { toast } from "react-toastify";
 
 function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onClose }) {
   const { t } = useTranslation("hr");
+  const formId = useId();
   const initialDepartmentId = departments.length > 0 ? String(departments[0].id) : "";
   const [values, setValues] = useState({
     name: "",
@@ -68,6 +69,14 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
   return (
     <GuardedFormModal
       title={t("supervisors.add")}
+      footer={({ requestClose }) => (
+        <>
+          <Button variant="secondary" disabled={loadingCreate} onClick={requestClose}>{t("common:action.cancel")}</Button>
+          <Button type="submit" form={formId} loading={loadingCreate}>
+            {t("action.save", { ns: "common" })}
+          </Button>
+        </>
+      )}
       initialValues={initialValues}
       currentValues={currentValues}
       isSubmitting={loadingCreate}
@@ -80,8 +89,8 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
       })}
     >
       {({ forceClose }) => (
-        <form className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
-          <Field label={t("supervisors.name")}>
+        <form id={formId} className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+          <Field localizeValidation label={t("supervisors.name")}>
             <Input
               name="name"
               required
@@ -89,7 +98,7 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
               onChange={(e) => updateField("name", e.target.value)}
             />
           </Field>
-          <Field label={t("label.email", { ns: "common" })}>
+          <Field localizeValidation label={t("label.email", { ns: "common" })}>
             <Input
               type="email"
               name="email"
@@ -98,7 +107,7 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
               onChange={(e) => updateField("email", e.target.value)}
             />
           </Field>
-          <Field label={t("label.phoneNumber", { ns: "common" })}>
+          <Field localizeValidation label={t("label.phoneNumber", { ns: "common" })}>
             <Input
               type="phone"
               name="phone_number"
@@ -107,7 +116,7 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
               onChange={(e) => updateField("phone_number", e.target.value)}
             />
           </Field>
-          <Field label={t("label.department", { ns: "common" })}>
+          <Field localizeValidation label={t("label.department", { ns: "common" })}>
             <Select
               name="department_id"
               required
@@ -121,9 +130,6 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
               ))}
             </Select>
           </Field>
-          <Button type="submit" loading={loadingCreate}>
-            {t("action.save", { ns: "common" })}
-          </Button>
         </form>
       )}
     </GuardedFormModal>

@@ -136,13 +136,16 @@ function DeletePhoto({ photo, onClose, onDeleted }) {
   }
 
   return (
-    <Modal title={t("delete")} onClose={() => { if (!busy) onClose(); }} dialogClassName={styles.modalDialog}>
+    <Modal size="small" title={t("delete")} onClose={() => { if (!busy) onClose(); }}
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
+          <Button icon={Trash2} onClick={remove} loading={busy}>{t("delete")}</Button>
+        </>
+      }
+    >
       <p>{t("confirmDelete", { title: photo.title })}</p>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      <div className={styles.formActions}>
-        <Button variant="secondary" onClick={onClose} disabled={busy}>{t("cancel")}</Button>
-        <Button icon={Trash2} onClick={remove} loading={busy}>{t("delete")}</Button>
-      </div>
     </Modal>
   );
 }

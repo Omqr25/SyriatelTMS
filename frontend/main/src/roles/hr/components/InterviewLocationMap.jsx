@@ -183,6 +183,7 @@ export default function InterviewLocationMap({
 
   const content = (
     <Modal
+      legacyLayout
       title={t("applicants.mapPickerTitle")}
       onClose={onClose}
       onBackdropClick={onClose}

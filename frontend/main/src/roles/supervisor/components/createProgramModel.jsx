@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   GraduationCap,
@@ -34,6 +34,7 @@ export default function CreateProgramModal({
   onSuccess,
 }) {
   const { t } = useTranslation("hr");
+  const formId = useId();
   const [initialSnapshot] = useState(() => ({
     program: {
       name: program2?.title || "",
@@ -120,8 +121,12 @@ export default function CreateProgramModal({
       await onSuccess?.(result.data);
       guard.forceClose();
     } catch (err) {
-      const message =
-        Object.values(err.response?.data?.errors || {}).flat().join(" ") || err.response?.data?.message || err.message || t("program.saveError");
+      const errors = err.response?.data?.errors;
+      const blockedRemoval = ["en", "ar"].some(lng =>
+        errors?.phases?.includes(t("program.removeWithTasksError", { lng }))
+      );
+      const message = blockedRemoval ? t("program.removeWithTasksError") :
+        Object.values(errors || {}).flat().join(" ") || err.response?.data?.message || err.message || t("program.saveError");
       toast.error(message);
       setError(Array.isArray(message) ? message.join("، ") : message);
     } finally {
@@ -140,8 +145,31 @@ export default function CreateProgramModal({
 
   return (
     <>
-      <Modal title={t("program.createTitle")} {...guard.modalProps}>
-      <form className={styles.form} onSubmit={handleSubmit} dir="auto">
+      <Modal size="large" title={t("program.createTitle")} {...guard.modalProps}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={guard.handleCloseRequest}
+              disabled={loading}
+            >
+              {t("action.cancel", { ns: "common" })}
+            </Button>
+
+            <Button
+              type="submit" form={formId}
+              icon={loading ? undefined : Save}
+              loading={loading}
+            >
+              {program2
+                ? t("action.update", { ns: "common" })
+                : t("action.save", { ns: "common" })}
+            </Button>
+          </>
+        }
+      >
+      <form id={formId} className={styles.form} onSubmit={handleSubmit} dir="auto">
         {/* بيانات البرنامج الأساسية */}
         <div className={styles.programFields}>
           <Field label={t("program.name")}>
@@ -271,27 +299,6 @@ export default function CreateProgramModal({
           </p>
         )}
 
-        {/* أزرار النموذج */}
-        <div className={styles.footer}>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={guard.handleCloseRequest}
-            disabled={loading}
-          >
-            {t("action.cancel", { ns: "common" })}
-          </Button>
-
-          <Button
-            type="submit"
-            icon={loading ? undefined : Save}
-            loading={loading}
-          >
-            {program2
-              ? t("action.update", { ns: "common" })
-              : t("action.save", { ns: "common" })}
-          </Button>
-        </div>
       </form>
       </Modal>
       <DiscardChangesDialog {...guard.dialogProps} />
