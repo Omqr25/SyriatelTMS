@@ -298,7 +298,9 @@
     "required": "Enter an announcement title and details.",
     "departmentsError": "The department list could not be loaded.",
     "toast": {
-      "sent": "Announcement sent"
+      "sent": "Announcement sent",
+      "updated": "Announcement updated",
+      "deleted": "Announcement deleted"
     }
   },
   "reports": {

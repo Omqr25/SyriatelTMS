@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 
 export default function useAnnouncements(loadAnnouncements, publishAnnouncement, revision = 0) {
+  const { t } = useTranslation("hr");
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadingCreate, setLoadingCreate] = useState(false);
@@ -23,14 +25,14 @@ export default function useAnnouncements(loadAnnouncements, publishAnnouncement,
     return () => { active = false; };
   }, [loadAnnouncements, revision]);
 
-  async function mutateAnnouncement(request, updateList) {
+  async function mutateAnnouncement(request, updateList, successMessage) {
     if (pending.current) return false;
     pending.current = true;
     setLoadingCreate(true);
     try {
-      const { data, message } = await request();
+      const { data } = await request();
       setAnnouncements((items) => updateList(items, data));
-      toast.success(message);
+      toast.success(successMessage);
       return true;
     } catch (error) {
       toast.error(error.response?.data?.message || error.message);
@@ -45,6 +47,7 @@ export default function useAnnouncements(loadAnnouncements, publishAnnouncement,
     return mutateAnnouncement(
       () => publishAnnouncement(body),
       (items, created) => [created, ...items.filter((item) => item.id !== created.id)],
+      t("announcements.toast.sent"),
     );
   }
 

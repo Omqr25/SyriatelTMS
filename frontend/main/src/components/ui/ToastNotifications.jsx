@@ -28,7 +28,7 @@ export default function ToastNotifications() {
     role={undefined}
     className={styles.container}
     toastClassName={styles.toast}
-    position="top-right"
+    position="top-center"
     rtl={i18n.dir() === "rtl"}
     autoClose={5000}
     newestOnTop
