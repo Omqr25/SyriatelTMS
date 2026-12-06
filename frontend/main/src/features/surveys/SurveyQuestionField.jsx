@@ -1,3 +1,4 @@
+import Button from "../../components/ui/Button";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Input, Textarea } from "../../components/ui/Field";
@@ -103,9 +104,9 @@ export default function SurveyQuestionField({ question, index, value, onChange, 
               <QuestionChoices choices={choiceOptions} selected={selected} multiple={multiple} name={id} onChange={changeChoice} />
             </div>
             {!disabled && !multiple && selected.length > 0 && (
-              <button className={styles.clear} type="button" onClick={() => onChange(isChoice ? [] : "")}>
+              <Button size="sm" variant="ghost" className={styles.clear} onClick={() => onChange(isChoice ? [] : "")}>
                 {t("clearAnswer")}
-              </button>
+              </Button>
             )}
           </>
         )}

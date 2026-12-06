@@ -1,10 +1,10 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { Check, X } from 'lucide-react';
 import { getMyInterview } from '../../../Api/SupervisorApi/supervisorApi';
-import Button from '../../../components/ui/Button';
 import Loading from '../../../components/ui/Loading';
 import Table from '../../../components/ui/Table';
 import InterviewEvaluationModal from '../../../features/interviews/InterviewEvaluationModal';
@@ -57,16 +57,12 @@ export default function InterviewsPage() {
         if (start > now) return t('interviewEvaluation:scheduled');
         return (
           <div className={evaluationStyles.tableActions}>
-            <Button size="sm" variant="success" icon={Check}
+            <TableActionButton variant="success" icon={Check}
               onClick={() => setSelection({ interview: row, recommendation: 'accepted' })}
-              aria-label={t('interviewEvaluation:openAcceptance', { name: row.application.full_name })}>
-              {t('interviewEvaluation:acceptAction')}
-            </Button>
-            <Button size="sm" variant="danger" icon={X}
+              label={t('interviewEvaluation:openAcceptance', { name: row.application.full_name })} />
+            <TableActionButton variant="danger" icon={X}
               onClick={() => setSelection({ interview: row, recommendation: 'not_accepted' })}
-              aria-label={t('interviewEvaluation:openRejection', { name: row.application.full_name })}>
-              {t('interviewEvaluation:rejectAction')}
-            </Button>
+              label={t('interviewEvaluation:openRejection', { name: row.application.full_name })} />
           </div>
         );
       },

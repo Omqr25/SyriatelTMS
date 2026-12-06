@@ -132,26 +132,8 @@
 }
 
 .deleteButton {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
+  justify-self: start;
   margin-top: 25px;
-  border: 1px solid light-dark(#fecaca, var(--red-200));
-  border-radius: 10px;
-  background: light-dark(#fff5f5, var(--red-50));
-  color: light-dark(#dc2626, var(--red-700));
-  cursor: pointer;
-  transition: background 0.2s, color 0.2s;
-}
-
-.deleteButton:hover:not(:disabled) {
-  background: light-dark(#fee2e2, var(--red-50));
-}
-
-.deleteButton:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
 }
 
 .footer {
@@ -209,8 +191,6 @@
   }
 
   .deleteButton {
-    width: 32px;
-    height: 32px;
     margin-top: 24px;
   }
 

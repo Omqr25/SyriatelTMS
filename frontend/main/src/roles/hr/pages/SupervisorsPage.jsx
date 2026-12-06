@@ -53,8 +53,8 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     try {
-      const data = await createSupervisors(formData);
-      toast.success(data.message);
+      await createSupervisors(formData);
+      toast.success(t("supervisors.created"));
       forceClose();
     } catch (error) {
       const message =

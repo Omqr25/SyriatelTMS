@@ -1,4 +1,7 @@
 {
+  "programCreated": "Training plan created.",
+  "programUpdated": "Training plan updated.",
+  "programDeleted": "Training plan deleted.",
   "programs": "Programs",
   "chooseProgram": "Training program",
   "noPrograms": "Create a training program to start adding milestones.",

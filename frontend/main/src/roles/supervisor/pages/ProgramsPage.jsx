@@ -42,8 +42,8 @@ export default function ProgramsPage() {
     setDeleting(true);
     setDeleteError("");
     try {
-      const result = await deleteProgramApi(program.id);
-      toast.success(result.message);
+      await deleteProgramApi(program.id);
+      toast.success(t("programDeleted"));
       setDialog(null);
       programs.reload();
       details.reload();

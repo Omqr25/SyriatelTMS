@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import Button from '../../../components/ui/Button';
-import { Field, Input, Select } from '../../../components/ui/Field';
+import { Field, Input, Select, Textarea } from '../../../components/ui/Field';
 import { insertNodes, paragraphText, replaceText, toggleMark } from './richText';
 import styles from './Templates.module.css';
 
@@ -27,7 +27,7 @@ function Paragraph({ nodes, onChange, remove, placeholders, t, index }) {
   return <div className={styles.paragraph}>
     <label className={styles.paragraphLabel}>
       {t('paragraph', { number: index + 1 })}
-      <textarea ref={input} dir="ltr" lang="en" rows="3" maxLength={4096} value={paragraphText(nodes)}
+      <Textarea ref={input} dir="ltr" lang="en" rows={3} maxLength={4096} value={paragraphText(nodes)}
         onChange={event => { readRange(event); onChange(replaceText(nodes, event.target.value)); }} onSelect={readRange} />
     </label>
     <div className={styles.actions}>

@@ -224,9 +224,9 @@ export default function TaskDetailsPage() {
     };
 
     try {
-      const response = await createFeedbackApi(task.id, body);
+      await createFeedbackApi(task.id, body);
 
-      toast.success(response?.message || t("task.success.feedbackSaved"));
+      toast.success(t("task.success.feedbackSaved"));
 
       setFeedbackAction(null);
       await getTask(taskId, true);
@@ -244,9 +244,9 @@ export default function TaskDetailsPage() {
     setLoadingDelete(true);
 
     try {
-      const response = await deleteTaskApi(task.id);
+      await deleteTaskApi(task.id);
 
-      toast.success(response?.message || t("task.success.deleted"));
+      toast.success(t("task.success.deleted"));
 
       setDeleteModel(false);
       navigate(returnTo, { replace: true });

@@ -1,3 +1,5 @@
+import TableActionButton from "../../components/ui/TableActionButton";
+import { FileBadge, CircleMinus, RotateCcw, FileWarning, RefreshCw, Pencil } from "lucide-react";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -149,13 +151,13 @@ export default function CertificateIssuanceTab() {
 
   const rowActions = row => <>
     {row.status === 'ready' && <>
-      <Button onClick={() => open('individual', row)} disabled={!version}>{t('issuance.individual')}</Button>
-      <Button variant="soft" onClick={() => open('exclude', row)}>{t('issuance.exclude')}</Button>
+      <TableActionButton icon={FileBadge} variant="primary" label={t('issuance.individual')} onClick={() => open('individual', row)} disabled={!version} />
+      <TableActionButton icon={CircleMinus} variant="danger" label={t('issuance.exclude')} onClick={() => open('exclude', row)} />
     </>}
-    {row.status === 'excluded' && <Button variant="soft" onClick={() => open('restore', row)}>{t('issuance.restore')}</Button>}
-    {['excluded', 'fired'].includes(row.status) && <Button variant="soft" onClick={() => open('override', row)} disabled={!version}>{t('issuance.override')}</Button>}
-    {row.status === 'failed' && <Button variant="soft" onClick={() => open('retry', row)}>{t('retry')}</Button>}
-    {!row.certificate_name && !row.certificate_id && <Button variant="soft" onClick={() => open('setName', row)}>{t('issuance.setName')}</Button>}
+    {row.status === 'excluded' && <TableActionButton icon={RotateCcw} variant="secondary" label={t('issuance.restore')} onClick={() => open('restore', row)} />}
+    {['excluded', 'fired'].includes(row.status) && <TableActionButton icon={FileWarning} variant="primary" label={t('issuance.override')} onClick={() => open('override', row)} disabled={!version} />}
+    {row.status === 'failed' && <TableActionButton icon={RefreshCw} variant="secondary" label={t('retry')} onClick={() => open('retry', row)} />}
+    {!row.certificate_name && !row.certificate_id && <TableActionButton icon={Pencil} variant="secondary" label={t('issuance.setName')} onClick={() => open('setName', row)} />}
   </>;
 
   const needsReason = dialog && ['exclude', 'restore', 'override'].includes(dialog.kind);

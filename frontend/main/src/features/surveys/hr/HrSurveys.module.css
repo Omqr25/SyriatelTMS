@@ -140,17 +140,6 @@
   margin: 0;
 }
 
-.link {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  text-decoration: underline;
-  font: inherit;
-  padding: 4px 0;
-  cursor: pointer;
-}
-
 .saved {
   color: var(--green-700);
 }

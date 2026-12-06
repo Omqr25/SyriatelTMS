@@ -1,8 +1,9 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
-import { CalendarClock, Notebook, UserPlus, X } from 'lucide-react';
+import { Check, CalendarClock, Notebook, UserPlus, X } from 'lucide-react';
 import { cancelInterviewApi, getAllInterviewApi } from '../../../Api/HrApi/interviewApi';
 import { acceptApplicant } from '../../../Api/HrApi/applicantsApi';
 import { activeTraineeAccountApi } from '../../../Api/HrApi/traineesApi';
@@ -44,11 +45,11 @@ export default function InterviewsPage() {
     getAllInterviews().finally(() => setLoading(false));
   }, [getAllInterviews]);
 
-  async function perform(id, action) {
+  async function perform(id, action, successMessage) {
     setPendingId(id);
     try {
-      const result = await action(id);
-      toast.success(result.message);
+      await action(id);
+      toast.success(successMessage);
       setRefreshing(true);
       await getAllInterviews();
     } catch (error) {
@@ -73,10 +74,10 @@ export default function InterviewsPage() {
     setCancelError('');
     try {
       const { id, interview_id, schedule_version } = cancellation;
-      const result = await cancelInterviewApi(id, interview_id, schedule_version, i18n.language);
+      await cancelInterviewApi(id, interview_id, schedule_version, i18n.language);
       setInterviews((rows) => rows.filter((row) => row.id !== id));
       setCancellation(null);
-      toast.success(result.message || t('interviews.cancelled'));
+      toast.success(t('interviews.cancelled'));
       await getAllInterviews();
     } catch (error) {
       setCancelError(error.response?.data?.message || t('interviews.cancelError'));
@@ -117,27 +118,23 @@ export default function InterviewsPage() {
           {row.status === 'for interview' && row.evaluation == null && row.interview_id &&
             row.starts_at && row.supervisor?.id && Number.isInteger(row.schedule_version) && (
               <>
-                <Button size="sm" variant="secondary" icon={CalendarClock} onClick={() => setAppointment(row)}>
-                  {t('interviews.reschedule')}
-                </Button>
-                <Button size="sm" variant="soft" icon={X}
-                  aria-label={t('interviews.cancelTitle', { name: row.name })}
+                <TableActionButton icon={CalendarClock} label={t('interviews.reschedule')} onClick={() => setAppointment(row)} />
+                <TableActionButton variant="danger" icon={X}
+                  label={t('interviews.cancelTitle', { name: row.name })}
                   onClick={() => { setCancelError(''); setCancellation(row); }} />
               </>
           )}
           {row.interview_id && row.evaluation != null && (
-            <Button size="sm" variant="secondary" icon={Notebook} onClick={() => showFeedback(row.interview_id)}>
-              {t('interviewEvaluation:view')}
-            </Button>
+            <TableActionButton icon={Notebook} label={t('interviewEvaluation:view')} onClick={() => showFeedback(row.interview_id)} />
           )}
           {row.status === 'interviewed' && (
-            <Button size="sm" variant="success" loading={pendingId === row.id} disabled={pendingId != null}
-              onClick={() => perform(row.id, acceptApplicant)}>{t('interviews.finalAccept')}</Button>
+            <TableActionButton variant="success" icon={Check} label={t('interviews.finalAccept')}
+              loading={pendingId === row.id} disabled={pendingId != null} onClick={() => perform(row.id, acceptApplicant, t("interviews.toast.accepted"))} />
           )}
           {row.status === 'accepted' && (
-            <Button size="sm" variant="success" icon={UserPlus} loading={pendingId === row.id} disabled={pendingId != null}
-              aria-label={t('interviews.activateAccount')}
-              onClick={() => perform(row.id, (id) => activeTraineeAccountApi(id, i18n.language))} />
+            <TableActionButton variant="success" icon={UserPlus} loading={pendingId === row.id} disabled={pendingId != null}
+              label={t('interviews.activateAccount')}
+              onClick={() => perform(row.id, (id) => activeTraineeAccountApi(id, i18n.language), t("interviews.toast.activated"))} />
           )}
         </div>
       ),

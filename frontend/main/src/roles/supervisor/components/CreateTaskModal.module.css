@@ -31,41 +31,6 @@
   min-width: 0;
 }
 
-.addButton,
-.removeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid light-dark(#ddd, var(--ink-200));
-  background: light-dark(#fff, var(--surface));
-  border-radius: 6px;
-  cursor: pointer;
-  transition: background 0.2s ease;
-}
-
-.addButton {
-  padding: 7px 10px;
-  color: light-dark(#b5121b, var(--red-700));
-  border-color: light-dark(#e7b8bb, var(--red-200));
-  white-space: nowrap;
-}
-
-.addButton:hover {
-  background: light-dark(#fff1f2, var(--red-50));
-}
-
-.removeButton {
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  color: light-dark(#b5121b, var(--red-700));
-}
-
-.removeButton:hover {
-  background: light-dark(#fff1f2, var(--red-50));
-}
-
 .actions {
   display: flex;
   justify-content: flex-end;

@@ -1,3 +1,4 @@
+import Button from "../../../../components/ui/Button";
 import { useTranslation } from "react-i18next";
 import { ClipboardList, CalendarDays } from "lucide-react";
 import styles from "./TrainingProgram.module.css";
@@ -27,7 +28,7 @@ export default function TrainingProgram() {
     return (
       <section className={styles.page} data-page-scroll="">
         <p role="alert">{error}</p>
-        <button onClick={getTrainingProgramInfo}>{tw("retry")}</button>
+        <Button variant="secondary" onClick={getTrainingProgramInfo}>{tw("retry")}</Button>
       </section>
     );
 

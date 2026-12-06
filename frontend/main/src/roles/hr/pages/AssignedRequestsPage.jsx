@@ -1,7 +1,8 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
+import { CalendarPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import Button from "../../../components/ui/Button";
 import Table from "../../../components/ui/Table";
 import styles from "./Pages.module.css";
 import useAssign from "../../../hooks/HrHooks/useAssigned";
@@ -68,12 +69,11 @@ export default function AssignedRequestsPage() {
       header: t("label.actions", { ns: "common" }),
       render: (a) =>
         a.status === "qualified" && (
-          <Button size="sm" onClick={(event) => {
-            event.currentTarget.focus();
-            setApplicant(a);
-          }}>
-            {t("applicants.scheduleInterview")}
-          </Button>
+          <TableActionButton icon={CalendarPlus} variant="primary" label={t("applicants.scheduleInterview")}
+            onClick={(event) => {
+              event.currentTarget.focus();
+              setApplicant(a);
+            }} />
         ),
     },
   ];

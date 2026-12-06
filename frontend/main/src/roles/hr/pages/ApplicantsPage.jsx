@@ -1,5 +1,6 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
+import { Eye, X, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { ENGLISH_SCORES_CHANGED } from "../../../Api/HrApi/englishScoreImportsApi";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -157,16 +158,13 @@ export default function ApplicantsPage() {
       header: c("label.actions"),
       render: (a) => (
         <div className={styles.actions}>
-          <Button
-            size="sm"
-            variant="secondary"
-            // onClick={() => open("details", a)}
+          <TableActionButton
+            icon={Eye}
+            label={c("action.viewDetails")}
             onClick={() => handleViewDetails(a.id)}
             loading={applicantLoading === a.id}
             disabled={!!applicantLoading || actionLoading}
-          >
-            {c("action.viewDetails")}
-          </Button>
+          />
           {[
             "pending",
             "assigned",
@@ -174,15 +172,14 @@ export default function ApplicantsPage() {
             "for interview",
             "interviewed",
           ].includes(a.status) && (
-            <Button
-              size="sm"
-              variant="soft"
+            <TableActionButton
+              icon={X}
+              variant="danger"
+              label={t("applicants.reject")}
               loading={rejectLOading == a.id}
               disabled={actionLoading || !!applicantLoading}
               onClick={() => setModal({ type: "reject", applicant: a })}
-            >
-              {t("applicants.reject")}
-            </Button>
+            />
           )}
         </div>
       ),
@@ -254,6 +251,7 @@ export default function ApplicantsPage() {
             {t("applicants.confirmReject", { name: modal.applicant.full_name })}
           </p>
           <Button
+            variant="danger"
             loading={actionLoading}
             onClick={async () => {
               const result = await reject(modal.applicant.id);

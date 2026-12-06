@@ -1,3 +1,5 @@
+import TableActionButton from "../../../components/ui/TableActionButton";
+import { ClipboardList, Eye } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
@@ -97,9 +99,8 @@ export default function Revaluation({ requests, refresh }) {
       key: "action",
       header: t("label.actions", { ns: "common" }),
       render: (tr) => (
-        <Button size="sm" variant={reviewable(tr) ? "primary" : "secondary"} onClick={() => review(tr)}>
-          {actionLabel(tr)}
-        </Button>
+        <TableActionButton icon={reviewable(tr) ? ClipboardList : Eye} label={actionLabel(tr)}
+          variant={reviewable(tr) ? "primary" : "secondary"} onClick={() => review(tr)} />
       ),
     },
   ];
@@ -154,7 +155,7 @@ export default function Revaluation({ requests, refresh }) {
                       setReason("");
                       setError("");
                     }}>{t("common:action.cancel")}</Button>
-                    <Button type="submit" loading={busy} disabled={busy || !reason.trim()}>{t("evaluation:confirmRejection")}</Button>
+                    <Button type="submit" variant="danger" loading={busy} disabled={busy || !reason.trim()}>{t("evaluation:confirmRejection")}</Button>
                   </div>
                 </form>
               )}

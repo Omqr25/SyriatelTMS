@@ -169,11 +169,11 @@ export default function CreateTaskModal({
       if (onStage) {
         onStage(payload);
       } else if (isEditMode) {
-        const data = await updateTaskApi(task.id, payload);
-        toast.success(data.message);
+        await updateTaskApi(task.id, payload);
+        toast.success(t("taskWorkspace:saved"));
       } else {
         result = await createTaskApi(phase?.id, payload);
-        if (!fixedRecipients) toast.success(result.message);
+        if (!fixedRecipients) toast.success(t("supervisorTask:created"));
       }
 
       markSubmitted();
@@ -302,13 +302,8 @@ export default function CreateTaskModal({
           <div className={styles.sectionHeader}>
             <span>{t("task.attachments")}</span>
 
-            <button
-              type="button"
-              className={styles.addButton}
-              onClick={addAttachment}
-            >
-              <Plus size={16} />
-            </button>
+            <Button size="sm" variant="ghost" icon={Plus}
+              aria-label={t("supervisorTask:addAttachmentLink")} onClick={addAttachment} />
           </div>
 
           {form.attachments.map((url, index) => (
@@ -318,18 +313,12 @@ export default function CreateTaskModal({
                 value={url}
                 onChange={(e) => updateAttachment(index, e.target.value)}
                 placeholder="https://example.com/resource"
-                aria-label={`رابط المرفق ${index + 1}`}
+                aria-label={t("supervisorTask:attachmentLink", { number: index + 1 })}
               />
 
               {form.attachments.length > 1 && (
-                <button
-                  type="button"
-                  className={styles.removeButton}
-                  onClick={() => removeAttachment(index)}
-                  aria-label="حذف الرابط"
-                >
-                  <Trash2 size={17} />
-                </button>
+                <Button size="sm" variant="danger" icon={Trash2} onClick={() => removeAttachment(index)}
+                  aria-label={t("supervisorTask:removeAttachmentLink", { number: index + 1 })} />
               )}
             </div>
           ))}
@@ -431,7 +420,7 @@ export default function CreateTaskModal({
 
         {/* أزرار النموذج */}
         <div className={styles.actions}>
-          <Button type="button" variant="" onClick={requestClose} disabled={loading}>
+          <Button type="button" variant="secondary" onClick={requestClose} disabled={loading}>
             {t("action.cancel", { ns: "common" })}
           </Button>
 

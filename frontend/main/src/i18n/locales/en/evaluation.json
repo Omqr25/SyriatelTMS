@@ -1,4 +1,5 @@
 {
+  "requestSent": "Re-evaluation request sent.",
   "previousEvaluations": "Previous Program Evaluations",
   "previousRequests": "Previous Program Re-evaluation Requests",
   "trainingProgramId": "Training program ID",

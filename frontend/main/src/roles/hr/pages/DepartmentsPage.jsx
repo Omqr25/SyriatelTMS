@@ -34,9 +34,8 @@ export default function DepartmentsPage() {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     try {
-        const data = await createDepartments(formData);
-        console.log("data",data)
-        toast.success(data.message)
+        await createDepartments(formData);
+        toast.success(t("departments.created"));
         setValues(INITIAL_VALUES);
         forceClose();
 

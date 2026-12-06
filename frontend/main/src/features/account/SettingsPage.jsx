@@ -1,3 +1,4 @@
+import { Input } from "../../components/ui/Field";
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import Button from '../../components/ui/Button';
@@ -36,7 +37,7 @@ export default function SettingsPage() {
             <div className={styles.field} key={name}>
               <label htmlFor={name}>{label}</label>
               <div className={`${styles.inputWrapper} ${errorId ? styles.invalid : ''}`}>
-                <input
+                <Input
                   id={name}
                   name={name}
                   type={visible[name] ? 'text' : 'password'}

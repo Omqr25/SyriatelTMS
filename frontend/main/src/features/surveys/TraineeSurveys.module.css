@@ -24,8 +24,9 @@
   color: var(--ink-700);
 }
 
-.link,
-.clear {
+.clear { justify-self: start; }
+
+.link {
   justify-self: start;
   color: var(--red-700);
   font: inherit;
@@ -34,15 +35,7 @@
   text-underline-offset: 0.25em;
 }
 
-.clear {
-  border: 0;
-  background: transparent;
-  padding: 0;
-  cursor: pointer;
-}
-
-.link:focus-visible,
-.clear:focus-visible {
+.link:focus-visible {
   outline: 2px solid var(--red-700);
   outline-offset: 4px;
 }

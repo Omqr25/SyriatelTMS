@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslation } from "react-i18next";
 import { getTraineeEvaluation, requestReEvaluation } from "../../Api/Trainee/evaluationApi.js"
 import { toast } from "react-toastify";
 
@@ -7,6 +8,7 @@ const getErrorMessage = (error) =>
     error.response?.data?.message || error.message;
 
 export default function evaluationHooks() {
+    const { t } = useTranslation("evaluation");
     const [reEvaluationForm, setRevaluationForm] = useState(false);
     const [loadingAction, setLoadingAction] = useState(true);
     const [reEvaluationState, setReEvaluationState] = useState(false);
@@ -54,7 +56,7 @@ export default function evaluationHooks() {
             // Only one re-evaluation request is allowed, so hide the button.
             setReEvaluationAvaliability(false)
             setRequestStatus(response.data?.status ?? "pending");
-            toast.success(response.message)
+            toast.success(t("requestSent"));
         } catch (error) {
             toast.error(getErrorMessage(error))
             console.error("Failed to send re-evaluation request:", error);

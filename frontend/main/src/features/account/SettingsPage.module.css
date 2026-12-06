@@ -75,7 +75,8 @@
 
 .inputWrapper.invalid { border-color: var(--red-700); }
 
-.inputWrapper input {
+.inputWrapper input,
+.inputWrapper input[aria-invalid="true"]:focus {
   flex: 1;
   width: 100%;
   min-width: 0;
