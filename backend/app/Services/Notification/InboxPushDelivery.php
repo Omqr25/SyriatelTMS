@@ -74,7 +74,7 @@ class InboxPushDelivery
         try {
             $recipient = Notified::with(['notification', 'user.roles'])->find($delivery->notified_id);
             if ($recipient) {
-                if ($this->surveyPushObsolete($recipient)) {
+                if ($this->announcementPushObsolete($recipient->notification) || $this->surveyPushObsolete($recipient)) {
                     $claimed->update(['outcome' => 'cancelled', 'lease_token' => null, 'leased_until' => null]);
 
                     return;
@@ -211,6 +211,12 @@ class InboxPushDelivery
         $result['error'] = $result['retry'] ? ($result['error'] ?? 'device_delivery_failed') : null;
 
         return $result;
+    }
+
+    private function announcementPushObsolete(Notification $notification): bool
+    {
+        return isset($notification->metadata['announcement_id'])
+            && ! Notification::whereKey($notification->id)->withoutArchivedAnnouncements()->exists();
     }
 
     private function surveyPushObsolete(Notified $recipient): bool

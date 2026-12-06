@@ -8,8 +8,11 @@ use App\Helpers\ApiCode;
 use App\Jobs\CloseTrainingApplicationsJob;
 use App\Jobs\CompleteTraineesJob;
 use App\Jobs\OpenTrainingApplicationsJob;
+use App\Models\AnnouncementAudience;
+use App\Models\Notification;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Notification\InboxPublisher;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -22,7 +25,7 @@ class TrainingProgramService
 
     private const LINKS = ['applications', 'programs', 'certificates', 'publishedApplicationForm'];
 
-    public function __construct(private ProgramDateChangeNotifier $dateChanges) {}
+    public function __construct(private ProgramDateChangeNotifier $dateChanges, private InboxPublisher $inbox) {}
 
     public function upcomingTrainingProgram()
     {
@@ -123,6 +126,14 @@ class TrainingProgramService
                 $program->revision++;
                 $program->save();
                 $this->audit($program, $actor, $archive ? 'archive' : 'restore', $before, $this->snapshot($program));
+                $recipients = AnnouncementAudience::whereHas('announcement', fn ($query) => $query
+                    ->where('training_program_id', $program->id))->distinct()->pluck('audience_id');
+                if ($recipients->isNotEmpty()) {
+                    $this->inbox->publish(
+                        $actor, $recipients, Notification::ANNOUNCEMENT_SYNC, "program:{$program->id}:{$program->revision}",
+                        'Announcement synchronization', '',
+                    );
+                }
                 if (! $archive) {
                     $this->scheduleTransitions($program, self::DATES);
                 }

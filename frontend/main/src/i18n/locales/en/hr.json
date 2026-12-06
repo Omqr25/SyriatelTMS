@@ -292,6 +292,7 @@
     "add": "Add absence"
   },
   "announcements": {
+    "archived": "Archived",
     "assignedTrainees": "Assigned trainees",
     "listTitle": "General announcements",
     "send": "Send announcement",

@@ -54,7 +54,7 @@ export default function AnnouncementsPage() {
             <Card key={a.id}>
               <div className={styles.top}>
                 <h4>{a.title}</h4>
-                <Badge>{t("announcements.assignedTrainees")}</Badge>
+                <Badge>{t(a.archived_at ? "announcements.archived" : "announcements.assignedTrainees")}</Badge>
               </div>
               <p className={styles.details}>{a.description}</p>
               <span className={styles.date}>

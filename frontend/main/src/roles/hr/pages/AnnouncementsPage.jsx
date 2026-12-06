@@ -181,7 +181,8 @@ export default function AnnouncementsPage() {
           <Card key={announcement.id}>
             <div className={styles.top}>
               <h4>{announcement.title}</h4>
-              <Badge>{announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}</Badge>
+              <Badge>{announcement.archived_at ? t("announcements.archived")
+                : announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}</Badge>
             </div>
             <p className={styles.details}>{announcement.description}</p>
             <div className={styles.footer}>
@@ -199,7 +200,7 @@ export default function AnnouncementsPage() {
                   </span>
                 )}
               </div>
-              {!announcement.survey_id && (
+              {!announcement.survey_id && !announcement.archived_at && (
                 <div className={styles.actions}>
                   <Button size="sm" variant="secondary" icon={Pencil}
                     onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>

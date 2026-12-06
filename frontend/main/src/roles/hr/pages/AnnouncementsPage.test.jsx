@@ -25,6 +25,17 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+it("keeps an archived announcement visible to HR as read-only", async () => {
+  api.getAllAnnouncementsApi.mockResolvedValue({
+    data: [{ ...announcement, archived_at: "2026-12-06T12:00:00+03:00" }],
+  });
+  render(<AnnouncementsPage />);
+  expect(await screen.findByText("announcements.archived")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Schedule" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "announcements.edit" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "announcements.delete" })).toBeNull();
+});
+
 it("prefills the announcement and replaces the saved card while preserving publication time", async () => {
   api.updateAnnouncementApi.mockResolvedValue({
     data: { ...announcement, title: "Updated schedule", updated_at: "2026-11-22T11:15:00+03:00" },

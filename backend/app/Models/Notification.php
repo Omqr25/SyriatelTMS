@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 class Notification extends Model
 {
@@ -34,7 +35,17 @@ class Notification extends Model
     public function scopeVisibleInInbox(Builder $query): Builder
     {
         return $query->where(fn (Builder $query) => $query->whereNull('notifications.type')
-            ->orWhere('notifications.type', '<>', self::ANNOUNCEMENT_SYNC));
+            ->orWhere('notifications.type', '<>', self::ANNOUNCEMENT_SYNC))
+            ->withoutArchivedAnnouncements();
+    }
+
+    public function scopeWithoutArchivedAnnouncements(Builder $query): Builder
+    {
+        return $query->whereNotExists(fn (QueryBuilder $archived) => $archived
+            ->selectRaw('1')->from('announcements')
+            ->join('training_programs', 'training_programs.id', '=', 'announcements.training_program_id')
+            ->whereColumn('announcements.id', 'notifications.metadata->announcement_id')
+            ->whereNotNull('training_programs.archived_at'));
     }
 
     public function scopeForAnnouncements(Builder $query, array $announcementIds): Builder

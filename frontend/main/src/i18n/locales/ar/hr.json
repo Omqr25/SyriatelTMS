@@ -292,6 +292,7 @@
     "add": " اضافة غياب"
   },
   "announcements": {
+    "archived": "مؤرشف",
     "assignedTrainees": "المتدربون المعيّنون",
     "listTitle": "الإعلانات العامة",
     "send": "إرسال إعلان",
