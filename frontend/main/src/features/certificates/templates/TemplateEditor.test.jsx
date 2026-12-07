@@ -2,7 +2,7 @@ import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import TemplateEditor from './TemplateEditor';
-import { getCertificateBackground, uploadCertificateBackground } from '../../../Api/certificateApi';
+import { getCertificateBackground, saveCertificateTemplate, uploadCertificateBackground } from '../../../Api/certificateApi';
 import { backgroundImage, certificateAssets, loadCertificateFonts } from './previewAssets';
 
 const { stableTranslate } = vi.hoisted(() => ({ stableTranslate: key => key }));
@@ -36,6 +36,14 @@ describe('TemplateEditor PDF background preview', () => {
   });
 
   afterEach(cleanup);
+
+  it('explains why saving requires a background without submitting an incomplete template', async () => {
+    render(<TemplateEditor template={null} mode="create" guard={{ current: null }} onClose={vi.fn()} onSaved={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('name'), { target: { value: 'Example certificate' } });
+    fireEvent.click(screen.getByRole('button', { name: 'save' }));
+    expect(await screen.findByText('backgroundRequired')).toBeTruthy();
+    expect(saveCertificateTemplate).not.toHaveBeenCalled();
+  });
 
   it('renders the rasterized PDF background image on the canvas after upload', async () => {
     const uploadedPdf = new File(['%PDF-1.4'], 'template.pdf', { type: 'application/pdf' });
