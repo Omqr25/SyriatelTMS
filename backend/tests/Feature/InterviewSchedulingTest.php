@@ -445,7 +445,10 @@ class InterviewSchedulingTest extends TestCase
         $this->getJson($read)->assertForbidden();
         $notification = Notification::where('event_key', "interview_evaluated:{$interview->id}")->sole();
         $this->assertSame([$hr->id], $notification->notified()->pluck('notified_id')->all());
-        $this->assertEquals(['interview_id' => $interview->id], $notification->metadata);
+        $this->assertEquals([
+            'interview_id' => $interview->id,
+            'training_program_id' => $application->training_program_id,
+        ], $notification->metadata);
 
         // HR reads the saved details even if an applicant's profile is later corrected.
         $originalName = $application->full_name;
