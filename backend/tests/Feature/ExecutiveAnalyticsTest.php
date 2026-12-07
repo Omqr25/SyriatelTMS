@@ -16,21 +16,21 @@ class ExecutiveAnalyticsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_grants_are_read_only_and_scope_every_analytics_endpoint(): void
+    public function test_hr_has_executive_analytics_without_additional_credentials(): void
     {
-        $manager = User::factory()->create();
-        $manager->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
-        $this->actingAs($manager, 'api');
-        $base = '/api/v1/dashboard/executive';
-        $this->getJson("$base/access")->assertOk()->assertJsonPath('data.allowed', false);
-        $this->getJson("$base/overview")->assertForbidden();
+        $base = '/api/v1/dashboard/hr/executive';
+        $this->getJson("$base/overview")->assertUnauthorized();
 
-        $authorized = $this->program('Assigned program', '2024-04-01');
-        $restricted = $this->program('Private program', '2024-05-01');
+        $first = $this->program('First program', '2024-04-01');
+        $second = $this->program('Second program', '2024-05-01');
+        $draft = $this->program('Unpublished program', '2024-05-15');
+        $draft->forceFill(['drafted_at' => now()])->save();
         $department = Department::factory()->create();
-        $assignedTrainer = Trainer::factory()->forUser($manager)->forDepartment($department)->create();
+        $supervisor = User::factory()->create();
+        $supervisor->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        $assignedTrainer = Trainer::factory()->forUser($supervisor)->forDepartment($department)->create();
         $otherTrainer = Trainer::factory()->forUser(User::factory()->create())->forDepartment($department)->create();
-        foreach ([[$authorized, $assignedTrainer], [$restricted, $otherTrainer]] as [$program, $trainer]) {
+        foreach ([[$first, $assignedTrainer], [$second, $otherTrainer]] as [$program, $trainer]) {
             $applicant = Application::factory()->forProgram($program)->accepted()->create();
             Trainee::factory()->create([
                 'user_id' => User::factory()->create()->id,
@@ -41,24 +41,29 @@ class ExecutiveAnalyticsTest extends TestCase
             ]);
         }
 
-        config(['executive-analytics.grants' => [$manager->id => [$authorized->id]]]);
-        $this->getJson("$base/access")->assertOk()->assertJsonPath('data.allowed', true);
-        $this->getJson("$base/options")->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $authorized->id);
+        $this->actingAs($supervisor, 'api');
+        $this->getJson("$base/options")->assertForbidden();
+        $this->getJson("$base/overview")->assertForbidden();
+        $this->getJson("$base/departments/{$department->id}")->assertForbidden();
+
+        $hr = User::factory()->create();
+        $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
+        $this->actingAs($hr, 'api');
+        $this->getJson("$base/options")->assertOk()->assertJsonCount(2, 'data');
         $this->getJson("$base/overview")->assertOk()
+            ->assertJsonPath('data.statistics.applicants', 2)
+            ->assertJsonPath('data.statistics.enrolled', 2)
+            ->assertJsonPath('data.departments.0.enrolled', 2)
+            ->assertJsonCount(2, 'data.timeline.data');
+        $this->getJson("$base/overview?program_id={$first->id}")->assertOk()
             ->assertJsonPath('data.statistics.applicants', 1)
-            ->assertJsonPath('data.statistics.enrolled', 1)
-            ->assertJsonPath('data.departments.0.enrolled', 1)
-            ->assertJsonPath('data.timeline.data.0.name', 'Assigned program')
-            ->assertJsonMissing(['name' => 'Private program']);
-        $this->getJson("$base/programs/{$authorized->id}")->assertOk()->assertJsonPath('data.certificates.ready', 1);
-        $this->getJson("$base/departments/{$department->id}")->assertOk()
+            ->assertJsonPath('data.timeline.data.0.name', 'First program');
+        $this->getJson("$base/departments/{$department->id}")->assertOk()->assertJsonCount(2, 'data');
+        $this->getJson("$base/departments/{$department->id}?program_id={$first->id}")->assertOk()
             ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $assignedTrainer->id)
             ->assertJsonMissingPath('data.0.email');
-        $this->getJson("$base/programs/{$restricted->id}")->assertNotFound();
-        $this->getJson("$base/overview?program_id={$restricted->id}")->assertNotFound();
-        $this->getJson("$base/departments/{$department->id}?program_id={$restricted->id}")->assertNotFound();
-        $this->getJson('/api/v1/dashboard/hr/overview')->assertForbidden();
-        $this->getJson('/api/v1/reports/training_cycle')->assertForbidden();
+        $this->getJson("$base/overview?program_id={$draft->id}")->assertNotFound();
+        $this->getJson("$base/departments/{$department->id}?program_id={$draft->id}")->assertNotFound();
         $this->postJson("$base/overview")->assertMethodNotAllowed();
     }
 

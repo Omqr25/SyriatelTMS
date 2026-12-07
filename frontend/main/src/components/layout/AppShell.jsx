@@ -27,7 +27,6 @@ function readDesktopSidebarPreference() {
  */
 export default function AppShell({ module }) {
   const { token, user } = useAuth();
-  if (module.analyticsOnly) return <ShellContent module={module} />;
   if (user?.must_change_password === true) return <ShellContent module={module} passwordChangeRequired />;
   if (module.role === 'TRAINEE' && user?.survey_only === true) return <ShellContent module={module} surveyOnly />;
   return (
@@ -100,7 +99,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
   const current = [...module.nav, ...(module.accountNav ?? []), ...(module.extraRoutes ?? [])].find(
     ({ path, labelKey }) => labelKey && matchPath({ path: `${module.basePath}/${path}`, end: false }, pathname),
   );
-  const roleName = module.analyticsOnly ? t('analytics:executiveReadOnly') : t(`role.${module.role}`);
+  const roleName = t(`role.${module.role}`);
 
   return (
     <div className={styles.shell}>
@@ -170,7 +169,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
             )}
           </div>
 
-          {!passwordChangeRequired && !surveyOnly && !module.analyticsOnly && <div className={styles.tools}>
+          {!passwordChangeRequired && !surveyOnly && <div className={styles.tools}>
             <NotificationBellMenu
               basePath={module.basePath}
               role={module.role}

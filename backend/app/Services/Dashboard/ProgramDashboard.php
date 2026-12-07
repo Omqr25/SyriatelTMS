@@ -33,7 +33,7 @@ final class ProgramDashboard
 
     public function __construct(private CertificateIssuanceRoster $certificates) {}
 
-    public function overview(Request $request, ?Builder $authorized = null, bool $executive = false): array
+    public function overview(Request $request, bool $executive = false): array
     {
         $filter = $request->validate([
             'year' => ['nullable', 'integer', 'between:1900,9998'],
@@ -45,7 +45,7 @@ final class ProgramDashboard
             'program_id' => ['nullable', 'integer', 'min:1'],
         ]);
         $today = today(TrainingProgram::TIMEZONE)->toDateString();
-        $base = ($authorized ?? TrainingProgram::query())->whereNull('drafted_at');
+        $base = TrainingProgram::whereNull('drafted_at');
         if (isset($filter['program_id'])) {
             (clone $base)->findOrFail($filter['program_id'], ['id']);
         }

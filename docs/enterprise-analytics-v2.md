@@ -2,17 +2,7 @@
 
 The HR dashboard defaults to General Overview. The approved V2 order is filters, four KPI cards, the portfolio timeline, comparison and enrollment outcomes, then the program register. Program Overview shares the existing program selector and adds Overview, Recruitment, Training Performance, Departments, and Surveys & Certificates. Existing HR reports, historical record browsing, and certificate links remain available from the completed program context.
 
-Executive Overview uses the same timeline and program analytics with a separate read-only access check. HR users with an Executive grant see it in the dashboard. Other explicitly granted users can open `/executive/dashboard` after signing in with their existing account.
-
-## Executive grants
-
-Set `EXECUTIVE_ANALYTICS_GRANTS` on the backend using the existing deployment secret or configuration system. The keys are internal user IDs. Values are non-empty lists of integer training program IDs, or the exact string `"all"` when an organization-wide grant is approved.
-
-```dotenv
-EXECUTIVE_ANALYTICS_GRANTS='{"42":[5,9],"78":"all"}'
-```
-
-The IDs above are illustrative. The default is an empty grant map. Malformed or empty entries grant no access. Apply the configuration, refresh Laravel's configuration cache if used, and reload persistent PHP workers. Remove a user from the map and repeat the deployment step to revoke the Executive grant. Existing HR and supervisor authorization remains independently enforced. The Executive endpoints expose scoped summaries and department/supervisor aggregates. No Executive endpoint edits records, issues certificates, or exports individual records.
+Executive Overview is an HR dashboard tab at `/hr/dashboard?tab=executive`. Existing HR authentication grants access automatically. The tab shows organization-wide training metrics by default and supports filtering to a specific program. Its read-only endpoints expose summaries and department and supervisor aggregates under the existing HR route middleware.
 
 ## Data contracts
 
@@ -26,4 +16,4 @@ The IDs above are illustrative. The default is an empty grant map. Malformed or 
 
 ## Checks
 
-Use the existing Laravel, Vitest, and Vite commands. `ExecutiveAnalyticsTest` covers the default denial, scoped portfolio and drill-down, and independence from HR authorization. `PortfolioTimeline.test.jsx` covers inclusive calendar intervals, row expansion, tooltip dismissal, and links. Before production rollout, use representative MySQL data and the intended deployment environment to benchmark filter, timeline, and department requests and verify PHP-worker configuration reload.
+Use the existing Laravel, Vitest, and Vite commands. `ExecutiveAnalyticsTest` covers HR access, denial for guests and supervisors, and filtering of portfolio and department metrics. `PortfolioTimeline.test.jsx` covers inclusive calendar intervals, row expansion, tooltip dismissal, and links. Before production rollout, use representative MySQL data and the intended deployment environment to benchmark filter, timeline, and department requests.

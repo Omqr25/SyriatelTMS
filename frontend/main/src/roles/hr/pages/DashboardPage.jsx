@@ -16,12 +16,13 @@ import PortfolioTimeline from "../analytics/PortfolioTimeline";
 import styles from "../analytics/AnalyticsDashboard.module.css";
 
 const phases = ["upcoming", "registration_open", "registration_closed", "in_progress", "completed"];
+const views = { general: "hr:workspace.general", program: "hr:workspace.programOverview", executive: "executive" };
 const sections = ["overview", "recruitment", "training", "departments", "feedback"];
 const portfolioLabels = ["programs", "applicants", "enrolled", "completion"];
 const profileLabels = ["applicants", "enrolled", "active", "completed_trainees"];
 const palette = ["#527366", "#c52c36", "#708199", "#a9b6c8", "#637b9e", "#906725", "#9e613d", "#78808e"];
 
-export function useAnalyticsReport(path, filters = {}) {
+function useAnalyticsReport(path, filters = {}) {
   const key = JSON.stringify([path, filters]);
   const [result, setResult] = useState(null);
   const [revision, retry] = useState(0);
@@ -215,12 +216,11 @@ function DepartmentTable({ rows, supervisor = false, onSelect }) {
   ]} />;
 }
 
-function DepartmentBreakdown({ departments, selected, onSelect, program, executive = false }) {
+function DepartmentBreakdown({ departments, selected, onSelect, program }) {
   const { t } = useLabels();
   const department = departments.find(({ id }) => String(id) === selected);
-  const url = department && (executive ? `dashboard/executive/departments/${department.id}`
-    : `dashboard/hr/programs/${program}/departments/${department.id}`);
-  const { data, error, retry } = useAnalyticsReport(url, executive ? { program_id: program || undefined } : {});
+  const url = department && `dashboard/hr/executive/departments/${department.id}`;
+  const { data, error, retry } = useAnalyticsReport(url, { program_id: program || undefined });
   if (!department) return <DepartmentTable rows={departments} onSelect={onSelect} />;
   return <>
     <div className={styles.heading}><strong>{department.name}</strong>
@@ -317,28 +317,22 @@ function FeedbackSection({ data }) {
   </>;
 }
 
-function ProgramOverview({ selectedProgram, executiveOnly = false, executiveAccess = false }) {
-  const context = useProgramWorkspace();
-  const program = selectedProgram ?? context?.id;
-  const { t, phase, date } = useLabels();
+function ProgramOverview() {
+  const program = useProgramWorkspace()?.id;
+  const { t } = useLabels();
   const [params, setParams] = useSearchParams();
   const requestedSection = params.get("section");
   const section = sections.includes(requestedSection) ? requestedSection : "overview";
-  const path = executiveOnly ? "dashboard/executive" : "dashboard/hr";
-  const { data, error, retry } = useAnalyticsReport(program && `${path}/programs/${program}`);
-  function change(nextSection, department = null) {
-    if (section === nextSection && !department && !params.has("department")) return false;
+  const { data, error, retry } = useAnalyticsReport(program && `dashboard/hr/programs/${program}`);
+  function change(nextSection) {
+    if (section === nextSection) return false;
     const next = new URLSearchParams(params);
     next.set("section", nextSection);
-    if (department) next.set("department", department);
-    else next.delete("department");
     setParams(next);
     return true;
   }
   function openDepartment(id) {
-    if (id && (executiveOnly || executiveAccess)) {
-      setParams({ tab: "executive", program_id: program, department: id });
-    } else change("departments", id);
+    setParams({ tab: "executive", program_id: program, department: id });
   }
   if (!program) return <Card>{t("hr:workspace.chooseHint")}</Card>;
   if (error) return <Failure retry={retry} />;
@@ -348,13 +342,8 @@ function ProgramOverview({ selectedProgram, executiveOnly = false, executiveAcce
   const scope = `training_program_id=${program}`;
   const records = params.get("records");
   return <div className={styles.stack}>
-    {executiveOnly && <Card className={styles.panel}>
-      <div className={styles.heading}><h2>{cohort.name}</h2><Badge>{phase(cohort.lifecycle_phase)}</Badge></div>
-      <p>{t("hr:workspace.registrationDates")} · {date(cohort.application_start_date)} – {date(cohort.application_end_date)}</p>
-      <p>{t("hr:workspace.trainingDates")} · {date(cohort.start_date)} – {date(cohort.end_date)}</p>
-    </Card>}
     {historical && <Card className={styles.panel}><p>{t("historicalNotice")}</p>
-      {!executiveOnly && <div className={styles.controls}>
+      <div className={styles.controls}>
         <button type="button" className={styles.linkButton} onClick={() => setParams((current) => {
           const next = new URLSearchParams(current);
           if (records) next.delete("records");
@@ -364,7 +353,7 @@ function ProgramOverview({ selectedProgram, executiveOnly = false, executiveAcce
         <Link className={styles.link} to={`/hr/reports?${scope}`}>{t("hr:nav.reports")}</Link>
         {cohort.lifecycle_phase === "completed" && <Link className={styles.link} to={`/hr/certificates?tab=issuance&program=${program}&${scope}`}>{t("hr:workspace.issueCertificates")}</Link>}
         <Link className={styles.link} to={`/hr/certificates?tab=archive&archiveProgram=${program}&${scope}`}>{t("certificates:archive.open")}</Link>
-      </div>}
+      </div>
     </Card>}
     {!historical && <p className={styles.hint}>{t(`hr:workspace.phaseInfo.${cohort.lifecycle_phase}`)}</p>}
     <HrTabBar label={t("hr:workspace.programOverview")} prefix="analytics-program" panelId="analytics-program-panel"
@@ -374,12 +363,11 @@ function ProgramOverview({ selectedProgram, executiveOnly = false, executiveAcce
       {section === "recruitment" && <RecruitmentSection stats={data.statistics} />}
       {section === "training" && <TrainingSection data={data} onDepartment={openDepartment} />}
       {section === "departments" && <Panel title="departmentPerformance" subtitle="departmentSubtitle">
-        <DepartmentBreakdown departments={data.departments} program={program} executive={executiveOnly}
-          selected={params.get("department")} onSelect={openDepartment} />
+        <DepartmentTable rows={data.departments} onSelect={openDepartment} />
       </Panel>}
       {section === "feedback" && <FeedbackSection data={data} />}
     </div>
-    {historical && !executiveOnly && records && <ProgramHistory program={cohort} initial={records} />}
+    {historical && records && <ProgramHistory program={cohort} initial={records} />}
   </div>;
 }
 
@@ -387,8 +375,8 @@ function ExecutiveOverview() {
   const { t, label, value } = useLabels();
   const [params, setParams] = useSearchParams();
   const scope = params.get("program_id") || "";
-  const { data: programs, error: optionsError, retry: retryOptions } = useAnalyticsReport("dashboard/executive/options");
-  const { data, error, retry } = useAnalyticsReport("dashboard/executive/overview", {
+  const { data: programs, error: optionsError, retry: retryOptions } = useAnalyticsReport("dashboard/hr/executive/options");
+  const { data, error, retry } = useAnalyticsReport("dashboard/hr/executive/overview", {
     program_id: scope || undefined, timeline_page: params.get("timeline_page") || 1,
   });
   const change = (key, value) => setParams((current) => {
@@ -428,42 +416,24 @@ function ExecutiveOverview() {
         </Panel>
       </div>
       <Panel title="departmentBreakdown" subtitle="departmentSubtitle">
-        <DepartmentBreakdown executive departments={data.departments} selected={params.get("department")}
+        <DepartmentBreakdown departments={data.departments} selected={params.get("department")}
           program={scope} onSelect={selectDepartment} />
       </Panel>
     </>}
   </div>;
 }
 
-export default function DashboardPage({ executiveOnly = false }) {
+export default function DashboardPage() {
   const { t } = useLabels();
-  const [params] = useSearchParams();
-  const access = useAnalyticsReport(executiveOnly ? null : "dashboard/executive/access");
-  const allowed = Boolean(access.data?.allowed);
-  const showExecutive = executiveOnly || allowed;
-  const ids = executiveOnly ? ["executive", "program"] : showExecutive ? ["general", "program", "executive"] : ["general", "program"];
+  const ids = Object.keys(views);
   const { selected, select } = useHrTabs(ids);
-  const executiveProgram = params.get("training_program_id");
-  const standalonePrograms = useAnalyticsReport(executiveOnly && selected === "program" ? "dashboard/executive/options" : null);
-  const [, setParams] = useSearchParams();
-  const titles = { general: "hr:workspace.general", program: "hr:workspace.programOverview", executive: "executive" };
   return <div className={styles.stack} data-page-scroll="">
     <HrTabBar label={t("hr:nav.dashboard")} prefix="dashboard" panelId="dashboard-panel" selected={selected} select={select}
-      tabs={ids.map((id) => ({ id, text: t(titles[id]) }))} />
+      tabs={ids.map((id) => ({ id, text: t(views[id]) }))} />
     <div id="dashboard-panel" role="tabpanel" aria-labelledby={`dashboard-tab-${selected}`} className={styles.stack}>
       {selected === "general" && <GeneralOverview />}
       {selected === "program" && <><ViewTitle type="hr:workspace.programOverview" />
-        {executiveOnly ? <>
-          {standalonePrograms.error ? <Failure retry={standalonePrograms.retry} /> : <div className={styles.controls}>
-            <Select aria-label={t("hr:workspace.program")} disabled={!standalonePrograms.data} value={executiveProgram ?? ""}
-              onChange={(event) => setParams({ tab: "program", training_program_id: event.target.value, section: "overview" })}>
-              <option value="">{t("hr:workspace.choose")}</option>
-              {standalonePrograms.data?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            </Select>
-          </div>}
-          <ProgramOverview key={executiveProgram} selectedProgram={executiveProgram} executiveOnly />
-        </>
-          : <ProgramWorkspace><ProgramOverview executiveAccess={allowed} /></ProgramWorkspace>}
+        <ProgramWorkspace><ProgramOverview /></ProgramWorkspace>
       </>}
       {selected === "executive" && <ExecutiveOverview />}
     </div>
