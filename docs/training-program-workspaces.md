@@ -23,4 +23,4 @@ Returning-person enrollment still uses the existing single-enrollment identity r
 
 ## Deployment
 
-Follow the [lifecycle migration and worker restart instructions](training-program-lifecycle.md#deployment). Review the legacy announcement ownership report in the existing publisher history after migration. Keep the queue workers and scheduler running so overdue work and missed completion transitions are reconciled.
+Follow the [lifecycle migration and worker restart instructions](training-program-lifecycle.md#migration-and-deployment). Review the legacy announcement ownership report in the existing publisher history after migration. Keep the queue workers and scheduler running so overdue work and missed completion transitions are reconciled.

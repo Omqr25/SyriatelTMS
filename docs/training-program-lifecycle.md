@@ -14,7 +14,7 @@ The server checks the effective cutoff before the completion job runs. The job r
 | Guest application submission | Only an eligible program with open registration can receive a new application. |
 | HR trainee activation | Recruitment can continue after registration closes and during training. Activation rejects drafts, archived programs and completed programs. It still requires an accepted, assigned applicant. |
 
-Other recruitment, matching, training and content mutations are scheduled for the subsequent enforcement tasks. The shared guard is an additional lifecycle check. Those callers must retain their role, ownership and record checks.
+The [training program workspace documentation](training-program-workspaces.md#isolation-and-cutoff) describes how recruitment, matching, training and content operations apply the shared guard. Callers must also enforce their role, ownership and record checks.
 
 ## Integration contract
 
