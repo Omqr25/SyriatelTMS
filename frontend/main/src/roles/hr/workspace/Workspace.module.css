@@ -21,5 +21,7 @@
 .links { display: flex; flex-wrap: wrap; gap: 8px; }
 .links a { display: inline-flex; align-items: center; border: 1px solid var(--ink-200); border-radius: 8px; color: var(--ink-900); padding: 6px 12px; text-decoration: none; }
 .links a:hover { border-color: var(--red-600); }
-.detail { white-space: pre-wrap; overflow-wrap: anywhere; }
+.detail { display: grid; gap: 16px; margin: 0; overflow-wrap: anywhere; }
+.detail dt { color: var(--ink-700); font-weight: 600; }
+.detail dd { margin: 4px 0 0; white-space: pre-wrap; }
 @media (max-width: 560px) { .selector { flex: 1 1 100%; } }

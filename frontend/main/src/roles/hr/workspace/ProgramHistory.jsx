@@ -6,6 +6,7 @@ import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Input, Select } from "../../../components/ui/Field";
 import Loading from "../../../components/ui/Loading";
+import Modal from "../../../components/ui/Modal";
 import Pagination from "../../../components/ui/Pagination";
 import Table from "../../../components/ui/Table";
 import styles from "./Workspace.module.css";
@@ -79,14 +80,12 @@ export default function ProgramHistory({ program, initial = "applicants" }) {
           return <Button variant="secondary" onClick={() => setDetail(row)}>{t("workspace.details")}</Button>;
         } },
       ]} />
-      {detail?.details && <Card className={styles.detail}>
-        <div className={styles.heading}><strong>{detail.name}</strong>
-          <Button variant="secondary" onClick={() => setDetail(null)}>{t("workspace.close")}</Button></div>
-        <dl>{Object.entries(detail.details).filter(([, value]) => value != null).map(([field, value]) => (
-          <div key={field}><dt>{t(`workspace.detail.${field}`)}</dt><dd>{value}</dd></div>
-        ))}</dl>
-      </Card>}
       <Pagination currentPage={rows.current_page} totalPages={rows.last_page} onPageChange={setPage} />
     </>}
+    {detail?.details && <Modal title={detail.name} onClose={() => setDetail(null)}>
+      <dl className={styles.detail}>{Object.entries(detail.details).filter(([, value]) => value != null).map(([field, value]) => (
+        <div key={field}><dt>{t(`workspace.detail.${field}`)}</dt><dd>{value}</dd></div>
+      ))}</dl>
+    </Modal>}
   </section>;
 }

@@ -318,7 +318,7 @@
     "title": "System reports & analytics",
     "acceptanceRate": "Acceptance rate",
     "totalInterviews": "Total interviews",
-    "exportPdf": "Export full report (PDF)",
+    "exportPdf": "Download report (PDF)",
     "exporting": "Exporting the PDF report...",
 
     "subtitle": "View training cycle statistics and download them as PDF",
@@ -708,6 +708,7 @@
       "surveys": "Surveys",
       "certificates": "Certificates"
     },
+    "status": { "published": "Published" },
     "detail": {
       "description": "Content",
       "audience_count": "Recipients",

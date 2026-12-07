@@ -318,7 +318,7 @@
     "title": "تقارير النظام والتحليلات",
     "acceptanceRate": "نسبة قبول الطلبات",
     "totalInterviews": "إجمالي المقابلات",
-    "exportPdf": "تصدير تقرير شامل PDF",
+    "exportPdf": "تنزيل التقرير (PDF)",
     "exporting": "جاري تصدير التقرير بصيغة PDF...",
 
     "subtitle": "عرض إحصائيات دورة التدريب وتنزيلها بصيغة PDF",
@@ -709,6 +709,7 @@
       "surveys": "الاستبيانات",
       "certificates": "الشهادات"
     },
+    "status": { "published": "منشور" },
     "detail": {
       "description": "المحتوى",
       "audience_count": "المستلمون",

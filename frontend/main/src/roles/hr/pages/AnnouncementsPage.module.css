@@ -38,4 +38,5 @@
 .top { flex-wrap: wrap; }
 .top h4, .details { overflow-wrap: anywhere; min-width: 0; }
 .details { white-space: pre-wrap; }
+.preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .error { color: var(--red-700); }
