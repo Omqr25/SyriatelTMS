@@ -95,7 +95,7 @@ it("lets HR choose a template during issuance and submits the reviewed program a
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("explains when there is no issuable template and keeps retry available", async () => {
+it("keeps issuance clickable and explains missing prerequisites without submitting", async () => {
   api.getIssuanceOptions.mockResolvedValue({ programs: [], versions: [] });
   api.getIssuanceRoster.mockResolvedValue({
     ready_ids: [1], counts: { ready: 1, failed: 1 }, batches: [], name_window: {}, roster: { data: [], last_page: 1 },
@@ -103,8 +103,23 @@ it("explains when there is no issuable template and keeps retry available", asyn
   await open(<CertificateIssuanceTab />, "/?program=7");
   expect(screen.getByText("issuance.noTemplate")).toBeTruthy();
   expect(screen.getByRole("link", { name: "issuance.manageTemplates" }).getAttribute("href")).toBe("/?tab=templates");
-  expect(screen.getByRole("button", { name: "issuance.all" }).disabled).toBe(true);
+  click("issuance.all");
+  const guidance = within(screen.getByRole("dialog", { name: "issuance.all" }));
+  expect(guidance.getByText("issuance.noTemplate")).toBeTruthy();
+  expect(guidance.getByRole("link", { name: "issuance.manageTemplates" })).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  click("issuance.selected (0)");
+  expect(within(screen.getByRole("dialog")).getByText("issuance.selectFirst")).toBeTruthy();
+  expect(api.postIssuance).not.toHaveBeenCalled();
   expect(screen.getByRole("button", { name: "issuance.retryAll" }).disabled).toBe(false);
+});
+
+it("offers guidance before a program is selected", async () => {
+  api.getIssuanceOptions.mockResolvedValue({ programs: [], versions: [] });
+  await open(<CertificateIssuanceTab />);
+  click("issuance.retryAll");
+  expect(within(screen.getByRole("dialog")).getByText("issuance.chooseProgram")).toBeTruthy();
+  expect(api.postIssuance).not.toHaveBeenCalled();
 });
 
 it("keeps archive selection and all-download scope when search hides the selected row", async () => {
@@ -114,6 +129,9 @@ it("keeps archive selection and all-download scope when search hides the selecte
   api.getCertificatePackages.mockResolvedValue([]);
   api.requestCertificatePackage.mockResolvedValue({ id: 3, status: "queued", format: "zip" });
   await open(<CertificateArchiveTab />, "/?archiveProgram=7");
+  click("archive.downloadSelected.zip");
+  expect(screen.getByRole("alert").textContent).toContain("archive.selectFirst");
+  expect(api.requestCertificatePackage).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("checkbox", { name: "issuance.selectTrainee" }));
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Hidden" } });
   await tick(300);

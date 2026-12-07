@@ -10,6 +10,7 @@ import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import GuardedFormModal from '../../components/ui/GuardedFormModal';
 import Loading from '../../components/ui/Loading';
+import Modal from '../../components/ui/Modal';
 import Pagination from '../../components/ui/Pagination';
 import Table from '../../components/ui/Table';
 import { getIssuanceOptions, getIssuanceRoster, postIssuance, updateIssuanceTrainee } from '../../Api/certificateApi';
@@ -74,6 +75,7 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
+  const [guidance, setGuidance] = useState(null);
   const submitting = useRef(false);
 
   useEffect(() => {
@@ -119,6 +121,19 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
     setSearch(''); setQuery(''); setStatus(''); setPage(1);
   }
   function open(kind, row) {
+    let reason;
+    if (!program) reason = 'issuance.chooseProgram';
+    else if (!roster || loadError) reason = loadError ? 'issuance.reloadRoster' : 'issuance.loadingRoster';
+    else if (kind === 'all' && !counts.ready) reason = counts.program_not_ended ? 'issuance.programInProgress' : 'issuance.noReady';
+    else if (kind === 'selected' && !selected) reason = 'issuance.selectFirst';
+    else if (kind === 'retryAll' && !counts.failed) reason = 'issuance.noFailed';
+    else if (issuanceActions.includes(kind) && !versions.length) {
+      reason = options ? 'issuance.noTemplate' : optionsError ? 'issuance.reloadTemplates' : 'issuance.loadingTemplates';
+    }
+    if (reason) {
+      setGuidance({ kind, reason });
+      return;
+    }
     setActionError(''); setNotice(''); setEntry(''); setDialog({ kind, row });
   }
   function decide() {
@@ -131,7 +146,11 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
   }
   async function submit(event, forceClose) {
     event.preventDefault();
-    if (submitting.current || (isIssuing && !dialog.plan && !version) || dialog.plan?.trainee_ids.length === 0) return;
+    if (submitting.current || (isIssuing && !dialog.plan && !version)) return;
+    if (dialog.plan?.trainee_ids.length === 0) {
+      setActionError(t('issuance.noneInPlan'));
+      return;
+    }
     submitting.current = true;
     setBusy(true); setActionError('');
     try {
@@ -172,11 +191,11 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
 
   const rowActions = row => <>
     {row.status === 'ready' && <>
-      <TableActionButton icon={FileBadge} label={t('issuance.individual')} onClick={() => open('individual', row)} disabled={!versions.length} />
+      <TableActionButton icon={FileBadge} label={t('issuance.individual')} onClick={() => open('individual', row)} />
       <TableActionButton icon={CircleMinus} variant="danger" label={t('issuance.exclude')} onClick={() => open('exclude', row)} />
     </>}
     {row.status === 'excluded' && <TableActionButton icon={RotateCcw} variant="secondary" label={t('issuance.restore')} onClick={() => open('restore', row)} />}
-    {['excluded', 'fired'].includes(row.status) && <TableActionButton icon={FileWarning} label={t('issuance.override')} onClick={() => open('override', row)} disabled={!versions.length} />}
+    {['excluded', 'fired'].includes(row.status) && <TableActionButton icon={FileWarning} label={t('issuance.override')} onClick={() => open('override', row)} />}
     {row.status === 'failed' && <TableActionButton icon={RefreshCw} variant="secondary" label={t('retry')} onClick={() => open('retry', row)} />}
     {!row.certificate_name && !row.certificate_id && <TableActionButton icon={Pencil} variant="secondary" label={t('issuance.setName')} onClick={() => open('setName', row)} />}
   </>;
@@ -204,6 +223,15 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
       {optionsError && <p role="alert">{optionsError} <Button variant="soft" onClick={retryOptions}>{t('retry')}</Button></p>}
       {options && !versions.length && <p className={styles.guidance}>{t('issuance.noTemplate')} <Link to="?tab=templates">{t('issuance.manageTemplates')}</Link></p>}
     </Card>
+    <div className={styles.actions}>
+      <Button variant="soft" onClick={() => {
+        selection.clear(); setNotice(t(selected ? 'issuance.selectionCleared' : 'issuance.nothingSelected'));
+      }}>{t('archive.deselectAll')}</Button>
+      <Button variant="secondary" onClick={() => open('selected')}>{t('issuance.selected')} ({number.format(selected)})</Button>
+      <Button onClick={() => open('all')}>{t('issuance.all')}</Button>
+      <Button variant="soft" onClick={() => open('retryAll')}>{t('issuance.retryAll')}</Button>
+    </div>
+    {notice && <p className={styles.guidance} role="status">{notice}</p>}
     {program && <>
       {roster?.name_window.state === 'scheduled' && <div><Button variant="soft" onClick={() => open('openWindow')}>{t('issuance.openWindow')}</Button></div>}
       {roster && <section className={styles.statusSummary} aria-label={t('issuance.status')}>
@@ -222,13 +250,6 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
           {statuses.map(key => <option value={key} key={key}>{t(`issuance.statuses.${key}`)}</option>)}
         </Select></Field>
       </SearchFilterBar>
-      <div className={styles.actions}>
-        <Button variant="soft" disabled={!selected} onClick={selection.clear}>{t('archive.deselectAll')}</Button>
-        <Button variant="secondary" disabled={!versions.length || !selected} onClick={() => open('selected')}>{t('issuance.selected')} ({number.format(selected)})</Button>
-        <Button disabled={!versions.length || !counts.ready} onClick={() => open('all')}>{t('issuance.all')}</Button>
-        <Button variant="soft" disabled={!counts.failed} onClick={() => open('retryAll')}>{t('issuance.retryAll')}</Button>
-      </div>
-      {notice && <p role="status">{notice}</p>}
       {!roster && !loadError && <Loading />}
       {roster && <Table rows={rows} emptyText={t('issuance.noRows')} columns={[
         { key: 'select', align: 'center', compact: true, header: <input type="checkbox" checked={allChecked} disabled={!readyIds.length}
@@ -255,6 +276,12 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
       </section>}
     </>}
     {loadError && <p role="alert">{loadError} {program && <Button variant="soft" onClick={() => setRefresh(value => value + 1)}>{t('retry')}</Button>}</p>}
+    {guidance && <Modal size="small" title={t(`issuance.${guidance.kind}`)} onClose={() => setGuidance(null)}>
+      <p className={styles.guidance}>{t(guidance.reason)}</p>
+      {guidance.reason === 'issuance.noTemplate' && <p className={styles.guidance}>
+        <Link to="?tab=templates">{t('issuance.manageTemplates')}</Link>
+      </p>}
+    </Modal>}
     {dialog && (
       <GuardedFormModal
         title={dialogTitle}
@@ -283,7 +310,7 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
             {actionError && <p role="alert">{actionError}</p>}
             <div className={styles.actions}>
               <Button type="button" variant="soft" disabled={busy} onClick={requestClose}>{t('issuance.cancel')}</Button>
-              <Button type="submit" loading={busy} disabled={dialog.plan?.trainee_ids.length === 0}>
+              <Button type="submit" loading={busy}>
                 {dialog.plan || !isIssuing ? t('issuance.confirm') : t('issuance.review')}
               </Button>
             </div>
