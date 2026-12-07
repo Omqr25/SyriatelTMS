@@ -28,6 +28,20 @@
 
 .embeddedRow > :first-child { flex: 1 1 min(calc(100% - 52px), 14rem); }
 
+.row:has(.rowEnd) {
+  flex-wrap: wrap;
+}
+
+.row:has(.rowEnd) .search {
+  flex-basis: min(100%, 12rem);
+}
+
+.rowEnd {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 .search {
   flex: 1;
   min-inline-size: 0;
