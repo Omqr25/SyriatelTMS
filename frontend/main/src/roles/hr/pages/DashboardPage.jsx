@@ -389,7 +389,7 @@ function ExecutiveOverview() {
   const stats = data?.statistics ?? {};
   return <div className={styles.stack}>
     <ViewTitle type="executive" subtitle="executiveSubtitle"><Badge>{t("executiveReadOnly")}</Badge></ViewTitle>
-    <div className={styles.controls}><Select aria-label={t("hr:workspace.program")} disabled={!programs} value={scope} onChange={(e) => change("program_id", e.target.value)}>
+    <div className={styles.controls}><Select className={styles.programSelect} aria-label={t("hr:workspace.program")} disabled={!programs} value={scope} onChange={(e) => change("program_id", e.target.value)}>
       <option value="">{t("allPrograms")}</option>
       {programs?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
     </Select></div>

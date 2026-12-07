@@ -1,4 +1,4 @@
-.stack { display: grid; gap: 12px; min-inline-size: 0; align-content: start; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-inline-size: 0; align-content: start; }
 .heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
 .heading h2, .panel h2 { margin: 0; font-size: 1rem; }
 .title { font-size: 1.45rem; margin: 0; }
@@ -6,6 +6,7 @@
 .heading > select { flex: 0 1 auto; width: auto; max-inline-size: 100%; }
 .controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 12px; }
 .controls > select { width: auto; min-inline-size: min(8rem, 100%); max-inline-size: 100%; }
+.controls > .programSelect { inline-size: min(100%, 34rem); }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .kpis > .kpi { display: grid; gap: 4px; padding: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
 .kpi strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
@@ -18,16 +19,14 @@
 .metricRows dd { margin: 0; font-weight: 650; }
 .linkButton { padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; }
 .link, .linkButton {
-  color: var(--ink-900);
+  color: var(--blue-700);
   font-weight: 700;
   text-align: start;
-  text-decoration: none;
+  text-decoration: underline;
   text-underline-offset: .2em;
   overflow-wrap: anywhere;
 }
-.link:hover, .link:focus-visible, .linkButton:hover, .linkButton:focus-visible {
-  text-decoration: underline;
-}
+.link:hover, .linkButton:hover { text-decoration-thickness: 2px; }
 .link:focus-visible, .linkButton:focus-visible {
   outline: 2px solid var(--ink-900);
   outline-offset: 3px;

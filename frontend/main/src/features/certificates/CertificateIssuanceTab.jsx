@@ -214,7 +214,7 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
   return <section className={`${styles.issuance} ${layout.stack}`} data-page-scroll="">
     <Card className={styles.setup}>
       <div className={styles.filters}>
-        <Field label={t('program')}><Select value={program} onChange={event => changeProgram(event.target.value)} disabled={!options || busy}>
+        <Field label={t('program')}><Select className={styles.programSelect} value={program} onChange={event => changeProgram(event.target.value)} disabled={!options || busy}>
           <option value="">{t('issuance.chooseProgram')}</option>
           {options?.programs.map(item => <option key={item.id} value={item.id}>{item.name} ({item.end_date.slice(0, 10)})</option>)}
         </Select></Field>
