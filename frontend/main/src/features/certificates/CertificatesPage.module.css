@@ -3,6 +3,13 @@
 .form { display: grid; gap: 16px; }
 .preview { display: block; width: 100%; height: 60vh; border: 1px solid var(--ink-200); margin-block: 12px; }
 .issuance { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-stack-gap, 16px); }
+.issuance .actions > button { max-inline-size: 100%; white-space: normal; }
+.issuance .actions > button:disabled:not([aria-busy="true"]) {
+  border-color: var(--ink-200);
+  background: var(--ink-100);
+  color: var(--ink-500);
+  opacity: 1;
+}
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .filters label { flex: 1 1 220px; min-width: 0; }
 .setup { display: grid; gap: 12px; }
