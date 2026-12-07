@@ -52,7 +52,7 @@ export function ProgramWorkspace({ children, history }) {
     setParams((current) => {
       const next = new URLSearchParams(current);
       if (!replace) {
-        for (const key of ["page", "survey", "schedule", "feedback", "trainee", "program", "history_id", "run"]) next.delete(key);
+        for (const key of ["page", "survey", "schedule", "feedback", "trainee", "program", "history_id", "run", "department", "records"]) next.delete(key);
       }
       if (id) next.set("training_program_id", id);
       else next.delete("training_program_id");
