@@ -30,7 +30,7 @@
   gap: 20px;
 }
 
-.pageHeader > label { min-width: min(100%, 250px); }
+.pageHeader > label { inline-size: min(100%, 34rem); }
 .page h2 { font-size: 17px; }
 .page h3 { font-size: 15px; }
 .muted { color: var(--ink-500); font-size: 14px; }

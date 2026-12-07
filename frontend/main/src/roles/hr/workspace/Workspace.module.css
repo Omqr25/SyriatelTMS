@@ -1,9 +1,10 @@
-.stack { display: grid; gap: 16px; min-inline-size: 0; align-content: start; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-inline-size: 0; align-content: start; }
 .context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-inline-start: 3px solid var(--red-600); }
 .heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .heading svg { color: var(--red-600); flex: none; }
 .subtext { color: var(--ink-500); margin-block-start: 6px; }
-.selector { display: grid; gap: 4px; inline-size: min(100%, 20rem); flex: 0 1 20rem; color: var(--ink-700); }
+.context > div { flex: 1 1 22rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.selector { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; flex: 1 1 34rem; min-inline-size: 0; color: var(--ink-700); }
 .controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 .controls > * { min-inline-size: min(100%, 10rem); flex: 1 1 10rem; }
 .metricGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; }
@@ -24,4 +25,3 @@
 .detail { display: grid; gap: 16px; margin: 0; overflow-wrap: anywhere; }
 .detail dt { color: var(--ink-700); font-weight: 600; }
 .detail dd { margin: 4px 0 0; white-space: pre-wrap; }
-@media (max-width: 560px) { .selector { flex: 1 1 100%; } }

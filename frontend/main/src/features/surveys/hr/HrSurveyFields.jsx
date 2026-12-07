@@ -16,7 +16,7 @@ export function SurveyCheckbox({ label, onChange, ...props }) {
 export function CohortField({ programs, title, placeholder, ...props }) {
   return (
     <Field label={title}>
-      <Select {...props}>
+      <Select className={styles.cohortSelect} {...props}>
         <option value="">{placeholder}</option>
         {programs.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
       </Select>
