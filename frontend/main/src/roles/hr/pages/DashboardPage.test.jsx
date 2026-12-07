@@ -36,6 +36,10 @@ it("keeps historical cohorts in the general view and switches to an independent 
   expect((await screen.findAllByText("2025 cohort")).length).toBeGreaterThan(0);
   fireEvent.click(screen.getAllByRole("link", { name: "View program" })[0]);
   expect(await screen.findByText("Historical · read-only")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Issue certificates" }).getAttribute("href"))
+    .toBe("/hr/certificates?tab=issuance&program=11&training_program_id=11");
+  expect(screen.getByRole("link", { name: "View certificates" }).getAttribute("href"))
+    .toBe("/hr/certificates?tab=archive&archiveProgram=11&training_program_id=11");
   fireEvent.change(screen.getByRole("combobox", { name: "Training program" }), { target: { value: "12" } });
   expect(await screen.findByText("Track training activities and outcomes for this program.")).toBeTruthy();
   expect(screen.queryByText("Historical · read-only")).toBeNull();

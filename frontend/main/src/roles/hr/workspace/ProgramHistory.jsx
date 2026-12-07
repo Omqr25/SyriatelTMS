@@ -46,7 +46,10 @@ export default function ProgramHistory({ program, initial = "applicants" }) {
       <p>{t("workspace.historyHint")}</p>
       <div className={styles.links}>
         <Link to={`/hr/reports?${context}`}>{t("nav.reports")}</Link>
-        <Link to={`/hr/certificates?archiveProgram=${program.id}&${context}`}>{t("certificates:title")}</Link>
+        {program.lifecycle_phase === "completed" && (
+          <Link to={`/hr/certificates?tab=issuance&program=${program.id}&${context}`}>{t("workspace.issueCertificates")}</Link>
+        )}
+        <Link to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&${context}`}>{t("certificates:archive.open")}</Link>
       </div>
       <div className={styles.controls}>
         <Select aria-label={t("workspace.records")} value={kind} onChange={(event) => {

@@ -654,6 +654,7 @@
     "recruitment": "Applications by submission month and outcome",
     "activity": "Programs by training year",
     "open": "View program",
+    "issueCertificates": "Issue certificates",
     "readiness": "Application form: {{form}} · Available positions: {{positions}}",
     "ready": "Published",
     "pending": "Awaiting publication",
