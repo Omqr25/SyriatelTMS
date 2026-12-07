@@ -151,7 +151,7 @@ function GeneralOverview() {
   const stats = data?.statistics ?? {};
   const max = Math.max(1, ...(range?.data ?? []).flatMap((row) => [row.enrollments, row.applicants]));
   return <div className={styles.stack}>
-    <ViewTitle type="hr:workspace.general" subtitle="portfolioSubtitle"><Badge>{t("hrAnalytics")}</Badge></ViewTitle>
+    <h1 className={styles.title}>{t("hr:workspace.general")}</h1>
     <div className={styles.controls}>
       <Select aria-label={t("trainingYear")} value={year} onChange={(e) => change({ year: e.target.value, page: null, timeline_page: null })}>
         <option value="">{t("allYears")}</option>
@@ -161,7 +161,6 @@ function GeneralOverview() {
         <option value="">{t("hr:workspace.allPhases")}</option>
         {phases.map((item) => <option key={item} value={item}>{phase(item)}</option>)}
       </Select>
-      <span className={styles.hint}>{t("trainingYearHint")}</span>
     </div>
     {error ? <Failure retry={retry} /> : !data ? <Loading /> : <>
       <Metrics keys={portfolioLabels} data={stats} hints={{

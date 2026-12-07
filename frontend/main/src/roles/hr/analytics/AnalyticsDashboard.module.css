@@ -16,8 +16,23 @@
 .metricRows > div { display: flex; justify-content: space-between; gap: 10px; padding-block: 8px; border-block-end: 1px solid var(--ink-200); }
 .metricRows > div:last-child { border: 0; }
 .metricRows dd { margin: 0; font-weight: 650; }
-.link { color: var(--red-700); text-align: start; }
-.linkButton { padding: 0; border: 0; background: transparent; color: var(--red-700); font: inherit; text-align: start; cursor: pointer; }
+.linkButton { padding: 0; border: 0; background: transparent; font: inherit; cursor: pointer; }
+.link, .linkButton {
+  color: var(--ink-900);
+  font-weight: 700;
+  text-align: start;
+  text-decoration: none;
+  text-underline-offset: .2em;
+  overflow-wrap: anywhere;
+}
+.link:hover, .link:focus-visible, .linkButton:hover, .linkButton:focus-visible {
+  text-decoration: underline;
+}
+.link:focus-visible, .linkButton:focus-visible {
+  outline: 2px solid var(--ink-900);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
 .bar { block-size: 8px; border-radius: 4px; overflow: hidden; background: var(--ink-100); }
 .bar > span { display: block; block-size: 100%; background: var(--red-600); }
 .bar[data-tone="muted"] > span { background: #8094b0; }
