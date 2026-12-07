@@ -66,6 +66,14 @@ Route::prefix('v1')->group(function () {
 
     Route::middleware(['auth:api', EnsureApiSessionIsCurrent::class])->group(function () {
 
+        Route::prefix('dashboard/executive')->middleware(UseRequestLocale::class)->controller(DashboardController::class)->group(function () {
+            Route::get('access', 'executiveAccess');
+            Route::get('overview', 'executive');
+            Route::get('options', 'executiveOptions');
+            Route::get('programs/{program}', 'executiveProgram')->whereNumber('program');
+            Route::get('departments/{department}', 'executiveDepartment')->whereNumber('department');
+        });
+
 
 
         Route::prefix('auth')->group(function () {
@@ -230,6 +238,8 @@ Route::prefix('v1')->group(function () {
             Route::get('dashboard/hr', [DashboardController::class, 'HR']);
             Route::get('dashboard/hr/overview', [DashboardController::class, 'overview'])->middleware(UseRequestLocale::class);
             Route::get('dashboard/hr/programs/{program}', [DashboardController::class, 'program'])->whereNumber('program')->middleware(UseRequestLocale::class);
+            Route::get('dashboard/hr/programs/{program}/departments/{department}', [DashboardController::class, 'department'])
+                ->whereNumber(['program', 'department'])->middleware(UseRequestLocale::class);
             Route::get('dashboard/hr/programs/{program}/history/{kind}', [\App\Http\Controllers\Dashboard\ProgramHistoryController::class, 'index'])->whereNumber('program')->middleware(UseRequestLocale::class);
             Route::get('/reports/training_cycle', [DashboardController::class, 'trainingCycle',]);
             Route::get('evaluation/allEvaluations',[EvaluationController::class,'findAll']);
