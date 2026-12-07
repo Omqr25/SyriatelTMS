@@ -1,9 +1,6 @@
 {
-  "portfolioSubtitle": "أداء محفظة التدريب عبر جميع البرامج",
-  "hrAnalytics": "تحليلات الموارد البشرية",
   "trainingYear": "سنة بدء التدريب",
   "allYears": "جميع السنوات",
-  "trainingYearHint": "التصفية حسب سنة بدء التدريب",
   "applicationRecords": "جميع سجلات التقديم",
   "inProgressHint": "{{count}} قيد التنفيذ",
   "activeHint": "{{count}} نشط",

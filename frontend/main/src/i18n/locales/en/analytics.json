@@ -1,9 +1,6 @@
 {
-  "portfolioSubtitle": "Training portfolio performance across all programs",
-  "hrAnalytics": "HR analytics",
   "trainingYear": "Training start year",
   "allYears": "All years",
-  "trainingYearHint": "Filtered by training start year",
   "applicationRecords": "All application records",
   "inProgressHint": "{{count}} currently in progress",
   "activeHint": "{{count}} active",
