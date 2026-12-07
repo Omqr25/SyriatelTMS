@@ -1,0 +1,73 @@
+.stack { display: grid; gap: 12px; min-inline-size: 0; align-content: start; }
+.heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
+.heading h2, .panel h2 { margin: 0; font-size: 1rem; }
+.title { font-size: 1.45rem; margin: 0; }
+.heading p, .panel p, .hint { margin: 4px 0 0; color: var(--ink-700); font-size: .84rem; }
+.heading > select { flex: 0 1 auto; width: auto; max-inline-size: 100%; }
+.controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 12px; }
+.controls > select { width: auto; min-inline-size: min(8rem, 100%); max-inline-size: 100%; }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.kpis > .kpi { display: grid; gap: 4px; padding: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
+.kpi strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
+.kpi span, .kpi small { color: var(--ink-700); }
+.split { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.panel { display: grid; align-content: start; gap: 10px; min-inline-size: 0; }
+.metricRows { margin: 0; }
+.metricRows > div { display: flex; justify-content: space-between; gap: 10px; padding-block: 8px; border-block-end: 1px solid var(--ink-200); }
+.metricRows > div:last-child { border: 0; }
+.metricRows dd { margin: 0; font-weight: 650; }
+.link { color: var(--red-700); text-align: start; }
+.linkButton { padding: 0; border: 0; background: transparent; color: var(--red-700); font: inherit; text-align: start; cursor: pointer; }
+.bar { block-size: 8px; border-radius: 4px; overflow: hidden; background: var(--ink-100); }
+.bar > span { display: block; block-size: 100%; background: var(--red-600); }
+.bar[data-tone="muted"] > span { background: #8094b0; }
+.series { display: grid; gap: 6px; padding-block: 8px; border-block-end: 1px solid var(--ink-200); }
+.donutLayout { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; }
+.donut { inline-size: 126px; block-size: 126px; flex: none; border-radius: 50%; display: grid; place-items: center; }
+.donut > div { inline-size: 92px; block-size: 92px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: var(--surface); }
+.donut strong { font-size: 1.4rem; }
+.donut small { color: var(--ink-700); }
+.donutLayout dl { flex: 1 1 110px; }
+.legend { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; color: var(--ink-700); font-size: .78rem; list-style: none; padding: 0; margin: 0; }
+.legend li { display: flex; gap: 5px; align-items: center; }
+.dot { display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 2px; margin-inline-end: 4px; background: var(--stage-fill); }
+.legend .dot[data-tone="today"] { inline-size: 2px; block-size: 12px; }
+.panel [data-tone="registration"] { --stage-fill: #637b9e; }
+.panel [data-tone="admission"] { --stage-fill: #906725; }
+.panel [data-tone="training"], .panel [data-tone="today"] { --stage-fill: var(--red-600); }
+.panel [data-tone="completed"] { --stage-fill: #527366; }
+.panel [data-tone="planned"] { --stage-fill: #556b87; }
+.timeline { display: grid; grid-template-columns: minmax(0, 210px) minmax(0, 1fr); grid-template-rows: repeat(var(--gantt-rows), auto); border: 1px solid var(--ink-200); border-radius: 5px; overflow: hidden; }
+.timelineNames, .timelineScroll { grid-row: 1 / span var(--gantt-rows); display: grid; grid-template-rows: subgrid; min-inline-size: 0; }
+.timelineNames { grid-column: 1; border-inline-end: 1px solid var(--ink-200); }
+.timelineScroll { grid-column: 2; overflow-x: auto; overscroll-behavior-inline: contain; }
+.axis, .axisHeading { background: var(--ink-100); color: var(--ink-700); font-size: .75rem; min-block-size: 30px; }
+.axis, .timelineTrack { position: relative; min-inline-size: var(--gantt-min); border-block-end: 1px solid var(--ink-200); }
+.axis > span { position: absolute; inset-block: 0; display: grid; place-content: center; white-space: nowrap; border-inline-start: 1px solid var(--ink-200); }
+.axisHeading, .programName, .stageName { padding: 7px 10px; border-block-end: 1px solid var(--ink-200); overflow-wrap: anywhere; }
+.programName, .stageName { display: grid; gap: 3px; align-content: center; font-size: .8rem; min-block-size: 45px; }
+.programName, .groupTrack { background-color: var(--ink-100); }
+.programName button { border: 0; padding: 0; background: transparent; text-align: start; color: var(--ink-900); font: inherit; font-weight: 650; cursor: pointer; }
+.programName button svg { vertical-align: middle; }
+[dir="rtl"] .programName button svg { transform: scaleX(-1); }
+.programName span, .stageName span + span { color: var(--ink-700); font-size: .72rem; }
+.stageName { padding-inline-start: 18px; }
+.timelineTrack { min-block-size: 45px; }
+.timelineBar { position: absolute; inset-block-start: 50%; transform: translateY(-50%); z-index: 1;
+  block-size: 40px; display: grid; place-content: center; text-decoration: none; color: #fff; font-size: .72rem; }
+.timelineBar::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: 50%; transform: translateY(-50%); block-size: 19px; border-radius: 3px; background: var(--stage-fill); }
+.timelineBar span { position: relative; }
+.timelineBar:hover::before { filter: brightness(1.12); }
+.timelineBar:focus-visible { outline: 2px solid var(--ink-900); outline-offset: -2px; }
+.today { position: absolute; inset-block: 0; inline-size: 2px; background: var(--red-600); pointer-events: none; z-index: 2; }
+.completionMarker { position: absolute; inset-block-start: 50%; inline-size: 8px; block-size: 8px; transform: translate(-50%, -50%) rotate(45deg); background: #485e78; pointer-events: none; z-index: 2; }
+[dir="rtl"] .completionMarker { transform: translate(50%, -50%) rotate(45deg); }
+.tooltip { position: fixed; z-index: 60; display: grid; gap: 3px; max-inline-size: min(272px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 6px; background: #172332; color: white; font-size: .78rem; pointer-events: none; overflow-wrap: anywhere; }
+@media(max-width: 650px) {
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .timeline { grid-template-columns: clamp(94px, 38%, 135px) minmax(0, 1fr); }
+  .axisHeading, .programName, .stageName { padding-inline: 6px; }
+  .controls > select { min-inline-size: 0; }
+  .timelineBar { block-size: 44px; }
+}

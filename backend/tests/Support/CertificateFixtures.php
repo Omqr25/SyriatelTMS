@@ -37,6 +37,7 @@ trait CertificateFixtures
         $trainer = Trainer::factory()->create(['user_id' => $this->member('SUPERVISOR')->id, 'department_id' => $department->id]);
         $application = Application::factory()->create([
             'training_program_id' => $program->id, 'full_name' => $options['application'] ?? 'Original North',
+            'status' => $options['status'] ?? 'active',
         ]);
 
         return Trainee::factory()->create([

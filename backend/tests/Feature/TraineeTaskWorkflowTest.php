@@ -113,7 +113,9 @@ class TraineeTaskWorkflowTest extends TestCase
     {
         $this->task->update(['status' => TaskStatus::IN_PROGRESS]); $id=$this->upload()->assertOk()->json('data.id');
         $peer = Trainee::factory()->create(['user_id' => $this->user('TRAINEE')->id, 'trainer_id' => $this->trainer->id,
-            'department_id' => $this->trainee->department_id, 'application_id' => Application::factory()->create(['training_program_id' => $this->trainee->application->training_program_id])->id]);
+            'department_id' => $this->trainee->department_id, 'application_id' => Application::factory()->create([
+                'training_program_id' => $this->trainee->application->training_program_id, 'status' => 'active',
+            ])->id]);
         $this->actingAs($peer->user, 'api')->getJson($this->url())->assertOk()->assertJsonMissingPath('data.task.evidences')->assertJsonPath('data.task.can_submit', false);
         $this->postJson($this->url('/start'))->assertForbidden(); $this->upload()->assertForbidden();
         $this->getJson('/api/v1/task/'.$id.'/download')->assertForbidden();
@@ -128,7 +130,9 @@ class TraineeTaskWorkflowTest extends TestCase
             $this->actingAs($peer->user->fresh(), 'api')->getJson($this->url())->assertForbidden();
             $peer->update([$field => $original]);
         }
-        $peer->application->update(['training_program_id' => TrainingProgram::factory()->create()->id]);
+        $otherCycle = $this->trainee->application->trainingProgram->replicate();
+        $otherCycle->save();
+        $peer->application->update(['training_program_id' => $otherCycle->id]);
         $this->actingAs($peer->user->fresh(), 'api')->getJson($this->url())->assertForbidden();
         $this->getJson('/api/v1/task/'.$this->task->milestone_id.'/tasks')->assertForbidden();
     }

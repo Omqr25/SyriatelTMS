@@ -230,6 +230,11 @@ Route::prefix('v1')->group(function () {
             Route::get('dashboard/hr', [DashboardController::class, 'HR']);
             Route::get('dashboard/hr/overview', [DashboardController::class, 'overview'])->middleware(UseRequestLocale::class);
             Route::get('dashboard/hr/programs/{program}', [DashboardController::class, 'program'])->whereNumber('program')->middleware(UseRequestLocale::class);
+            Route::prefix('dashboard/hr/executive')->controller(DashboardController::class)->group(function () {
+                Route::get('overview', 'executive');
+                Route::get('options', 'executiveOptions');
+                Route::get('departments/{department}', 'executiveDepartment')->whereNumber('department');
+            });
             Route::get('dashboard/hr/programs/{program}/history/{kind}', [\App\Http\Controllers\Dashboard\ProgramHistoryController::class, 'index'])->whereNumber('program')->middleware(UseRequestLocale::class);
             Route::get('/reports/training_cycle', [DashboardController::class, 'trainingCycle',]);
             Route::get('evaluation/allEvaluations',[EvaluationController::class,'findAll']);
