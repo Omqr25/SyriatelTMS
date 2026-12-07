@@ -66,6 +66,7 @@ class VacationRequestService
 
         return DB::transaction(function () use ($user, $data) {
             $trainee = AttendanceEnrollment::lock($user->trainee->id);
+            AttendanceEnrollment::ensureProgramOpen($trainee);
             abort_unless(AttendanceEnrollment::isOpen($trainee, today()), 403, __('attendance.inactive_enrollment'));
             abort_unless($trainee->trainer, 422, __('attendance.no_supervisor'));
 
@@ -175,6 +176,7 @@ class VacationRequestService
         $leave = VacationRequest::where('trainee_id', $traineeId)->lockForUpdate()->findOrFail($requestId);
         $leave->setRelation('trainee', $trainee);
         Gate::forUser(auth('api')->user())->authorize($ability, $leave);
+        AttendanceEnrollment::ensureProgramOpen($trainee);
 
         return $leave;
     }

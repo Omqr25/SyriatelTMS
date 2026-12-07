@@ -2,6 +2,9 @@
 
 namespace App\Services\Task;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
+use App\Services\Training\ProgramWorkspace;
 use App\Exceptions\ErrorException;
 use App\Helpers\ApiCode;
 use App\Models\Program;
@@ -53,15 +56,16 @@ class ProgramService
     public function store(User $user, array $data)
     {
         Gate::forUser($user)->authorize('create', Program::class);
-        $training_program=$this->trainingProgramService->openProgram();
+        $training_program=ProgramWorkspace::selected() ?? $this->trainingProgramService->currentTrainingProgram() ?? $this->trainingProgramService->openProgram();
         if (!$training_program) {
             throw new ErrorException(__('program.no_open_training'));
         }
-        $program=Program::where('training_program_id', $training_program->id)->where('trainer_id',$user->trainer->id)->exists();
-        if ($program) {
-            throw new ErrorException(__('program.program_in_this_training_program_exist'));
-        }
         return DB::transaction(function () use ($user, $data, $training_program) {
+            $cycle = $training_program->newQuery()->lockForUpdate()->findOrFail($training_program->id);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup);
+            if (Program::where('training_program_id', $cycle->id)->where('trainer_id', $user->trainer->id)->exists()) {
+                throw new ErrorException(__('program.program_in_this_training_program_exist'), 409);
+            }
             $milestones = $data['phases'];
             unset($data['phases']);
             $data['description'] = $data['description'] ?? '';
@@ -92,7 +96,7 @@ class ProgramService
         if ($program) Gate::forUser($user)->authorize('view', $program);
         if (!$program) {
             Gate::forUser($user)->authorize('create', Program::class);
-            $cycle = $this->trainingProgramService->openProgram();
+            $cycle = ProgramWorkspace::selected() ?? $this->trainingProgramService->currentTrainingProgram() ?? $this->trainingProgramService->openProgram();
             if (!$cycle) return [];
             $program = new Program([
                 'trainer_id' => $user->trainer->id,
@@ -115,8 +119,10 @@ class ProgramService
     public function update(int $programId, array $data): Program
     {
         return DB::transaction(function () use ($programId, $data) {
+            $cycle = app(ProgramLifecycleGuard::class)->lock(Program::findOrFail($programId)->training_program_id);
             $program = Program::lockForUpdate()->findOrFail($programId);
             Gate::forUser(auth('api')->user())->authorize('update', $program);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup, (int) $program->training_program_id);
 
             if (isset($data['deadline']) && $program->milestones()
                 ->whereHas('tasks', fn ($query) => $query->where('deadline', '>=', $data['deadline']))->exists()) {
@@ -154,8 +160,10 @@ class ProgramService
     public function delete(int $programId): void
     {
         DB::transaction(function () use ($programId) {
+            $cycle = app(ProgramLifecycleGuard::class)->lock(Program::findOrFail($programId)->training_program_id);
             $program = Program::lockForUpdate()->findOrFail($programId);
             Gate::forUser(auth('api')->user())->authorize('delete', $program);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup, (int) $program->training_program_id);
             if ($program->milestones()->has('tasks')->exists()) {
                 throw ValidationException::withMessages(['program' => __('task.phase_has_tasks')]);
             }

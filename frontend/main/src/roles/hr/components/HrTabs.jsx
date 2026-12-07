@@ -36,6 +36,11 @@ export function useHrTabs(ids, canSwitch) {
       }
     }
     const query = new URLSearchParams(saved?.search);
+    const program = new URLSearchParams(search).get("training_program_id");
+    if (program && query.get("training_program_id") !== program) {
+      for (const key of ["page", "survey", "schedule", "trainee", "program", "history_id", "run"]) query.delete(key);
+      query.set("training_program_id", program);
+    }
     query.set("tab", id);
     navigate({ pathname, search: query.toString(), hash: saved?.hash ?? "" });
     return true;

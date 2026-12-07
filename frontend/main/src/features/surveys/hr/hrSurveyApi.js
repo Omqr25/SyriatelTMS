@@ -39,8 +39,8 @@ export async function surveyAction(id, action, fields, language) {
   return response.data.data;
 }
 
-export async function getSurveyAnalytics(id, signal) {
-  return (await api.get(`${path}/${id}/analytics`, { signal })).data.data;
+export async function getSurveyAnalytics(id, signal, departmentId) {
+  return (await api.get(`${path}/${id}/analytics`, { signal, params: { department_id: departmentId || undefined } })).data.data;
 }
 
 export async function listSurveyResponses(id, page, signal) {

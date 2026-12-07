@@ -17,7 +17,7 @@ class ExpireReevaluationRequests extends Command
 
     public function handle(): int
     {
-        TrainingProgram::whereDate('end_date', '<', EvaluationLifecycle::today()->subDays(EvaluationLifecycle::GRACE_DAYS))
+        TrainingProgram::whereNull('drafted_at')->where(fn ($query) => $query->whereDate('end_date', '<', EvaluationLifecycle::today())->orWhereNotNull('completed_on'))
             ->whereHas('applications.trainee.reevaluationRequest', fn ($query) => $query->where('status', EvaluationRequestStatus::PENDING))
             ->select('id')->eachById(function (TrainingProgram $candidate) {
                 DB::transaction(function () use ($candidate) {

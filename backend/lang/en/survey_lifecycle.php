@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'program_cutoff' => 'The survey must close by the end of training.',
     'invalid_state' => 'This action is unavailable for the survey’s current status.',
     'future_open' => 'The scheduled opening time must be in the future.',
     'close_after_open' => 'The deadline must be after the opening time.',

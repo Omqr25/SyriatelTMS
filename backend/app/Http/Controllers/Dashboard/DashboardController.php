@@ -9,6 +9,8 @@ use App\Http\Resources\Dashboard\HrDashboardResource;
 use App\Http\Resources\Dashboard\SupervisorDashboardResource;
 use App\Http\Resources\Dashboard\TraineeDashboardResource;
 use App\Services\Dashboard\DashboardService;
+use App\Services\Dashboard\ProgramDashboard;
+use App\Models\TrainingProgram;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -20,6 +22,16 @@ class DashboardController extends Controller
     {
         $dashboard=$this->dashboardService->HR();
         return $this->success(HrDashboardResource::make($dashboard));
+    }
+
+    public function overview(Request $request, ProgramDashboard $dashboard)
+    {
+        return $this->success($dashboard->overview($request));
+    }
+
+    public function program(TrainingProgram $program, ProgramDashboard $dashboard)
+    {
+        return $this->success($dashboard->program($program));
     }
 
     public function trainer()

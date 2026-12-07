@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Tests\Support\IsolatedTestDatabase;
 use Tests\TestCase;
 
@@ -59,5 +60,43 @@ class TrainingProgramMigrationTest extends TestCase
         $this->actingAs($hr, 'api');
         $this->deleteJson(self::API.'/'.$unknown, ['expected_revision' => 1])
             ->assertConflict()->assertJsonPath('data.reason', 'unknown_history');
+    }
+
+    public function test_lifecycle_upgrade_preserves_ambiguous_archives_and_recovers_known_cutoffs(): void
+    {
+        $this->travelTo(Carbon::parse('2030-03-10', TrainingProgram::TIMEZONE));
+        IsolatedTestDatabase::verify($this->app);
+        Schema::table('training_programs', fn ($table) => $table->dropColumn(['drafted_at', 'completed_on']));
+        $legacy = fn (array $overrides = []) => DB::table('training_programs')->insertGetId(array_replace(
+            self::FIELDS + ['description' => '', 'registration_has_opened' => false], $overrides
+        ));
+        $archiveDate = '2030-01-01 09:00:00';
+        $draft = $legacy(['archived_at' => $archiveDate]);
+        $unknownArchive = $legacy(['archived_at' => $archiveDate]);
+        $ended = $legacy();
+        $extended = $legacy(['end_date' => '2030-03-30', 'registration_has_opened' => true]);
+        $audit = static function (int $id, string $action, ?array $before, ?array $after, string $date): void {
+            DB::table('training_program_audits')->insert([
+                'training_program_id' => $id,
+                'actor_id' => 1,
+                'action' => $action,
+                'before_values' => $before ? json_encode($before, JSON_THROW_ON_ERROR) : null,
+                'after_values' => $after ? json_encode($after, JSON_THROW_ON_ERROR) : null,
+                'created_at' => $date,
+            ]);
+        };
+        $audit($draft, 'create', null, ['archived_at' => $archiveDate], $archiveDate);
+        $audit($extended, 'update', ['archived_at' => null, 'end_date' => '2030-02-28'],
+            ['end_date' => '2030-03-30'], '2030-03-01 00:01:00');
+        $migration = require database_path('migrations/2026_12_06_100000_add_training_program_lifecycle_state.php');
+        $migration->up();
+        $migration->up();
+
+        $this->assertDatabaseHas('training_programs', ['id' => $draft, 'drafted_at' => $archiveDate, 'archived_at' => null, 'completed_on' => null]);
+        $this->assertDatabaseHas('training_programs', ['id' => $unknownArchive, 'drafted_at' => null, 'archived_at' => $archiveDate]);
+        foreach ([$ended, $extended] as $id) {
+            $this->assertSame('2030-03-01', TrainingProgram::findOrFail($id)->completed_on->toDateString());
+        }
+        $this->assertDatabaseHas('training_programs', ['id' => $extended, 'end_date' => '2030-03-30']);
     }
 }

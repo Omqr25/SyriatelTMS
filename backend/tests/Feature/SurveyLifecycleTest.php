@@ -44,7 +44,7 @@ class SurveyLifecycleTest extends TestCase
     {
         $survey = $this->draft(['duration_value' => 2]);
         $trainee = $this->enroll($survey->trainingProgram);
-        $this->enroll(TrainingProgram::factory()->create(['end_date' => today()->addWeek()]));
+        $this->enroll(TrainingProgram::factory()->create(['application_end_date' => today()->subDays(3), 'start_date' => today()->subDay(), 'end_date' => today()->addWeek()]));
         $this->freezeSecond();
         $lifecycle = app(SurveyLifecycle::class);
         $opens = now()->addHour();
@@ -163,7 +163,7 @@ class SurveyLifecycleTest extends TestCase
         $hr = $this->userWithRole(UserRole::TRAINING_TEAM);
         $survey = Survey::create($attributes + [
             'created_by' => $hr->id,
-            'training_program_id' => TrainingProgram::factory()->create(['end_date' => today()->addWeek()])->id,
+            'training_program_id' => TrainingProgram::factory()->create(['application_end_date' => today()->subDays(3), 'start_date' => today()->subDay(), 'end_date' => today()->addWeek()])->id,
             'title' => 'Training feedback',
         ]);
         $survey->questions()->create([

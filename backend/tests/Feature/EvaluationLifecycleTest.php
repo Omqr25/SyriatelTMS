@@ -77,9 +77,9 @@ class EvaluationLifecycleTest extends TestCase
             'eight days before' => ['2030-01-12 23:59:59', 'active', false],
             'opening midnight' => ['2030-01-13 00:00:00', 'active', true],
             'training end' => ['2030-01-20 23:59:59', 'active', true],
-            'first grace day' => ['2030-01-21 00:00:00', 'completed', true],
-            'last grace second' => ['2030-01-27 23:59:59', 'completed', true],
-            'after grace' => ['2030-01-28 00:00:00', 'completed', false],
+            'first second after cutoff' => ['2030-01-21 00:00:00', 'completed', false],
+            'completed program remains locked' => ['2030-01-27 23:59:59', 'completed', false],
+            'later historical period' => ['2030-01-28 00:00:00', 'completed', false],
             'fired' => ['2030-01-19', 'fired', false],
             'inactive' => ['2030-01-19', 'inactive', false],
         ];
@@ -134,8 +134,8 @@ class EvaluationLifecycleTest extends TestCase
         $this->getJson('/api/v1/trainee/trainer/roster')->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $upcoming->id);
         $rows = collect($this->getJson('/api/v1/evaluation/trainer/roster')->assertOk()->json('data'))->keyBy('id');
-        $this->assertCount(3, $rows);
-        $this->assertTrue($rows[$this->trainee->id]['evaluation_eligibility']['allowed']);
+        $this->assertCount(2, $rows);
+        $this->assertFalse($rows->has($this->trainee->id));
         $this->assertTrue($rows[$upcoming->id]['evaluation_eligibility']['allowed']);
         $this->assertTrue($rows[$finished->id]['historical']);
         $this->assertSame($finishedProgram->id, $rows[$finished->id]['training_program_id']);
@@ -163,11 +163,12 @@ class EvaluationLifecycleTest extends TestCase
         $this->assertDatabaseHas('reevaluation_requests', ['evaluation_id' => $evaluation->id, 'trainer_id' => $this->trainer->id]);
     }
 
-    public function test_first_evaluation_after_end_does_not_open_a_trainee_request_window(): void
+    public function test_first_evaluation_after_end_is_denied_and_history_remains_accessible(): void
     {
+        $this->saveLegacy();
         $this->travelTo(Carbon::parse('2030-01-21'));
         $url = "/api/v1/evaluation/trainee/{$this->trainee->id}";
-        $this->postJson($url, $this->payload())->assertOk();
+        $this->postJson($url, $this->payload())->assertForbidden();
         $this->actingAs($this->trainee->user, 'api')->getJson('/api/v1/evaluation/me')->assertUnauthorized();
         $this->postJson('/api/v1/evaluation/me/reevaluation_request', ['reason' => 'Please review this evaluation'])->assertUnauthorized();
         $this->assertDatabaseCount('reevaluation_requests', 0);
@@ -184,7 +185,7 @@ class EvaluationLifecycleTest extends TestCase
         $this->request($this->saveLegacy($this->enroll($this->program)), 'accepted');
         $this->request($this->saveLegacy($this->enroll($this->program)), 'rejected');
         $url = "/api/v1/evaluation/reevaluation_requests/{$pending->id}";
-        $this->travelTo(Carbon::parse('2030-01-27 23:59:59'));
+        $this->travelTo(Carbon::parse('2030-01-20 23:59:59'));
         $this->artisan('evaluations:expire-requests')->assertSuccessful();
         $this->getJson("$url/form")->assertOk();
         foreach (['pending', 'expired', 'unknown'] as $invalid) {
@@ -192,7 +193,7 @@ class EvaluationLifecycleTest extends TestCase
                 ->assertUnprocessable()->assertJsonValidationErrors('decision');
         }
         $this->assertSame('pending', $pending->fresh()->status->value);
-        $this->travelTo(Carbon::parse('2030-01-28 00:00:00'));
+        $this->travelTo(Carbon::parse('2030-01-21 00:00:00'));
         $row = collect($this->getJson('/api/v1/evaluation/trainer/reevaluation_requests')->assertOk()->json('data'))->firstWhere('id', $pending->id);
         $this->assertSame(['expired', false, true], [$row['status'], $row['actionable'], $row['historical']]);
         $this->patchJson("$url/decision", ['decision' => 'rejected', 'decision_note' => 'Too late'])->assertForbidden();

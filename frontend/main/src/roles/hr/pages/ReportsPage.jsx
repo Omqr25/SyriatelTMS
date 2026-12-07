@@ -1,4 +1,3 @@
-import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +16,7 @@ import { toast } from "react-toastify";
 import { getReportApi } from "../../../Api/HrApi/hrApi";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
+import { useProgramWorkspace } from "../workspace/ProgramWorkspace";
 import styles from "./ReportsPage.module.css";
 
 
@@ -296,39 +296,45 @@ function StatCard({ label, value, Icon, language }) {
 
 export default function ReportsPage() {
   const { t, i18n } = useTranslation("hr");
+  const programId = useProgramWorkspace()?.id;
 
   const [report, setReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState(null);
-  const requestVersion = useRef(0);
+  const request = useRef(null);
+  const exportingPdf = useRef(false);
 
   const language = i18n.resolvedLanguage || i18n.language || "ar";
 
   const getReport = useCallback(async () => {
-    const version = ++requestVersion.current;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
     setError(null);
     try {
-      const data = await getReportApi();
-      if (!data || !data.training_program || typeof data.total_applications !== "number") {
+      const data = await getReportApi(programId, controller.signal);
+      if (!data?.training_program || typeof data.total_applications !== "number"
+        || (programId != null && String(data.training_program.id) !== String(programId))) {
         throw new Error("Invalid report response");
       }
-      if (version === requestVersion.current) setReport(data);
+      if (!controller.signal.aborted) setReport(data);
     } catch (err) {
-      if (version === requestVersion.current) setError({ message: err.response?.data?.message });
+      if (!controller.signal.aborted) setError({ message: err.response?.data?.message });
     } finally {
-      if (version === requestVersion.current) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
-  }, []);
+  }, [programId]);
 
   useEffect(() => {
     getReport();
-    return () => { requestVersion.current += 1; };
+    return () => request.current?.abort();
   }, [getReport]);
 
   const download = async () => {
-    if (!report || loading || exporting) return;
+    if (!report || loading || error || exportingPdf.current) return;
+    exportingPdf.current = true;
     setExporting(true);
     try {
       await downloadReportPdf(report, t, language);
@@ -337,6 +343,7 @@ export default function ReportsPage() {
       console.error("Failed to export report:", err);
       toast.error(t("reports.downloadError"));
     } finally {
+      exportingPdf.current = false;
       setExporting(false);
     }
   };
@@ -345,19 +352,15 @@ export default function ReportsPage() {
     <section className={`${styles.page} ${layout.stack} ${layout.sections}`} data-page-scroll="">
       <header className={styles.header}>
         <p>{t("reports.subtitle")}</p>
-        <Button
-          variant="secondary"
-          onClick={getReport}
-          disabled={loading || exporting}
-          loading={loading}
-          icon={FileText}
-        >
-          {loading ? t("reports.generating") : t("reports.refresh")}
-        </Button>
+        <div className={styles.actions}>
+          <Button variant="secondary" onClick={getReport} disabled={exporting} loading={loading} icon={FileText}>
+            {loading ? t("reports.generating") : t("reports.refresh")}
+          </Button>
+          <Button onClick={download} disabled={!report || loading || Boolean(error)} loading={exporting} icon={Download}>
+            {exporting ? t("reports.exporting") : t("reports.exportPdf")}
+          </Button>
+        </div>
       </header>
-      <FloatingActionButton onClick={download} disabled={!report || loading || exporting} loading={exporting} icon={Download}>
-        {exporting ? t("reports.exporting") : t("reports.exportPdf")}
-      </FloatingActionButton>
 
       {error && <p role="alert">{error.message || t("reports.loadError")}</p>}
 

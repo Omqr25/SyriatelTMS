@@ -34,7 +34,13 @@ class Notification extends Model
     public function scopeVisibleInInbox(Builder $query): Builder
     {
         return $query->where(fn (Builder $query) => $query->whereNull('notifications.type')
-            ->orWhere('notifications.type', '<>', self::ANNOUNCEMENT_SYNC));
+            ->orWhere('notifications.type', '<>', self::ANNOUNCEMENT_SYNC))
+            ->whereNotExists(fn ($archive) => $archive->selectRaw('1')->from('announcements')
+                ->join('training_programs', 'training_programs.id', '=', 'announcements.training_program_id')
+                ->whereColumn('announcements.id', 'notifications.metadata->announcement_id')
+                ->where(fn ($program) => $program->whereNotNull('training_programs.archived_at')
+                    ->orWhereNotNull('training_programs.completed_on')
+                    ->orWhere('training_programs.end_date', '<', today(TrainingProgram::TIMEZONE)->toDateString())));
     }
 
     public function scopeForAnnouncements(Builder $query, array $announcementIds): Builder

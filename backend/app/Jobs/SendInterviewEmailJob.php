@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Mail\InterviewScheduledMail;
 use App\Models\Application;
 use App\Models\Interview;
@@ -47,6 +49,10 @@ class SendInterviewEmailJob implements ShouldQueue
 
     public function handle(): void
     {
+        $program = $this->application->trainingProgram()->first();
+        if (! $program || app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
+            return;
+        }
         if ($this->interview->fresh()?->scheduleVersion() !== $this->scheduleVersion) {
             return;
         }

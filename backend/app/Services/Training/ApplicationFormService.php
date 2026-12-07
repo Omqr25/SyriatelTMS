@@ -2,6 +2,7 @@
 
 namespace App\Services\Training;
 
+use App\Enums\TrainingProgramOperation;
 use App\Enums\TrainingProgramStatus;
 use App\Exceptions\ErrorException;
 use App\Models\ApplicationForm;
@@ -12,12 +13,15 @@ use Illuminate\Validation\ValidationException;
 
 class ApplicationFormService
 {
+    public function __construct(private ProgramLifecycleGuard $lifecycle) {}
+
     public function editable(TrainingProgram $program, ?ApplicationForm $form): bool
     {
-        return $form?->published_at === null
+        return $this->lifecycle->denial($program, TrainingProgramOperation::Prepare) === null
+            && $form?->published_at === null
             && $program->registration_has_opened !== true
             && $program->status !== TrainingProgramStatus::OPEN
-            && today()->lt($program->application_start_date)
+            && today(TrainingProgram::TIMEZONE)->toDateString() < $program->application_start_date->toDateString()
             && ! $program->applications()->exists();
     }
 
@@ -78,6 +82,7 @@ class ApplicationFormService
 
     private function assertEditable(TrainingProgram $program, ?ApplicationForm $form, int $revision): void
     {
+        $this->lifecycle->ensureAllowed($program, TrainingProgramOperation::Prepare);
         if (! $this->editable($program, $form)) {
             throw new ErrorException(__('application_form.read_only'), 409);
         }

@@ -2,6 +2,8 @@
 
 namespace App\Services\Surveys;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\SurveyParticipationStatus;
 use App\Enums\SurveyReminderType;
 use App\Enums\SurveyStatus;
@@ -33,7 +35,13 @@ class SurveyReminderService
     private function process(int $id): void
     {
         DB::transaction(function () use ($id) {
-            $survey = Survey::lockForUpdate()->find($id);
+            if (! Survey::whereKey($id)->exists()) {
+                return;
+            }
+            $survey = Survey::lockForLifecycle($id);
+            if (app(ProgramLifecycleGuard::class)->denial($survey->trainingProgram, TrainingProgramOperation::Train)) {
+                return;
+            }
             $now = now()->toImmutable();
             if (! $survey || $survey->status !== SurveyStatus::OPEN || $now >= $survey->closes_at) {
                 return;

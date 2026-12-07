@@ -13,6 +13,7 @@
 }
 
 .header p { color: var(--ink-700); margin: 0; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .programIcon,
 .statIcon {
@@ -136,6 +137,7 @@
     align-items: stretch;
     flex-direction: column;
   }
+  .actions > button { flex: 1 1 auto; }
 
     .statValue {
     font-size: 23px;

@@ -45,9 +45,20 @@ class InterviewSchedulingTest extends TestCase
         ]);
     }
 
+    private function recruitmentProgram(): TrainingProgram
+    {
+        return TrainingProgram::factory()->create([
+            'application_start_date' => today()->subDays(30),
+            'application_end_date' => today()->subDay(),
+            'start_date' => today()->addDays(10),
+            'end_date' => today()->addMonths(3),
+            'status' => 'Closed',
+        ]);
+    }
+
     private function application(Trainer $trainer, ?TrainingProgram $program = null): Application
     {
-        $application = Application::factory()->forProgram($program ?? TrainingProgram::factory()->create())->create(['status' => 'qualified']);
+        $application = Application::factory()->forProgram($program ?? $this->recruitmentProgram())->create(['status' => 'qualified']);
         $application->assigns()->create(['trainer_id' => $trainer->id, 'status' => 'assigned']);
 
         return $application;
@@ -292,7 +303,7 @@ class InterviewSchedulingTest extends TestCase
     public function test_qualified_application_without_an_assignment_cannot_be_scheduled(): void
     {
         $trainer = $this->trainer();
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())
+        $application = Application::factory()->forProgram($this->recruitmentProgram())
             ->create(['status' => 'qualified']);
 
         $this->assertRejectedSupervisor($application, $trainer);
@@ -434,7 +445,10 @@ class InterviewSchedulingTest extends TestCase
         $this->getJson($read)->assertForbidden();
         $notification = Notification::where('event_key', "interview_evaluated:{$interview->id}")->sole();
         $this->assertSame([$hr->id], $notification->notified()->pluck('notified_id')->all());
-        $this->assertEquals(['interview_id' => $interview->id], $notification->metadata);
+        $this->assertEquals([
+            'interview_id' => $interview->id,
+            'training_program_id' => $application->training_program_id,
+        ], $notification->metadata);
 
         // HR reads the saved details even if an applicant's profile is later corrected.
         $originalName = $application->full_name;

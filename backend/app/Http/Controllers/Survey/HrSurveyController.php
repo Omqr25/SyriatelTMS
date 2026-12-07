@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Survey;
 
+use App\Services\Training\ProgramWorkspace;
 use App\Enums\SurveyStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Surveys\CloneSurveyRequest;
@@ -34,7 +35,7 @@ class HrSurveyController extends Controller
         ]);
 
         $query = Survey::query()
-            ->when(isset($filters['training_program_id']), fn (Builder $query) => $query->where('training_program_id', $filters['training_program_id']))
+            ->when(ProgramWorkspace::requestedId(), fn (Builder $query, $id) => $query->where('training_program_id', $id))
             ->when(
                 isset($filters['status']),
                 fn (Builder $query) => $query->where('status', $filters['status']),
@@ -60,7 +61,7 @@ class HrSurveyController extends Controller
     private function listResponse(Builder $query): JsonResponse
     {
         $surveys = SurveyAnalytics::withCounts($query)
-            ->with('trainingProgram:id,name')
+            ->with('trainingProgram')
             ->withCount('questions')
             ->latest('id')->paginate(20)->withQueryString()
             ->through(function (Survey $survey) {
@@ -97,6 +98,7 @@ class HrSurveyController extends Controller
 
     public function show(Survey $survey): JsonResponse
     {
+        ProgramWorkspace::verifyOwner($survey->training_program_id);
         return $this->definition($survey);
     }
 
@@ -161,13 +163,17 @@ class HrSurveyController extends Controller
         ));
     }
 
-    public function analytics(Survey $survey): JsonResponse
+    public function analytics(Request $request, Survey $survey): JsonResponse
     {
-        return response()->json(['data' => $this->analytics->summary($survey)]);
+        ProgramWorkspace::verifyOwner($survey->training_program_id);
+        $filters = $request->validate(['department_id' => ['sometimes', 'integer', 'min:1']]);
+
+        return response()->json(['data' => $this->analytics->summary($survey, isset($filters['department_id']) ? (int) $filters['department_id'] : null)]);
     }
 
     public function responses(Request $request, Survey $survey): JsonResponse
     {
+        ProgramWorkspace::verifyOwner($survey->training_program_id);
         $data = $request->validate(['per_page' => ['sometimes', 'integer', 'between:1,100']]);
 
         return response()->json($this->analytics->responses($survey, (int) ($data['per_page'] ?? 25)));
@@ -175,6 +181,7 @@ class HrSurveyController extends Controller
 
     public function export(Request $request, Survey $survey): Response
     {
+        ProgramWorkspace::verifyOwner($survey->training_program_id);
         $data = $request->validate(['format' => ['sometimes', Rule::in(['xlsx', 'csv'])]]);
 
         return $this->analytics->export($survey, $data['format'] ?? 'xlsx');

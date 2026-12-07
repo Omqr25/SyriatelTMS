@@ -190,7 +190,7 @@ Route::prefix('v1')->group(function () {
         });
 
 
-        Route::middleware('role:HR')->group(function () {
+        Route::middleware(['role:HR', UseRequestLocale::class])->group(function () {
             Route::get('hr/profile', [AuthController::class, 'hrProfile']);
             Route::prefix('training-programs/{program}/matching')
                 ->where(['program' => '[0-9]+', 'run' => '[0-9]+', 'position' => '[0-9]+', 'application' => '[0-9]+'])
@@ -228,9 +228,12 @@ Route::prefix('v1')->group(function () {
             Route::delete('gallery/{photo}', [GalleryController::class, 'destroy'])->whereNumber('photo');
 
             Route::get('dashboard/hr', [DashboardController::class, 'HR']);
+            Route::get('dashboard/hr/overview', [DashboardController::class, 'overview'])->middleware(UseRequestLocale::class);
+            Route::get('dashboard/hr/programs/{program}', [DashboardController::class, 'program'])->whereNumber('program')->middleware(UseRequestLocale::class);
+            Route::get('dashboard/hr/programs/{program}/history/{kind}', [\App\Http\Controllers\Dashboard\ProgramHistoryController::class, 'index'])->whereNumber('program')->middleware(UseRequestLocale::class);
             Route::get('/reports/training_cycle', [DashboardController::class, 'trainingCycle',]);
             Route::get('evaluation/allEvaluations',[EvaluationController::class,'findAll']);
-            Route::prefix('training_program')->group(function () {
+            Route::prefix('training_program')->middleware(UseRequestLocale::class)->group(function () {
                 Route::get('management/list', [TrainingProgramController::class, 'management']);
                 Route::get('{training_program_id}/application-form', [ApplicationFormController::class, 'show']);
                 Route::put('{training_program_id}/application-form', [ApplicationFormController::class, 'save'])
@@ -301,7 +304,7 @@ Route::prefix('v1')->group(function () {
 
         });
 
-        Route::middleware('role:SUPERVISOR')->group(function () {
+        Route::middleware(['role:SUPERVISOR', UseRequestLocale::class])->group(function () {
             Route::get('dashboard/trainer', [DashboardController::class, 'trainer']);
             Route::get('supervisor/profile', [TrainerController::class, 'getProfile']);
             Route::prefix('application/trainer')->group(function () {

@@ -15,6 +15,11 @@ vi.mock("../../Api/notificationApi", () => ({
   markNotificationRead: vi.fn(),
   markAllNotificationsRead: vi.fn(),
 }));
+// Scope selection is covered by DashboardPage.test.jsx; these tests exercise shell routing.
+vi.mock("./workspace/ProgramWorkspace", () => ({
+  ProgramWorkspace: ({ children }) => children,
+  useProgramWorkspace: () => null,
+}));
 vi.mock("./pages/DashboardPage", () => ({ default: () => <p>Dashboard content</p> }));
 vi.mock("./pages/ApplicantsPage", () => ({ default: () => <p>Applicant list content</p> }));
 vi.mock("./pages/MatchingPlacementsPage", () => ({ default: () => <p>Matching content</p> }));

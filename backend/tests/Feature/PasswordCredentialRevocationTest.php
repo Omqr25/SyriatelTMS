@@ -283,7 +283,6 @@ class PasswordCredentialRevocationTest extends TestCase
             $this->bearer($token)->getJson(self::ACCOUNT)->assertUnauthorized();
             $this->bearer($token)->postJson(self::CHANGE, $this->changeBody())->assertUnauthorized();
             $this->bearer($token)->postJson(self::PUSH, ['token' => 'stale-device'])->assertUnauthorized();
-            $this->bearer($token)->postJson('/api/debug-device-token', ['token' => 'stale-device'])->assertUnauthorized();
         }
     }
 

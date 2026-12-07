@@ -1,3 +1,4 @@
+import { ProgramWorkspace } from "./workspace/ProgramWorkspace";
 import { HrAttendancePage } from "../../features/attendance/AttendancePage";
 import { HrCertificatesPage } from "../../features/certificates/CertificatesPage";
 import { accountRoutes } from "../../features/account/accountRoutes";
@@ -78,7 +79,7 @@ export const hrModule = {
     { path: "organization", icon: Building2, labelKey: "hr:navigation.organization",
       Component: () => <HrTabbedPage title="navigation.organization" tabs={organizationTabs} /> },
     { path: "training-programs", icon: BookLock, labelKey: "hr:navigation.trainingPrograms", Component: Registration },
-    { path: "reports", icon: FileText, labelKey: "hr:nav.reports", Component: ReportsPage },
+    { path: "reports", icon: FileText, labelKey: "hr:nav.reports", Component: () => <ProgramWorkspace><ReportsPage /></ProgramWorkspace> },
     { path: "certificates", icon: FileText, labelKey: "certificates:title", Component: HrCertificatesPage },
   ],
   accountNav: accountRoutes(ProfilePage),

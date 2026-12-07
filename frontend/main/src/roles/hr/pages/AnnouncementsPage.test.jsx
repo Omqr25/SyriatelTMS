@@ -25,6 +25,18 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+it("shows the announcement content in a dismissible dialog", async () => {
+  render(<AnnouncementsPage />);
+  const trigger = await screen.findByRole("button", { name: "workspace.details" });
+  trigger.focus();
+  fireEvent.click(trigger);
+  const dialog = screen.getByRole("dialog", { name: "Schedule" });
+  expect(within(dialog).getByText("Meet at nine.")).toBeTruthy();
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+
 it("prefills the announcement and replaces the saved card while preserving publication time", async () => {
   api.updateAnnouncementApi.mockResolvedValue({
     data: { ...announcement, title: "Updated schedule", updated_at: "2026-11-22T11:15:00+03:00" },

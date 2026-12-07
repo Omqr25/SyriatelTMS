@@ -1,4 +1,5 @@
-import { Clock, Megaphone, Pencil, Trash2 } from "lucide-react";
+import { useProgramWorkspace } from "../workspace/ProgramWorkspace";
+import { Clock, Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Badge from "../../../components/ui/Badge";
@@ -123,6 +124,8 @@ function AnnouncementFormModal({
 }
 
 export default function AnnouncementsPage() {
+  const program = useProgramWorkspace();
+  const canWrite = !program || (program.lifecycle_phase === "in_progress" && !program.archived_at);
   const { t, i18n } = useTranslation("hr");
   const { announcements, loading, loadingCreate, sendAnnouncement, mutateAnnouncement } = useAnnouncements(
     getAllAnnouncementsApi, sendAnnouncementsApi,
@@ -177,9 +180,9 @@ export default function AnnouncementsPage() {
 
   return (
     <>
-      <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
+      {canWrite && <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
         {t("announcements.send")}
-      </FloatingActionButton>
+      </FloatingActionButton>}
       <div className={styles.list}>
         {announcements.map((announcement) => (
           <Card key={announcement.id}>
@@ -187,7 +190,7 @@ export default function AnnouncementsPage() {
               <h4>{announcement.title}</h4>
               <Badge>{announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}</Badge>
             </div>
-            <p className={styles.details}>{announcement.description}</p>
+            <p className={`${styles.details} ${styles.preview}`}>{announcement.description}</p>
             <div className={styles.footer}>
               <div className={styles.dates}>
                 <span className={styles.date}>
@@ -203,20 +206,22 @@ export default function AnnouncementsPage() {
                   </span>
                 )}
               </div>
-              {!announcement.survey_id && (
-                <div className={styles.actions}>
+              <div className={styles.actions}>
+                <Button size="sm" variant="secondary" icon={Eye}
+                  onClick={() => openDialog("details", announcement)}>{t("workspace.details")}</Button>
+                {canWrite && !announcement.survey_id && !announcement.read_only && <>
                   <Button size="sm" variant="secondary" icon={Pencil}
                     onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>
                   <Button size="sm" variant="soft" icon={Trash2}
                     onClick={() => openDialog("delete", announcement)}>{t("announcements.delete")}</Button>
-                </div>
-              )}
+                </>}
+              </div>
             </div>
           </Card>
         ))}
       </div>
 
-      {dialog && dialog.type !== "delete" && (
+      {(dialog?.type === "create" || dialog?.type === "edit") && (
         <AnnouncementFormModal
           key={`${dialog.type}-${editing?.id ?? "new"}`}
           editing={editing}
@@ -227,6 +232,11 @@ export default function AnnouncementsPage() {
           onClose={() => setDialog(null)}
           onSave={saveAnnouncement}
         />
+      )}
+      {dialog?.type === "details" && (
+        <Modal title={editing.title} onClose={closeDialog}>
+          <p className={styles.details}>{editing.description}</p>
+        </Modal>
       )}
       {dialog?.type === "delete" && (
         <Modal size="small" title={t("announcements.delete")} onClose={closeDialog} footer={

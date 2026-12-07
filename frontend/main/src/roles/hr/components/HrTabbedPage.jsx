@@ -1,3 +1,5 @@
+import { ProgramWorkspace } from "../workspace/ProgramWorkspace";
+import ProgramHistory from "../workspace/ProgramHistory";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation } from "react-router-dom";
 import HrTabBar, { useHrTabs } from "./HrTabs";
@@ -22,12 +24,19 @@ export default function HrTabbedPage({ title, tabs }) {
   const { selected, select } = useHrTabs(tabs.map(({ id }) => id));
   const { Component, listLayout } = tabs.find(({ id }) => id === selected);
 
+  const record = { list: title === "navigation.applicants" ? "applicants" : "trainees",
+    matching: "applicants", "english-scores": "applicants", assigned: "applicants",
+    interviews: "interviews", evaluations: "evaluations", attendance: "attendance",
+    announcements: "announcements", surveys: "surveys" }[selected];
+  const renderHistory = (program) => selected === "surveys"
+    ? <Component key={selected} />
+    : <ProgramHistory key={record} program={program} initial={record} />;
   return (
     <div className={`${styles.page} ${layout.tabbed}`} data-page-scroll={listLayout ? "" : undefined}>
       <HrTabBar label={t(title)} tabs={tabs.map(({ id, label }) => ({ id, text: t(label) }))}
         prefix="hr" panelId="hr-tab-panel" selected={selected} select={select} />
       <div id="hr-tab-panel" className={listLayout ? layout.stack : styles.panel} role="tabpanel" aria-labelledby={`hr-tab-${selected}`}>
-        <Component key={selected} />
+        {record ? <ProgramWorkspace history={renderHistory}><Component key={selected} /></ProgramWorkspace> : <Component key={selected} />}
       </div>
     </div>
   );

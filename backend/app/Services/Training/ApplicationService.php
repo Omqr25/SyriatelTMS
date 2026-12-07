@@ -4,6 +4,8 @@ namespace App\Services\Training;
 
 use App\Enums\ApplicationAttachmentTypes;
 use App\Enums\ApplicationStatus;
+use App\Enums\TrainingProgramOperation;
+use App\Exceptions\ProgramLifecycleConflict;
 use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
@@ -44,6 +46,8 @@ class ApplicationService
 
     private function lockedApplication(int $id): Application
     {
+        $programId = Application::whereKey($id)->value('training_program_id');
+        $program = $programId ? $this->lifecycle->lock($programId) : null;
         $application = Application::lockForUpdate()->find($id);
         if (! $application) {
             throw new ErrorException(
@@ -52,7 +56,16 @@ class ApplicationService
             );
         }
 
-        return $application;
+        if (! $program || (int) $application->training_program_id !== (int) $program->id) {
+            throw new ProgramLifecycleConflict('PROGRAM_CONTEXT_MISMATCH');
+        }
+
+        return $application->setRelation('trainingProgram', $program);
+    }
+
+    private function ensureRecruitmentOpen(Application $application): void
+    {
+        $this->lifecycle->ensureAllowed($application->trainingProgram, TrainingProgramOperation::Recruit);
     }
 
     /**
@@ -63,6 +76,7 @@ class ApplicationService
         protected TrainingProgramService $trainingProgramService,
         protected InboxPublisher $inbox,
         protected ApplicationAnswerService $applicationAnswers,
+        protected ProgramLifecycleGuard $lifecycle,
     ) {
         //
     }
@@ -94,8 +108,9 @@ class ApplicationService
 
             $application = DB::transaction(function () use ($data, $formId, $answers, $paths, &$commitAttempted) {
                 $program = TrainingProgram::lockForUpdate()->findOrFail($data['training_program_id']);
-                if ($program->phase() !== 'registration_open') {
-                    throw new ErrorException(__('training_program.registration_closed'), 409, ['reason' => 'registration_closed']);
+                if ($denial = $this->lifecycle->denial($program, TrainingProgramOperation::Apply)) {
+                    // Older guest clients use this reason to refresh a closed intake form.
+                    throw new ProgramLifecycleConflict($denial, 'registration_closed');
                 }
                 $form = $this->applicationAnswers->resolveForm($program, $formId, $answers);
                 $values = $form ? $this->applicationAnswers->validate($form, $answers) : [];
@@ -145,15 +160,15 @@ class ApplicationService
 
     public function delete(int $application_id): void
     {
-        $application = $this->find($application_id);
-        if ($application->interviews()->exists()) {
-            throw new ErrorException(
-                __('application.delete_error'),
-                ApiCode::BAD_REQUEST,
-            );
-        }
+        DB::transaction(function () use ($application_id) {
+            $application = $this->lockedApplication($application_id);
+            $this->ensureRecruitmentOpen($application);
+            if ($application->interviews()->exists()) {
+                throw new ErrorException(__('application.delete_error'), ApiCode::BAD_REQUEST);
+            }
 
-        $application->delete();
+            $application->delete();
+        }, 3);
     }
 
     public function find(int $application_id): Application
@@ -165,6 +180,8 @@ class ApplicationService
                 ApiCode::NOT_FOUND,
             );
         }
+
+        ProgramWorkspace::verifyOwner((int) $application->training_program_id);
 
         return $application->load(self::RESOURCE_RELATIONS);
     }
@@ -178,14 +195,17 @@ class ApplicationService
             'sort_direction' => ['sometimes', 'required', 'string', Rule::in(['asc', 'desc'])],
         ]);
 
+        $program = ProgramWorkspace::selected();
+        $historical = $program && ($program->hasEnded() || ! $program->isVisible());
         $query = Application::filter($request->query())
-            ->whereNotIn('status', [
+            ->when($program, fn ($query) => $query->where('training_program_id', $program->id))
+            ->when(! $historical, fn ($query) => $query->whereNotIn('status', [
                 ApplicationStatus::FIRED->value,
                 ApplicationStatus::REJECTED->value,
                 ApplicationStatus::COMPLETED->value,
             ])
             ->where('commitment', true)
-            ->where('previous_training', false);
+            ->where('previous_training', false));
 
         $direction = $options['sort_direction'] ?? 'asc';
         switch ($options['sort_by'] ?? null) {
@@ -223,7 +243,7 @@ class ApplicationService
 
     public function assignedAndQualifiedApplications()
     {
-        $training_program = $this->trainingProgramService->upcomingTrainingProgram();
+        $training_program = ProgramWorkspace::selected() ?? $this->trainingProgramService->upcomingTrainingProgram();
 
         if (! $training_program) {
             return collect();
@@ -246,7 +266,7 @@ class ApplicationService
 
     public function interviewApplications()
     {
-        $training_program = $this->trainingProgramService->upcomingTrainingProgram();
+        $training_program = ProgramWorkspace::selected() ?? $this->trainingProgramService->upcomingTrainingProgram();
 
         if (! $training_program) {
             return collect();
@@ -307,6 +327,7 @@ class ApplicationService
     {
         return DB::transaction(function () use ($application_id, $trainer_id) {
             $application = $this->lockedApplication($application_id);
+            $this->ensureRecruitmentOpen($application);
             if ($application->status !== ApplicationStatus::PENDING) {
                 throw new ErrorException(
                     __('application.assign_error'),
@@ -342,6 +363,7 @@ class ApplicationService
                 'acceptOrReject',
                 $application,
             );
+            $this->ensureRecruitmentOpen($application);
             if (
                 ! in_array(
                     $type,
@@ -369,6 +391,7 @@ class ApplicationService
     {
         return DB::transaction(function () use ($application_id, $data) {
             $application = $this->lockedApplication($application_id);
+            $this->ensureRecruitmentOpen($application);
             if ($application->status !== ApplicationStatus::QUALIFIED) {
                 throw new ErrorException(
                     __('application.invalidStatusForInterviewQualified'),
@@ -427,6 +450,7 @@ class ApplicationService
     {
         return DB::transaction(function () use ($applicationId, $interviewId, $data) {
             $application = $this->lockedApplication($applicationId);
+            $this->ensureRecruitmentOpen($application);
             $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
             $interview = $application->interviews()->latest('id')->lockForUpdate()->first();
             if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $interview?->id !== $interviewId || $interview->evaluation !== null) {
@@ -494,6 +518,7 @@ class ApplicationService
     {
         DB::transaction(function () use ($applicationId, $interviewId, $version) {
             $application = $this->lockedApplication($applicationId);
+            $this->ensureRecruitmentOpen($application);
             $trainerId = $application->interviews()->whereKey($interviewId)->value('trainer_id');
             if ($trainerId === null) {
                 throw new ErrorException(__('application.interviewNotFound'), ApiCode::NOT_FOUND);
@@ -580,6 +605,7 @@ class ApplicationService
 
             Gate::forUser($user)->authorize('setResult', $interview);
             $application = $this->lockedApplication($interview->application_id);
+            $this->ensureRecruitmentOpen($application);
             $latest = $application->interviews()->latest('id')->lockForUpdate()->first();
             if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $latest?->id !== $interview->id || $latest->cancelled_at !== null) {
                 throw new ErrorException(
@@ -616,7 +642,7 @@ class ApplicationService
                 $this->inbox->publish(
                     $user, $hr, 'interview_evaluated', (string) $interview->id,
                     __('interview.notification_title'), __('interview.notification_description'),
-                    ['interview_id' => $interview->id],
+                    ['training_program_id' => $application->training_program_id, 'interview_id' => $interview->id],
                 );
             }
 
@@ -630,6 +656,7 @@ class ApplicationService
     ) {
         return DB::transaction(function () use ($application_id, $type) {
             $application = $this->lockedApplication($application_id);
+            $this->ensureRecruitmentOpen($application);
             if (
                 ! in_array(
                     $type,
@@ -672,20 +699,15 @@ class ApplicationService
 
     public function activateTrainee(int $application_id)
     {
-        $programId = Application::whereKey($application_id)->value('training_program_id');
-
-        return DB::transaction(function () use ($application_id, $programId) {
+        return DB::transaction(function () use ($application_id) {
             // Serialize new enrollments with program date edits and completion.
-            $program = TrainingProgram::lockForUpdate()->find($programId);
             $application = $this->lockedApplication($application_id);
+            $this->ensureRecruitmentOpen($application);
             if ($application->status !== ApplicationStatus::ACCEPTED) {
                 throw new ErrorException(
                     __('application.activateError'),
                     ApiCode::BAD_REQUEST,
                 );
-            }
-            if (! $program || (int) $application->training_program_id !== (int) $program->id || $program->hasEnded()) {
-                throw new ErrorException(__('training_program.activation_ended'), ApiCode::BAD_REQUEST);
             }
             $trainer = $application->assigns()->latest('id')->first()?->trainer;
             $department = $trainer?->department;

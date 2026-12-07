@@ -16,6 +16,17 @@ api.interceptors.request.use((config) => {
     config.headers.set("Authorization", `Bearer ${token}`);
   }
 
+  if (typeof document !== "undefined" && document.documentElement.lang && !config.headers.has("Accept-Language")) {
+    config.headers.set("Accept-Language", document.documentElement.lang);
+  }
+
+  const path = config.url?.replace(/^\//, "") ?? "";
+  const context = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("training_program_id");
+  const scoped = /^(application|trainee|evaluation|attendance|absence|vacation_request|announcement|english-score-imports|training-programs|hr\/surveys|reports\/training_cycle)(\/|$)/;
+  if (context && window.location.pathname.startsWith("/hr/") && scoped.test(path)) {
+    config.headers.set("X-Training-Program", context);
+  }
+
   return config;
 });
 
