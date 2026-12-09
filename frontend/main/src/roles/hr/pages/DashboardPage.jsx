@@ -195,7 +195,6 @@ function GeneralOverview() {
           { key: "end_date", align: "center", compact: true, header: t("endDate"), render: (row) => date(row.end_date) },
           { key: "applicants", align: "center", compact: true, header: label("applicants"), render: (row) => value(row.applicants) },
           { key: "enrollments", align: "center", compact: true, header: label("enrolled"), render: (row) => value(row.enrollments) },
-          { key: "action", align: "center", compact: true, header: t("hr:workspace.details"), render: (row) => <Link className={styles.link} to={programHref(row.id)}>{t("hr:workspace.open")}</Link> },
         ]} />
         <Pagination currentPage={data.programs.current_page} totalPages={data.programs.last_page} onPageChange={(page) => change({ page })} />
       </Panel>
