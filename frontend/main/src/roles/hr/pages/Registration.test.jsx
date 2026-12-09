@@ -285,9 +285,14 @@ it("reopens the selected program’s persisted export and downloads the ready pa
 it("keeps card information in place and restores focus when the action menu closes", async () => {
   const heading = await openList(true, { delete_block: "linked" });
   const card = within(heading.closest("section"));
-  expect(card.getAllByText(/1\/2\/30|31\/3\/30|1\/1\/30|31\/1\/30/)).toHaveLength(4);
+  const link = card.getByRole("link", { name: program.name });
+  expect(link.getAttribute("href")).toBe("/hr/dashboard?tab=program&training_program_id=7");
+  expect(link.contains(heading)).toBe(true);
+  expect(within(link).getAllByText(/1\/2\/30|31\/3\/30|1\/1\/30|31\/1\/30/)).toHaveLength(4);
+  expect(card.getAllByRole("link")).toHaveLength(1);
   expect(card.getAllByRole("button")).toHaveLength(1);
   const trigger = card.getByRole("button", { name: "registration.programActions" });
+  expect(link.contains(trigger)).toBe(false);
   trigger.focus();
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
   const items = card.getAllByRole("menuitem");

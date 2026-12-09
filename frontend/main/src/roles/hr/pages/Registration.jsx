@@ -306,19 +306,21 @@ export default function Registration() {
         {!visiblePrograms.length && <p role="status">{t("registration.noMatches")}</p>}
         <div className={styles.grid}>
           {visiblePrograms.map((program) => (
-            <Card key={program.id} className={styles.card}>
-              <div className={`${styles.flex} ${styles.programHeading}`}>
-                <School color="#e60000" size={22} />
-                <h3>{program.name}</h3>
-                <Badge tone={phaseTones[program.phase]}>{t(`registration.phases.${program.phase}`)}</Badge>
-              </div>
-              {Object.entries(dateLabels).map(([key, label]) => (
-                <div key={key} className={styles.flex}>
-                  <span className={styles.bold}>{t(`registration.${label}`)}:</span>
-                  <p className={styles.value} dir="ltr">{formatDate(program[key])}</p>
+            <section key={program.id} className={styles.card}>
+              <Card as={Link} to={`/hr/dashboard?tab=program&training_program_id=${program.id}`}
+                aria-label={program.name} className={`${layout.metricLink} ${styles.programLink}`}>
+                <div className={`${styles.flex} ${styles.programHeading}`}>
+                  <School color="#e60000" size={22} aria-hidden="true" />
+                  <h3>{program.name}</h3>
+                  <Badge tone={phaseTones[program.phase]}>{t(`registration.phases.${program.phase}`)}</Badge>
                 </div>
-              ))}
-              <Link to={`/hr/dashboard?tab=program&training_program_id=${program.id}`}>{t("workspace.open")}</Link>
+                {Object.entries(dateLabels).map(([key, label]) => (
+                  <div key={key} className={styles.flex}>
+                    <span className={styles.bold}>{t(`registration.${label}`)}:</span>
+                    <p className={styles.value} dir="ltr">{formatDate(program[key])}</p>
+                  </div>
+                ))}
+              </Card>
               <ProgramActions program={program} actions={[
                 { label: t("applicantExports.open"), icon: Download, run: () => setExportProgram(program) },
                 ...(canManage ? [
@@ -334,7 +336,7 @@ export default function Registration() {
                     run: () => setAction({ type: "delete", program }) },
                 ] : []),
               ]} />
-            </Card>
+            </section>
           ))}
         </div>
       </div>
