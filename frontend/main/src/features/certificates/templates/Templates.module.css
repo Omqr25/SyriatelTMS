@@ -33,7 +33,7 @@
   align-items: center;
 }
 .tools :is(button, select) { block-size: 36px; }
-.tools select { padding: 4px 8px; }
+.tools select { padding-block: 4px; padding-inline-start: 8px; }
 .tools .iconTool { inline-size: 36px; padding: 0; }
 .proofTool { margin-inline-start: auto; }
 .card h3 { margin: 0; }
