@@ -187,15 +187,15 @@ function GeneralOverview() {
           <EnrollmentOutcomes stats={stats} label={label} t={t} />
         </Panel>
       </div>
-      <Panel title="register" subtitle="registerSubtitle">
+      <Panel title="register">
         <Table rows={data.programs.data} emptyText={t("hr:workspace.noPrograms")} columns={[
           { key: "name", header: t("hr:workspace.program"), render: (row) => <Link className={styles.link} to={programHref(row.id)}>{row.name}</Link> },
-          { key: "phase", header: t("common:label.status"), render: (row) => <Badge>{phase(row.phase)}</Badge> },
-          { key: "start_date", header: t("startDate"), render: (row) => date(row.start_date) },
-          { key: "end_date", header: t("endDate"), render: (row) => date(row.end_date) },
-          { key: "applicants", header: label("applicants"), render: (row) => value(row.applicants) },
-          { key: "enrollments", header: label("enrolled"), render: (row) => value(row.enrollments) },
-          { key: "action", header: t("hr:workspace.details"), render: (row) => <Link className={styles.link} to={programHref(row.id)}>{t("hr:workspace.open")}</Link> },
+          { key: "phase", align: "center", compact: true, header: t("common:label.status"), render: (row) => <Badge>{phase(row.phase)}</Badge> },
+          { key: "start_date", align: "center", compact: true, header: t("startDate"), render: (row) => date(row.start_date) },
+          { key: "end_date", align: "center", compact: true, header: t("endDate"), render: (row) => date(row.end_date) },
+          { key: "applicants", align: "center", compact: true, header: label("applicants"), render: (row) => value(row.applicants) },
+          { key: "enrollments", align: "center", compact: true, header: label("enrolled"), render: (row) => value(row.enrollments) },
+          { key: "action", align: "center", compact: true, header: t("hr:workspace.details"), render: (row) => <Link className={styles.link} to={programHref(row.id)}>{t("hr:workspace.open")}</Link> },
         ]} />
         <Pagination currentPage={data.programs.current_page} totalPages={data.programs.last_page} onPageChange={(page) => change({ page })} />
       </Panel>
