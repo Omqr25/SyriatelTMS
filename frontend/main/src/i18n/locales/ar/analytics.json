@@ -38,17 +38,17 @@
   "notSubmitted": "غير مسلّمة",
   "remainingToIssue": "المتبقي للإصدار",
   "historicalNotice": "السجلات التاريخية محمية. تتاح إجراءات التقارير والشهادات المصرّح بها.",
-  "executive": "النظرة التنفيذية",
+  "executive": "التحليل الإداري",
   "executiveReadOnly": "تنفيذي · للقراءة فقط",
   "allPrograms": "جميع البرامج التدريبية",
   "departmentDistribution": "توزيع الأقسام",
   "managementIndicators": "مؤشرات الإدارة",
   "departmentBreakdown": "تفاصيل الأقسام والمشرفين",
   "sections": {
-    "overview": "نظرة عامة",
-    "recruitment": "التوظيف",
+    "overview": "ملخص البرنامج",
+    "recruitment": "الاستقطاب والقبول",
     "training": "أداء التدريب",
-    "departments": "الأقسام",
+    "departments": "توزيع المتدربين",
     "feedback": "الاستبيانات والشهادات"
   },
   "timeline": {

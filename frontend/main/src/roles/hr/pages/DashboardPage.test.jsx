@@ -59,6 +59,10 @@ it("keeps historical cohorts in the general view and switches to an independent 
   });
 
   render(<MemoryRouter initialEntries={["/hr/dashboard"]}><DashboardPage /></MemoryRouter>);
+  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+    "Portfolio Overview", "Program Analytics", "Executive Analytics",
+  ]);
+  expect(screen.getByRole("heading", { name: "Portfolio Overview" })).toBeTruthy();
   expect((await screen.findAllByText("2025 cohort")).length).toBeGreaterThan(0);
   const register = within(screen.getByRole("table"));
   const row = within(register.getByRole("row", { name: /2025 cohort/ }));
@@ -70,20 +74,21 @@ it("keeps historical cohorts in the general view and switches to an independent 
     .toBe("/hr/certificates?tab=issuance&program=11&training_program_id=11");
   expect(screen.getByRole("link", { name: "View certificates" }).getAttribute("href"))
     .toBe("/hr/certificates?tab=archive&archiveProgram=11&training_program_id=11");
-  expect(screen.getByRole("tab", { name: "Executive Overview" })).toBeTruthy();
-  const tabs = within(screen.getByRole("tablist", { name: "Program Overview" }));
+  expect(screen.getByRole("heading", { name: "Program Analytics" })).toBeTruthy();
+  const tabs = within(screen.getByRole("tablist", { name: "Program Analytics" }));
   expect(tabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-    "Overview", "Recruitment", "Training Performance", "Departments", "Surveys & Certificates",
+    "Program Summary", "Recruitment & Admission", "Training Performance", "Trainee Distribution", "Surveys & Certificates",
   ]);
-  fireEvent.click(tabs.getByRole("tab", { name: "Recruitment" }));
+  fireEvent.click(tabs.getByRole("tab", { name: "Recruitment & Admission" }));
   expect(screen.getByRole("heading", { name: "Application decisions" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Training program 2025 cohort" }));
   fireEvent.click(screen.getByRole("option", { name: /2026 cohort/ }));
   expect(await screen.findByText("Track training activities and outcomes for this program.")).toBeTruthy();
   expect(screen.queryByText("Historical · read-only")).toBeNull();
   expect(api.get).toHaveBeenCalledWith("dashboard/hr/programs/12", expect.any(Object));
-  fireEvent.click(screen.getByRole("tab", { name: "Departments", exact: true }));
+  fireEvent.click(screen.getByRole("tab", { name: "Trainee Distribution", exact: true }));
   fireEvent.click(screen.getByRole("button", { name: "Engineering" }));
   expect(await screen.findByText("Training supervisor")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Executive Analytics" })).toBeTruthy();
   expect(api.get).toHaveBeenCalledWith("dashboard/hr/executive/departments/7", expect.objectContaining({ params: { program_id: "12" } }));
 });

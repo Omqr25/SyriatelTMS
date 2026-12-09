@@ -618,9 +618,9 @@
     "retention": "Each new file is available for {{hours}} hours after it is ready."
   },
   "workspace": {
-    "general": "General Overview",
+    "general": "Portfolio Overview",
     "program": "Training program",
-    "programOverview": "Program Overview",
+    "programOverview": "Program Analytics",
     "choose": "Select a training program",
     "chooseHint": "Select a program to view its records.",
     "noPrograms": "No training programs found.",
@@ -668,7 +668,6 @@
     },
     "phaseInfo": {
       "registration_open": "Track applications and recruitment progress.",
-      "registration_closed": "Continue matching, interviews and admission for existing applicants.",
       "in_progress": "Track training activities and outcomes for this program.",
       "completed": "View historical outcomes, reports and certificates."
     },
