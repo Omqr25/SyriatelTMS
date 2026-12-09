@@ -38,17 +38,17 @@
   "notSubmitted": "Not submitted",
   "remainingToIssue": "Remaining to issue",
   "historicalNotice": "Protected historical records. Authorized reporting and certificate actions remain available.",
-  "executive": "Executive Overview",
+  "executive": "Executive Analytics",
   "executiveReadOnly": "Executive · read-only",
   "allPrograms": "All training programs",
   "departmentDistribution": "Department distribution",
   "managementIndicators": "Management indicators",
   "departmentBreakdown": "Department & supervisor breakdown",
   "sections": {
-    "overview": "Overview",
-    "recruitment": "Recruitment",
+    "overview": "Program Summary",
+    "recruitment": "Recruitment & Admission",
     "training": "Training Performance",
-    "departments": "Departments",
+    "departments": "Trainee Distribution",
     "feedback": "Surveys & Certificates"
   },
   "timeline": {

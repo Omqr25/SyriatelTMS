@@ -339,6 +339,7 @@ function ProgramOverview() {
   const historical = cohort.lifecycle_phase === "completed" || cohort.administratively_archived_at;
   const scope = `training_program_id=${program}`;
   const records = params.get("records");
+  const phaseHint = t(`hr:workspace.phaseInfo.${cohort.lifecycle_phase}`, { defaultValue: "" });
   return <div className={styles.stack}>
     {historical && <Card className={styles.panel}><p>{t("historicalNotice")}</p>
       <div className={styles.controls}>
@@ -353,8 +354,7 @@ function ProgramOverview() {
         <Link className={styles.link} to={`/hr/certificates?tab=archive&archiveProgram=${program}&${scope}`}>{t("certificates:archive.open")}</Link>
       </div>
     </Card>}
-    {!historical && cohort.lifecycle_phase !== "upcoming" &&
-      <p className={styles.hint}>{t(`hr:workspace.phaseInfo.${cohort.lifecycle_phase}`)}</p>}
+    {!historical && phaseHint && <p className={styles.hint}>{phaseHint}</p>}
     <HrTabBar label={t("hr:workspace.programOverview")} prefix="analytics-program" panelId="analytics-program-panel"
       selected={section} select={change} tabs={sections.map((id) => ({ id, text: t(`sections.${id}`) }))} />
     <div id="analytics-program-panel" className={styles.stack} role="tabpanel" aria-labelledby={`analytics-program-tab-${section}`}>
