@@ -95,7 +95,7 @@ function Bar({ percent, muted = false }) {
 }
 
 function Donut({ items }) {
-  const { t, value } = useLabels();
+  const { value } = useLabels();
   const total = items.reduce((sum, [, count]) => sum + count, 0);
   let offset = 0;
   const gradient = items.map(([, count], i) => {
@@ -105,7 +105,7 @@ function Donut({ items }) {
   }).join(", ");
   return <div className={styles.donutLayout}>
     <div className={styles.donut} style={{ background: total ? `conic-gradient(${gradient})` : "var(--ink-100)" }}>
-      <div><strong>{value(total)}</strong><small>{t("totalRecords")}</small></div>
+      <div><strong>{value(total)}</strong></div>
     </div>
     <dl className={styles.metricRows}>{items.map(([name, count], i) => <div key={name}>
       <dt><span className={styles.dot} style={{ "--stage-fill": palette[i % palette.length] }} />{name}</dt>
@@ -243,8 +243,8 @@ function OverviewSection({ data }) {
     <Metrics keys={profileLabels} data={stats} />
     <PortfolioTimeline programs={[timeline]} today={data.today} detail programLink={programHref} />
     <div className={styles.split}>
-      <Panel title="recruitmentOutcomes" subtitle="decisionsSubtitle"><Decisions stats={stats} t={t} label={label} /></Panel>
-      <Panel title="operationalSummary" subtitle="programIndicators">
+      <Panel title="recruitmentOutcomes"><Decisions stats={stats} t={t} label={label} /></Panel>
+      <Panel title="operationalSummary">
         <MetricRows items={["conducted", "evaluated", "absence_days", "tasks", "survey_participation", "issued"].map((key) => [label(key), stats[key]])} />
       </Panel>
     </div>
@@ -256,15 +256,15 @@ function RecruitmentSection({ stats }) {
   return <>
     <Metrics keys={["applicants", "accepted", "conducted", "enrolled"]} data={stats} />
     <div className={styles.split}>
-      <Panel title="decisions" subtitle="decisionsSubtitle"><Decisions stats={stats} t={t} label={label} /></Panel>
-      <Panel title="recruitmentIndicators" subtitle="recruitmentIndicatorsSubtitle">
+      <Panel title="decisions"><Decisions stats={stats} t={t} label={label} /></Panel>
+      <Panel title="recruitmentIndicators">
         {["applicants", "conducted", "accepted", "enrolled"].map((key) => <div className={styles.series} key={key}>
           <div className={styles.heading}><span>{label(key)}</span><strong>{value(stats[key])}</strong></div>
           <Bar percent={stats.applicants ? 100 * stats[key] / Math.max(stats.applicants, stats.conducted) : 0} />
         </div>)}
       </Panel>
     </div>
-    <Panel title="admissions" subtitle="programIndicators"><MetricRows items={[
+    <Panel title="admissions"><MetricRows items={[
       [label("scheduled"), stats.scheduled], [t("acceptedWithoutEnrollment"), stats.accepted_without_enrollment], [label("rejected"), stats.rejected],
     ]} /></Panel>
   </>;
@@ -277,10 +277,10 @@ function TrainingSection({ data, onDepartment }) {
   return <>
     <Metrics keys={["active", "evaluated", "absence_days", "approved_leave"]} data={stats} />
     <div className={styles.split}>
-      <Panel title="taskDelivery" subtitle="taskDeliverySubtitle">
+      <Panel title="taskDelivery">
         <Donut items={statuses.map((key) => [t(`taskStatus.${key}`), Number(stats.task_status?.[key] ?? 0)])} />
       </Panel>
-      <Panel title="evaluationAttendance" subtitle="programIndicators">
+      <Panel title="evaluationAttendance">
         <MetricRows items={[
           [label("evaluated"), stats.evaluated], [t("evaluationCoverage"), stats.evaluation_coverage],
           [label("absence_days"), stats.absence_days], [label("approved_leave"), stats.approved_leave],
@@ -288,7 +288,7 @@ function TrainingSection({ data, onDepartment }) {
         ]} />
       </Panel>
     </div>
-    <Panel title="departmentProgress" subtitle="departmentProgressSubtitle"><DepartmentTable rows={data.departments} onSelect={onDepartment} /></Panel>
+    <Panel title="departmentProgress"><DepartmentTable rows={data.departments} onSelect={onDepartment} /></Panel>
   </>;
 }
 
@@ -302,11 +302,11 @@ function FeedbackSection({ data }) {
   return <>
     <Metrics keys={["surveys", "submitted", "survey_participation", "announcements"]} data={{ ...stats, submitted: participation?.numerator }} />
     <div className={styles.split}>
-      <Panel title="hr:workspace.metric.survey_participation" subtitle="eligibleRecipients">
+      <Panel title="hr:workspace.metric.survey_participation">
         <Donut items={[[t("submitted"), participation?.numerator ?? 0],
           [t("notSubmitted"), (participation?.denominator ?? 0) - (participation?.numerator ?? 0)]]} />
       </Panel>
-      <Panel title="certificates:title" subtitle="certificateSubtitle">
+      <Panel title="certificates:title">
         <MetricRows items={[[label("completed_trainees"), stats.completed_trainees], [label("issued"), issued],
           [t("remainingToIssue"), remaining]]} />
         <Bar percent={remaining + issued ? issued * 100 / (remaining + issued) : 0} />
