@@ -45,13 +45,18 @@ class SurveyAnalytics
         return $counts;
     }
 
-    public function summary(Survey $survey): array
+    public function summary(Survey $survey, ?int $department = null): array
     {
+        abort_if($department !== null && $survey->is_anonymous, 422);
         $survey->loadMissing('questions.options');
         $submittedAnswers = DB::table('survey_answers as answers')
             ->join('survey_responses as responses', 'responses.id', '=', 'answers.survey_response_id')
             ->where('responses.survey_id', $survey->id)
             ->where('responses.status', SurveyResponseStatus::SUBMITTED->value);
+        if ($department !== null) {
+            $submittedAnswers->whereIn('responses.trainee_id', $survey->recipients()
+                ->where('department_snapshot_id', $department)->select('trainee_id'));
+        }
         $stats = (clone $submittedAnswers)
             ->groupBy('answers.survey_question_id')
             ->select('answers.survey_question_id')
@@ -89,7 +94,29 @@ class SurveyAnalytics
             return $data;
         })->all();
 
-        return self::counts($survey) + ['questions' => $questions];
+        $counts = $department === null ? self::counts($survey) : $this->departmentCounts($survey, $department);
+
+        return $counts + [
+            'questions' => $questions,
+            'departments' => $survey->is_anonymous ? [] : $survey->recipients()->whereNotNull('department_snapshot_id')
+                ->distinct()->orderBy('department_snapshot_name')->get(['department_snapshot_id', 'department_snapshot_name']),
+        ];
+    }
+
+    private function departmentCounts(Survey $survey, int $department): array
+    {
+        $counts = $survey->recipients()->where('department_snapshot_id', $department)
+            ->selectRaw('participation_status, count(*) as total')->groupBy('participation_status')
+            ->toBase()->get()->pluck('total', 'participation_status');
+        $totals = [];
+        foreach (SurveyParticipationStatus::cases() as $status) {
+            $totals[$status->value] = (int) $counts->get($status->value, 0);
+        }
+        $totals['total'] = array_sum($totals);
+        $totals['eligible'] = $totals['total'] - $totals['excluded'];
+        $totals['response_rate'] = $totals['eligible'] ? round(100 * $totals['submitted'] / $totals['eligible'], 1) : 0;
+
+        return $totals;
     }
 
     public function responses(Survey $survey, int $perPage = 25): LengthAwarePaginator

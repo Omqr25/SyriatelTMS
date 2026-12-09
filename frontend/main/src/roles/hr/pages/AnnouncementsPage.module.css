@@ -1,1 +1,3 @@
+.details { color: var(--ink-700); white-space: pre-wrap; overflow-wrap: anywhere; }
+.preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .error { color: var(--red-700); }

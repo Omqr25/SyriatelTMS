@@ -1,3 +1,4 @@
+import { Select } from "../../../components/ui/Field";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 import Button from "../../../components/ui/Button";
@@ -116,7 +117,8 @@ function ResponseList({ id, t, locale }) {
 }
 
 export default function HrSurveyAnalytics({ id, status, t, locale }) {
-  const { data, error, reload } = useReport((signal) => getSurveyAnalytics(id, signal), [id, status], status === "open");
+  const [department, setDepartment] = useState("");
+  const { data, error, reload } = useReport((signal) => getSurveyAnalytics(id, signal, department), [id, status, department], status === "open");
   const [showResponses, setShowResponses] = useState(false);
   const [exporting, setExporting] = useState(null);
   const [exportError, setExportError] = useState(null);
@@ -140,6 +142,15 @@ export default function HrSurveyAnalytics({ id, status, t, locale }) {
       <SurveyFailure error={error} t={t} onReload={reload} />
       {data && (
         <>
+          {Boolean(data.departments?.length) && <label>
+            {t("departmentFilter")}
+            <Select value={department} onChange={(event) => setDepartment(event.target.value)}>
+              <option value="">{t("allDepartments")}</option>
+              {data.departments.map((entry) => <option key={entry.department_snapshot_id} value={entry.department_snapshot_id}>
+                {entry.department_snapshot_name}
+              </option>)}
+            </Select>
+          </label>}
           <Metrics analytics={data} t={t} locale={locale} />
           <details className={styles.collapsible}>
             <summary>{t("questionBreakdown")}</summary>

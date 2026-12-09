@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import layout from "../../components/layout/PageLayout.module.css";
@@ -112,7 +112,7 @@ function ArchiveProgram({ program }) {
       {archive && <>
         <div className={styles.actions}>
           <span className={styles.selectionCount} aria-live="polite">{t('archive.selectedCount', { count: selection.selected })}</span>
-          <Button variant="soft" disabled={selection.selected === 0} onClick={selection.clear}>{t('archive.deselectAll')}</Button>
+          <Button variant="soft" onClick={selection.clear}>{t('archive.deselectAll')}</Button>
         </div>
         <Table rows={archive.results.data} emptyText={t('archive.noResults')} columns={[
           { key: 'select', align: 'center', compact: true, header: <input type="checkbox" aria-label={t('archive.selectAll')} checked={selection.allChecked}
@@ -141,6 +141,7 @@ function ProgramPackages({ program, total, selection }) {
   const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const pendingAction = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -162,12 +163,15 @@ function ProgramPackages({ program, total, selection }) {
   }, [program, reload, t]);
 
   async function perform(action) {
+    if (pendingAction.current) return;
+    pendingAction.current = true;
     setBusy(true); setActionError('');
     try {
       await action();
     } catch (error) {
       setActionError(errorMessage(error, t('failed')));
     } finally {
+      pendingAction.current = false;
       setBusy(false);
     }
   }
@@ -176,11 +180,19 @@ function ProgramPackages({ program, total, selection }) {
     setReload(value => value + 1);
   }
   function build(format, all) {
+    if (!total || (!all && !selection.selected) || active) {
+      setActionError(t(!total ? 'archive.noIssued' : !all && !selection.selected ? 'archive.selectFirst' : 'archive.packageInProgress'));
+      return;
+    }
     return perform(async () => save(await requestCertificatePackage(program, {
       format, request_key: crypto.randomUUID(), ...(all ? { selection: 'all' } : selection.payload),
     })));
   }
   function download(item) {
+    if (Date.parse(item.expires_at) <= Date.now()) {
+      setActionError(t('archive.packageExpired'));
+      return;
+    }
     return perform(async () => {
       const file = await downloadCertificatePackage(program, item.id);
       const url = URL.createObjectURL(file);
@@ -193,13 +205,20 @@ function ProgramPackages({ program, total, selection }) {
   }
 
   const active = packages.some(packagingActive);
+  function retryPackage(item) {
+    if (Date.parse(item.expires_at) <= Date.now() || active) {
+      setActionError(t(active ? 'archive.packageInProgress' : 'archive.packageExpired'));
+      return;
+    }
+    return perform(async () => save(await retryCertificatePackage(program, item.id)));
+  }
   return <section className={styles.namePanel}>
     <h2>{t('archive.packages')}</h2>
     <p>{t('archive.packageHelp')}</p>
     <div className={styles.actions}>
-      {['pdf', 'zip'].map(format => <Button key={format} disabled={busy || active || !selection.selected}
+      {['pdf', 'zip'].map(format => <Button key={format} disabled={busy}
         onClick={() => build(format, false)}>{t(`archive.downloadSelected.${format}`)}</Button>)}
-      {['pdf', 'zip'].map(format => <Button key={format} variant="soft" disabled={busy || active || !total}
+      {['pdf', 'zip'].map(format => <Button key={format} variant="soft" disabled={busy}
         onClick={() => build(format, true)}>{t(`archive.downloadAll.${format}`)}</Button>)}
     </div>
     {loadError && <p role="alert">{loadError} <Button variant="soft" disabled={busy} onClick={() => setReload(value => value + 1)}>{t('retry')}</Button></p>}
@@ -210,11 +229,10 @@ function ProgramPackages({ program, total, selection }) {
           {' · '}{t('archive.packageProgress', item)}
           {packagingActive(item) && <progress value={item.processed} max={item.total} />}
         </label>
-        {item.status === 'ready' && <Button disabled={busy || Date.parse(item.expires_at) <= Date.now()} onClick={() => download(item)}>
+        {item.status === 'ready' && <Button disabled={busy} onClick={() => download(item)}>
           {t(`archive.download.${item.format}`)}
         </Button>}
-        {item.status === 'failed' && <Button variant="soft" disabled={busy || active || Date.parse(item.expires_at) <= Date.now()}
-          onClick={() => perform(async () => save(await retryCertificatePackage(program, item.id)))}>{t('retry')}</Button>}
+        {item.status === 'failed' && <Button variant="soft" disabled={busy} onClick={() => retryPackage(item)}>{t('retry')}</Button>}
       </div>
       {item.status === 'failed' && <p>{t(`archive.failures.${item.failure_code}`, { defaultValue: t('failed') })}
         {item.failed_certificate_id && ` ${t('archive.failedCertificate', { id: item.failed_certificate_id })}`}</p>}

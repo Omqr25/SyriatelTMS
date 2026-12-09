@@ -186,6 +186,19 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
 
   async function save(event) {
     event.preventDefault();
+    if (!editable || busy) return;
+    if (!draft.name.trim()) {
+      setNotice(''); setError(t('nameRequired'));
+      return;
+    }
+    if (!hasBackground) {
+      setNotice(''); setError(t('backgroundRequired'));
+      return;
+    }
+    if (!dirty) {
+      setError(''); setNotice(t('nothingToSave'));
+      return;
+    }
     await run(async () => {
       const saved = await saveCertificateTemplate(id, { ...payload(), name: draft.name, ...(id && { base_version: version }) });
       const state = { ...initialState(saved), backgroundFile: draft.backgroundFile };
@@ -207,7 +220,7 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
         icon={i18n.dir() === 'rtl' ? ArrowRight : ArrowLeft}
         onClick={() => { if (!guard.current || guard.current()) onClose(); }} disabled={busy} />
       <h2>{t(editable ? (id ? 'edit' : 'create') : 'preview')}</h2>
-      {editable && <Button type="submit" form="certificate-template-form" disabled={!dirty || !hasBackground || busy || !draft.name.trim()} loading={busy}>{t('save')}</Button>}
+      {editable && <Button type="submit" form="certificate-template-form" loading={busy}>{t('save')}</Button>}
     </header>
     {error && <p role="alert" className={styles.warning}>{error}</p>}
     {notice && <p role="status">{notice}</p>}

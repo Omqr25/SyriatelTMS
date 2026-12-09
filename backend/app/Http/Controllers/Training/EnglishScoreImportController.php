@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Training\ProgramWorkspace;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Training\PreviewEnglishScoreImportRequest;
@@ -22,7 +23,9 @@ class EnglishScoreImportController extends Controller
 
     public function index(): JsonResponse
     {
-        $history = EnglishScoreImport::whereNotNull('confirmed_at')->latest('confirmed_at')->orderByDesc('id')->paginate(10);
+        $history = EnglishScoreImport::whereNotNull('confirmed_at')
+            ->when(ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
+            ->latest('confirmed_at')->orderByDesc('id')->paginate(10);
 
         return $this->successWithPagination(EnglishScoreImportResource::collection($history));
     }

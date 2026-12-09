@@ -113,7 +113,7 @@ class AttendanceHardeningTest extends TestCase
         $this->actingAs($trainee->trainer->user, 'api');
         $url = "/api/v1/absence/recordAbsence/{$trainee->id}";
 
-        foreach (['2026-11-21' => 422, '2026-11-27' => 422, '2026-11-28' => 422, '2026-12-16' => 403] as $date => $code) {
+        foreach (['2026-11-21' => 409, '2026-11-27' => 422, '2026-11-28' => 422, '2026-12-16' => 409] as $date => $code) {
             $this->travelTo(Carbon::parse("$date 09:00", 'Asia/Damascus'));
             $this->postJson($url, ['reason' => 'Absent today'], ['Accept-Language' => 'ar'])->assertStatus($code);
         }
@@ -143,7 +143,7 @@ class AttendanceHardeningTest extends TestCase
             $trainee->application->trainingProgram->update(['end_date' => $programEnd]);
 
             $this->actingAs($trainee->trainer->user, 'api')
-                ->postJson("/api/v1/absence/recordAbsence/{$trainee->id}", ['reason' => 'Absent today'])->assertForbidden();
+                ->postJson("/api/v1/absence/recordAbsence/{$trainee->id}", ['reason' => 'Absent today'])->assertStatus($applicationStatus === ApplicationStatus::ACTIVE ? 409 : 403);
             $this->patchJson("/api/v1/vacation_request/decide/{$leave->id}", ['status' => 'accepted'])->assertForbidden();
             $listing = $this->actingAs($trainee->user, 'api')->getJson('/api/v1/vacation_request/listForTrainee');
             if ($traineeDeniedStatus === 401) {

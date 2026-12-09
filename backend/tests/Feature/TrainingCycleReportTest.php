@@ -2,7 +2,7 @@
 
 namespace Tests\Feature;
 
-use App\Models\{User, Role, TrainingProgram};
+use App\Models\{Application, User, Role, TrainingProgram};
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -34,5 +34,20 @@ class TrainingCycleReportTest extends TestCase
     {
         $this->getJson('/api/v1/reports/training_cycle')->assertNotFound()
             ->assertJsonPath('message', __('reports.no_program'));
+    }
+
+    public function test_hr_can_load_statistics_for_the_selected_completed_program(): void
+    {
+        $historical = TrainingProgram::factory()->create(['status' => 'Closed', 'end_date' => today()->subMonth()]);
+        $open = TrainingProgram::factory()->create(['status' => 'Open']);
+        Application::factory()->forProgram($historical)->create();
+        Application::factory()->forProgram($open)->count(2)->create();
+
+        $this->getJson('/api/v1/reports/training_cycle', ['X-Training-Program' => (string) $historical->id])
+            ->assertOk()->assertJsonPath('data.training_program.id', $historical->id)
+            ->assertJsonPath('data.total_applications', 1);
+        $this->getJson('/api/v1/reports/training_cycle', ['X-Training-Program' => (string) $open->id])
+            ->assertOk()->assertJsonPath('data.training_program.id', $open->id)
+            ->assertJsonPath('data.total_applications', 2);
     }
 }

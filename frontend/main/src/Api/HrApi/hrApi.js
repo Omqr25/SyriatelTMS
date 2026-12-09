@@ -25,9 +25,11 @@ export const sendAnnouncementsApi = async (body) => {
 };
 
 
-export const getReportApi = async () => {
-  const response = await api.get("reports/training_cycle");
-  console.log(response.data)
+export const getReportApi = async (programId, signal) => {
+  const response = await api.get("reports/training_cycle", {
+    signal,
+    headers: programId == null ? undefined : { "X-Training-Program": String(programId) },
+  });
   const data = response?.data?.data ?? response?.data ?? response;
   return data;
 };

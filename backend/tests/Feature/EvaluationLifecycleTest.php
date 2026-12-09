@@ -22,7 +22,10 @@ class EvaluationLifecycleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['jwt.secret' => str_repeat('test-secret-', 8)]);
+        config([
+            'app.key' => 'base64:'.base64_encode(str_repeat('k', 32)),
+            'jwt.secret' => str_repeat('test-secret-', 8),
+        ]);
         $this->supervisor = $this->user(UserRole::TRAINER);
         $this->trainer = Trainer::factory()->create([
             'user_id' => $this->supervisor->id, 'department_id' => Department::factory()->create()->id,
@@ -78,8 +81,9 @@ class EvaluationLifecycleTest extends TestCase
             'opening midnight' => ['2030-01-13 00:00:00', 'active', true],
             'training end' => ['2030-01-20 23:59:59', 'active', true],
             'first grace day' => ['2030-01-21 00:00:00', 'completed', true],
-            'last grace second' => ['2030-01-27 23:59:59', 'completed', true],
-            'after grace' => ['2030-01-28 00:00:00', 'completed', false],
+            'last second of grace' => ['2030-01-27 23:59:59', 'completed', true],
+            'first second after grace' => ['2030-01-28 00:00:00', 'completed', false],
+            'fired during grace' => ['2030-01-23', 'fired', false],
             'fired' => ['2030-01-19', 'fired', false],
             'inactive' => ['2030-01-19', 'inactive', false],
         ];
@@ -91,6 +95,9 @@ class EvaluationLifecycleTest extends TestCase
         // Supply a UTC instant to check that eligibility still uses the Damascus business date.
         $this->travelTo(Carbon::parse($date, 'Asia/Damascus')->utc());
         $this->trainee->update(['status' => $status]);
+        if ($date >= '2030-01-21') {
+            $this->program->forceFill(['completed_on' => '2030-01-21'])->save();
+        }
         $url = "/api/v1/evaluation/trainee/{$this->trainee->id}";
         $this->getJson("$url/form")->assertStatus($allowed ? 200 : 403);
         $this->postJson($url, $this->payload())->assertStatus($allowed ? 200 : 403);
@@ -105,7 +112,9 @@ class EvaluationLifecycleTest extends TestCase
         $this->getJson("$url/form")->assertForbidden();
         $this->travel(1)->days();
         $this->getJson("$url/form")->assertOk();
+        $this->travelTo(Carbon::parse('2030-01-21'));
         $this->program->forceFill(['archived_at' => now()])->save();
+        $this->getJson("$url/form")->assertForbidden();
         $this->postJson($url, $this->payload())->assertForbidden();
         $this->assertDatabaseCount('evaluations', 0);
     }
@@ -122,7 +131,6 @@ class EvaluationLifecycleTest extends TestCase
         $this->saveLegacy($finished);
         $this->enroll($finishedProgram, 'completed');
         $this->enroll($this->program, 'fired');
-        $this->enroll($this->program, 'inactive');
 
         foreach (['2029-12-15', '2029-12-21', '2030-01-05', '2030-01-11', '2030-01-20'] as $date) {
             $this->travelTo(Carbon::parse($date));
@@ -131,11 +139,14 @@ class EvaluationLifecycleTest extends TestCase
             $this->assertEqualsCanonicalizing([$this->trainee->id, $upcoming->id], array_column($roster, 'id'));
         }
         $this->travelTo(Carbon::parse('2030-01-21'));
+        $this->artisan('training-programs:update-status')->assertSuccessful();
         $this->getJson('/api/v1/trainee/trainer/roster')->assertOk()->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $upcoming->id);
         $rows = collect($this->getJson('/api/v1/evaluation/trainer/roster')->assertOk()->json('data'))->keyBy('id');
         $this->assertCount(3, $rows);
+        $this->assertSame('completed', $this->trainee->fresh()->status->value);
         $this->assertTrue($rows[$this->trainee->id]['evaluation_eligibility']['allowed']);
+        $this->assertFalse($rows[$this->trainee->id]['historical']);
         $this->assertTrue($rows[$upcoming->id]['evaluation_eligibility']['allowed']);
         $this->assertTrue($rows[$finished->id]['historical']);
         $this->assertSame($finishedProgram->id, $rows[$finished->id]['training_program_id']);
@@ -163,15 +174,21 @@ class EvaluationLifecycleTest extends TestCase
         $this->assertDatabaseHas('reevaluation_requests', ['evaluation_id' => $evaluation->id, 'trainer_id' => $this->trainer->id]);
     }
 
-    public function test_first_evaluation_after_end_does_not_open_a_trainee_request_window(): void
+    public function test_grace_does_not_restore_trainee_access_or_allow_new_requests(): void
     {
+        $this->saveLegacy();
         $this->travelTo(Carbon::parse('2030-01-21'));
-        $url = "/api/v1/evaluation/trainee/{$this->trainee->id}";
-        $this->postJson($url, $this->payload())->assertOk();
+        $this->actingAs($this->user(UserRole::TRAINING_TEAM), 'api')->getJson('/api/v1/evaluation/allEvaluations')->assertOk()
+            ->assertJsonPath('data.0.historical', false);
         $this->actingAs($this->trainee->user, 'api')->getJson('/api/v1/evaluation/me')->assertUnauthorized();
         $this->postJson('/api/v1/evaluation/me/reevaluation_request', ['reason' => 'Please review this evaluation'])->assertUnauthorized();
-        $this->assertDatabaseCount('reevaluation_requests', 0);
+        // A staff account with a trainee enrollment can still sign in, but cannot open a new request.
+        $this->trainee->user->roles()->attach(Role::firstOrCreate(['role' => UserRole::TRAINER]));
+        $this->actingAs($this->trainee->user->fresh(), 'api')->getJson('/api/v1/evaluation/me')->assertOk()
+            ->assertJsonPath('data.can_request_reevaluation', false);
+        $this->postJson('/api/v1/evaluation/me/reevaluation_request', ['reason' => 'Please review this evaluation'])->assertForbidden();
         $this->artisan('training-programs:update-status')->assertSuccessful();
+        $this->assertDatabaseCount('reevaluation_requests', 0);
         $this->travelTo(Carbon::parse('2030-01-28'));
         $this->actingAs($this->user(UserRole::TRAINING_TEAM), 'api')->getJson('/api/v1/evaluation/allEvaluations')
             ->assertOk()->assertJsonPath('data.0.historical', true);
@@ -181,10 +198,10 @@ class EvaluationLifecycleTest extends TestCase
     {
         $evaluation = $this->saveLegacy();
         $pending = $this->request($evaluation)->fresh();
-        $this->request($this->saveLegacy($this->enroll($this->program)), 'accepted');
-        $this->request($this->saveLegacy($this->enroll($this->program)), 'rejected');
+        $approve = $this->request($this->saveLegacy($this->enroll($this->program)));
+        $reject = $this->request($this->saveLegacy($this->enroll($this->program)));
         $url = "/api/v1/evaluation/reevaluation_requests/{$pending->id}";
-        $this->travelTo(Carbon::parse('2030-01-27 23:59:59'));
+        $this->travelTo(Carbon::parse('2030-01-20 23:59:59'));
         $this->artisan('evaluations:expire-requests')->assertSuccessful();
         $this->getJson("$url/form")->assertOk();
         foreach (['pending', 'expired', 'unknown'] as $invalid) {
@@ -192,9 +209,24 @@ class EvaluationLifecycleTest extends TestCase
                 ->assertUnprocessable()->assertJsonValidationErrors('decision');
         }
         $this->assertSame('pending', $pending->fresh()->status->value);
-        $this->travelTo(Carbon::parse('2030-01-28 00:00:00'));
+        $this->travelTo(Carbon::parse('2030-01-21 00:00:00'));
+        $this->artisan('training-programs:update-status')->assertSuccessful();
+        $this->artisan('evaluations:expire-requests')->assertSuccessful();
+        $this->getJson("$url/form")->assertOk();
+        $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$approve->id}/decision", ['decision' => 'accepted'] + $this->payload(5))->assertOk();
+        $this->assertSame('100.00', $approve->evaluation->score);
+        $this->travelTo(Carbon::parse('2030-01-27 23:59:59', 'Asia/Damascus')->utc());
+        $this->artisan('evaluations:expire-requests')->assertSuccessful();
+        $this->assertSame('pending', $pending->fresh()->status->value);
+        $this->getJson("$url/form")->assertOk();
+        $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$reject->id}/decision", [
+            'decision' => 'rejected', 'decision_note' => 'The original result stands.',
+        ])->assertOk();
+        $this->assertSame('80.00', $reject->evaluation->score);
+        $this->travelTo(Carbon::parse('2030-01-28 00:00:00', 'Asia/Damascus')->utc());
         $row = collect($this->getJson('/api/v1/evaluation/trainer/reevaluation_requests')->assertOk()->json('data'))->firstWhere('id', $pending->id);
         $this->assertSame(['expired', false, true], [$row['status'], $row['actionable'], $row['historical']]);
+        $this->getJson("$url/form")->assertForbidden();
         $this->patchJson("$url/decision", ['decision' => 'rejected', 'decision_note' => 'Too late'])->assertForbidden();
         $this->assertSame('pending', $pending->fresh()->status->value);
         $this->artisan('evaluations:expire-requests')->assertSuccessful();

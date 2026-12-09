@@ -181,7 +181,7 @@ export default function GalleryPage() {
   return (
     <div className={layout.stack}>
       <header className={styles.heading}>
-        <p>{t("intro")}</p>
+        {/* <p>{t("intro")}</p> */}
         <div className={styles.headerActions}>
           {guestUrl && (
             <a href={guestUrl.replace(/\/+$/, "") + "/gallery"} target="_blank" rel="noopener noreferrer">

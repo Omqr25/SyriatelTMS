@@ -57,7 +57,7 @@ it("keeps issuance selectors visible and applies status immediately without narr
   await open(<CertificateIssuanceTab />, "/?program=7");
 
   expect(screen.getAllByRole("combobox")).toHaveLength(2);
-  fireEvent.change(screen.getByRole("combobox", { name: "issuance.templateVersion" }), { target: { value: "9" } });
+  expect(screen.getByRole("combobox", { name: "issuance.templateVersion" }).value).toBe("9");
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Sample" } });
   click("searchFilter.filters");
   await act(async () => fireEvent.change(screen.getByRole("combobox", { name: "issuance.status" }), { target: { value: "failed" } }));
@@ -69,6 +69,59 @@ it("keeps issuance selectors visible and applies status immediately without narr
   expect(api.postIssuance).toHaveBeenCalledWith("7", "plan", { template_version_id: 9, mode: "all" });
 });
 
+it("lets HR choose a template during issuance and submits the reviewed program and trainee", async () => {
+  api.getIssuanceOptions.mockResolvedValue({
+    programs: [{ id: 7, name: "Program", end_date: "2026-01-01" }],
+    versions: [{ id: 9, name: "Standard", version: 1 }, { id: 10, name: "Advanced", version: 1 }],
+  });
+  api.getIssuanceRoster.mockResolvedValue({
+    ready_ids: [1], counts: { ready: 1 }, batches: [], name_window: {},
+    roster: { data: [{ id: 1, name: "Alice", status: "ready", certificate_name: "Alice" }], last_page: 1 },
+  });
+  api.postIssuance.mockResolvedValueOnce({ trainee_ids: [1], blocked: [] }).mockResolvedValueOnce({ total: 1 });
+  await open(<CertificateIssuanceTab />, "/?training_program_id=7");
+  await act(async () => click("issuance.statuses.ready 1"));
+  expect(api.getIssuanceRoster.mock.lastCall.slice(0, 2)).toEqual(["7", { search: "", status: "ready", page: 1 }]);
+  click("issuance.individual");
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByRole("combobox", { name: "issuance.templateVersion" }).value).toBe("");
+  fireEvent.change(dialog.getByRole("combobox", { name: "issuance.templateVersion" }), { target: { value: "10" } });
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "issuance.review" })));
+  expect(api.postIssuance).toHaveBeenNthCalledWith(1, "7", "plan", { template_version_id: 10, mode: "explicit", trainee_ids: [1] });
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "issuance.confirm" })));
+  expect(api.postIssuance).toHaveBeenNthCalledWith(2, "7", "confirm", {
+    template_version_id: 10, trainee_ids: [1], confirmed: true, request_key: expect.any(String),
+  });
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+it("keeps issuance clickable and explains missing prerequisites without submitting", async () => {
+  api.getIssuanceOptions.mockResolvedValue({ programs: [], versions: [] });
+  api.getIssuanceRoster.mockResolvedValue({
+    ready_ids: [1], counts: { ready: 1, failed: 1 }, batches: [], name_window: {}, roster: { data: [], last_page: 1 },
+  });
+  await open(<CertificateIssuanceTab />, "/?program=7");
+  expect(screen.getByText("issuance.noTemplate")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "issuance.manageTemplates" }).getAttribute("href")).toBe("/?tab=templates");
+  click("issuance.all");
+  const guidance = within(screen.getByRole("dialog", { name: "issuance.all" }));
+  expect(guidance.getByText("issuance.noTemplate")).toBeTruthy();
+  expect(guidance.getByRole("link", { name: "issuance.manageTemplates" })).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  click("issuance.selected (0)");
+  expect(within(screen.getByRole("dialog")).getByText("issuance.selectFirst")).toBeTruthy();
+  expect(api.postIssuance).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "issuance.retryAll" }).disabled).toBe(false);
+});
+
+it("offers guidance before a program is selected", async () => {
+  api.getIssuanceOptions.mockResolvedValue({ programs: [], versions: [] });
+  await open(<CertificateIssuanceTab />);
+  click("issuance.retryAll");
+  expect(within(screen.getByRole("dialog")).getByText("issuance.chooseProgram")).toBeTruthy();
+  expect(api.postIssuance).not.toHaveBeenCalled();
+});
+
 it("keeps archive selection and all-download scope when search hides the selected row", async () => {
   api.getArchiveCertificates.mockImplementation(async (_, { search }) => ({
     program: { name: "Program" }, total: 2, results: { last_page: 2, data: search ? [] : [{ id: 1, trainee_name: "Alice" }] },
@@ -76,6 +129,9 @@ it("keeps archive selection and all-download scope when search hides the selecte
   api.getCertificatePackages.mockResolvedValue([]);
   api.requestCertificatePackage.mockResolvedValue({ id: 3, status: "queued", format: "zip" });
   await open(<CertificateArchiveTab />, "/?archiveProgram=7");
+  click("archive.downloadSelected.zip");
+  expect(screen.getByRole("alert").textContent).toContain("archive.selectFirst");
+  expect(api.requestCertificatePackage).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("checkbox", { name: "issuance.selectTrainee" }));
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Hidden" } });
   await tick(300);

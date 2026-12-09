@@ -1,13 +1,16 @@
 import TableActionButton from "../../components/ui/TableActionButton";
 import { FileBadge, CircleMinus, RotateCcw, FileWarning, RefreshCw, Pencil } from "lucide-react";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import layout from "../../components/layout/PageLayout.module.css";
 import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import { Field, Input, Select, Textarea } from '../../components/ui/Field';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
 import GuardedFormModal from '../../components/ui/GuardedFormModal';
+import Loading from '../../components/ui/Loading';
+import Modal from '../../components/ui/Modal';
 import Pagination from '../../components/ui/Pagination';
 import Table from '../../components/ui/Table';
 import { getIssuanceOptions, getIssuanceRoster, postIssuance, updateIssuanceTrainee } from '../../Api/certificateApi';
@@ -15,6 +18,7 @@ import useCertificateSelection from './useCertificateSelection';
 import styles from './CertificatesPage.module.css';
 
 const statuses = ['ready', 'excluded', 'fired', 'program_not_ended', 'queued', 'generating', 'issued', 'failed'];
+const issuanceActions = ['all', 'selected', 'individual', 'override'];
 const errorMessage = (error, fallback) => {
   const data = error.response?.data;
   return data?.errors ? Object.values(data.errors).flat().join(' ') : data?.message ?? fallback;
@@ -23,9 +27,42 @@ const errorMessage = (error, fallback) => {
 export default function CertificateIssuanceTab() {
   const { t } = useTranslation('certificates');
   const [params, setParams] = useSearchParams();
-  const program = params.get('program') ?? '';
+  const program = params.get('program') ?? params.get('training_program_id') ?? '';
   const [options, setOptions] = useState(null);
-  const [version, setVersion] = useState('');
+  const [optionsError, setOptionsError] = useState('');
+  const [optionsAttempt, retryOptions] = useState(0);
+  const [chosenVersion, setVersion] = useState('');
+  const versions = options?.versions ?? [];
+  const version = versions.some(item => String(item.id) === chosenVersion) ? chosenVersion
+    : versions.length === 1 ? String(versions[0].id) : '';
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getIssuanceOptions(controller.signal).then(result => {
+      if (!controller.signal.aborted) { setOptions(result); setOptionsError(''); }
+    }).catch(error => {
+      if (!controller.signal.aborted) setOptionsError(errorMessage(error, t('failed')));
+    });
+    return () => controller.abort();
+  }, [optionsAttempt, t]);
+
+  function changeProgram(id) {
+    setParams(current => {
+      if (id) current.set('program', id); else current.delete('program');
+      current.delete('training_program_id');
+      return current;
+    }, { replace: true });
+  }
+
+  return <IssuanceWorkspace key={program} program={program} options={options} optionsError={optionsError}
+    version={version} setVersion={setVersion} changeProgram={changeProgram}
+    retryOptions={() => { setOptionsError(''); retryOptions(value => value + 1); }} />;
+}
+
+function IssuanceWorkspace({ program, options, optionsError, retryOptions, version, setVersion, changeProgram }) {
+  const { t, i18n } = useTranslation('certificates');
+  const versions = options?.versions ?? [];
+  const number = new Intl.NumberFormat(i18n.language);
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
@@ -38,16 +75,8 @@ export default function CertificateIssuanceTab() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [notice, setNotice] = useState('');
-
-  useEffect(() => {
-    const controller = new AbortController();
-    getIssuanceOptions(controller.signal).then(result => {
-      if (!controller.signal.aborted) setOptions(result);
-    }).catch(error => {
-      if (!controller.signal.aborted) setLoadError(errorMessage(error, t('failed')));
-    });
-    return () => controller.abort();
-  }, [t]);
+  const [guidance, setGuidance] = useState(null);
+  const submitting = useRef(false);
 
   useEffect(() => {
     if (search === query) return;
@@ -85,15 +114,6 @@ export default function CertificateIssuanceTab() {
   const counts = roster?.counts ?? {};
   const rows = roster?.roster.data ?? [];
   const active = (counts.queued ?? 0) + (counts.generating ?? 0);
-  function changeProgram(event) {
-    const id = event.target.value;
-    setParams(current => {
-      if (id) current.set('program', id); else current.delete('program');
-      return current;
-    }, { replace: true });
-    selection.clear(); setRoster(null); setLoadError(''); setNotice('');
-    setStatus(''); setSearch(''); setQuery(''); setPage(1);
-  }
   function changeStatus(value) {
     setStatus(value); setQuery(search); setPage(1);
   }
@@ -101,6 +121,19 @@ export default function CertificateIssuanceTab() {
     setSearch(''); setQuery(''); setStatus(''); setPage(1);
   }
   function open(kind, row) {
+    let reason;
+    if (!program) reason = 'issuance.chooseProgram';
+    else if (!roster || loadError) reason = loadError ? 'issuance.reloadRoster' : 'issuance.loadingRoster';
+    else if (kind === 'all' && !counts.ready) reason = counts.program_not_ended ? 'issuance.programInProgress' : 'issuance.noReady';
+    else if (kind === 'selected' && !selected) reason = 'issuance.selectFirst';
+    else if (kind === 'retryAll' && !counts.failed) reason = 'issuance.noFailed';
+    else if (issuanceActions.includes(kind) && !versions.length) {
+      reason = options ? 'issuance.noTemplate' : optionsError ? 'issuance.reloadTemplates' : 'issuance.loadingTemplates';
+    }
+    if (reason) {
+      setGuidance({ kind, reason });
+      return;
+    }
     setActionError(''); setNotice(''); setEntry(''); setDialog({ kind, row });
   }
   function decide() {
@@ -113,9 +146,15 @@ export default function CertificateIssuanceTab() {
   }
   async function submit(event, forceClose) {
     event.preventDefault();
+    if (submitting.current || (isIssuing && !dialog.plan && !version)) return;
+    if (dialog.plan?.trainee_ids.length === 0) {
+      setActionError(t('issuance.noneInPlan'));
+      return;
+    }
+    submitting.current = true;
     setBusy(true); setActionError('');
     try {
-      if (['all', 'selected', 'individual', 'override'].includes(dialog.kind) && !dialog.plan) {
+      if (isIssuing && !dialog.plan) {
         const input = { template_version_id: Number(version), ...decide() };
         const plan = await postIssuance(program, 'plan', input);
         setDialog({ ...dialog, plan, input, requestKey: crypto.randomUUID() });
@@ -145,40 +184,63 @@ export default function CertificateIssuanceTab() {
     } catch (error) {
       setActionError(errorMessage(error, t('failed')));
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
 
   const rowActions = row => <>
     {row.status === 'ready' && <>
-      <TableActionButton icon={FileBadge} label={t('issuance.individual')} onClick={() => open('individual', row)} disabled={!version} />
+      <TableActionButton icon={FileBadge} label={t('issuance.individual')} onClick={() => open('individual', row)} />
       <TableActionButton icon={CircleMinus} variant="danger" label={t('issuance.exclude')} onClick={() => open('exclude', row)} />
     </>}
     {row.status === 'excluded' && <TableActionButton icon={RotateCcw} variant="secondary" label={t('issuance.restore')} onClick={() => open('restore', row)} />}
-    {['excluded', 'fired'].includes(row.status) && <TableActionButton icon={FileWarning} label={t('issuance.override')} onClick={() => open('override', row)} disabled={!version} />}
+    {['excluded', 'fired'].includes(row.status) && <TableActionButton icon={FileWarning} label={t('issuance.override')} onClick={() => open('override', row)} />}
     {row.status === 'failed' && <TableActionButton icon={RefreshCw} variant="secondary" label={t('retry')} onClick={() => open('retry', row)} />}
     {!row.certificate_name && !row.certificate_id && <TableActionButton icon={Pencil} variant="secondary" label={t('issuance.setName')} onClick={() => open('setName', row)} />}
   </>;
 
   const needsReason = dialog && ['exclude', 'restore', 'override'].includes(dialog.kind);
   const needsName = dialog?.kind === 'setName';
+  const isIssuing = issuanceActions.includes(dialog?.kind);
   const dialogTitle = dialog?.kind === 'retry' ? t('retry') : t(`issuance.${dialog?.kind}`);
+  function templateField(required = false) {
+    return <Field label={t('issuance.templateVersion')}><Select value={version} required={required}
+      onChange={event => setVersion(event.target.value)} disabled={!versions.length || busy}>
+      <option value="">{t('issuance.chooseTemplate')}</option>
+      {versions.map(item => <option key={item.id} value={item.id}>{item.name} · {t('issuance.version', { version: item.version })}</option>)}
+    </Select></Field>;
+  }
   return <section className={`${styles.issuance} ${layout.stack}`} data-page-scroll="">
-    <div className={styles.filters}>
-      <Field label={t('program')}><Select value={program} onChange={changeProgram} disabled={!options}>
-        <option value="">{t('issuance.chooseProgram')}</option>
-        {options?.programs.map(item => <option key={item.id} value={item.id}>{item.name} ({item.end_date.slice(0, 10)})</option>)}
-      </Select></Field>
-      <Field label={t('issuance.templateVersion')}><Select value={version} onChange={event => setVersion(event.target.value)} disabled={!options}>
-        <option value="">{t('issuance.chooseTemplate')}</option>
-        {options?.versions.map(item => <option key={item.id} value={item.id}>{item.name} · {t('issuance.version', { version: item.version })}</option>)}
-      </Select></Field>
+    <Card className={styles.setup}>
+      <div className={styles.filters}>
+        <Field label={t('program')}><Select className={styles.programSelect} value={program} onChange={event => changeProgram(event.target.value)} disabled={!options || busy}>
+          <option value="">{t('issuance.chooseProgram')}</option>
+          {options?.programs.map(item => <option key={item.id} value={item.id}>{item.name} ({item.end_date.slice(0, 10)})</option>)}
+        </Select></Field>
+        {templateField()}
+      </div>
+      {optionsError && <p role="alert">{optionsError} <Button variant="soft" onClick={retryOptions}>{t('retry')}</Button></p>}
+      {options && !versions.length && <p className={styles.guidance}>{t('issuance.noTemplate')} <Link to="?tab=templates">{t('issuance.manageTemplates')}</Link></p>}
+    </Card>
+    <div className={styles.actions}>
+      <Button variant="soft" onClick={() => {
+        selection.clear(); setNotice(t(selected ? 'issuance.selectionCleared' : 'issuance.nothingSelected'));
+      }}>{t('archive.deselectAll')}</Button>
+      <Button variant="secondary" onClick={() => open('selected')}>{t('issuance.selected')} ({number.format(selected)})</Button>
+      <Button onClick={() => open('all')}>{t('issuance.all')}</Button>
+      <Button variant="soft" onClick={() => open('retryAll')}>{t('issuance.retryAll')}</Button>
     </div>
+    {notice && <p className={styles.guidance} role="status">{notice}</p>}
     {program && <>
       {roster?.name_window.state === 'scheduled' && <div><Button variant="soft" onClick={() => open('openWindow')}>{t('issuance.openWindow')}</Button></div>}
-      {roster && <div className={styles.counters}>
-        {statuses.map(key => <span key={key}>{t(`issuance.statuses.${key}`)} <strong>{counts[key] ?? 0}</strong></span>)}
-      </div>}
+      {roster && <section className={styles.statusSummary} aria-label={t('issuance.status')}>
+        {statuses.map(key => <button type="button" className={styles.statusCard} key={key}
+          aria-pressed={status === key} onClick={() => changeStatus(status === key ? '' : key)}>
+          <span>{t(`issuance.statuses.${key}`)}</span><strong>{number.format(counts[key] ?? 0)}</strong>
+        </button>)}
+      </section>}
+      {counts.program_not_ended > 0 && <p className={styles.guidance}>{t('issuance.programInProgress')}</p>}
       <SearchFilterBar search={{ label: t('issuance.search'), value: search, maxLength: 200, onChange: setSearch }}
         activeFilters={status ? [{
           key: 'status', align: 'center', compact: true, label: t(`issuance.statuses.${status}`), onRemove: () => changeStatus(''),
@@ -188,13 +250,7 @@ export default function CertificateIssuanceTab() {
           {statuses.map(key => <option value={key} key={key}>{t(`issuance.statuses.${key}`)}</option>)}
         </Select></Field>
       </SearchFilterBar>
-      <div className={styles.actions}>
-        <Button variant="soft" disabled={!selected} onClick={selection.clear}>{t('archive.deselectAll')}</Button>
-        <Button disabled={!version || !selected} onClick={() => open('selected')}>{t('issuance.selected')} ({selected})</Button>
-        <Button disabled={!version || !counts.ready} onClick={() => open('all')}>{t('issuance.all')}</Button>
-        <Button variant="soft" disabled={!counts.failed} onClick={() => open('retryAll')}>{t('issuance.retryAll')}</Button>
-      </div>
-      {notice && <p role="status">{notice}</p>}
+      {!roster && !loadError && <Loading />}
       {roster && <Table rows={rows} emptyText={t('issuance.noRows')} columns={[
         { key: 'select', align: 'center', compact: true, header: <input type="checkbox" checked={allChecked} disabled={!readyIds.length}
           aria-label={t('issuance.selectAll')} ref={input => { if (input) input.indeterminate = selected > 0 && !allChecked; }}
@@ -220,6 +276,12 @@ export default function CertificateIssuanceTab() {
       </section>}
     </>}
     {loadError && <p role="alert">{loadError} {program && <Button variant="soft" onClick={() => setRefresh(value => value + 1)}>{t('retry')}</Button>}</p>}
+    {guidance && <Modal size="small" title={t(`issuance.${guidance.kind}`)} onClose={() => setGuidance(null)}>
+      <p className={styles.guidance}>{t(guidance.reason)}</p>
+      {guidance.reason === 'issuance.noTemplate' && <p className={styles.guidance}>
+        <Link to="?tab=templates">{t('issuance.manageTemplates')}</Link>
+      </p>}
+    </Modal>}
     {dialog && (
       <GuardedFormModal
         title={dialogTitle}
@@ -238,6 +300,7 @@ export default function CertificateIssuanceTab() {
                 <ul className={styles.blocked}>{dialog.plan.blocked.map(item => <li key={item.id}><bdi>{item.name ?? `#${item.id}`}</bdi> — {item.reason}</li>)}</ul>
               </>}
             </> : <>
+              {isIssuing && templateField(true)}
               {dialog.kind === 'override' && <p>{t('issuance.overrideHelp')}</p>}
               {needsReason && <Field label={t('issuance.reason')}><Textarea required maxLength={2000} value={entry} onChange={event => setEntry(event.target.value)} disabled={busy} /></Field>}
               {needsName && <Field label={t('issuance.nameTitle')}><Input required dir="ltr" lang="en" maxLength={200}
@@ -247,8 +310,8 @@ export default function CertificateIssuanceTab() {
             {actionError && <p role="alert">{actionError}</p>}
             <div className={styles.actions}>
               <Button type="button" variant="soft" disabled={busy} onClick={requestClose}>{t('issuance.cancel')}</Button>
-              <Button type="submit" loading={busy} disabled={dialog.plan?.trainee_ids.length === 0}>
-                {dialog.plan || !['selected', 'all', 'individual', 'override'].includes(dialog.kind) ? t('issuance.confirm') : t('issuance.review')}
+              <Button type="submit" loading={busy}>
+                {dialog.plan || !isIssuing ? t('issuance.confirm') : t('issuance.review')}
               </Button>
             </div>
           </form>

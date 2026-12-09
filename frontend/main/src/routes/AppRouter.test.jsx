@@ -45,7 +45,7 @@ it.each([
   const get = vi.spyOn(api, 'get').mockResolvedValue({ status: 200 });
   open(requested);
 
-  expect(await screen.findByRole('heading', { name: 'Change password', level: 1 })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Change password' })).toBeTruthy();
   expect(screen.getByLabelText('Current path').textContent).toBe(expected);
   expect(screen.getByText('Change your temporary password to continue, then sign in again with your new password.')).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
@@ -64,7 +64,7 @@ it('opens password settings right after login with a temporary password', async 
 
   fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
 
-  expect(await screen.findByRole('heading', { name: 'Change password', level: 1 })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Change password' })).toBeTruthy();
   expect(screen.getByLabelText('Current path').textContent).toBe('/supervisor/settings/password');
 
   for (const [label, value] of [

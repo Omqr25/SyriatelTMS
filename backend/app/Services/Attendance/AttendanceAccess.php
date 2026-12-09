@@ -2,6 +2,7 @@
 
 namespace App\Services\Attendance;
 
+use App\Services\Training\ProgramWorkspace;
 use App\Enums\UserRole;
 use App\Models\Trainee;
 use App\Models\User;
@@ -35,7 +36,8 @@ class AttendanceAccess
     public static function trainees(User $user): Builder
     {
         return match (true) {
-            self::isHr($user) => Trainee::query(),
+            self::isHr($user) => Trainee::query()->when(ProgramWorkspace::selected(), fn ($query, $program) => $query
+                ->whereHas('application', fn ($application) => $application->where('training_program_id', $program->id))),
             ($supervisor = self::supervisorId($user)) !== null => Trainee::where('trainees.trainer_id', $supervisor),
             ($trainee = self::traineeId($user)) !== null => Trainee::whereKey($trainee),
             default => Trainee::whereRaw('1 = 0'),

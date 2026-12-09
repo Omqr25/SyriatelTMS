@@ -3,6 +3,7 @@
 namespace App\Services\Evaluation;
 
 
+use App\Services\Training\ProgramWorkspace;
 use App\Enums\EvaluationRequestStatus;
 use App\Enums\UserRole;
 use App\Enums\TraineeStatus;
@@ -34,7 +35,10 @@ class EvaluationService
 
     public function findAll(Request $request)
     {
-        return DB::transaction(fn () => Evaluation::with(self::DETAILS)->latest()->get());
+        return DB::transaction(fn () => Evaluation::with(self::DETAILS)
+            ->when(ProgramWorkspace::selected(), fn ($query, $program) => $query->whereHas('trainee.application',
+                fn ($application) => $application->where('training_program_id', $program->id)))
+            ->latest()->get());
     }
 
     public function initialForm(User $user, int $traineeId): array

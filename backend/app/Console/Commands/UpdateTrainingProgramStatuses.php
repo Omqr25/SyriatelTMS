@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\SurveyStatus;
+use App\Models\Survey;
 use App\Enums\TrainingProgramStatus;
 use App\Enums\VacationRequestStatus;
 use App\Jobs\CompleteTraineesJob;
@@ -21,13 +23,14 @@ class UpdateTrainingProgramStatuses extends Command
         $today = today(TrainingProgram::TIMEZONE)->toDateString();
         $failed = false;
         TrainingProgram::query()->where(function ($q) use ($today) {
-            $q->where(fn ($q) => $q->whereNull('archived_at')->whereDate('application_start_date', '<=', $today)
+            $q->where(fn ($q) => $q->visible()->whereDate('application_start_date', '<=', $today)
                 ->where(fn ($q) => $q->whereNull('registration_has_opened')->orWhere('registration_has_opened', false)))
-                ->orWhere(fn ($q) => $q->whereNull('archived_at')->where('status', TrainingProgramStatus::CLOSED)
+                ->orWhere(fn ($q) => $q->operational()->where('status', TrainingProgramStatus::CLOSED)
                     ->whereDate('application_start_date', '<=', $today)->whereDate('application_end_date', '>=', $today))
                 ->orWhere(fn ($q) => $q->where('status', TrainingProgramStatus::OPEN)
                     ->where(fn ($q) => $q->whereDate('application_start_date', '>', $today)
-                        ->orWhereDate('application_end_date', '<', $today)));
+                        ->orWhereDate('application_end_date', '<', $today)
+                        ->orWhereNotNull('completed_on')));
         })->select('id')->eachById(function (TrainingProgram $program) use ($programs, &$failed) {
             try {
                 $programs->refreshRegistration($program->id);
@@ -38,9 +41,12 @@ class UpdateTrainingProgramStatuses extends Command
             }
         });
 
-        TrainingProgram::whereDate('end_date', '<', $today)
+        TrainingProgram::whereNull('drafted_at')
+            ->where(fn ($q) => $q->where('end_date', '<', $today)->orWhereNotNull('completed_on'))
             ->where(function ($q) {
-                $q->whereHas('applications', fn ($applications) => $applications->needingTrainingCompletion())
+                $q->whereNull('completed_on')
+                    ->orWhereHas('applications', fn ($applications) => $applications->needingTrainingCompletion())
+                    ->orWhereIn('id', Survey::whereIn('status', [SurveyStatus::OPEN, SurveyStatus::SCHEDULED])->select('training_program_id'))
                     ->orWhereHas('applications.trainee.vacationRequests',
                         fn ($leaves) => $leaves->where('status', VacationRequestStatus::PENDING));
             })

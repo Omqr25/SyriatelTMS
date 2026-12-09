@@ -301,6 +301,9 @@ class ApplicationFormsTest extends TestCase
 
         $this->login();
         $program->forceFill(['archived_at' => now(), 'registration_has_opened' => null])->save();
+        $this->putJson($url, ['expected_revision' => 0, 'questions' => $questions])
+            ->assertConflict()->assertJsonPath('code', 'PROGRAM_ARCHIVED');
+        $program->forceFill(['archived_at' => null, 'drafted_at' => now()])->save();
         $this->getJson($url)->assertOk()->assertJsonPath('data.requires_history_confirmation', true);
         $this->saveForm($program, $questions);
         $this->postJson($url.'/publish', ['expected_revision' => 1])->assertUnprocessable()

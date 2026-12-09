@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Archive, ArchiveRestore, CalendarDays, CircleAlert, ClipboardList, Download, Pencil, Plus, School, Trash2 } from "lucide-react";
@@ -308,7 +309,7 @@ export default function Registration() {
                 <OverflowMenu label={t("registration.programActions", { name: program.name })} actions={[
                   { label: t("applicantExports.open"), icon: Download, run: () => setExportProgram(program) },
                   ...(canManage ? [
-                    { label: t("registration.edit"), icon: Pencil, run: () => setEditor({ program }) },
+                    ...((program.lifecycle_phase ?? program.phase) !== "completed" ? [{ label: t("registration.edit"), icon: Pencil, run: () => setEditor({ program }) }] : []),
                     { label: t("applicationForm.manage"), icon: ClipboardList, run: () => setFormProgram(program) },
                     ...(canArchive ? [{
                       label: t(program.archived_at ? "registration.restore" : "registration.archive"),
@@ -331,6 +332,7 @@ export default function Registration() {
                     </div>
                   ))}
                 </dl>
+                <Link to={`/hr/dashboard?tab=program&training_program_id=${program.id}`}>{t("workspace.open")}</Link>
               </CardBody>
             </Card>
           ))}

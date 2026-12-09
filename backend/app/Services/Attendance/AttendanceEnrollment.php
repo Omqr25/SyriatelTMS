@@ -2,6 +2,9 @@
 
 namespace App\Services\Attendance;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
+use App\Exceptions\ProgramLifecycleConflict;
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Models\Application;
@@ -26,6 +29,12 @@ class AttendanceEnrollment
         $trainee->setRelation('application', $application);
 
         return $trainee;
+    }
+
+    public static function ensureProgramOpen(Trainee $trainee): void
+    {
+        $program = $trainee->application?->trainingProgram ?? throw new ProgramLifecycleConflict('PROGRAM_CONTEXT_MISMATCH');
+        app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Train);
     }
 
     public static function isOpen(Trainee $trainee, Carbon $day): bool

@@ -77,6 +77,7 @@ class AbsenceService
                 $trainee = AttendanceEnrollment::lock($traineeId);
                 Gate::forUser($user)->authorize('record', [Absence::class, $trainee]);
 
+                AttendanceEnrollment::ensureProgramOpen($trainee);
                 $today = today();
                 abort_unless(AttendanceEnrollment::isOpen($trainee, $today), 403, __('attendance.inactive_enrollment'));
                 $program = $trainee->application->trainingProgram;
@@ -138,6 +139,8 @@ class AbsenceService
             $trainee = AttendanceEnrollment::lock($absence->trainee_id);
             $record = Absence::lockForUpdate()->findOrFail($absence->id)->setRelation('trainee', $trainee);
             Gate::forUser($user)->authorize($ability, $record);
+
+            AttendanceEnrollment::ensureProgramOpen($trainee);
 
             return $change($record);
         }, 3);

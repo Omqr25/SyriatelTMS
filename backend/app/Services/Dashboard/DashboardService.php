@@ -16,6 +16,7 @@ use App\Models\Trainee;
 use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\Training\TrainingProgramService;
+use App\Services\Training\ProgramWorkspace;
 use Illuminate\Support\Facades\App;
 
 class DashboardService
@@ -36,9 +37,8 @@ class DashboardService
         // Include recruitment, the registration-to-training gap and ongoing training.
         // Registration status alone does not describe the training cycle.
         $currentPrograms = TrainingProgram::query()
-            ->whereNull('archived_at')
+            ->operational()
             ->whereDate('application_start_date', '<=', $today)
-            ->whereDate('end_date', '>=', $today)
             ->select('id');
 
         $applications = Application::whereIn('training_program_id', $currentPrograms);
@@ -70,7 +70,7 @@ class DashboardService
     public function trainer(User $user): array
     {
         $trainer = $user->trainer;
-        $training_program = $this->trainingProgramService->openProgram();
+        $training_program = $this->trainingProgramService->currentTrainingProgram();
         if (! $training_program) {
             return [
                 'trainees_count' => 0,
@@ -115,14 +115,14 @@ class DashboardService
 
     public function generateTrainingCycleReport()
     {
-        $training_program = $this->trainingProgramService->openProgram();
+        $training_program = ProgramWorkspace::selected() ?? $this->trainingProgramService->currentTrainingProgram() ?? $this->trainingProgramService->openProgram();
         if (!$training_program) {
             throw new ErrorException(__('reports.no_program'), \App\Helpers\ApiCode::NOT_FOUND);
         }
         $applications = Application::where('training_program_id', $training_program->id);
         $totalApplications = (clone $applications)->count();
         $acceptedApplications = (clone $applications)
-            ->where('status', ApplicationStatus::ACCEPTED)->count();
+            ->whereIn('status', [ApplicationStatus::ACCEPTED, ApplicationStatus::ACTIVE, ApplicationStatus::COMPLETED, ApplicationStatus::FIRED])->count();
 
         $rejectedApplications = (clone $applications)
             ->where('status',ApplicationStatus::REJECTED)

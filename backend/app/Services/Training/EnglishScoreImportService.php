@@ -2,6 +2,7 @@
 
 namespace App\Services\Training;
 
+use App\Enums\TrainingProgramOperation;
 use App\Models\Application;
 use App\Models\EnglishScoreImport;
 use App\Models\TrainingProgram;
@@ -19,10 +20,11 @@ class EnglishScoreImportService
         'missing_score', 'invalid_score', 'out_of_range', 'replacement_skipped', 'stale',
     ];
 
-    public function __construct(private EnglishScoreWorkbook $workbook) {}
+    public function __construct(private EnglishScoreWorkbook $workbook, private ProgramLifecycleGuard $lifecycle) {}
 
     public function preview(User $user, int $programId, UploadedFile $file): EnglishScoreImport
     {
+        $this->lifecycle->ensureAllowed(TrainingProgram::findOrFail($programId), TrainingProgramOperation::Recruit);
         $input = collect($this->workbook->read($file->getRealPath()));
         $program = TrainingProgram::findOrFail($programId);
         $applicants = $this->applicants($programId);
@@ -64,7 +66,7 @@ class EnglishScoreImportService
         });
 
         return DB::transaction(function () use ($user, $program, $file, $rows, $applicants) {
-            TrainingProgram::sharedLock()->findOrFail($program->id);
+            $this->lifecycle->ensureAllowed($this->lifecycle->lock($program->id), TrainingProgramOperation::Recruit);
             $batch = EnglishScoreImport::create([
                 'training_program_id' => $program->id,
                 'created_by' => $user->id,
@@ -102,8 +104,9 @@ class EnglishScoreImportService
 
             // Serialize imports for this program, then lock current matches in a consistent order.
             // Rechecking the whole cohort also detects a newly ambiguous email.
-            $program = TrainingProgram::lockForUpdate()->find($batch->training_program_id);
-            $applicants = $program ? $this->applicants($program->id, lock: true) : collect();
+            $program = TrainingProgram::lockForUpdate()->findOrFail($batch->training_program_id);
+            $this->lifecycle->ensureAllowed($program, TrainingProgramOperation::Recruit);
+            $applicants = $this->applicants($program->id, lock: true);
             $matches = $this->byEmail($applicants);
             $reviewed = $batch->rows()->whereIn('status', self::REVIEWABLE)->orderBy('row_number')->get();
 

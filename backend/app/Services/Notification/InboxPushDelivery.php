@@ -2,6 +2,9 @@
 
 namespace App\Services\Notification;
 
+use App\Models\Announcement;
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\SurveyParticipationStatus;
 use App\Enums\SurveyStatus;
 use App\Enums\UserRole;
@@ -74,7 +77,7 @@ class InboxPushDelivery
         try {
             $recipient = Notified::with(['notification', 'user.roles'])->find($delivery->notified_id);
             if ($recipient) {
-                if ($this->surveyPushObsolete($recipient)) {
+                if ($this->surveyPushObsolete($recipient) || $this->announcementPushObsolete($recipient)) {
                     $claimed->update(['outcome' => 'cancelled', 'lease_token' => null, 'leased_until' => null]);
 
                     return;
@@ -221,7 +224,8 @@ class InboxPushDelivery
         }
 
         $survey = Survey::find($notification->metadata['survey_id'] ?? null);
-        if (! $survey || $survey->status !== SurveyStatus::OPEN || $survey->closes_at <= now()) {
+        if (! $survey || app(ProgramLifecycleGuard::class)->denial($survey->trainingProgram, TrainingProgramOperation::Train)
+            || $survey->status !== SurveyStatus::OPEN || $survey->closes_at <= now()) {
             return true;
         }
 
@@ -230,6 +234,19 @@ class InboxPushDelivery
             ->whereNull('excluded_at')->first();
 
         return ! $participation || ! app(SurveyRoster::class)->isEligible($survey, $participation->trainee_id);
+    }
+
+    private function announcementPushObsolete(Notified $recipient): bool
+    {
+        $notification = $recipient->notification;
+        if ($notification->type !== 'announcement' || ! isset($notification->metadata['announcement_id'])) {
+            return false;
+        }
+        $announcement = Announcement::with('trainingProgram')->find($notification->metadata['announcement_id'] ?? null);
+
+        return ! $announcement?->trainingProgram
+            || app(ProgramLifecycleGuard::class)->denial($announcement->trainingProgram, TrainingProgramOperation::Train)
+            || ! $announcement->audiences()->where('audience_id', $recipient->notified_id)->exists();
     }
 
     private function fail(Builder $claimed, int $id, string $error, array $updates = []): void

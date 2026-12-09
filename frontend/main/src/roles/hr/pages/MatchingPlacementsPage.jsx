@@ -182,8 +182,9 @@ export default function MatchingPlacementsPage() {
   const programs = query.data?.programs ?? [];
   const preferredProgram = programs.find((entry) => !entry.archived_at && entry.has_applicants)
     ?? programs.find((entry) => !entry.archived_at) ?? programs[0];
-  const requestedProgram = programs.find((entry) => String(entry.id) === params.get("program"));
-  const program = requestedProgram ?? preferredProgram;
+  const context = params.get("training_program_id");
+  const requestedProgram = programs.find((entry) => String(entry.id) === (context ?? params.get("program")));
+  const program = context ? requestedProgram : requestedProgram ?? preferredProgram;
   const run = requestedProgram && /^[1-9]\d*$/.test(params.get("run") ?? "") ? params.get("run") : null;
   const section = params.get("section") === "positions" ? "positions" : "runs";
 
@@ -202,7 +203,7 @@ export default function MatchingPlacementsPage() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <p className={styles.muted}>{t("description")}</p>
-        {program && (
+        {program && !context && (
           <Field label={t("program")}>
             <Select value={program.id} onChange={(event) => {
               updateParams({ program: event.target.value, run: null });

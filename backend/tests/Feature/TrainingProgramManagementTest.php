@@ -146,7 +146,7 @@ class TrainingProgramManagementTest extends TestCase
     }
 
     #[DataProvider('phases')]
-    public function test_hr_can_edit_dates_in_every_phase_and_postponing_registration_never_unlocks_deletion(string $at, string $phase): void
+    public function test_hr_can_edit_dates_before_completion_and_postponing_registration_never_unlocks_deletion(string $at, string $phase): void
     {
         $this->login();
         $program = $this->createProgram();
@@ -154,6 +154,15 @@ class TrainingProgramManagementTest extends TestCase
         $this->travelTo(Carbon::parse($at));
         $this->getJson($url)->assertJsonPath('data.phase', $phase);
         $this->getJson($url.'/checkProgramStatus')->assertJsonPath('data', $phase === 'registration_open' ? 'Open' : 'Closed');
+        if ($phase === 'completed') {
+            $this->putJson($url, ['end_date' => '2031-03-31'])
+                ->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+            $this->deleteJson($url, ['expected_revision' => 1])
+                ->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+            $this->assertSame('2030-02-28', $program->fresh()->end_date->toDateString());
+
+            return;
+        }
         if ($phase !== 'upcoming') {
             $this->deleteJson($url, ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'opened');
         }
@@ -240,11 +249,16 @@ class TrainingProgramManagementTest extends TestCase
         $this->travelTo(Carbon::parse('2030-01-10'));
         $draft = $this->createProgram(['draft' => true]);
         $this->assertSame('archived', $draft->phase());
+        $this->assertNull($draft->archived_at);
+        $this->assertTrue($draft->isDraft());
         $this->assertFalse($draft->registration_has_opened);
         $this->getJson(self::API.'/openProgram')->assertNotFound();
-        $this->getJson(self::API.'/management/list')->assertJsonPath('data.programs.0.phase', 'archived');
+        $this->getJson(self::API.'/management/list')->assertJsonPath('data.programs.0.phase', 'archived')
+            ->assertJsonPath('data.programs.0.is_draft', true)
+            ->assertJsonPath('data.programs.0.administratively_archived_at', null);
         $this->postJson(self::API.'/'.$draft->id.'/restore')->assertUnprocessable()->assertJsonValidationErrors('expected_revision');
         $this->postJson(self::API.'/'.$draft->id.'/restore', ['expected_revision' => 1])->assertOk()->assertJsonPath('data.phase', 'registration_open');
+        $this->assertFalse($draft->fresh()->isDraft());
         $this->getJson(self::API.'/openProgram')->assertJsonPath('data.id', $draft->id);
         $this->deleteJson(self::API.'/'.$draft->id, ['expected_revision' => 2])->assertConflict()->assertJsonPath('data.reason', 'opened');
     }

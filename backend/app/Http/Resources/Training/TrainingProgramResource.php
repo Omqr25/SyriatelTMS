@@ -24,11 +24,15 @@ class TrainingProgramResource extends JsonResource
             'end_date' => $this->end_date?->format('Y-m-d'),
             'status' => $this->resource->registrationStatus(),
             'phase' => $this->resource->phase(),
+            'lifecycle_phase' => $this->resource->lifecyclePhase()->value,
+            'is_draft' => $this->resource->isDraft(),
+            'administratively_archived_at' => $this->archived_at?->toIso8601String(),
+            'completion_at' => $this->resource->isDraft() ? null : $this->resource->completionAt()->toIso8601String(),
             'application_form' => $this->whenLoaded(
                 'publishedApplicationForm',
                 fn () => ApplicationFormResource::make($this->publishedApplicationForm),
             ),
-            'archived_at' => $this->archived_at?->toIso8601String(),
+            'archived_at' => ($this->archived_at ?? $this->drafted_at)?->toIso8601String(),
             $this->mergeWhen(isset($this->applications_exists), fn () => [
                 'revision' => $this->revision,
                 'has_applicants' => (bool) $this->applications_exists,

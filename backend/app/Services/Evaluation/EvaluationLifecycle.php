@@ -15,12 +15,19 @@ class EvaluationLifecycle
 
     public static function today(): Carbon
     {
-        return today('Asia/Damascus');
+        return today(TrainingProgram::TIMEZONE);
     }
 
     public static function historical(?TrainingProgram $program): bool
     {
-        return $program?->end_date && self::today()->gt($program->end_date->copy()->addDays(self::GRACE_DAYS));
+        return $program?->end_date !== null
+            && ! $program->isDraft()
+            && $program->end_date->toDateString() < self::expirationThreshold();
+    }
+
+    public static function expirationThreshold(): string
+    {
+        return self::today()->subDays(self::GRACE_DAYS)->toDateString();
     }
 
     public static function status(ReevaluationRequest $request): EvaluationRequestStatus
@@ -37,7 +44,7 @@ class EvaluationLifecycle
         if (! $program || ! $program->start_date || ! $program->end_date || $program->end_date->lt($program->start_date)) {
             return 'evaluation.invalid_enrollment';
         }
-        if ($program->archived_at) {
+        if (! $program->isVisible()) {
             return 'evaluation.archived_program';
         }
         if (! in_array($trainee->status, [TraineeStatus::ACTIVE, TraineeStatus::COMPLETED], true)) {
@@ -49,7 +56,7 @@ class EvaluationLifecycle
             return 'evaluation.training_not_started';
         }
         if ($operation === 'request') {
-            return $today->gt($program->end_date) ? 'evaluation.request_window_closed' : null;
+            return $program->hasEnded() ? 'evaluation.request_window_closed' : null;
         }
         if (self::historical($program)) {
             return 'evaluation.evaluation_window_closed';

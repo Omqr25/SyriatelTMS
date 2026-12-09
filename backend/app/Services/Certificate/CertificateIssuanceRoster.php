@@ -64,6 +64,12 @@ final class CertificateIssuanceRoster
         ];
     }
 
+    /** Aggregate the issuance roster without loading identities, templates, or certificates. */
+    public function statusCounts(TrainingProgram $program): array
+    {
+        return $this->query($program)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->all();
+    }
+
     public function plan(TrainingProgram $program, CertificateTemplateVersion $version, array $selection): array
     {
         if ($version->template->archived_at !== null) {

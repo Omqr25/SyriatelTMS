@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Enums\SurveyStatus;
+use App\Models\Survey;
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
@@ -40,6 +42,22 @@ class CompleteTraineesJob implements ShouldQueue
             VacationRequest::where('status', VacationRequestStatus::PENDING)
                 ->whereHas('trainee.application', fn ($query) => $query->where('training_program_id', $program->id))
                 ->update(['status' => VacationRequestStatus::EXPIRED]);
+
+            $cutoff = $program->completionAt();
+            Survey::where('training_program_id', $program->id)->where('status', SurveyStatus::OPEN)
+                ->where(fn ($query) => $query->whereNull('closes_at')->orWhere('closes_at', '>', $cutoff))
+                ->update(['status' => SurveyStatus::CLOSED, 'closes_at' => $cutoff, 'revision' => DB::raw('revision + 1')]);
+            Survey::where('training_program_id', $program->id)->where('status', SurveyStatus::OPEN)
+                ->update(['status' => SurveyStatus::CLOSED, 'revision' => DB::raw('revision + 1')]);
+            Survey::where('training_program_id', $program->id)->where('status', SurveyStatus::SCHEDULED)
+                ->update(['status' => SurveyStatus::ARCHIVED, 'revision' => DB::raw('revision + 1')]);
+
+            if ($program->completed_on === null) {
+                $program->completed_on = $program->completionAt()->toDateString();
+                if (! $program->save()) {
+                    throw new RuntimeException('Program completion was cancelled.');
+                }
+            }
         }, 3);
     }
 

@@ -2,6 +2,8 @@
 
 namespace App\Services\Surveys;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\SurveyParticipationStatus;
 use App\Enums\SurveyResponseStatus;
 use App\Enums\SurveyStatus;
@@ -49,8 +51,9 @@ class SurveyResponseService
     public function store(int $id, User $user, array $input, bool $final): array
     {
         return DB::transaction(function () use ($id, $user, $input, $final) {
-            $survey = Survey::query()->lockForUpdate()->findOrFail($id);
+            $survey = Survey::lockForLifecycle($id);
             $recipient = $this->policy->recipient($survey, $user, lock: true);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($survey->trainingProgram, TrainingProgramOperation::Train);
             $this->ensureOpen($survey);
             if ($recipient->participation_status === SurveyParticipationStatus::SUBMITTED) {
                 throw new ErrorException(__('survey_responses.already_submitted'), 409, ['reason' => 'survey_already_submitted']);

@@ -2,13 +2,14 @@
 
 namespace App\Services\Organization;
 
+use App\Services\Training\ProgramWorkspace;
+use App\Services\Attendance\AttendanceEnrollment;
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Models\Trainee;
 use App\Services\Training\TrainingProgramService;
-use App\Services\Evaluation\EvaluationLifecycle;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,8 +34,12 @@ class TraineeService
             'status' => ['sometimes', Rule::enum(TraineeStatus::class)->only([TraineeStatus::ACTIVE, TraineeStatus::COMPLETED])],
         ]);
 
+        $program = ProgramWorkspace::selected();
+        $historical = $program && ($program->hasEnded() || ! $program->isVisible());
+
         return Trainee::filter($filters)
-            ->where('status', $filters['status'] ?? TraineeStatus::ACTIVE)
+            ->when($program, fn ($query) => $query->whereHas('application', fn ($query) => $query->where('training_program_id', $program->id)))
+            ->when(! $historical || isset($filters['status']), fn ($query) => $query->where('status', $filters['status'] ?? TraineeStatus::ACTIVE))
             ->with(['user', 'department', 'trainer.user'])
             ->orderByDesc('id')
             ->paginate($filters['limit'] ?? 10)
@@ -72,8 +77,7 @@ class TraineeService
 
         return DB::transaction(fn () => Trainee::where('status', TraineeStatus::ACTIVE)
             ->where('trainer_id', $trainer->id)
-            ->whereHas('application.trainingProgram', fn ($query) => $query->whereNull('archived_at')
-                ->whereDate('end_date', '>=', EvaluationLifecycle::today()))
+            ->whereHas('application.trainingProgram', fn ($query) => $query->operational())
             ->with(['user', 'department', 'trainer.user'])
             ->get());
     }
@@ -86,7 +90,8 @@ class TraineeService
     public function fireTrainee(int $trainee_id, array $data,$actor)
     {
         return DB::transaction(function () use ($trainee_id, $data , $actor) {
-            $trainee = Trainee::lockForUpdate()->findOrFail($trainee_id);
+            $trainee = AttendanceEnrollment::lock($trainee_id);
+            AttendanceEnrollment::ensureProgramOpen($trainee);
             if ($trainee->status !== TraineeStatus::ACTIVE) {
                 throw new ErrorException(__('trainee.not_active'), 400);
             }

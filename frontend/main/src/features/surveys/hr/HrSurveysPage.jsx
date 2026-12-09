@@ -1,3 +1,4 @@
+import { useProgramWorkspace } from "../../../roles/hr/workspace/ProgramWorkspace";
 import { useEffect, useState } from "react";
 import { Copy, Plus } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -67,6 +68,8 @@ export default function HrSurveysPage() {
   const status = filters.includes(requestedStatus) ? requestedStatus : "all";
   const requestedPage = Number(params.get("page"));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const program = useProgramWorkspace();
+  const readOnly = program && ((program.lifecycle_phase ?? program.phase) !== "in_progress" || program.archived_at);
   const recordId = params.get("survey");
   const [newSurvey, setNewSurvey] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -111,9 +114,9 @@ export default function HrSurveysPage() {
       <PageHeader title={t("title")} action={(
         <div className={styles.actions}>
           <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
-          <Button icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || Boolean(programs.error)}>
+          {!readOnly && <Button icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || Boolean(programs.error)}>
             {t("newSurvey")}
-          </Button>
+          </Button>}
         </div>
       )} />
       <SurveyFailure error={programs.error} t={t} onReload={programs.reload} />
@@ -141,7 +144,7 @@ export default function HrSurveysPage() {
           refresh();
         }} />}
       {(newSurvey || recordId) && (
-        <HrSurveyEditor key={recordId ?? "new"} id={recordId} programs={programs.programs}
+        <HrSurveyEditor key={recordId ?? "new"} id={recordId} programs={program ? [program] : programs.programs} readOnly={Boolean(readOnly)}
           onClose={() => {
             setNewSurvey(false);
             if (recordId) updateParams({ survey: null }, true);

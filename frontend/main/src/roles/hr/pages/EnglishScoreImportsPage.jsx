@@ -1,3 +1,4 @@
+import { useProgramWorkspace } from "../workspace/ProgramWorkspace";
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -177,7 +178,8 @@ function ImportReport({ batch }) {
 function ImportWorkflow({ onClose, onConfirmed }) {
   const { t, i18n } = useTranslation("englishScores");
   const [programs, setPrograms] = useState([]);
-  const [programId, setProgramId] = useState("");
+  const context = useProgramWorkspace();
+  const [programId, setProgramId] = useState(() => context ? String(context.id) : "");
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [report, setReport] = useState(null);
@@ -269,7 +271,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
           )}
           <form className={styles.fields} onSubmit={createPreview}>
             <Field label={t("program")}>
-              <Select value={programId} required disabled={!!busy} onChange={(event) => {
+              <Select value={programId} required disabled={!!busy || Boolean(context)} onChange={(event) => {
                 setProgramId(event.target.value);
                 setPreview(null);
               }}>

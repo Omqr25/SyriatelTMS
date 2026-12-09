@@ -3,11 +3,44 @@
 .form { display: grid; gap: 16px; }
 .preview { display: block; width: 100%; height: 60vh; border: 1px solid var(--ink-200); margin-block: 12px; }
 .issuance { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-stack-gap, 16px); }
+.issuance .actions > button { max-inline-size: 100%; white-space: normal; }
+.issuance .actions > button:disabled:not([aria-busy="true"]) {
+  border-color: var(--ink-200);
+  background: var(--ink-100);
+  color: var(--ink-500);
+  opacity: 1;
+}
 .filters { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
 .filters label { flex: 1 1 220px; min-width: 0; }
-.counters { display: flex; flex-wrap: wrap; gap: 8px; }
-.counters span { border: 1px solid var(--ink-200); border-radius: 8px; padding: 6px 10px; }
-.counters strong { margin-inline-start: 4px; }
+.filters label:has(.programSelect) { flex-basis: 34rem; }
+.setup { display: grid; gap: 12px; }
+.guidance { margin: 0; color: var(--ink-700); }
+.guidance a { color: var(--red-700); font-weight: 600; }
+.statusSummary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.statusCard {
+  display: grid;
+  align-content: space-between;
+  justify-items: start;
+  gap: 4px;
+  min-inline-size: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-md, 12px);
+  background: var(--surface);
+  color: var(--ink-700);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.statusCard strong { color: var(--ink-900); font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.statusCard:hover { border-color: var(--red-600); }
+.statusCard[aria-pressed="true"] { background: var(--red-50); border-color: var(--red-600); }
+.statusCard:focus-visible { outline: 2px solid var(--red-600); outline-offset: 2px; }
+@media (max-width: 860px) {
+  .statusSummary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .statusCard { padding: 10px 12px; }
+}
 .subtext, .failureDetail { display: block; color: var(--ink-500); margin-block-start: 3px; }
 .failureDetail { white-space: normal; overflow-wrap: anywhere; }
 .namePanel { border: 1px solid var(--ink-200); border-radius: 8px; padding: 14px; margin-block-end: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }

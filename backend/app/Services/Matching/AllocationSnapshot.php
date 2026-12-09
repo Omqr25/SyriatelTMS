@@ -2,6 +2,8 @@
 
 namespace App\Services\Matching;
 
+use App\Enums\TrainingProgramOperation;
+use App\Services\Training\ProgramLifecycleGuard;
 use App\Models\AllocationLock;
 use App\Models\AllocationRun;
 use App\Models\TrainingProgram;
@@ -73,8 +75,8 @@ class AllocationSnapshot
     {
         return DB::transaction(function () use ($run) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($run->program_id);
-            if ($program->archived_at !== null) {
-                throw new AllocationProblem('program_archived');
+            if ($denial = app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
+                throw new AllocationProblem(strtolower($denial));
             }
             $applications = $program->applications()->where('extraction_status', 'completed')
                 ->withStoredCv()->orderBy('id')->get();

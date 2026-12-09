@@ -1,0 +1,27 @@
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-inline-size: 0; align-content: start; }
+.context { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; border-inline-start: 3px solid var(--red-600); }
+.heading { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.heading svg { color: var(--red-600); flex: none; }
+.subtext { color: var(--ink-500); margin-block-start: 6px; }
+.context > div { flex: 1 1 22rem; min-inline-size: 0; overflow-wrap: anywhere; }
+.selector { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; flex: 1 1 34rem; min-inline-size: 0; color: var(--ink-700); }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.controls > * { min-inline-size: min(100%, 10rem); flex: 1 1 10rem; }
+.metricGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; }
+.metric { min-inline-size: 0; display: grid; gap: 6px; color: var(--ink-500); }
+.metric strong { font-size: 1.65rem; color: var(--ink-900); }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 23rem), 1fr)); gap: 16px; }
+.chart { min-inline-size: 0; }
+.chart h2, .sectionTitle { font-size: 1rem; margin-block-end: 10px; }
+.chartRows { display: grid; gap: 12px; list-style: none; margin: 0; padding: 0; }
+.chartRows li { display: grid; gap: 4px; min-inline-size: 0; overflow-wrap: anywhere; }
+.chartLabel { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: .86rem; }
+.track { background: var(--ink-100); block-size: 8px; border-radius: 6px; overflow: hidden; }
+.track span { display: block; block-size: 100%; background: var(--red-600); border-radius: 6px; }
+.track + .track span { background: var(--blue-700); }
+.links { display: flex; flex-wrap: wrap; gap: 8px; }
+.links a { display: inline-flex; align-items: center; border: 1px solid var(--ink-200); border-radius: 8px; color: var(--ink-900); padding: 6px 12px; text-decoration: none; }
+.links a:hover { border-color: var(--red-600); }
+.detail { display: grid; gap: 16px; margin: 0; overflow-wrap: anywhere; }
+.detail dt { color: var(--ink-700); font-weight: 600; }
+.detail dd { margin: 4px 0 0; white-space: pre-wrap; }

@@ -1,4 +1,6 @@
 {
+  "departmentFilter": "Filter summary by department",
+  "allDepartments": "All departments",
   "title": "Cohort Surveys",
   "newSurvey": "New Survey",
   "history": "Reuse Previous Form",

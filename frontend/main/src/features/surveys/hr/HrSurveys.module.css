@@ -49,6 +49,8 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
 }
 
+.fields > label:has(.cohortSelect) { grid-column: 1 / -1; }
+
 .muted {
   color: var(--ink-500);
   font-size: .875rem;
