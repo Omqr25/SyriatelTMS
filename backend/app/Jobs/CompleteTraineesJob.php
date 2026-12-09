@@ -44,12 +44,12 @@ class CompleteTraineesJob implements ShouldQueue
                 ->update(['status' => VacationRequestStatus::EXPIRED]);
 
             $cutoff = $program->completionAt();
-            Survey::where('training_program_id', $program->id)->where('status', SurveyStatus::OPEN)
+            Survey::where('training_program_id', $program->id)->where('include_completed_trainees', false)->where('status', SurveyStatus::OPEN)
                 ->where(fn ($query) => $query->whereNull('closes_at')->orWhere('closes_at', '>', $cutoff))
                 ->update(['status' => SurveyStatus::CLOSED, 'closes_at' => $cutoff, 'revision' => DB::raw('revision + 1')]);
-            Survey::where('training_program_id', $program->id)->where('status', SurveyStatus::OPEN)
+            Survey::where('training_program_id', $program->id)->where('include_completed_trainees', false)->where('status', SurveyStatus::OPEN)
                 ->update(['status' => SurveyStatus::CLOSED, 'revision' => DB::raw('revision + 1')]);
-            Survey::where('training_program_id', $program->id)->where('status', SurveyStatus::SCHEDULED)
+            Survey::where('training_program_id', $program->id)->where('include_completed_trainees', false)->where('status', SurveyStatus::SCHEDULED)
                 ->update(['status' => SurveyStatus::ARCHIVED, 'revision' => DB::raw('revision + 1')]);
 
             if ($program->completed_on === null) {
@@ -89,6 +89,7 @@ class CompleteTraineesJob implements ShouldQueue
         }
         if ($user->status === UserStatus::ACTIVE) {
             $user->status = UserStatus::INACTIVE;
+            $user->training_completion_program_id = $programId;
             $user->session_version++;
             if (! $user->save()) {
                 throw new RuntimeException('Trainee account deactivation was cancelled.');

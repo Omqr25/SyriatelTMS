@@ -186,7 +186,10 @@ export default function HrSurveyEditor({ id, programs, onClose, onChanged, readO
   const key = useRef(0);
   const nextKey = useCallback(() => ++key.current, []);
   const [survey, setSurvey] = useState(null);
-  const [fields, setFields] = useState(() => ({ ...authoringFields(null, nextKey), ...(programs.length === 1 ? { training_program_id: String(programs[0].id) } : {}) }));
+  const [fields, setFields] = useState(() => authoringFields(programs.length === 1 ? {
+    training_program_id: programs[0].id,
+    include_completed_trainees: (programs[0].lifecycle_phase ?? programs[0].phase) === "completed",
+  } : null, nextKey));
   const [initial, setInitial] = useState(fields);
   const [loading, setLoading] = useState(id != null);
   const [busy, setBusy] = useState(false);
@@ -229,7 +232,9 @@ export default function HrSurveyEditor({ id, programs, onClose, onChanged, readO
     setError(null);
     setNotice(null);
     setAction(null);
-    setFields((current) => ({ ...current, [name]: value }));
+    const completed = name === "training_program_id" && programs.some((program) =>
+      String(program.id) === value && (program.lifecycle_phase ?? program.phase) === "completed");
+    setFields((current) => ({ ...current, [name]: value, ...(completed ? { include_completed_trainees: true } : {}) }));
   }
 
   function retry() {

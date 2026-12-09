@@ -12,6 +12,7 @@ vi.mock("./hrSurveyApi", () => ({
   countEligibleSurveyTrainees: vi.fn(),
   downloadSurveyExport: vi.fn(),
   getSurvey: vi.fn(),
+  previewSurveyHistory: vi.fn(),
   getSurveyAnalytics: vi.fn(),
   listSurveyHistory: vi.fn(),
   listSurveyResponses: vi.fn(),
@@ -103,7 +104,8 @@ it("filters and previews history before cloning into a fresh editable draft", as
   const source = { ...survey, id: 18, status: "closed", training_program: previousCohort, training_program_id: previousCohort.id };
   const clone = { ...survey, id: 54, revision: 1, source_survey_id: source.id };
   api.listSurveyHistory.mockResolvedValue(page([source]));
-  api.getSurvey.mockImplementation(async (id) => Number(id) === 18 ? source : clone);
+  api.previewSurveyHistory.mockImplementation(async (id) => Number(id) === 18 ? source : clone);
+  api.getSurvey.mockResolvedValue(clone);
   api.surveyAction.mockResolvedValue(clone);
   open();
   fireEvent.click(screen.getByRole("button", { name: "Reuse Previous Form" }));
@@ -144,10 +146,30 @@ it("shows anonymous responses and requests the chosen export", async () => {
   fireEvent(disclosure, new Event("toggle", { bubbles: false }));
   expect(await within(analytics).findByText("Anonymous response")).toBeTruthy();
   fireEvent.click(within(analytics).getByRole("button", { name: "Download CSV" }));
-  await waitFor(() => expect(api.downloadSurveyExport).toHaveBeenCalledWith(12, "csv", "en"));
+  await waitFor(() => expect(api.downloadSurveyExport).toHaveBeenCalledWith(12, "csv", "en", undefined));
 });
 
 it("keeps wall-clock dates in Damascus regardless of the browser timezone", () => {
   expect(damascusDateTimeInput(new Date("2026-12-05T06:15:00Z"))).toBe("2026-12-05T09:15");
   expect(fromDamascusWallTime("2026-12-05T09:15")).toBe("2026-12-05T06:15:00.000Z");
+});
+
+it("uses the selected department for individual responses and exports", async () => {
+  api.getSurvey.mockResolvedValue({ ...survey, is_anonymous: false, status: "closed", published_at: "2026-12-05T06:00:00Z" });
+  api.getSurveyAnalytics.mockResolvedValue({
+    pending: 0, draft: 0, submitted: 1, excluded: 0, response_rate: 100, questions: [],
+    departments: [{ department_snapshot_id: 31, department_snapshot_name: "Engineering" }],
+  });
+  api.listSurveyResponses.mockResolvedValue(page([]));
+  api.downloadSurveyExport.mockResolvedValue();
+  open("/hr/content?tab=surveys&survey=12");
+
+  const analytics = await screen.findByRole("region", { name: "Response Analytics" });
+  fireEvent.change(await within(analytics).findByRole("combobox"), { target: { value: "31" } });
+  const disclosure = within(analytics).getByText("Individual responses").parentElement;
+  disclosure.open = true;
+  fireEvent(disclosure, new Event("toggle", { bubbles: false }));
+  await waitFor(() => expect(api.listSurveyResponses).toHaveBeenLastCalledWith(12, 1, expect.any(AbortSignal), "31"));
+  fireEvent.click(within(analytics).getByRole("button", { name: "Download XLSX" }));
+  expect(api.downloadSurveyExport).toHaveBeenCalledWith(12, "xlsx", "en", "31");
 });

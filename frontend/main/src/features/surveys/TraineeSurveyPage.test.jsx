@@ -123,3 +123,24 @@ it("makes an expired draft read-only even if the API last reported it open", asy
   expect(answer.closest("fieldset").disabled).toBe(true);
   expect(screen.queryByRole("button", { name: "Save draft" })).toBeNull();
 });
+
+it("picks up an extended deadline without discarding local edits", async () => {
+  const original = fixture({ closes_at: new Date(Date.now() - 1000).toISOString() });
+  getTraineeSurvey.mockResolvedValueOnce(fixture()).mockResolvedValue(fixture({
+    closes_at: new Date(Date.now() + 7200000).toISOString(),
+    response: { revision: 2, answers: [{ question_id: 1, text_value: "Other device" }] },
+  }));
+  mount();
+  const answer = await screen.findByRole("textbox");
+  fireEvent.change(answer, { target: { value: "Local edits" } });
+  await act(async () => { fireEvent.focus(window); });
+  expect(answer.value).toBe("Local edits");
+
+  getTraineeSurvey.mockResolvedValueOnce(original);
+  await act(async () => { fireEvent.focus(window); });
+  expect(answer.closest("fieldset").disabled).toBe(true);
+
+  await act(async () => { fireEvent.focus(window); });
+  expect(answer.closest("fieldset").disabled).toBe(false);
+  expect(answer.value).toBe("Local edits");
+});

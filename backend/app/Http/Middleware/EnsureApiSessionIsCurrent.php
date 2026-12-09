@@ -23,12 +23,15 @@ class EnsureApiSessionIsCurrent
         $guard = Auth::guard('api');
         $payload = $guard->getToken() ? $guard->payload() : null;
         $surveyOnly = $payload?->get('survey_only') === true;
-        if (($surveyOnly || $user->hasCompletedTraining())
+        $completed = $user->hasCompletedTraining();
+        if (($surveyOnly || $completed)
             && ! ($surveyOnly && $request->routeIs('trainee.surveys.*', 'auth.logout'))) {
             throw new TrainingProgramEnded;
         }
 
-        if ($user->status !== UserStatus::ACTIVE) {
+        if ($user->status !== UserStatus::ACTIVE
+            && ! ($surveyOnly && $completed && $user->status === UserStatus::INACTIVE
+                && $user->training_completion_program_id !== null)) {
             throw new AuthenticationException(guards: ['api']);
         }
 

@@ -43,6 +43,7 @@ class User extends Authenticatable implements JWTSubject
         'remember_token',
         'training_program_admin',
         'session_version',
+        'training_completion_program_id',
         'must_change_password',
     ];
 

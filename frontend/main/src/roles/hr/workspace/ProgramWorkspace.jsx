@@ -19,7 +19,7 @@ function storedId() {
   catch { return null; }
 }
 
-export function ProgramWorkspace({ children, history }) {
+export function ProgramWorkspace({ children, history, allowsCompleted = false }) {
   const { t, i18n } = useTranslation("hr");
   const [params, setParams] = useSearchParams();
   const [result, setResult] = useState(null);
@@ -88,7 +88,7 @@ export function ProgramWorkspace({ children, history }) {
           <CalendarDays size={20} aria-hidden="true" />
           <strong>{selected?.name ?? t("workspace.choose")}</strong>
           {phase && <Badge>{t(`registration.phases.${phase}`)}</Badge>}
-          {historical && <Badge icon={Archive}>{t("workspace.readOnly")}</Badge>}
+          {historical && (!allowsCompleted || selected.archived_at || selected.administratively_archived_at) && <Badge icon={Archive}>{t("workspace.readOnly")}</Badge>}
         </div>
         {selected && <p className={styles.subtext}>
           {t(registration ? "workspace.registrationDates" : "workspace.trainingDates")}{" "}

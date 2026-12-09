@@ -115,6 +115,34 @@ function SurveyForm({ id }) {
     return () => window.clearInterval(tick);
   }, [survey?.can_respond]);
 
+  const deadline = survey?.can_respond ? survey.closes_at : null;
+  useEffect(() => {
+    if (!deadline) return undefined;
+    let request;
+    function refreshDeadline() {
+      if (document.visibilityState === "hidden" || inFlight.current) return;
+      request?.abort();
+      request = new AbortController();
+      const { signal } = request;
+      getTraineeSurvey(id, signal).then((latest) => {
+        if (signal.aborted || inFlight.current) return;
+        setSurvey((current) => current?.can_respond && current.closes_at === deadline
+          ? { ...current, closes_at: latest.closes_at, status: latest.status, can_respond: latest.can_respond }
+          : current);
+      }).catch(() => {});
+    }
+
+    const cutoff = window.setTimeout(refreshDeadline, Math.min(2_147_483_647, Math.max(0, Date.parse(deadline) - Date.now())));
+    const poll = window.setInterval(refreshDeadline, 30_000);
+    window.addEventListener("focus", refreshDeadline);
+    return () => {
+      request?.abort();
+      window.clearTimeout(cutoff);
+      window.clearInterval(poll);
+      window.removeEventListener("focus", refreshDeadline);
+    };
+  }, [id, deadline]);
+
   const remaining = Date.parse(survey?.closes_at) - now;
   const canRespond = survey?.can_respond && remaining > 0;
   const dirty = values !== savedValues;

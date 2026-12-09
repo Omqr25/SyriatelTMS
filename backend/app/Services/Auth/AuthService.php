@@ -10,8 +10,8 @@ use App\Exceptions\ErrorException;
 use App\Exceptions\TrainingProgramEnded;
 use App\Helpers\ApiCode;
 use App\Http\Requests\Auth\LoginRequest;
-use App\Models\Survey;
 use App\Models\User;
+use App\Policies\SurveyPolicy;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
 use Illuminate\Support\Facades\DB;
@@ -53,8 +53,7 @@ class AuthService
             throw new TrainingProgramEnded;
         }
 
-        if ($user->status !== UserStatus::ACTIVE) {
-
+        if (! $surveyOnly && $user->status !== UserStatus::ACTIVE) {
             throw new ErrorException(__('auth.userNotActive'),ApiCode::UNAUTHORIZED);
         }
 
@@ -74,16 +73,16 @@ class AuthService
     }
     private function canAccessExitSurvey(User $user): bool
     {
-        return $user->status === UserStatus::ACTIVE
-            && ! $user->must_change_password
+        return ! $user->must_change_password
             && $user->roles()->where('role', UserRole::TRAINEE->value)->exists()
-            && Survey::query()
+            && app(SurveyPolicy::class)->visibleSurveys($user)
                 ->where('include_completed_trainees', true)
                 ->where('status', SurveyStatus::OPEN)
                 ->where('opens_at', '<=', now())
                 ->where('closes_at', '>', now())
                 ->whereHas('recipients', fn ($query) => $query
                     ->where('user_id', $user->id)
+                    ->whereNull('excluded_at')
                     ->whereIn('participation_status', [SurveyParticipationStatus::PENDING, SurveyParticipationStatus::DRAFT]))
                 ->exists();
     }

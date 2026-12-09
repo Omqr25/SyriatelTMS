@@ -119,9 +119,9 @@ class SurveyAnalytics
         return $totals;
     }
 
-    public function responses(Survey $survey, int $perPage = 25): LengthAwarePaginator
+    public function responses(Survey $survey, int $perPage = 25, ?int $department = null): LengthAwarePaginator
     {
-        return $this->responseQuery($survey)->paginate($perPage)->withQueryString()
+        return $this->responseQuery($survey, $department)->paginate($perPage)->withQueryString()
             ->through(fn (SurveyResponse $response) => [
                 'id' => $survey->is_anonymous ? null : $response->id,
                 'trainee_id' => $survey->is_anonymous ? null : $response->trainee_id,
@@ -139,16 +139,17 @@ class SurveyAnalytics
             ]);
     }
 
-    public function export(Survey $survey, string $format = 'xlsx'): StreamedResponse
+    public function export(Survey $survey, string $format = 'xlsx', ?int $department = null): StreamedResponse
     {
         abort_unless(in_array($format, ['csv', 'xlsx'], true), 422);
+        abort_if($department !== null && $survey->is_anonymous, 422);
         $xlsx = $format === 'xlsx';
         $survey->loadMissing('questions.options');
 
-        return response()->streamDownload(function () use ($survey, $xlsx) {
-            DB::transaction(function () use ($survey, $xlsx) {
+        return response()->streamDownload(function () use ($survey, $xlsx, $department) {
+            DB::transaction(function () use ($survey, $xlsx, $department) {
                 if ($xlsx) {
-                    $this->writeWorkbook($survey);
+                    $this->writeWorkbook($survey, $department);
 
                     return;
                 }
@@ -156,7 +157,7 @@ class SurveyAnalytics
                 $output = fopen('php://output', 'wb');
                 try {
                     fwrite($output, "\xEF\xBB\xBF");
-                    foreach ($this->exportRows($survey) as $row) {
+                    foreach ($this->exportRows($survey, $department) as $row) {
                         fputcsv($output, array_map(fn ($value) => $this->safeCsvValue($value), $row), escape: '');
                     }
                 } finally {
@@ -180,8 +181,9 @@ class SurveyAnalytics
         return $relations;
     }
 
-    private function responseQuery(Survey $survey): Builder
+    private function responseQuery(Survey $survey, ?int $department): Builder
     {
+        abort_if($department !== null && $survey->is_anonymous, 422);
         $query = SurveyResponse::query()
             ->where('survey_id', $survey->id)
             ->where('status', SurveyResponseStatus::SUBMITTED->value)
@@ -191,10 +193,15 @@ class SurveyAnalytics
             return $query->orderBy('anonymous_key')->orderBy('id');
         }
 
+        if ($department !== null) {
+            $query->whereIn('trainee_id', $survey->recipients()
+                ->where('department_snapshot_id', $department)->select('trainee_id'));
+        }
+
         return $query->with('trainee.user')->orderByDesc('submitted_at')->orderByDesc('id');
     }
 
-    private function exportRows(Survey $survey): iterable
+    private function exportRows(Survey $survey, ?int $department): iterable
     {
         $headers = $survey->is_anonymous ? [] : [
             __('survey_responses.trainee_name'),
@@ -203,7 +210,7 @@ class SurveyAnalytics
         ];
         yield array_merge($headers, $survey->questions->pluck('prompt')->all());
 
-        foreach ($this->responseQuery($survey)->lazy(100) as $response) {
+        foreach ($this->responseQuery($survey, $department)->lazy(100) as $response) {
             $row = $survey->is_anonymous ? [] : [
                 $response->trainee?->user?->name,
                 $response->trainee?->user?->email,
@@ -233,7 +240,7 @@ class SurveyAnalytics
         return $value;
     }
 
-    private function writeWorkbook(Survey $survey): void
+    private function writeWorkbook(Survey $survey, ?int $department): void
     {
         $book = new Spreadsheet;
         try {
@@ -241,23 +248,23 @@ class SurveyAnalytics
             $responses->setTitle(__('survey_responses.responses'));
             $responses->setRightToLeft(app()->isLocale('ar'));
             $responses->freezePane('A2');
-            foreach ($this->exportRows($survey) as $line => $row) {
+            foreach ($this->exportRows($survey, $department) as $line => $row) {
                 $this->writeRow($responses, $line + 1, $row);
             }
 
             $summary = $book->createSheet();
             $summary->setTitle(__('survey_responses.analytics'));
             $summary->setRightToLeft(app()->isLocale('ar'));
-            $this->writeSummary($summary, $survey);
+            $this->writeSummary($summary, $survey, $department);
             (new Xlsx($book))->save('php://output');
         } finally {
             $book->disconnectWorksheets();
         }
     }
 
-    private function writeSummary(Worksheet $sheet, Survey $survey): void
+    private function writeSummary(Worksheet $sheet, Survey $survey, ?int $department): void
     {
-        $summary = $this->summary($survey);
+        $summary = $this->summary($survey, $department);
         $line = 1;
         foreach (['total', 'eligible', 'pending', 'draft', 'submitted', 'excluded', 'response_rate'] as $stat) {
             $this->writeRow($sheet, $line++, [__("survey_responses.$stat"), $summary[$stat]]);

@@ -1,7 +1,7 @@
 import api from "../../../Api/axios";
 
 const path = "/hr/surveys";
-const options = (language, config) => ({ ...config, headers: { "Accept-Language": language } });
+const options = (language, config) => ({ ...config, headers: { ...config?.headers, "Accept-Language": language } });
 
 export async function listSurveys(params, signal) {
   return (await api.get(path, { params, signal })).data;
@@ -13,6 +13,10 @@ export async function listSurveyHistory(params, signal) {
 
 export async function getSurvey(id, signal) {
   return (await api.get(`${path}/${id}`, { signal })).data.data;
+}
+
+export async function previewSurveyHistory(id, signal) {
+  return (await api.get(`${path}/history/${id}`, { signal })).data.data;
 }
 
 export async function countEligibleSurveyTrainees(params, signal) {
@@ -35,7 +39,8 @@ export async function surveyAction(id, action, fields, language) {
 
   const response = action === "deadline"
     ? await api.patch(`${surveyPath}/deadline`, fields, options(language))
-    : await api.post(`${surveyPath}/${action}`, fields, options(language));
+    : await api.post(`${surveyPath}/${action}`, fields, options(language, action === "clone"
+      ? { headers: { "X-Training-Program": fields.training_program_id } } : undefined));
   return response.data.data;
 }
 
@@ -43,13 +48,13 @@ export async function getSurveyAnalytics(id, signal, departmentId) {
   return (await api.get(`${path}/${id}/analytics`, { signal, params: { department_id: departmentId || undefined } })).data.data;
 }
 
-export async function listSurveyResponses(id, page, signal) {
-  return (await api.get(`${path}/${id}/responses`, { params: { page }, signal })).data;
+export async function listSurveyResponses(id, page, signal, departmentId) {
+  return (await api.get(`${path}/${id}/responses`, { params: { page, department_id: departmentId || undefined }, signal })).data;
 }
 
-export async function downloadSurveyExport(id, format, language) {
+export async function downloadSurveyExport(id, format, language, departmentId) {
   const { data } = await api.get(`${path}/${id}/export`, options(language, {
-    params: { format },
+    params: { format, department_id: departmentId || undefined },
     responseType: "blob",
   }));
   const url = URL.createObjectURL(data);

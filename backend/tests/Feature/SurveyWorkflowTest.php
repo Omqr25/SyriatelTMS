@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Enums\UserStatus;
+use App\Jobs\CompleteTraineesJob;
 use App\Jobs\DeliverInboxPush;
 use App\Models\Application;
 use App\Models\Department;
@@ -79,6 +80,7 @@ class SurveyWorkflowTest extends TestCase
 
         $answers = [['question_id' => $text['id'], 'text_value' => 'Hands-on practice']];
         $this->putJson($traineeUrl.'/draft', ['answers' => $answers])->assertOk();
+        $draftResponseId = Survey::findOrFail($draft['id'])->responses()->sole()->id;
         $this->postJson($traineeUrl.'/submit', ['answers' => $answers])->assertUnprocessable();
         $answers[] = ['question_id' => $choice['id'], 'option_ids' => [$choice['options'][0]['id']]];
         $this->postJson($traineeUrl.'/submit', ['answers' => $answers])->assertOk();
@@ -86,6 +88,7 @@ class SurveyWorkflowTest extends TestCase
         $this->assertDatabaseHas('survey_responses', [
             'survey_id' => $draft['id'], 'trainee_id' => null, 'status' => 'submitted',
         ]);
+        $this->assertDatabaseMissing('survey_responses', ['id' => $draftResponseId]);
 
         $this->travelTo(Survey::findOrFail($draft['id'])->closes_at);
         $this->actingAs($lateResponder, 'api')->putJson($traineeUrl.'/draft', ['answers' => []])->assertConflict();
@@ -97,7 +100,12 @@ class SurveyWorkflowTest extends TestCase
             ->assertOk()->assertJsonPath('data.0.id', $draft['id']);
         $this->get($hrUrl.'/export?format=xlsx')->assertOk()->assertDownload();
 
-        $clone = $this->postJson($hrUrl.'/clone', ['training_program_id' => $otherProgram->id])
+        $otherContext = ['X-Training-Program' => (string) $otherProgram->id];
+        $this->getJson($hrUrl, $otherContext)->assertConflict();
+        $this->getJson(self::HR.'/history/'.$draft['id'], $otherContext)
+            ->assertOk()->assertJsonPath('data.id', $draft['id']);
+
+        $clone = $this->postJson($hrUrl.'/clone', ['training_program_id' => $otherProgram->id], $otherContext)
             ->assertCreated()->assertJsonPath('data.status', 'draft')
             ->assertJsonPath('data.training_program_id', $otherProgram->id)
             ->assertJsonPath('data.source_survey_id', $draft['id'])->json('data');
@@ -134,6 +142,54 @@ class SurveyWorkflowTest extends TestCase
         $this->withToken($token)->getJson(self::TRAINEE.'/'.$draft['id'])->assertOk();
         $this->getJson('/api/v1/notification/myNotifications')
             ->assertUnauthorized()->assertJsonPath('data.reason', 'training_program_ended');
+    }
+
+    public function test_exit_surveys_continue_after_program_completion_with_survey_only_access(): void
+    {
+        config(['app.key' => 'survey-workflow-test-key']);
+        $program = TrainingProgram::factory()->create([
+            'application_end_date' => today()->subDays(3),
+            'start_date' => today()->subDay(),
+            'end_date' => today(),
+        ]);
+        $hr = $this->user('HR');
+        $alumnus = $this->enroll($program);
+        $alreadyInactive = $this->enroll($program, overrides: ['status' => UserStatus::INACTIVE]);
+        $form = [
+            'training_program_id' => $program->id,
+            'title' => 'Exit survey',
+            'include_completed_trainees' => true,
+            'questions' => [['prompt' => 'What helped?', 'type' => 'text', 'required' => true]],
+        ];
+        $this->actingAs($hr, 'api');
+        $draft = $this->postJson(self::HR, $form)->assertCreated()->json('data');
+        $this->postJson(self::HR.'/'.$draft['id'].'/publish', [
+            'expected_revision' => $draft['revision'],
+            'start_mode' => 'scheduled',
+            'opens_at' => $program->completionAt()->addHour()->toIso8601String(),
+        ])->assertOk();
+
+        $this->travelTo($program->completionAt()->addHours(2));
+        (new CompleteTraineesJob($program))->handle();
+        $this->assertSame(UserStatus::INACTIVE, $alumnus->fresh()->status);
+        $this->artisan('surveys:lifecycle')->assertSuccessful();
+        $this->assertSame('open', Survey::findOrFail($draft['id'])->status->value);
+        $this->assertDatabaseMissing('survey_recipients', ['user_id' => $alreadyInactive->id]);
+
+        $this->postJson(self::HR, $form)->assertCreated();
+        $this->postJson(self::HR, array_replace($form, ['include_completed_trainees' => false]))->assertConflict();
+        $this->app['auth']->forgetGuards();
+
+        $login = '/api/v1/auth/login';
+        $this->postJson($login, ['email' => $alreadyInactive->email, 'password' => '12345678'])->assertUnauthorized();
+        $token = $this->postJson($login, ['email' => $alumnus->email, 'password' => '12345678'])
+            ->assertOk()->json('data.token');
+        $this->app['auth']->forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/notification/myNotifications')->assertUnauthorized();
+        $this->app['auth']->forgetGuards();
+        $this->postJson(self::TRAINEE.'/'.$draft['id'].'/submit', [
+            'answers' => [['question_id' => $draft['questions'][0]['id'], 'text_value' => 'Practice']],
+        ])->assertOk()->assertJsonPath('data.participation_status', 'submitted');
     }
 
     private function user(string $role, array $overrides = []): User
