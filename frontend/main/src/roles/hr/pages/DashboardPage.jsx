@@ -44,14 +44,12 @@ function useLabels() {
   const { t, i18n } = useTranslation("analytics");
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
   const percent = new Intl.NumberFormat(i18n.language, { style: "percent", maximumFractionDigits: 1 });
-  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" });
   return {
     t,
     label: (key) => t(key === "submitted" ? "submitted" : `hr:workspace.metric.${key}`),
     value: (value) => typeof value === "object" && value !== null
       ? (value.percent == null ? "—" : percent.format(value.percent / 100))
       : value == null ? "—" : number.format(value),
-    date: (day) => day ? date.format(new Date(`${day}T00:00:00Z`)) : "—",
     phase: (phase) => t(`hr:registration.phases.${phase}`),
   };
 }
@@ -131,12 +129,12 @@ function EnrollmentOutcomes({ stats, t, label }) {
 }
 
 function GeneralOverview() {
-  const { t, value, label, date, phase } = useLabels();
+  const { t, value, label, phase } = useLabels();
   const [params, setParams] = useSearchParams();
   const year = params.get("year") || "";
   const lifecycle = params.get("phase") || "";
   const { data, error, retry } = useAnalyticsReport("dashboard/hr/overview", {
-    year: year || undefined, phase: lifecycle || undefined, page: params.get("page") || 1,
+    year: year || undefined, phase: lifecycle || undefined,
     timeline_page: params.get("timeline_page") || 1,
   });
   function change(updates) {
@@ -187,17 +185,6 @@ function GeneralOverview() {
           <EnrollmentOutcomes stats={stats} label={label} t={t} />
         </Panel>
       </div>
-      <Panel title="register">
-        <Table rows={data.programs.data} emptyText={t("hr:workspace.noPrograms")} columns={[
-          { key: "name", header: t("hr:workspace.program"), render: (row) => <Link className={styles.link} to={programHref(row.id)}>{row.name}</Link> },
-          { key: "phase", align: "center", compact: true, header: t("common:label.status"), render: (row) => <Badge>{phase(row.phase)}</Badge> },
-          { key: "start_date", align: "center", compact: true, header: t("startDate"), render: (row) => date(row.start_date) },
-          { key: "end_date", align: "center", compact: true, header: t("endDate"), render: (row) => date(row.end_date) },
-          { key: "applicants", align: "center", compact: true, header: label("applicants"), render: (row) => value(row.applicants) },
-          { key: "enrollments", align: "center", compact: true, header: label("enrolled"), render: (row) => value(row.enrollments) },
-        ]} />
-        <Pagination currentPage={data.programs.current_page} totalPages={data.programs.last_page} onPageChange={(page) => change({ page })} />
-      </Panel>
     </>}
   </div>;
 }
