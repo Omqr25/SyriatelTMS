@@ -115,7 +115,7 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
 
   return <Card className={styles.panel} onKeyDown={(event) => { if (event.key === "Escape") setTip(null); }}>
     <div className={styles.heading}>
-      <div><h2>{heading}</h2><p>{t("timeline.caption")}</p></div>
+      <h2>{heading}</h2>
       <Select aria-label={t("timeline.scale")} value={scale} onChange={(event) => { setScale(event.target.value); setTip(null); }}>
         {SCALES.map((value) => <option key={value} value={value}>{t(`timeline.${value}`)}</option>)}
       </Select>
@@ -168,7 +168,6 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
         ))}
       </div>
     </div>
-    <p className={styles.hint}>{t("timeline.help")}</p>
     {tip && <div id={tooltipId} role="tooltip" className={styles.tooltip} style={{ left: tip.x, top: tip.y }}>
       <strong>{tip.program.name}</strong>
       <span>{t(`timeline.${tip.stage.id}`)} · {phaseLabel(tip.program)}</span>
