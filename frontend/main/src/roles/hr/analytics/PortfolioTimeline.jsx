@@ -7,12 +7,14 @@ import { Select } from "../../../components/ui/Field";
 import styles from "./AnalyticsDashboard.module.css";
 
 const DAY = 86_400_000;
+const SCALES = ["week", "month", "twoMonths", "halfYear", "year"];
+const MONTHS_PER_TICK = { month: 1, twoMonths: 2, halfYear: 6, year: 12 };
 const ordinal = (date) => Date.parse(`${date}T00:00:00Z`) / DAY;
 
 export function calendarAxis(start, end, scale) {
   const first = new Date(start * DAY);
   const last = new Date(end * DAY);
-  const step = scale === "quarter" ? 3 : 1;
+  const step = MONTHS_PER_TICK[scale] ?? 1;
   const monthBoundary = (date, offset = 0) => Date.UTC(
     date.getUTCFullYear(), Math.floor(date.getUTCMonth() / step) * step + offset, 1,
   ) / DAY;
@@ -47,6 +49,7 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
   const tooltipId = useId();
   const format = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" });
   const month = new Intl.DateTimeFormat(i18n.language, { month: "short", year: "2-digit", timeZone: "UTC" });
+  const year = new Intl.DateTimeFormat(i18n.language, { year: "numeric", timeZone: "UTC" });
   const week = new Intl.DateTimeFormat(i18n.language, { month: "short", day: "numeric", timeZone: "UTC" });
   const number = new Intl.NumberFormat(i18n.language);
   const dayLabel = (day) => format.format(day * DAY);
@@ -83,14 +86,14 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
   const { from, until, ticks } = calendarAxis(start, end, scale);
   const position = (day) => 100 * (day - from) / (until - from);
   const date = ordinal(today);
-  const labels = ticks.map(({ day }) => {
+  const isMonthRange = scale === "twoMonths" || scale === "halfYear";
+  const labels = ticks.map(({ day, next }) => {
     if (scale === "week") return week.format(day * DAY);
-    if (scale === "quarter") {
-      const tick = new Date(day * DAY);
-      return t("timeline.quarterLabel", { quarter: number.format(Math.floor(tick.getUTCMonth() / 3) + 1), year: tick.getUTCFullYear() });
-    }
+    if (scale === "year") return year.format(day * DAY);
+    if (isMonthRange) return month.formatRange(day * DAY, (next - 1) * DAY);
     return month.format(day * DAY);
   });
+  const minTickWidth = isMonthRange ? 144 : scale === "week" ? 60 : 70;
   const background = `linear-gradient(${i18n.dir() === "rtl" ? "to left" : "to right"}, ${ticks.flatMap(({ day }) => {
     const at = position(day);
     return [`transparent ${at}%`, `var(--ink-200) ${at}% calc(${at}% + 1px)`, `transparent calc(${at}% + 1px)`];
@@ -112,9 +115,9 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
 
   return <Card className={styles.panel} onKeyDown={(event) => { if (event.key === "Escape") setTip(null); }}>
     <div className={styles.heading}>
-      <div><h2>{heading}</h2><p>{t("timeline.caption")}</p></div>
+      <h2>{heading}</h2>
       <Select aria-label={t("timeline.scale")} value={scale} onChange={(event) => { setScale(event.target.value); setTip(null); }}>
-        {["month", "week", "quarter"].map((value) => <option key={value} value={value}>{t(`timeline.${value}`)}</option>)}
+        {SCALES.map((value) => <option key={value} value={value}>{t(`timeline.${value}`)}</option>)}
       </Select>
     </div>
     <ul className={styles.legend}>
@@ -138,7 +141,7 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
         </div>)}
       </div>
       <div className={styles.timelineScroll} role="region" tabIndex={0} aria-label={heading}
-        style={{ "--gantt-min": `${Math.max(440, ticks.length * (scale === "week" ? 60 : 70))}px` }}>
+        style={{ "--gantt-min": `${Math.max(440, ticks.length * minTickWidth)}px` }}>
         <div className={styles.axis}>
           {ticks.map(({ day, next }, i) => <span key={day} style={{ insetInlineStart: `${position(day)}%`, inlineSize: `${position(next) - position(day)}%` }}>{labels[i]}</span>)}
           {from <= date && date < until && <i className={styles.today} style={{ insetInlineStart: `${position(date)}%` }} />}
@@ -165,7 +168,6 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
         ))}
       </div>
     </div>
-    <p className={styles.hint}>{t("timeline.help")}</p>
     {tip && <div id={tooltipId} role="tooltip" className={styles.tooltip} style={{ left: tip.x, top: tip.y }}>
       <strong>{tip.program.name}</strong>
       <span>{t(`timeline.${tip.stage.id}`)} · {phaseLabel(tip.program)}</span>
