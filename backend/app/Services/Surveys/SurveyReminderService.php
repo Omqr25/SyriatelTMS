@@ -2,8 +2,6 @@
 
 namespace App\Services\Surveys;
 
-use App\Enums\TrainingProgramOperation;
-use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\SurveyParticipationStatus;
 use App\Enums\SurveyReminderType;
 use App\Enums\SurveyStatus;
@@ -39,7 +37,7 @@ class SurveyReminderService
                 return;
             }
             $survey = Survey::lockForLifecycle($id);
-            if (app(ProgramLifecycleGuard::class)->denial($survey->trainingProgram, TrainingProgramOperation::Train)) {
+            if ($this->roster->denial($survey->trainingProgram, $survey->include_completed_trainees)) {
                 return;
             }
             $now = now()->toImmutable();
@@ -98,19 +96,23 @@ class SurveyReminderService
             return;
         }
 
-        $due = $recipients->filter(fn (SurveyRecipient $recipient) => ! $recipient->last_reminded_at
+        $deadline = $survey->closes_at->getTimestamp();
+        $periodKey = 'closing_'.$deadline;
+        $outstanding = $this->withoutLog($survey, $recipients, SurveyReminderType::CLOSING_SOON, $periodKey);
+        $due = $outstanding->filter(fn (SurveyRecipient $recipient) => ! $recipient->last_reminded_at
             || $recipient->last_reminded_at <= $now->subHours(2));
-        $due = $this->withoutLog($survey, $due, SurveyReminderType::CLOSING_SOON, 'closing_2h');
         if ($due->isNotEmpty()) {
             $notification = $this->broadcast->publish(
-                $survey, $due->pluck('user_id'), Notification::SURVEY_CLOSING_SOON, (string) $survey->id,
-                'Survey closing soon', $survey->title,
+                $survey, $due->pluck('user_id'), Notification::SURVEY_CLOSING_SOON, "$survey->id:$deadline",
+                'Survey closing soon', $survey->title, ['deadline' => $deadline],
             );
-            $this->log($survey, $due, SurveyReminderType::CLOSING_SOON, 'closing_2h', $notification, $now);
+            $this->log($survey, $due, SurveyReminderType::CLOSING_SOON, $periodKey, $notification, $now);
         }
 
-        $survey->closing_reminder_sent_at = $now;
-        $survey->save();
+        if ($due->count() === $outstanding->count()) {
+            $survey->closing_reminder_sent_at = $now;
+            $survey->save();
+        }
     }
 
     private function withoutLog(Survey $survey, Collection $recipients, SurveyReminderType $type, string $period): Collection

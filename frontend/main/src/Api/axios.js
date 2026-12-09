@@ -24,7 +24,7 @@ api.interceptors.request.use((config) => {
   const context = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("training_program_id");
   const scoped = /^(application|trainee|evaluation|attendance|absence|vacation_request|announcement|english-score-imports|training-programs|hr\/surveys|reports\/training_cycle)(\/|$)/;
   if (context && window.location.pathname.startsWith("/hr/") && scoped.test(path)) {
-    config.headers.set("X-Training-Program", context);
+    if (!config.headers.has("X-Training-Program")) config.headers.set("X-Training-Program", context);
   }
 
   return config;

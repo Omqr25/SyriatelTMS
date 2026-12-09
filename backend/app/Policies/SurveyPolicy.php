@@ -21,7 +21,8 @@ class SurveyPolicy
         $programId = $trainee?->application?->training_program_id;
         $query = Survey::query()
             ->whereIn('status', [SurveyStatus::OPEN->value, SurveyStatus::CLOSED->value])
-            ->where('opens_at', '<=', now());
+            ->where('opens_at', '<=', now())
+            ->whereHas('trainingProgram', fn (Builder $program) => $program->whereNull('archived_at'));
 
         if ($programId === null || ! $this->roster->eligible($programId, true)->whereKey($trainee->id)->exists()) {
             return $query->whereRaw('1 = 0');
@@ -43,6 +44,7 @@ class SurveyPolicy
         abort_unless(
             $traineeId !== null
                 && in_array($survey->status, [SurveyStatus::OPEN, SurveyStatus::CLOSED, SurveyStatus::ARCHIVED], true)
+                && $survey->trainingProgram->archived_at === null
                 && $survey->opens_at !== null
                 && $survey->opens_at->lessThanOrEqualTo(now()),
             404,

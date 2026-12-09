@@ -58,6 +58,13 @@ class HrSurveyController extends Controller
         ));
     }
 
+    public function historyPreview(Survey $survey): JsonResponse
+    {
+        abort_unless(in_array($survey->status, [SurveyStatus::CLOSED, SurveyStatus::ARCHIVED], true), 404);
+
+        return $this->definition($survey);
+    }
+
     private function listResponse(Builder $query): JsonResponse
     {
         $surveys = SurveyAnalytics::withCounts($query)
@@ -174,17 +181,31 @@ class HrSurveyController extends Controller
     public function responses(Request $request, Survey $survey): JsonResponse
     {
         ProgramWorkspace::verifyOwner($survey->training_program_id);
-        $data = $request->validate(['per_page' => ['sometimes', 'integer', 'between:1,100']]);
+        $data = $request->validate([
+            'per_page' => ['sometimes', 'integer', 'between:1,100'],
+            'department_id' => ['sometimes', 'integer', 'min:1'],
+        ]);
 
-        return response()->json($this->analytics->responses($survey, (int) ($data['per_page'] ?? 25)));
+        return response()->json($this->analytics->responses(
+            $survey,
+            (int) ($data['per_page'] ?? 25),
+            isset($data['department_id']) ? (int) $data['department_id'] : null,
+        ));
     }
 
     public function export(Request $request, Survey $survey): Response
     {
         ProgramWorkspace::verifyOwner($survey->training_program_id);
-        $data = $request->validate(['format' => ['sometimes', Rule::in(['xlsx', 'csv'])]]);
+        $data = $request->validate([
+            'format' => ['sometimes', Rule::in(['xlsx', 'csv'])],
+            'department_id' => ['sometimes', 'integer', 'min:1'],
+        ]);
 
-        return $this->analytics->export($survey, $data['format'] ?? 'xlsx');
+        return $this->analytics->export(
+            $survey,
+            $data['format'] ?? 'xlsx',
+            isset($data['department_id']) ? (int) $data['department_id'] : null,
+        );
     }
 
     private function definition(Survey $survey, int $status = 200): JsonResponse

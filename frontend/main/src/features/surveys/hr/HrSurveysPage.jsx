@@ -69,7 +69,7 @@ export default function HrSurveysPage() {
   const requestedPage = Number(params.get("page"));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const program = useProgramWorkspace();
-  const readOnly = program && ((program.lifecycle_phase ?? program.phase) !== "in_progress" || program.archived_at);
+  const readOnly = program && (!["in_progress", "completed"].includes(program.lifecycle_phase ?? program.phase) || program.archived_at);
   const recordId = params.get("survey");
   const [newSurvey, setNewSurvey] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -107,7 +107,7 @@ export default function HrSurveysPage() {
       if (!request.signal.aborted) setError(reason);
     });
     return () => request.abort();
-  }, [status, page, setParams, version]);
+  }, [status, page, program?.id, setParams, version]);
 
   return (
     <div className={styles.stack}>
@@ -137,10 +137,10 @@ export default function HrSurveysPage() {
         {list && <Pagination currentPage={list.current_page} totalPages={list.last_page}
           onPageChange={(value) => updateParams({ page: value })} />}
       </div>
-      {showHistory && <HrSurveyHistory programs={programs.programs} onClose={() => setShowHistory(false)}
+      {showHistory && <HrSurveyHistory programs={programs.programs} currentProgramId={program?.id} onClose={() => setShowHistory(false)}
         onCloned={(survey) => {
           setShowHistory(false);
-          updateParams({ survey: survey.id });
+          updateParams({ survey: survey.id, status: null, page: null, training_program_id: survey.training_program_id });
           refresh();
         }} />}
       {(newSurvey || recordId) && (

@@ -36,7 +36,7 @@ export default function HrTabbedPage({ title, tabs }) {
       <HrTabBar label={t(title)} tabs={tabs.map(({ id, label }) => ({ id, text: t(label) }))}
         prefix="hr" panelId="hr-tab-panel" selected={selected} select={select} />
       <div id="hr-tab-panel" className={listLayout ? layout.stack : styles.panel} role="tabpanel" aria-labelledby={`hr-tab-${selected}`}>
-        {record ? <ProgramWorkspace history={renderHistory}><Component key={selected} /></ProgramWorkspace> : <Component key={selected} />}
+        {record ? <ProgramWorkspace history={renderHistory} allowsCompleted={selected === "surveys"}><Component key={selected} /></ProgramWorkspace> : <Component key={selected} />}
       </div>
     </div>
   );

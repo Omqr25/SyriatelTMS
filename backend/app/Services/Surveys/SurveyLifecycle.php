@@ -2,8 +2,6 @@
 
 namespace App\Services\Surveys;
 
-use App\Enums\TrainingProgramOperation;
-use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\SurveyStatus;
 use App\Models\Survey;
 use Carbon\CarbonImmutable;
@@ -37,7 +35,7 @@ class SurveyLifecycle
             $closesAt = isset($data['closes_at'])
                 ? $this->parseDate($data['closes_at'], 'closes_at')
                 : $this->deadlineFromDuration($survey, $opensAt);
-            if ($closesAt > $survey->trainingProgram->completionAt()) {
+            if (! $survey->include_completed_trainees && $closesAt > $survey->trainingProgram->completionAt()) {
                 throw ValidationException::withMessages(['closes_at' => __('survey_lifecycle.program_cutoff')]);
             }
             if ($closesAt <= $opensAt) {
@@ -64,14 +62,14 @@ class SurveyLifecycle
         return $this->mutate($id, function (Survey $survey, CarbonInterface $now) use ($closesAt) {
             $this->assertOpen($survey, $now);
             $deadline = $this->parseDate($closesAt, 'closes_at');
-            if ($deadline > $survey->trainingProgram->completionAt()) {
+            if (! $survey->include_completed_trainees && $deadline > $survey->trainingProgram->completionAt()) {
                 throw ValidationException::withMessages(['closes_at' => __('survey_lifecycle.program_cutoff')]);
             }
             if ($deadline <= $survey->closes_at) {
                 throw ValidationException::withMessages(['closes_at' => __('survey_lifecycle.extend_only')]);
             }
 
-            $survey->closes_at = $deadline;
+            $survey->fill(['closes_at' => $deadline, 'closing_reminder_sent_at' => null]);
             $this->saveTransition($survey);
         });
     }
@@ -132,7 +130,7 @@ class SurveyLifecycle
                 return;
             }
             $survey = Survey::lockForLifecycle($id);
-            if (app(ProgramLifecycleGuard::class)->denial($survey->trainingProgram, TrainingProgramOperation::Train)) {
+            if ($this->roster->denial($survey->trainingProgram, $survey->include_completed_trainees)) {
                 return;
             }
             $now = now();
@@ -166,7 +164,7 @@ class SurveyLifecycle
     {
         return DB::transaction(function () use ($id, $operation) {
             $survey = Survey::lockForLifecycle($id);
-            app(ProgramLifecycleGuard::class)->ensureAllowed($survey->trainingProgram, TrainingProgramOperation::Train);
+            $this->roster->ensureOperational($survey->trainingProgram, $survey->include_completed_trainees);
             $operation($survey, now()->toImmutable());
 
             return $survey;

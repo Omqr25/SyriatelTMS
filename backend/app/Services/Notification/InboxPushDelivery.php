@@ -224,8 +224,14 @@ class InboxPushDelivery
         }
 
         $survey = Survey::find($notification->metadata['survey_id'] ?? null);
-        if (! $survey || app(ProgramLifecycleGuard::class)->denial($survey->trainingProgram, TrainingProgramOperation::Train)
+        if (! $survey || app(SurveyRoster::class)->denial($survey->trainingProgram, $survey->include_completed_trainees)
             || $survey->status !== SurveyStatus::OPEN || $survey->closes_at <= now()) {
+            return true;
+        }
+
+        if ($notification->type === Notification::SURVEY_CLOSING_SOON
+            && isset($notification->metadata['deadline'])
+            && $notification->metadata['deadline'] !== $survey->closes_at->getTimestamp()) {
             return true;
         }
 

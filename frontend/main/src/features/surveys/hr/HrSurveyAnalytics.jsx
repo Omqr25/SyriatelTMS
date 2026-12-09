@@ -85,9 +85,9 @@ function QuestionReport({ question, t, locale }) {
   );
 }
 
-function ResponseList({ id, t, locale }) {
+function ResponseList({ id, department, t, locale }) {
   const [page, setPage] = useState(1);
-  const { data, error, reload } = useReport((signal) => listSurveyResponses(id, page, signal), [id, page]);
+  const { data, error, reload } = useReport((signal) => listSurveyResponses(id, page, signal, department || undefined), [id, page, department]);
   return (
     <div className={styles.stack}>
       {!data && !error && <p role="status">{t("loading")}</p>}
@@ -127,7 +127,7 @@ export default function HrSurveyAnalytics({ id, status, t, locale }) {
     setExporting(format);
     setExportError(null);
     try {
-      await downloadSurveyExport(id, format, locale);
+      await downloadSurveyExport(id, format, locale, department || undefined);
     } catch (reason) {
       setExportError(reason);
     } finally {
@@ -160,7 +160,7 @@ export default function HrSurveyAnalytics({ id, status, t, locale }) {
           </details>
           <details className={styles.collapsible} onToggle={(event) => setShowResponses(event.currentTarget.open)}>
             <summary>{t("individualResponses")}</summary>
-            {showResponses && <ResponseList id={id} t={t} locale={locale} />}
+            {showResponses && <ResponseList key={department} id={id} department={department} t={t} locale={locale} />}
           </details>
           <div className={styles.actions}>
             {["xlsx", "csv"].map((format) => (

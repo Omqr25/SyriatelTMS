@@ -105,6 +105,14 @@ class SurveyResponsesTest extends TestCase
         $this->assertSame([1, 1], array_column($summary['questions'][2]['options'], 'count'));
         $this->assertSame($summary['submitted'], SurveyAnalytics::counts(SurveyAnalytics::withCounts(Survey::query())->findOrFail($survey->id))['submitted']);
 
+        $anonymous = $survey->responses()->whereNotNull('anonymous_key')->sole();
+        foreach (['trainee_id', 'created_at', 'updated_at', 'last_saved_at', 'submitted_at'] as $field) {
+            $this->assertNull($anonymous->$field);
+        }
+        $selected = $anonymous->answers()->where('survey_question_id', $choice->id)->sole();
+        $this->assertNull($selected->created_at);
+        $this->assertNull($selected->options()->firstOrFail()->pivot->created_at);
+
         $records = $analytics->responses($survey);
         $this->assertSame(1, $records->total());
         $response = $records->items()[0];
@@ -127,6 +135,41 @@ class SurveyResponsesTest extends TestCase
             $this->assertSame(DataType::TYPE_STRING, $book->getSheet(0)->getCell('A2')->getDataType());
             $this->assertSame(-2.75, $book->getSheet(0)->getCell('B2')->getValue());
             $book->disconnectWorksheets();
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_department_filter_applies_to_response_list_and_both_exports(): void
+    {
+        $survey = $this->survey();
+        $text = $this->question($survey, FormQuestionType::Text);
+        $first = $this->enroll($survey);
+        $second = $this->enroll($survey);
+        foreach ([$first, $second] as $trainee) {
+            $survey->recipients()->where('trainee_id', $trainee->id)->update([
+                'department_snapshot_id' => $trainee->department_id,
+                'department_snapshot_name' => $trainee->department->name,
+            ]);
+            app(SurveyResponseService::class)->store($survey->id, $trainee->user, ['answers' => [
+                ['question_id' => $text->id, 'text_value' => 'Feedback'],
+            ]], final: true);
+        }
+
+        $analytics = app(SurveyAnalytics::class);
+        $department = $first->department_id;
+        $this->assertSame([$first->id], array_column($analytics->responses($survey, department: $department)->items(), 'trainee_id'));
+        $csv = $this->streamed($analytics->export($survey, 'csv', $department));
+        $this->assertStringContainsString($first->user->email, $csv);
+        $this->assertStringNotContainsString($second->user->email, $csv);
+
+        $path = tempnam(sys_get_temp_dir(), 'department-export');
+        try {
+            file_put_contents($path, $this->streamed($analytics->export($survey, department: $department)));
+            $book = (new Xlsx)->load($path);
+            $this->assertSame($first->user->email, $book->getSheet(0)->getCell('B2')->getValue());
+            $this->assertSame(2, $book->getSheet(0)->getHighestDataRow());
+            $this->assertSame(1, $book->getSheet(1)->getCell('B1')->getValue());
         } finally {
             unlink($path);
         }

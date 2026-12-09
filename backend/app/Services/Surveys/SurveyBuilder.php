@@ -2,7 +2,6 @@
 
 namespace App\Services\Surveys;
 
-use App\Enums\TrainingProgramOperation;
 use App\Services\Training\ProgramLifecycleGuard;
 use App\Exceptions\ProgramLifecycleConflict;
 use App\Enums\FormQuestionType;
@@ -35,7 +34,7 @@ class SurveyBuilder
     public function create(int $userId, array $data): Survey
     {
         return DB::transaction(function () use ($userId, $data): Survey {
-            $this->guardDestination((int) $data['training_program_id']);
+            $this->guardDestination((int) $data['training_program_id'], (bool) ($data['include_completed_trainees'] ?? false));
             $survey = Survey::query()->create($this->surveyFields($data) + ['created_by' => $userId]);
             $this->syncQuestions($survey, $data['questions'] ?? []);
 
@@ -48,7 +47,7 @@ class SurveyBuilder
         return DB::transaction(function () use ($survey, $data): Survey {
             $locked = Survey::lockForLifecycle($survey->getKey());
             $this->assertRevision($locked, (int) $data['expected_revision']);
-            app(ProgramLifecycleGuard::class)->ensureAllowed($locked->trainingProgram, TrainingProgramOperation::Train);
+            $this->roster->ensureOperational($locked->trainingProgram, (bool) ($data['include_completed_trainees'] ?? $locked->include_completed_trainees));
             $this->assertDraft($locked);
             if ((int) $data['training_program_id'] !== $locked->training_program_id) {
                 throw new ProgramLifecycleConflict('PROGRAM_CONTEXT_MISMATCH');
@@ -64,7 +63,7 @@ class SurveyBuilder
     {
         DB::transaction(function () use ($survey): void {
             $locked = Survey::lockForLifecycle($survey->getKey());
-            app(ProgramLifecycleGuard::class)->ensureAllowed($locked->trainingProgram, TrainingProgramOperation::Train);
+            $this->roster->ensureOperational($locked->trainingProgram, $locked->include_completed_trainees);
             $this->assertDraft($locked);
             $locked->delete();
         }, attempts: 3);
@@ -76,7 +75,7 @@ class SurveyBuilder
             $source = Survey::query()->lockForUpdate()->findOrFail($source->getKey());
             abort_unless(in_array($source->status, [SurveyStatus::CLOSED, SurveyStatus::ARCHIVED], true), 409, __('survey_builder.history_only'));
 
-            $this->guardDestination((int) $data['training_program_id']);
+            $this->guardDestination((int) $data['training_program_id'], $source->include_completed_trainees);
             $draft = Survey::query()->create($this->surveyFields($data + $source->only(self::SURVEY_FIELDS)) + [
                 'created_by' => $userId,
                 'source_survey_id' => $source->getKey(),
@@ -95,10 +94,10 @@ class SurveyBuilder
         }, attempts: 3);
     }
 
-    private function guardDestination(int $id): void
+    private function guardDestination(int $id, bool $includeCompleted): void
     {
         $guard = app(ProgramLifecycleGuard::class);
-        $guard->ensureAllowed($guard->lock($id), TrainingProgramOperation::Train);
+        $this->roster->ensureOperational($guard->lock($id), $includeCompleted);
     }
 
     public function history(?int $programId = null, ?string $scope = null): Builder

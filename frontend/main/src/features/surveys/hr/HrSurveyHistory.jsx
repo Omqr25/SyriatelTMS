@@ -5,12 +5,12 @@ import Card from "../../../components/ui/Card";
 import { Field, Select } from "../../../components/ui/Field";
 import Modal from "../../../components/ui/Modal";
 import Pagination from "../../../components/ui/Pagination";
-import { getSurvey, listSurveyHistory, surveyAction } from "./hrSurveyApi";
+import { previewSurveyHistory, listSurveyHistory, surveyAction } from "./hrSurveyApi";
 import { CohortField } from "./HrSurveyFields";
 import { SurveyFailure, SurveyPreview, SurveyStatus } from "./HrSurveySummary";
 import styles from "./HrSurveys.module.css";
 
-export default function HrSurveyHistory({ programs, onClose, onCloned }) {
+export default function HrSurveyHistory({ programs, currentProgramId, onClose, onCloned }) {
   const { t, i18n } = useTranslation("hrSurvey");
   const locale = i18n.resolvedLanguage;
   const [program, setProgram] = useState("");
@@ -45,15 +45,15 @@ export default function HrSurveyHistory({ programs, onClose, onCloned }) {
     setPreview(null);
     setPreviewError(null);
     previewPanel.current?.scrollIntoView?.({ block: "nearest" });
-    getSurvey(previewId, request.signal).then((value) => {
+    previewSurveyHistory(previewId, request.signal).then((value) => {
       if (request.signal.aborted) return;
       setPreview(value);
-      setDestination(program || String(value.training_program_id));
+      setDestination(String(currentProgramId ?? (program || value.training_program_id)));
     }).catch((reason) => {
       if (!request.signal.aborted) setPreviewError(reason);
     });
     return () => request.abort();
-  }, [previewId, program]);
+  }, [previewId, program, currentProgramId]);
 
   function changeFilter(set, value) {
     set(value);

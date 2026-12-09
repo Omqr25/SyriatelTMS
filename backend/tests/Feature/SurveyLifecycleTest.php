@@ -149,8 +149,19 @@ class SurveyLifecycleTest extends TestCase
         $this->artisan('surveys:send-reminders')->assertSuccessful();
         $this->artisan('surveys:send-reminders')->assertSuccessful();
         $this->assertDatabaseCount('survey_reminder_logs', 2);
-        $this->assertDatabaseHas('notifications', ['event_key' => 'survey_closing_soon:'.$survey->id]);
+        $this->assertDatabaseHas('notifications', ['event_key' => 'survey_closing_soon:'.$survey->id.':'.$survey->closes_at->getTimestamp()]);
         $this->assertNotNull($survey->refresh()->closing_reminder_sent_at);
+
+        $previous = Notification::where('type', Notification::SURVEY_CLOSING_SOON)->sole();
+        $delivery = DB::table('notification_deliveries')->where('notified_id', $previous->notified()->firstOrFail()->id)->sole();
+        $extended = app(SurveyLifecycle::class)->extendDeadline($survey->id, $survey->closes_at->addHours(3)->toIso8601String());
+        app(InboxPushDelivery::class)->deliver($delivery->id);
+        $this->assertDatabaseHas('notification_deliveries', ['id' => $delivery->id, 'outcome' => 'cancelled']);
+        $this->travelTo($extended->closes_at->subHours(2));
+        $this->artisan('surveys:send-reminders')->assertSuccessful();
+        $this->artisan('surveys:send-reminders')->assertSuccessful();
+        $this->assertDatabaseCount('survey_reminder_logs', 4);
+        $this->assertDatabaseHas('notifications', ['event_key' => 'survey_closing_soon:'.$survey->id.':'.$extended->closes_at->getTimestamp()]);
 
         $closed = app(SurveyLifecycle::class)->close($survey->id);
         $this->assertSame(SurveyStatus::CLOSED, $closed->status);

@@ -2,8 +2,6 @@
 
 namespace App\Services\Surveys;
 
-use App\Enums\TrainingProgramOperation;
-use App\Services\Training\ProgramLifecycleGuard;
 use App\Enums\SurveyParticipationStatus;
 use App\Enums\SurveyResponseStatus;
 use App\Enums\SurveyStatus;
@@ -22,7 +20,7 @@ use Illuminate\Support\Str;
 
 class SurveyResponseService
 {
-    public function __construct(private SurveyPolicy $policy, private SurveyAnswerValidation $validation) {}
+    public function __construct(private SurveyPolicy $policy, private SurveyAnswerValidation $validation, private SurveyRoster $roster) {}
 
     public function list(User $user): array
     {
@@ -53,7 +51,7 @@ class SurveyResponseService
         return DB::transaction(function () use ($id, $user, $input, $final) {
             $survey = Survey::lockForLifecycle($id);
             $recipient = $this->policy->recipient($survey, $user, lock: true);
-            app(ProgramLifecycleGuard::class)->ensureAllowed($survey->trainingProgram, TrainingProgramOperation::Train);
+            $this->roster->ensureOperational($survey->trainingProgram, $survey->include_completed_trainees);
             $this->ensureOpen($survey);
             if ($recipient->participation_status === SurveyParticipationStatus::SUBMITTED) {
                 throw new ErrorException(__('survey_responses.already_submitted'), 409, ['reason' => 'survey_already_submitted']);
@@ -75,28 +73,41 @@ class SurveyResponseService
             $now = now();
             $this->ensureOpen($survey, $now);
 
-            $response->status = $final ? SurveyResponseStatus::SUBMITTED : SurveyResponseStatus::DRAFT;
-            $response->revision = $revision + 1;
-            $response->last_saved_at = $now;
-            if ($final) {
-                $response->submitted_at = $now;
-                if ($survey->is_anonymous) {
-                    $response->trainee_id = null;
-                    $response->anonymous_key = (string) Str::uuid();
+            $anonymous = $final && $survey->is_anonymous;
+            if ($anonymous) {
+                if ($response->exists) {
+                    $response->delete();
                 }
+                $response = $survey->responses()->make(['anonymous_key' => (string) Str::uuid()]);
+                $response->timestamps = false;
+            }
+
+            $response->status = $final ? SurveyResponseStatus::SUBMITTED : SurveyResponseStatus::DRAFT;
+            $response->revision = $anonymous ? 1 : $revision + 1;
+            if (! $anonymous) {
+                $response->last_saved_at = $now;
+                $response->submitted_at = $final ? $now : null;
             }
             $response->save();
 
-            $response->answers()->delete();
+            if (! $anonymous) {
+                $response->answers()->delete();
+            }
             foreach ($answers as $questionId => $value) {
-                $answer = $response->answers()->create([
+                $answer = $response->answers()->make([
                     'survey_id' => $survey->id,
                     'survey_question_id' => $questionId,
                     'text_value' => $value['text_value'] ?? null,
                     'numeric_value' => $value['numeric_value'] ?? null,
                 ]);
+                $answer->timestamps = ! $anonymous;
+                $answer->save();
                 if (isset($value['option_ids'])) {
-                    $answer->options()->attach($value['option_ids'], ['survey_question_id' => $questionId]);
+                    $pivot = ['survey_question_id' => $questionId];
+                    if ($anonymous) {
+                        $pivot += ['created_at' => null, 'updated_at' => null];
+                    }
+                    $answer->options()->attach($value['option_ids'], $pivot);
                 }
             }
 

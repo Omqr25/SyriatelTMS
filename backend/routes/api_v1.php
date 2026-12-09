@@ -97,6 +97,7 @@ Route::prefix('v1')->group(function () {
                 Route::get('/', 'index');
                 Route::post('/', 'store');
                 Route::get('history', 'history');
+                Route::get('history/{survey}', 'historyPreview')->whereNumber('survey');
                 Route::get('eligible-count', 'eligibleCount');
                 Route::prefix('{survey}')->where(['survey' => '[0-9]+'])->group(function () {
                     Route::get('/', 'show');
