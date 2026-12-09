@@ -60,7 +60,11 @@ it("keeps historical cohorts in the general view and switches to an independent 
 
   render(<MemoryRouter initialEntries={["/hr/dashboard"]}><DashboardPage /></MemoryRouter>);
   expect((await screen.findAllByText("2025 cohort")).length).toBeGreaterThan(0);
-  fireEvent.click(screen.getAllByRole("link", { name: "View program" })[0]);
+  const register = within(screen.getByRole("table"));
+  const row = within(register.getByRole("row", { name: /2025 cohort/ }));
+  const links = row.getAllByRole("link");
+  expect(links).toEqual([row.getByRole("link", { name: "2025 cohort" })]);
+  fireEvent.click(links[0]);
   expect(await screen.findByText("Historical · read-only")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Issue certificates" }).getAttribute("href"))
     .toBe("/hr/certificates?tab=issuance&program=11&training_program_id=11");
