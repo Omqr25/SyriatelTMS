@@ -668,7 +668,6 @@
     },
     "phaseInfo": {
       "registration_open": "Track applications and recruitment progress.",
-      "in_progress": "Track training activities and outcomes for this program.",
       "completed": "View historical outcomes, reports and certificates."
     },
     "metric": {
