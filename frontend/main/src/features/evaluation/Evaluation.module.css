@@ -36,7 +36,7 @@
 .editorTable col:nth-child(1) { width: 40%; }
 .editorTable col:nth-child(2) { width: 15%; }
 .editorTable td { vertical-align: top; overflow-wrap: anywhere; }
-.editorTable select { width: 100%; max-width: 130px; padding-inline: 8px; }
+.editorTable select { width: 100%; max-width: 130px; padding-inline-start: 8px; }
 .editorTable textarea { width: 100%; }
 .editorTable textarea { resize: vertical; }
 .editorTable td p { margin-block-start: 4px; }

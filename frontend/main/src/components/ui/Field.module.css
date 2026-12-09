@@ -30,6 +30,16 @@
   block-size: max(44px, 2.75em);
   padding-block: 8px;
 }
+select.control:where(:not([multiple], [size]:not([size="1"]))) {
+  appearance: none;
+  padding-inline-end: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23728098' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: var(--select-arrow-side, right) 10px center;
+  background-repeat: no-repeat;
+  background-size: 14px;
+}
+select.control:dir(rtl) { --select-arrow-side: left; }
+
 .control::placeholder { color: var(--ink-500); opacity: 1; }
 .control[aria-invalid="true"]:not(:disabled) { border-color: var(--red-700); }
 .control:focus:not(:disabled) { outline: none; border-color: var(--field-focus); }
@@ -39,13 +49,21 @@
   outline-offset: 1px;
 }
 .control:disabled {
-  background: var(--ink-100);
+  background-color: var(--ink-100);
   color: var(--ink-700);
   opacity: 1;
   cursor: not-allowed;
 }
 :is(input, textarea).control[readonly]:not(:disabled) { background: var(--ink-100); }
 textarea.control { resize: vertical; }
+
+@media (forced-colors: active) {
+  select.control:where(:not([multiple], [size]:not([size="1"]))) {
+    appearance: auto;
+    background-image: none;
+    padding-inline-end: 12px;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .control { transition: none; }
