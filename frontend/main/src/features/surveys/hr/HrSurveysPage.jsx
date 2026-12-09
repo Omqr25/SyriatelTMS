@@ -109,16 +109,18 @@ export default function HrSurveysPage() {
     return () => request.abort();
   }, [status, page, program?.id, setParams, version]);
 
+  const actions = (
+    <div className={styles.actions}>
+      <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
+      {!readOnly && <Button icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || Boolean(programs.error)}>
+        {t("newSurvey")}
+      </Button>}
+    </div>
+  );
+
   return (
     <div className={styles.stack}>
-      <PageHeader title={t("title")} action={(
-        <div className={styles.actions}>
-          <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
-          {!readOnly && <Button icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || Boolean(programs.error)}>
-            {t("newSurvey")}
-          </Button>}
-        </div>
-      )} />
+      {program ? actions : <PageHeader title={t("title")} action={actions} />}
       <SurveyFailure error={programs.error} t={t} onReload={programs.reload} />
       <TabBar label={t("statusFilter")} prefix="survey-status" panelId="survey-status-panel" embedded
         tabs={filters.map((id) => ({ id, text: t(`status.${id}`) }))}

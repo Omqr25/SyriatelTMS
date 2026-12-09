@@ -1,0 +1,84 @@
+.selector {
+  display: grid;
+  gap: 4px;
+  inline-size: min(390px, 100%);
+  min-inline-size: 0;
+  justify-self: start;
+}
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  block-size: max(44px, 2.75em);
+  padding-block: 4px;
+  text-align: start;
+}
+.trigger:is(:hover, [aria-expanded="true"]) { border-color: var(--ink-500); }
+.trigger:focus-visible { outline: 2px solid var(--field-focus); outline-offset: 2px; }
+.trigger svg { flex: none; color: var(--ink-700); }
+.trigger[aria-expanded="true"] .chevron { transform: rotate(180deg); }
+.value {
+  flex: 1;
+  min-inline-size: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.status { flex: none; }
+.status > span { padding-inline: 6px; }
+.popup {
+  position: fixed;
+  z-index: 56;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--ink-900);
+  background: var(--surface);
+  border: 1px solid var(--ink-300);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+  font-size: 14px;
+}
+.search { flex: none; margin: 8px; position: relative; }
+.search input { padding-inline-start: 34px; }
+.search svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-500);
+  pointer-events: none;
+}
+.list {
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline: 4px;
+  padding-block-end: 4px;
+}
+.groupLabel, .empty, .dates { color: var(--ink-700); font-size: 13px; }
+.groupLabel { padding: 6px 8px 2px; font-weight: 700; }
+.empty { padding: 0 8px 8px; }
+.option {
+  display: flex;
+  min-block-size: 44px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.option[aria-selected="true"] { background: var(--red-50); }
+.option:is([data-active], :hover) {
+  outline: 1px solid var(--ink-500);
+  outline-offset: -1px;
+}
+.optionText { flex: 1; min-inline-size: 0; display: grid; overflow-wrap: anywhere; }
+.option > span { flex: none; }
+.check { inline-size: 16px; color: var(--red-700); }
+
+@media (max-width: 560px) {
+  .selector { inline-size: 100%; }
+  .search input { font-size: 16px; }
+}

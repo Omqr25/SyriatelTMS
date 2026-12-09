@@ -22,7 +22,7 @@ export function LegacyHrRoute({ path, tab, legacy }) {
 export default function HrTabbedPage({ title, tabs }) {
   const { t } = useTranslation("hr");
   const { selected, select } = useHrTabs(tabs.map(({ id }) => id));
-  const { Component, listLayout } = tabs.find(({ id }) => id === selected);
+  const { Component, label, listLayout } = tabs.find(({ id }) => id === selected);
 
   const record = { list: title === "navigation.applicants" ? "applicants" : "trainees",
     matching: "applicants", "english-scores": "applicants", assigned: "applicants",
@@ -36,7 +36,7 @@ export default function HrTabbedPage({ title, tabs }) {
       <HrTabBar label={t(title)} tabs={tabs.map(({ id, label }) => ({ id, text: t(label) }))}
         prefix="hr" panelId="hr-tab-panel" selected={selected} select={select} />
       <div id="hr-tab-panel" className={listLayout ? layout.stack : styles.panel} role="tabpanel" aria-labelledby={`hr-tab-${selected}`}>
-        {record ? <ProgramWorkspace history={renderHistory} allowsCompleted={selected === "surveys"}><Component key={selected} /></ProgramWorkspace> : <Component key={selected} />}
+        {record ? <ProgramWorkspace title={t(label)} history={renderHistory} allowsCompleted={selected === "surveys"}><Component key={selected} /></ProgramWorkspace> : <Component key={selected} />}
       </div>
     </div>
   );

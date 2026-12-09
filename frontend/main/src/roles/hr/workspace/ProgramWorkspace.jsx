@@ -6,8 +6,9 @@ import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
-import { Select } from "../../../components/ui/Field";
 import Loading from "../../../components/ui/Loading";
+import ProgramSelector from "./ProgramSelector";
+import { formatProgramDate, isHistoricalProgram, programPhase } from "./programPresentation";
 import styles from "./Workspace.module.css";
 
 const Context = createContext(null);
@@ -19,7 +20,7 @@ function storedId() {
   catch { return null; }
 }
 
-export function ProgramWorkspace({ children, history, allowsCompleted = false }) {
+export function ProgramWorkspace({ children, history, title, allowsCompleted = false }) {
   const { t, i18n } = useTranslation("hr");
   const [params, setParams] = useSearchParams();
   const [result, setResult] = useState(null);
@@ -70,46 +71,36 @@ export function ProgramWorkspace({ children, history, allowsCompleted = false })
   }}>{t("dashboard.retry")}</Button></Card>;
   if (!result) return <Loading />;
 
-  const cutoffReached = selected?.completion_at && new Date(selected.completion_at) <= new Date();
-  const phase = cutoffReached ? "completed" : (selected?.lifecycle_phase ?? selected?.phase);
-  const historical = Boolean(selected && (phase === "completed" || selected.administratively_archived_at
-    || (selected.archived_at && !selected.is_draft)));
+  const phase = selected && programPhase(selected);
+  const historical = Boolean(selected && isHistoricalProgram(selected, phase));
   const registration = ["upcoming", "registration_open", "registration_closed"].includes(phase);
   const interval = selected && (registration
     ? [selected.application_start_date, selected.application_end_date]
     : [selected.start_date, selected.end_date]);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "Asia/Damascus" });
-  const format = (value) => value ? date.format(new Date(value + "T12:00:00+03:00")) : "—";
 
   return <Context.Provider value={selected}>
-    <Card className={styles.context}>
-      <div>
+    <div className={styles.stack}>
+      {title && <h1 className={styles.title}>{title}</h1>}
+      <ProgramSelector programs={programs} selected={selected} onSelect={select} date={date} />
+      <Card className={styles.context}>
         <div className={styles.heading}>
           <CalendarDays size={20} aria-hidden="true" />
-          <strong>{selected?.name ?? t("workspace.choose")}</strong>
+          <strong><bdi>{selected?.name ?? t("workspace.choose")}</bdi></strong>
           {phase && <Badge>{t(`registration.phases.${phase}`)}</Badge>}
           {historical && (!allowsCompleted || selected.archived_at || selected.administratively_archived_at) && <Badge icon={Archive}>{t("workspace.readOnly")}</Badge>}
         </div>
         {selected && <p className={styles.subtext}>
           {t(registration ? "workspace.registrationDates" : "workspace.trainingDates")}{" "}
-          <bdi>{format(interval[0])} – {format(interval[1])}</bdi>
+          <bdi dir="ltr">{formatProgramDate(date, interval[0])} – {formatProgramDate(date, interval[1])}</bdi>
         </p>}
-      </div>
-      <label className={styles.selector}>
-        <span>{t("workspace.program")}</span>
-        <Select value={selected ? String(selected.id) : ""} onChange={(event) => select(event.target.value)} aria-label={t("workspace.program")}>
-          <option value="">{t("workspace.choose")}</option>
-          {programs.map((item) => <option key={item.id} value={item.id}>
-            {item.name} · {t(`registration.phases.${item.lifecycle_phase ?? item.phase}`)}
-          </option>)}
-        </Select>
-      </label>
-    </Card>
-    {!selected && <Card role={explicit || automatic ? "alert" : "status"}>
-      {explicit || automatic ? t("workspace.unavailable") : t(programs.length ? "workspace.chooseHint" : "workspace.noPrograms")}
-    </Card>}
-    {selected && explicit && <div key={selected.id} className={styles.stack}>
-      {historical && history ? history(selected) : children}
-    </div>}
+      </Card>
+      {!selected && <Card role={explicit || automatic ? "alert" : "status"}>
+        {explicit || automatic ? t("workspace.unavailable") : t(programs.length ? "workspace.chooseHint" : "workspace.noPrograms")}
+      </Card>}
+      {selected && explicit && <div key={selected.id} className={styles.stack}>
+        {historical && history ? history(selected) : children}
+      </div>}
+    </div>
   </Context.Provider>;
 }
