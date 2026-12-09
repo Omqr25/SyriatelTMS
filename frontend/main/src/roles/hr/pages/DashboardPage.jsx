@@ -61,10 +61,10 @@ function Failure({ retry }) {
   return <Card role="alert">{t("hr:workspace.loadError")} <Button onClick={retry}>{t("hr:dashboard.retry")}</Button></Card>;
 }
 
-function ViewTitle({ type, subtitle, children }) {
+function ViewTitle({ type, children }) {
   const { t } = useTranslation("analytics");
   return <div className={styles.heading}>
-    <div><h1 className={styles.title}>{t(type)}</h1>{subtitle && <p>{t(subtitle)}</p>}</div>
+    <h1 className={styles.title}>{t(type)}</h1>
     {children}
   </div>;
 }
@@ -95,7 +95,7 @@ function Bar({ percent, muted = false }) {
 }
 
 function Donut({ items }) {
-  const { t, value } = useLabels();
+  const { value } = useLabels();
   const total = items.reduce((sum, [, count]) => sum + count, 0);
   let offset = 0;
   const gradient = items.map(([, count], i) => {
@@ -105,7 +105,7 @@ function Donut({ items }) {
   }).join(", ");
   return <div className={styles.donutLayout}>
     <div className={styles.donut} style={{ background: total ? `conic-gradient(${gradient})` : "var(--ink-100)" }}>
-      <div><strong>{value(total)}</strong><small>{t("totalRecords")}</small></div>
+      <div><strong>{value(total)}</strong></div>
     </div>
     <dl className={styles.metricRows}>{items.map(([name, count], i) => <div key={name}>
       <dt><span className={styles.dot} style={{ "--stage-fill": palette[i % palette.length] }} />{name}</dt>
@@ -235,7 +235,7 @@ function OverviewSection({ data }) {
   const elapsed = timeline.phase === "completed" ? duration : Math.max(0, Math.min(duration, days(data.today) - days(timeline.start_date)));
   const percent = duration ? 100 * elapsed / duration : null;
   return <>
-    <Panel title="trainingProgress" subtitle="trainingProgressSubtitle">
+    <Panel title="trainingProgress">
       <strong>{value({ percent })}</strong><Bar percent={percent} />
       <div className={styles.heading}><span>{t("totalDays", { count: duration })}</span>
         <span>{t("elapsedDays", { count: elapsed })}</span><span>{t("remainingDays", { count: duration - elapsed })}</span></div>
@@ -243,8 +243,8 @@ function OverviewSection({ data }) {
     <Metrics keys={profileLabels} data={stats} />
     <PortfolioTimeline programs={[timeline]} today={data.today} detail programLink={programHref} />
     <div className={styles.split}>
-      <Panel title="recruitmentOutcomes" subtitle="decisionsSubtitle"><Decisions stats={stats} t={t} label={label} /></Panel>
-      <Panel title="operationalSummary" subtitle="programIndicators">
+      <Panel title="recruitmentOutcomes"><Decisions stats={stats} t={t} label={label} /></Panel>
+      <Panel title="operationalSummary">
         <MetricRows items={["conducted", "evaluated", "absence_days", "tasks", "survey_participation", "issued"].map((key) => [label(key), stats[key]])} />
       </Panel>
     </div>
@@ -256,15 +256,15 @@ function RecruitmentSection({ stats }) {
   return <>
     <Metrics keys={["applicants", "accepted", "conducted", "enrolled"]} data={stats} />
     <div className={styles.split}>
-      <Panel title="decisions" subtitle="decisionsSubtitle"><Decisions stats={stats} t={t} label={label} /></Panel>
-      <Panel title="recruitmentIndicators" subtitle="recruitmentIndicatorsSubtitle">
+      <Panel title="decisions"><Decisions stats={stats} t={t} label={label} /></Panel>
+      <Panel title="recruitmentIndicators">
         {["applicants", "conducted", "accepted", "enrolled"].map((key) => <div className={styles.series} key={key}>
           <div className={styles.heading}><span>{label(key)}</span><strong>{value(stats[key])}</strong></div>
           <Bar percent={stats.applicants ? 100 * stats[key] / Math.max(stats.applicants, stats.conducted) : 0} />
         </div>)}
       </Panel>
     </div>
-    <Panel title="admissions" subtitle="programIndicators"><MetricRows items={[
+    <Panel title="admissions"><MetricRows items={[
       [label("scheduled"), stats.scheduled], [t("acceptedWithoutEnrollment"), stats.accepted_without_enrollment], [label("rejected"), stats.rejected],
     ]} /></Panel>
   </>;
@@ -277,10 +277,10 @@ function TrainingSection({ data, onDepartment }) {
   return <>
     <Metrics keys={["active", "evaluated", "absence_days", "approved_leave"]} data={stats} />
     <div className={styles.split}>
-      <Panel title="taskDelivery" subtitle="taskDeliverySubtitle">
+      <Panel title="taskDelivery">
         <Donut items={statuses.map((key) => [t(`taskStatus.${key}`), Number(stats.task_status?.[key] ?? 0)])} />
       </Panel>
-      <Panel title="evaluationAttendance" subtitle="programIndicators">
+      <Panel title="evaluationAttendance">
         <MetricRows items={[
           [label("evaluated"), stats.evaluated], [t("evaluationCoverage"), stats.evaluation_coverage],
           [label("absence_days"), stats.absence_days], [label("approved_leave"), stats.approved_leave],
@@ -288,7 +288,7 @@ function TrainingSection({ data, onDepartment }) {
         ]} />
       </Panel>
     </div>
-    <Panel title="departmentProgress" subtitle="departmentProgressSubtitle"><DepartmentTable rows={data.departments} onSelect={onDepartment} /></Panel>
+    <Panel title="departmentProgress"><DepartmentTable rows={data.departments} onSelect={onDepartment} /></Panel>
   </>;
 }
 
@@ -302,11 +302,11 @@ function FeedbackSection({ data }) {
   return <>
     <Metrics keys={["surveys", "submitted", "survey_participation", "announcements"]} data={{ ...stats, submitted: participation?.numerator }} />
     <div className={styles.split}>
-      <Panel title="hr:workspace.metric.survey_participation" subtitle="eligibleRecipients">
+      <Panel title="hr:workspace.metric.survey_participation">
         <Donut items={[[t("submitted"), participation?.numerator ?? 0],
           [t("notSubmitted"), (participation?.denominator ?? 0) - (participation?.numerator ?? 0)]]} />
       </Panel>
-      <Panel title="certificates:title" subtitle="certificateSubtitle">
+      <Panel title="certificates:title">
         <MetricRows items={[[label("completed_trainees"), stats.completed_trainees], [label("issued"), issued],
           [t("remainingToIssue"), remaining]]} />
         <Bar percent={remaining + issued ? issued * 100 / (remaining + issued) : 0} />
@@ -353,14 +353,15 @@ function ProgramOverview() {
         <Link className={styles.link} to={`/hr/certificates?tab=archive&archiveProgram=${program}&${scope}`}>{t("certificates:archive.open")}</Link>
       </div>
     </Card>}
-    {!historical && <p className={styles.hint}>{t(`hr:workspace.phaseInfo.${cohort.lifecycle_phase}`)}</p>}
+    {!historical && cohort.lifecycle_phase !== "upcoming" &&
+      <p className={styles.hint}>{t(`hr:workspace.phaseInfo.${cohort.lifecycle_phase}`)}</p>}
     <HrTabBar label={t("hr:workspace.programOverview")} prefix="analytics-program" panelId="analytics-program-panel"
       selected={section} select={change} tabs={sections.map((id) => ({ id, text: t(`sections.${id}`) }))} />
     <div id="analytics-program-panel" className={styles.stack} role="tabpanel" aria-labelledby={`analytics-program-tab-${section}`}>
       {section === "overview" && <OverviewSection data={data} />}
       {section === "recruitment" && <RecruitmentSection stats={data.statistics} />}
       {section === "training" && <TrainingSection data={data} onDepartment={openDepartment} />}
-      {section === "departments" && <Panel title="departmentPerformance" subtitle="departmentSubtitle">
+      {section === "departments" && <Panel title="departmentPerformance">
         <DepartmentTable rows={data.departments} onSelect={openDepartment} />
       </Panel>}
       {section === "feedback" && <FeedbackSection data={data} />}
@@ -387,7 +388,7 @@ function ExecutiveOverview() {
   const selectDepartment = (id) => change("department", id);
   const stats = data?.statistics ?? {};
   return <div className={styles.stack}>
-    <ViewTitle type="executive" subtitle="executiveSubtitle"><Badge>{t("executiveReadOnly")}</Badge></ViewTitle>
+    <ViewTitle type="executive"><Badge>{t("executiveReadOnly")}</Badge></ViewTitle>
     <div className={styles.controls}><Select className={styles.programSelect} aria-label={t("hr:workspace.program")} disabled={!programs} value={scope} onChange={(e) => change("program_id", e.target.value)}>
       <option value="">{t("allPrograms")}</option>
       {programs?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -398,7 +399,7 @@ function ExecutiveOverview() {
       <PortfolioTimeline programs={data.timeline.data} today={data.today} programLink={programHref} />
       <Pagination currentPage={data.timeline.current_page} totalPages={data.timeline.last_page} onPageChange={(page) => change("timeline_page", page)} />
       <div className={styles.split}>
-        <Panel title="departmentDistribution" subtitle="departmentDistributionSubtitle">
+        <Panel title="departmentDistribution">
           {!data.departments.length && <p>{t("hr:workspace.noRecords")}</p>}
           {data.departments.map((department) => <div className={styles.series} key={department.id ?? "unattributed"}>
             <div className={styles.heading}>
@@ -408,12 +409,12 @@ function ExecutiveOverview() {
             <Bar muted percent={stats.enrolled ? department.enrolled * 100 / stats.enrolled : 0} />
           </div>)}
         </Panel>
-        <Panel title="managementIndicators" subtitle="managementIndicatorsSubtitle">
+        <Panel title="managementIndicators">
           <MetricRows items={[...["evaluated", "absence_days", "approved_leave", "issued", "tasks"].map((key) => [label(key), stats[key]]),
             [t("submitted"), stats.survey_participation?.numerator]]} />
         </Panel>
       </div>
-      <Panel title="departmentBreakdown" subtitle="departmentSubtitle">
+      <Panel title="departmentBreakdown">
         <DepartmentBreakdown departments={data.departments} selected={params.get("department")}
           program={scope} onSelect={selectDepartment} />
       </Panel>

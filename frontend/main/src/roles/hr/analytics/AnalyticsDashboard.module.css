@@ -40,7 +40,6 @@
 .donut { inline-size: 126px; block-size: 126px; flex: none; border-radius: 50%; display: grid; place-items: center; }
 .donut > div { inline-size: 92px; block-size: 92px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: var(--surface); }
 .donut strong { font-size: 1.4rem; }
-.donut small { color: var(--ink-700); }
 .donutLayout dl { flex: 1 1 110px; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; color: var(--ink-700); font-size: .78rem; list-style: none; padding: 0; margin: 0; }
 .legend li { display: flex; gap: 5px; align-items: center; }
