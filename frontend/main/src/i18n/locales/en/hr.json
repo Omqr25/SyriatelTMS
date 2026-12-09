@@ -659,7 +659,6 @@
     "ready": "Published",
     "pending": "Awaiting publication",
     "phaseInfo": {
-      "upcoming": "Prepare the application form and placement positions.",
       "registration_open": "Track applications and recruitment progress.",
       "registration_closed": "Continue matching, interviews and admission for existing applicants.",
       "in_progress": "Track training activities and outcomes for this program.",

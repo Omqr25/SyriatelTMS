@@ -61,10 +61,10 @@ function Failure({ retry }) {
   return <Card role="alert">{t("hr:workspace.loadError")} <Button onClick={retry}>{t("hr:dashboard.retry")}</Button></Card>;
 }
 
-function ViewTitle({ type, subtitle, children }) {
+function ViewTitle({ type, children }) {
   const { t } = useTranslation("analytics");
   return <div className={styles.heading}>
-    <div><h1 className={styles.title}>{t(type)}</h1>{subtitle && <p>{t(subtitle)}</p>}</div>
+    <h1 className={styles.title}>{t(type)}</h1>
     {children}
   </div>;
 }
@@ -235,7 +235,7 @@ function OverviewSection({ data }) {
   const elapsed = timeline.phase === "completed" ? duration : Math.max(0, Math.min(duration, days(data.today) - days(timeline.start_date)));
   const percent = duration ? 100 * elapsed / duration : null;
   return <>
-    <Panel title="trainingProgress" subtitle="trainingProgressSubtitle">
+    <Panel title="trainingProgress">
       <strong>{value({ percent })}</strong><Bar percent={percent} />
       <div className={styles.heading}><span>{t("totalDays", { count: duration })}</span>
         <span>{t("elapsedDays", { count: elapsed })}</span><span>{t("remainingDays", { count: duration - elapsed })}</span></div>
@@ -353,14 +353,15 @@ function ProgramOverview() {
         <Link className={styles.link} to={`/hr/certificates?tab=archive&archiveProgram=${program}&${scope}`}>{t("certificates:archive.open")}</Link>
       </div>
     </Card>}
-    {!historical && <p className={styles.hint}>{t(`hr:workspace.phaseInfo.${cohort.lifecycle_phase}`)}</p>}
+    {!historical && cohort.lifecycle_phase !== "upcoming" &&
+      <p className={styles.hint}>{t(`hr:workspace.phaseInfo.${cohort.lifecycle_phase}`)}</p>}
     <HrTabBar label={t("hr:workspace.programOverview")} prefix="analytics-program" panelId="analytics-program-panel"
       selected={section} select={change} tabs={sections.map((id) => ({ id, text: t(`sections.${id}`) }))} />
     <div id="analytics-program-panel" className={styles.stack} role="tabpanel" aria-labelledby={`analytics-program-tab-${section}`}>
       {section === "overview" && <OverviewSection data={data} />}
       {section === "recruitment" && <RecruitmentSection stats={data.statistics} />}
       {section === "training" && <TrainingSection data={data} onDepartment={openDepartment} />}
-      {section === "departments" && <Panel title="departmentPerformance" subtitle="departmentSubtitle">
+      {section === "departments" && <Panel title="departmentPerformance">
         <DepartmentTable rows={data.departments} onSelect={openDepartment} />
       </Panel>}
       {section === "feedback" && <FeedbackSection data={data} />}
@@ -387,7 +388,7 @@ function ExecutiveOverview() {
   const selectDepartment = (id) => change("department", id);
   const stats = data?.statistics ?? {};
   return <div className={styles.stack}>
-    <ViewTitle type="executive" subtitle="executiveSubtitle"><Badge>{t("executiveReadOnly")}</Badge></ViewTitle>
+    <ViewTitle type="executive"><Badge>{t("executiveReadOnly")}</Badge></ViewTitle>
     <div className={styles.controls}><Select className={styles.programSelect} aria-label={t("hr:workspace.program")} disabled={!programs} value={scope} onChange={(e) => change("program_id", e.target.value)}>
       <option value="">{t("allPrograms")}</option>
       {programs?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
@@ -398,7 +399,7 @@ function ExecutiveOverview() {
       <PortfolioTimeline programs={data.timeline.data} today={data.today} programLink={programHref} />
       <Pagination currentPage={data.timeline.current_page} totalPages={data.timeline.last_page} onPageChange={(page) => change("timeline_page", page)} />
       <div className={styles.split}>
-        <Panel title="departmentDistribution" subtitle="departmentDistributionSubtitle">
+        <Panel title="departmentDistribution">
           {!data.departments.length && <p>{t("hr:workspace.noRecords")}</p>}
           {data.departments.map((department) => <div className={styles.series} key={department.id ?? "unattributed"}>
             <div className={styles.heading}>
@@ -408,12 +409,12 @@ function ExecutiveOverview() {
             <Bar muted percent={stats.enrolled ? department.enrolled * 100 / stats.enrolled : 0} />
           </div>)}
         </Panel>
-        <Panel title="managementIndicators" subtitle="managementIndicatorsSubtitle">
+        <Panel title="managementIndicators">
           <MetricRows items={[...["evaluated", "absence_days", "approved_leave", "issued", "tasks"].map((key) => [label(key), stats[key]]),
             [t("submitted"), stats.survey_participation?.numerator]]} />
         </Panel>
       </div>
-      <Panel title="departmentBreakdown" subtitle="departmentSubtitle">
+      <Panel title="departmentBreakdown">
         <DepartmentBreakdown departments={data.departments} selected={params.get("department")}
           program={scope} onSelect={selectDepartment} />
       </Panel>
