@@ -92,7 +92,7 @@ export function ProgramWorkspace({ children, history, title, allowsCompleted = f
         </div>
         {selected && <p className={styles.subtext}>
           {t(registration ? "workspace.registrationDates" : "workspace.trainingDates")}{" "}
-          <bdi dir="ltr">{formatProgramDate(date, interval[0])} – {formatProgramDate(date, interval[1])}</bdi>
+          <bdi dir="ltr"><bdi>{formatProgramDate(date, interval[0])}</bdi> – <bdi>{formatProgramDate(date, interval[1])}</bdi></bdi>
         </p>}
       </Card>
       {!selected && <Card role={explicit || automatic ? "alert" : "status"}>

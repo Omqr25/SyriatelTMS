@@ -158,7 +158,7 @@ export default function ProgramSelector({ programs, selected, onSelect, date }) 
       <div className={styles.optionText}>
         <bdi>{program?.name ?? t("workspace.choose")}</bdi>
         {program && <span className={styles.dates}>
-          <bdi dir="ltr">{formatProgramDate(date, program.start_date)} – {formatProgramDate(date, program.end_date)}</bdi>
+          <bdi dir="ltr"><bdi>{formatProgramDate(date, program.start_date)}</bdi> – <bdi>{formatProgramDate(date, program.end_date)}</bdi></bdi>
         </span>}
       </div>
       {label && <Badge tone={tone}>{label}</Badge>}
