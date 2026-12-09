@@ -13,6 +13,15 @@ it("uses actual calendar lengths across leap months and inclusive endpoints", ()
   expect(calendarAxis(day("2024-02-29"), day("2024-02-29"), "week").until).toBe(day("2024-03-01"));
 });
 
+it.each([
+  ["twoMonths", ["2024-11-01", "2025-01-01", "2025-03-01"]],
+  ["halfYear", ["2024-07-01", "2025-01-01", "2025-07-01"]],
+  ["year", ["2024-01-01", "2025-01-01", "2026-01-01"]],
+])("aligns the %s scale to the calendar across New Year", (scale, boundaries) => {
+  const axis = calendarAxis(day("2024-12-15"), day("2025-01-01"), scale);
+  expect([...axis.ticks.map((tick) => tick.day), axis.until]).toEqual(boundaries.map(day));
+});
+
 it("provides keyboard toggles, tooltip dismissal, and stage-specific links", async () => {
   await i18n.changeLanguage("en");
   render(<MemoryRouter><PortfolioTimeline programs={[{
@@ -20,6 +29,11 @@ it("provides keyboard toggles, tooltip dismissal, and stage-specific links", asy
     start_date: "2024-02-29", end_date: "2024-02-29", completion_date: "2024-03-01",
     applicants: 11, enrollments: 3, active: 3, completed: 0,
   }]} today="2024-02-22" programLink={(id, tab) => `/program/${id}/${tab}`} /></MemoryRouter>);
+  const scale = screen.getByRole("combobox", { name: "Timeline scale" });
+  expect([...scale.options].map((option) => option.value)).toEqual(["week", "month", "twoMonths", "halfYear", "year"]);
+  expect(scale.value).toBe("month");
+  fireEvent.change(scale, { target: { value: "year" } });
+  expect(screen.getByText("2024")).toBeTruthy();
   const row = screen.getByRole("button", { name: "Feb intake" });
   expect(row.getAttribute("aria-expanded")).toBe("false");
   row.focus();
