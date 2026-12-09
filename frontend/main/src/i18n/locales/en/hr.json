@@ -658,6 +658,14 @@
     "readiness": "Application form: {{form}} · Available positions: {{positions}}",
     "ready": "Published",
     "pending": "Awaiting publication",
+    "selector": {
+      "search": "Search programs",
+      "empty": "No programs match your search.",
+      "current": "Current & Upcoming Programs",
+      "historical": "Historical Programs",
+      "draft": "Draft",
+      "archived": "Archived"
+    },
     "phaseInfo": {
       "upcoming": "Prepare the application form and placement positions.",
       "registration_open": "Track applications and recruitment progress.",
