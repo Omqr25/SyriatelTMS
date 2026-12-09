@@ -83,7 +83,9 @@ it("keeps historical cohorts in the general view and switches to an independent 
   expect(screen.getByRole("heading", { name: "Application decisions" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Training program 2025 cohort" }));
   fireEvent.click(screen.getByRole("option", { name: /2026 cohort/ }));
-  expect(await screen.findByText("Track training activities and outcomes for this program.")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Application decisions" })).toBeTruthy();
+  expect(screen.queryByText("Track training activities and outcomes for this program.")).toBeNull();
+  expect(screen.queryByText("hr:workspace.phaseInfo.in_progress")).toBeNull();
   expect(screen.queryByText("Historical · read-only")).toBeNull();
   expect(api.get).toHaveBeenCalledWith("dashboard/hr/programs/12", expect.any(Object));
   fireEvent.click(screen.getByRole("tab", { name: "Trainee Distribution", exact: true }));
