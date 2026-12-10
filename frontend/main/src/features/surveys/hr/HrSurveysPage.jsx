@@ -1,4 +1,4 @@
-import { useProgramWorkspace } from "../../../roles/hr/workspace/ProgramWorkspace";
+import { programPhase } from "../../../roles/hr/workspace/programPresentation";
 import { useEffect, useState } from "react";
 import { Copy, Plus } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
@@ -68,8 +68,6 @@ export default function HrSurveysPage() {
   const status = filters.includes(requestedStatus) ? requestedStatus : "all";
   const requestedPage = Number(params.get("page"));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-  const program = useProgramWorkspace();
-  const readOnly = program && (!["in_progress", "completed"].includes(program.lifecycle_phase ?? program.phase) || program.archived_at);
   const recordId = params.get("survey");
   const [newSurvey, setNewSurvey] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
@@ -77,6 +75,9 @@ export default function HrSurveysPage() {
   const [error, setError] = useState(null);
   const [version, setVersion] = useState(0);
   const programs = usePrograms();
+  const availablePrograms = programs.programs.filter((program) => !program.archived_at
+    && !program.administratively_archived_at && !program.is_draft
+    && ["in_progress", "completed"].includes(programPhase(program)));
 
   function updateParams(values, replace = false) {
     setParams((current) => {
@@ -107,20 +108,20 @@ export default function HrSurveysPage() {
       if (!request.signal.aborted) setError(reason);
     });
     return () => request.abort();
-  }, [status, page, program?.id, setParams, version]);
+  }, [status, page, setParams, version]);
 
   const actions = (
     <div className={styles.actions}>
       <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
-      {!readOnly && <Button icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || Boolean(programs.error)}>
+      <Button icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || availablePrograms.length === 0}>
         {t("newSurvey")}
-      </Button>}
+      </Button>
     </div>
   );
 
   return (
     <div className={styles.stack}>
-      {program ? actions : <PageHeader title={t("title")} action={actions} />}
+      <PageHeader title={t("title")} action={actions} />
       <SurveyFailure error={programs.error} t={t} onReload={programs.reload} />
       <TabBar label={t("statusFilter")} prefix="survey-status" panelId="survey-status-panel" embedded
         tabs={filters.map((id) => ({ id, text: t(`status.${id}`) }))}
@@ -139,14 +140,14 @@ export default function HrSurveysPage() {
         {list && <Pagination currentPage={list.current_page} totalPages={list.last_page}
           onPageChange={(value) => updateParams({ page: value })} />}
       </div>
-      {showHistory && <HrSurveyHistory programs={programs.programs} currentProgramId={program?.id} onClose={() => setShowHistory(false)}
+      {showHistory && <HrSurveyHistory programs={programs.programs} onClose={() => setShowHistory(false)}
         onCloned={(survey) => {
           setShowHistory(false);
-          updateParams({ survey: survey.id, status: null, page: null, training_program_id: survey.training_program_id });
+          updateParams({ survey: survey.id, status: null, page: null });
           refresh();
         }} />}
       {(newSurvey || recordId) && (
-        <HrSurveyEditor key={recordId ?? "new"} id={recordId} programs={program ? [program] : programs.programs} readOnly={Boolean(readOnly)}
+        <HrSurveyEditor key={recordId ?? "new"} id={recordId} programs={programs.programs} availablePrograms={availablePrograms}
           onClose={() => {
             setNewSurvey(false);
             if (recordId) updateParams({ survey: null }, true);

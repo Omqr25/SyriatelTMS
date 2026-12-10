@@ -195,6 +195,7 @@ Route::prefix('v1')->group(function () {
             Route::get('hr/profile', [AuthController::class, 'hrProfile']);
 
             Route::prefix('hr/current')->group(function () {
+                Route::get('surveys', [HrSurveyController::class, 'index'])->defaults('current', true);
                 Route::get('applicants', [ApplicationController::class, 'findAll'])->defaults('current', true);
                 Route::get('trainees', [TraineeController::class, 'findAll'])->defaults('current', true);
                 Route::get('announcements', [AnnoncementController::class, 'getSentByMe'])->defaults('current', true);

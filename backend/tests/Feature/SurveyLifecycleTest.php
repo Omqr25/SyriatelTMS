@@ -194,6 +194,31 @@ class SurveyLifecycleTest extends TestCase
         $this->assertDatabaseCount('announcements', 0);
     }
 
+    public function test_operational_hr_survey_list_uses_existing_program_eligibility(): void
+    {
+        $this->travelTo(today()->setTime(12, 0));
+        $first = $this->draft([]);
+        $second = $this->draft([]);
+        $completed = $this->draft(['include_completed_trainees' => true]);
+        $completed->trainingProgram->forceFill(['completed_on' => today()])->save();
+        $ordinary = $this->draft([]);
+        $ordinary->update(['training_program_id' => $completed->training_program_id]);
+        $archived = $this->draft(['include_completed_trainees' => true]);
+        $archived->trainingProgram->forceFill(['archived_at' => now()])->save();
+        $future = $this->draft([]);
+        $future->trainingProgram->forceFill(['start_date' => today()->addDays(2)])->save();
+
+        $path = '/api/v1/hr/current/surveys';
+        $this->actingAs($this->userWithRole(UserRole::TRAINER), 'api')->getJson($path)->assertForbidden();
+        $list = $this->actingAs($this->userWithRole(UserRole::TRAINING_TEAM), 'api')
+            ->getJson("$path?status=draft&training_program_id={$archived->training_program_id}", [
+                'X-Training-Program' => (string) $archived->training_program_id,
+            ])->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing([$first->id, $second->id, $completed->id], array_column($list, 'id'));
+        $this->getJson("/api/v1/hr/historical-records/{$archived->training_program_id}/surveys")
+            ->assertOk()->assertJsonPath('data.0.id', $archived->id);
+    }
+
     private function draft(array $attributes): Survey
     {
         $hr = $this->userWithRole(UserRole::TRAINING_TEAM);

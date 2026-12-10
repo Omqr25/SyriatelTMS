@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { programPhase } from "../../../roles/hr/workspace/programPresentation";
 import { isFormDirty } from "../../../utils/formEquality";
 import Button from "../../../components/ui/Button";
 import DiscardChangesDialog from "../../../components/ui/DiscardChangesDialog";
@@ -180,16 +181,13 @@ function LifecycleAction({ survey, action, busy, onSubmit, onCancel, t }) {
   );
 }
 
-export default function HrSurveyEditor({ id, programs, onClose, onChanged, readOnly = false }) {
+export default function HrSurveyEditor({ id, programs, availablePrograms, onClose, onChanged }) {
   const { t, i18n } = useTranslation("hrSurvey");
   const locale = i18n.resolvedLanguage;
   const key = useRef(0);
   const nextKey = useCallback(() => ++key.current, []);
   const [survey, setSurvey] = useState(null);
-  const [fields, setFields] = useState(() => authoringFields(programs.length === 1 ? {
-    training_program_id: programs[0].id,
-    include_completed_trainees: (programs[0].lifecycle_phase ?? programs[0].phase) === "completed",
-  } : null, nextKey));
+  const [fields, setFields] = useState(() => authoringFields(null, nextKey));
   const [initial, setInitial] = useState(fields);
   const [loading, setLoading] = useState(id != null);
   const [busy, setBusy] = useState(false);
@@ -200,6 +198,8 @@ export default function HrSurveyEditor({ id, programs, onClose, onChanged, readO
   const [notice, setNotice] = useState(null);
   const inFlight = useRef(false);
   const storedId = useRef(id);
+  const program = programs.find(({ id }) => id === survey?.training_program_id);
+  const readOnly = Boolean(program && !availablePrograms.some(({ id }) => id === program.id));
   const editable = !readOnly && (!survey || survey.status === "draft");
   const dirty = editable && isFormDirty(initial, fields);
   const guard = useModalCloseGuard({ isDirty: dirty, isSubmitting: busy, onClose });
@@ -233,7 +233,7 @@ export default function HrSurveyEditor({ id, programs, onClose, onChanged, readO
     setNotice(null);
     setAction(null);
     const completed = name === "training_program_id" && programs.some((program) =>
-      String(program.id) === value && (program.lifecycle_phase ?? program.phase) === "completed");
+      String(program.id) === value && programPhase(program) === "completed");
     setFields((current) => ({ ...current, [name]: value, ...(completed ? { include_completed_trainees: true } : {}) }));
   }
 
@@ -268,7 +268,7 @@ export default function HrSurveyEditor({ id, programs, onClose, onChanged, readO
 
   function save(event) {
     event.preventDefault();
-    if (dirty) run(() => saveSurvey(survey?.id, authoringPayload(fields, survey?.revision), locale));
+    if (dirty && fields.training_program_id) run(() => saveSurvey(survey?.id, authoringPayload(fields, survey?.revision), locale));
   }
 
   const title = survey ? survey.title : t("newSurvey");
@@ -284,7 +284,7 @@ export default function HrSurveyEditor({ id, programs, onClose, onChanged, readO
           {canView && (
             <>
               {editable
-                ? <AuthoringForm fields={fields} setField={setField} programs={programs}
+                ? <AuthoringForm fields={fields} setField={setField} programs={availablePrograms}
                     nextKey={nextKey} busy={busy} submit={save} t={t} />
                 : <SurveyPreview survey={survey} t={t} locale={locale} />}
               <SurveyFailure error={error} t={t} onReload={survey && error?.response?.status === 409 ? retry : undefined} />
