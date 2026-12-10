@@ -9,7 +9,7 @@ export const createInterviewApi = async (applicationId, data, language) => {
 };
 
 export const getAllInterviewApi = async () => {
-  const response = await api.get("application/interviewApplications");
+  const response = await api.get("hr/current/interviews");
   return response.data;
 };
 
@@ -28,7 +28,7 @@ export async function cancelInterviewApi(applicationId, interviewId, version, la
 }
 
 export async function getInterviewFeedback(id, signal, language) {
-  const response = await api.get(`application/interviews/${id}/feedback`, {
+  const response = await api.get(`hr/current/interviews/${id}/feedback`, {
     signal,
     headers: { "Accept-Language": language },
   });

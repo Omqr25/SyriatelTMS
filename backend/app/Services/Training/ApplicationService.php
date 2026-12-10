@@ -27,6 +27,7 @@ use App\Services\File\FileStorageService;
 use App\Services\MatchingServiceClient;
 use App\Services\Notification\InboxPublisher;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -242,19 +243,24 @@ class ApplicationService
             );
     }
 
-    public function assignedAndQualifiedApplications()
+    private function recruitmentProgramIds(bool $current): Builder|array
     {
-        $training_program = ProgramWorkspace::selected() ?? $this->trainingProgramService->upcomingTrainingProgram();
-
-        if (! $training_program) {
-            return collect();
+        if ($current) {
+            return CurrentProgramRecords::programs()->select('id');
         }
 
+        $program = ProgramWorkspace::selected() ?? $this->trainingProgramService->upcomingTrainingProgram();
+
+        return $program ? [$program->id] : [];
+    }
+
+    public function assignedAndQualifiedApplications(bool $current = false)
+    {
         return Application::with([
             'latestAssignment.trainer.user.roles',
             'latestAssignment.trainer.department',
         ])
-            ->where('training_program_id', $training_program->id)
+            ->whereIn('training_program_id', $this->recruitmentProgramIds($current))
             ->whereIn('status', [
                 ApplicationStatus::ASSIGNED,
                 ApplicationStatus::QUALIFIED,
@@ -265,20 +271,14 @@ class ApplicationService
         //            ->orWhere('status',ApplicationStatus::QUALIFIED)->get();
     }
 
-    public function interviewApplications()
+    public function interviewApplications(bool $current = false)
     {
-        $training_program = ProgramWorkspace::selected() ?? $this->trainingProgramService->upcomingTrainingProgram();
-
-        if (! $training_program) {
-            return collect();
-        }
-
         return Application::with([
             'latestInterview',
             'latestAssignment.trainer.user.roles',
             'latestAssignment.trainer.department',
         ])
-            ->where('applications.training_program_id', $training_program->id)
+            ->whereIn('applications.training_program_id', $this->recruitmentProgramIds($current))
             ->whereIn('applications.status', [
                 ApplicationStatus::FOR_INTERVIEW,
                 ApplicationStatus::INTERVIEWED,

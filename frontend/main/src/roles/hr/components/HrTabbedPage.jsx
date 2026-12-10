@@ -26,14 +26,14 @@ export default function HrTabbedPage({ title, tabs }) {
   const { pathname, search, hash } = useLocation();
 
   const params = new URLSearchParams(search);
-  if (current && params.has("training_program_id")) {
+  const legacyProgramFilter = selected === "attendance" && params.has("program_id");
+  if (current && (params.has("training_program_id") || legacyProgramFilter)) {
     params.delete("training_program_id");
+    if (legacyProgramFilter) params.delete("program_id");
     return <Navigate replace to={{ pathname, search: params.toString(), hash }} />;
   }
 
-  const record = { matching: "applicants", "english-scores": "applicants", assigned: "applicants",
-    interviews: "interviews", evaluations: "evaluations", attendance: "attendance",
-    surveys: "surveys" }[selected];
+  const record = { matching: "applicants", "english-scores": "applicants", surveys: "surveys" }[selected];
   const renderHistory = (program) => selected === "surveys"
     ? <Component key={selected} />
     : <ProgramHistory key={record} program={program} initial={record} />;

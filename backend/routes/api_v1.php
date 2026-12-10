@@ -198,6 +198,17 @@ Route::prefix('v1')->group(function () {
                 Route::get('applicants', [ApplicationController::class, 'findAll'])->defaults('current', true);
                 Route::get('trainees', [TraineeController::class, 'findAll'])->defaults('current', true);
                 Route::get('announcements', [AnnoncementController::class, 'getSentByMe'])->defaults('current', true);
+                Route::get('assigned-applications', [ApplicationController::class, 'assignedAndQualifiedApplications'])->defaults('current', true);
+                Route::get('interviews', [ApplicationController::class, 'interviewApplications'])->defaults('current', true);
+                Route::get('interviews/{interview}/feedback', [ApplicationController::class, 'interviewFeedback'])->whereNumber('interview')->defaults('current', true);
+                Route::get('evaluations', [EvaluationController::class, 'findAll'])->defaults('current', true);
+                Route::prefix('attendance')->group(function () {
+                    Route::get('summary', [AttendanceRecordsController::class, 'summary'])->defaults('current', true);
+                    Route::get('options', [AttendanceRecordsController::class, 'options'])->defaults('current', true);
+                    Route::get('trainees/{trainee}', [AttendanceRecordsController::class, 'show'])->whereNumber('trainee')->defaults('current', true);
+                    Route::get('absences', [AbsenceController::class, 'index'])->defaults('current', true);
+                    Route::get('leaves', [VacationRequestController::class, 'approved'])->defaults('current', true);
+                });
             });
 
             Route::prefix('hr/historical-records/{program}')->where(['program' => '[0-9]+', 'record' => '[0-9]+'])

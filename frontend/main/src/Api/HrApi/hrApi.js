@@ -7,7 +7,7 @@ export const getDashboardDataApi = async () => {
 };
 
 export const getAllEvaluationApi = async () => {
-  const response = await api.get("evaluation/allEvaluations");
+  const response = await api.get("hr/current/evaluations");
   console.log(response.data)
   return response.data;
 };

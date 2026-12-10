@@ -289,9 +289,7 @@ export default function ApplicantsPage() {
           onAssign={() => openModal("assign")}
           onSchedule={() => {
             if (applicant.status !== "qualified") return;
-            const params = new URLSearchParams({ schedule: applicant.id });
-            if (applicant.training_program_id) params.set("training_program_id", applicant.training_program_id);
-            navigate(`/hr/assigned-requests?${params}`);
+            navigate(`/hr/assigned-requests?${new URLSearchParams({ schedule: applicant.id })}`);
           }}
         />
       )}

@@ -51,10 +51,11 @@ beforeEach(async () => {
   await i18n.changeLanguage("en");
   getAttendance.mockImplementation(async (path) => {
     if (path === "attendance/options") return { data: { programs: [{ id: 19, name: "Test program" }], supervisors: [] } };
-    if (path === "attendance/absences") return packet([absence], { counts });
-    if (path === "attendance/summary") return packet([zero], null, 1, 2);
-    if (path === "attendance/trainees/42") return { data: zero };
-    if (path === "attendance/leaves") return packet([{ ...leave, status: "accepted" }]);
+    if (path === "hr/current/attendance/options") return { data: { programs: [], supervisors: [{ id: 19, name: "Test supervisor" }] } };
+    if (["attendance/absences", "hr/current/attendance/absences"].includes(path)) return packet([absence], { counts });
+    if (path === "hr/current/attendance/summary") return packet([zero], null, 1, 2);
+    if (path === "hr/current/attendance/trainees/42") return { data: zero };
+    if (path === "hr/current/attendance/leaves") return packet([{ ...leave, status: "accepted" }]);
     if (path === "vacation_request/listForTrainer") return packet([leave]);
     if (path === "vacation_request/listForTrainee") return packet([leave], bounds);
     if (path === "absence/eligible-trainees") return { data: [{ id: 31, name: "Test Trainee" }] };
@@ -79,7 +80,7 @@ test.each([
 });
 
 test("HR sees only read actions and loads an individual trainee's accepted-leave history on demand", async () => {
-  mount("HR");
+  mount("HR", "/attendance?program_id=99");
   await screen.findByText(zero.name);
   expect(screen.queryByRole("tab")).toBeNull();
   const summary = screen.getByRole("table");
@@ -87,15 +88,15 @@ test("HR sees only read actions and loads an individual trainee's accepted-leave
   expect(within(summary).getByRole("cell", { name: "3" })).toBeTruthy();
   expect(within(summary).getByRole("cell", { name: "0" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Filters" }));
-  expect(screen.getByLabelText("Supervisor")).toBeTruthy();
-  expect(screen.getByRole("option", { name: "All Training Programs" })).toBeTruthy();
-  fireEvent.change(screen.getByLabelText("Training Program"), { target: { value: "19" } });
+  expect(screen.queryByLabelText("Training Program")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Supervisor"), { target: { value: "19" } });
   fireEvent.change(screen.getByLabelText("Record Type"), { target: { value: "leave" } });
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-11-27" } });
   fireEvent.click(screen.getByRole("button", { name: "Total recorded absences" }));
   fireEvent.click(screen.getByRole("button", { name: "2" }));
-  await waitFor(() => expect(getAttendance.mock.calls.some(([path, query]) => path === "attendance/summary"
-    && new URLSearchParams(query).get("program_id") === "19"
+  await waitFor(() => expect(getAttendance.mock.calls.some(([path, query]) => path === "hr/current/attendance/summary"
+    && !new URLSearchParams(query).has("program_id")
+    && new URLSearchParams(query).get("supervisor_id") === "19"
     && new URLSearchParams(query).get("record_type") === "leave"
     && new URLSearchParams(query).get("date") === "2026-11-27"
     && new URLSearchParams(query).get("page") === "2"
@@ -104,14 +105,14 @@ test("HR sees only read actions and loads an individual trainee's accepted-leave
   fireEvent.click(screen.getByRole("button", { name: "View record" }));
   await screen.findByText("Email address");
   await waitFor(() => expect(getAttendance.mock.calls.some(([path, query]) =>
-    path === "attendance/leaves" && query.includes("trainee_id=42"))).toBe(true));
+    path === "hr/current/attendance/leaves" && query.includes("trainee_id=42"))).toBe(true));
   expect(await screen.findByText("Appointment")).toBeTruthy();
   expect(await screen.findByText("Reported absence")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Edit reason" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Cancel approved leave" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Back to list" }));
   await screen.findByText(zero.name);
-  expect(screen.getByLabelText("Training Program").value).toBe("19");
+  expect(screen.getByLabelText("Supervisor").value).toBe("19");
   expect(screen.getByRole("columnheader", { name: "Total recorded absences" }).getAttribute("aria-sort")).toBe("ascending");
 });
 

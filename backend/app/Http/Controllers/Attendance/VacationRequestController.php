@@ -44,11 +44,11 @@ class VacationRequestController extends Controller
         ]);
     }
 
-    public function approved(Request $request)
+    public function approved(Request $request, bool $current = false)
     {
         abort_unless(AttendanceAccess::isHr($request->user('api')), 403);
 
-        return $this->successWithPagination(VacationRequestResource::collection($this->vacationRequestService->list($request)));
+        return $this->successWithPagination(VacationRequestResource::collection($this->vacationRequestService->list($request, $current)));
     }
 
     public function store(StoreVacationRequest $request)

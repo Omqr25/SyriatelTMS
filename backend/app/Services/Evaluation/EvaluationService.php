@@ -4,6 +4,7 @@ namespace App\Services\Evaluation;
 
 
 use App\Services\Training\ProgramWorkspace;
+use App\Services\Training\CurrentProgramRecords;
 use App\Enums\EvaluationRequestStatus;
 use App\Enums\UserRole;
 use App\Enums\TraineeStatus;
@@ -33,10 +34,12 @@ class EvaluationService
         private EvaluationCatalog $catalog,
     ) {}
 
-    public function findAll(Request $request)
+    public function findAll(Request $request, bool $current = false)
     {
         return DB::transaction(fn () => Evaluation::with(self::DETAILS)
-            ->when(ProgramWorkspace::selected(), fn ($query, $program) => $query->whereHas('trainee.application',
+            ->when($current, fn ($query) => $query->whereHas('trainee.application',
+                fn ($application) => $application->whereIn('training_program_id', CurrentProgramRecords::evaluationProgramIds())))
+            ->when($current ? null : ProgramWorkspace::selected(), fn ($query, $program) => $query->whereHas('trainee.application',
                 fn ($application) => $application->where('training_program_id', $program->id)))
             ->latest()->get());
     }
