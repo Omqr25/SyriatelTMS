@@ -169,6 +169,17 @@ it("restores attendance filters and record context while prioritizing a fresh de
   expect(screen.getByTestId("location").textContent).toBe(deepLink);
 });
 
+it("removes old program context from the current list and restores it on the specialized tab", async () => {
+  getUnreadCount.mockResolvedValue(0);
+  const matching = "/hr/applicants?tab=matching&training_program_id=17&run=42";
+  await open(matching);
+  fireEvent.click(screen.getByRole("tab", { name: "Applicants" }));
+  expect(screen.getByTestId("location").textContent).toBe("/hr/applicants?tab=list");
+  expect(screen.getByText("Applicant list content")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Vacancy Matching" }));
+  expect(screen.getByTestId("location").textContent).toBe(matching);
+});
+
 it("keeps Certificates tab context separate and respects the unsaved-template guard", async () => {
   getUnreadCount.mockResolvedValue(0);
   const archive = "/hr/certificates?tab=archive&archiveProgram=9";

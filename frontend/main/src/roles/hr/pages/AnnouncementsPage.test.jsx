@@ -2,10 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as api from "../../../Api/HrApi/hrApi";
 import { getDepartmentsApi } from "../../../Api/HrApi/departmentsApi";
+import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
 import AnnouncementsPage from "./AnnouncementsPage";
 
 vi.mock("../../../Api/HrApi/hrApi");
 vi.mock("../../../Api/HrApi/departmentsApi");
+vi.mock("../../../Api/HrApi/registrationApi");
 vi.mock("react-toastify", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("react-i18next", () => {
   const t = (key) => key;
@@ -14,16 +16,40 @@ vi.mock("react-i18next", () => {
 
 const announcement = {
   id: 7, title: "Schedule", description: "Meet at nine.", department_id: 1, department_name: "Engineering",
+  training_program_id: 17,
   created_at: "2026-11-22T10:30:00+03:00", updated_at: "2026-11-22T10:30:00+03:00",
 };
 
 beforeEach(() => {
   vi.resetAllMocks();
   getDepartmentsApi.mockResolvedValue({ data: [{ id: 1, name: "Engineering" }] });
+  getProgramsApi.mockResolvedValue({ programs: [{ id: 17, name: "First program", lifecycle_phase: "in_progress" }] });
   api.getAllAnnouncementsApi.mockResolvedValue({ data: [announcement] });
 });
 
 afterEach(cleanup);
+
+it("publishes to exactly the selected ongoing program when several are available", async () => {
+  getProgramsApi.mockResolvedValue({ programs: [
+    { id: 17, name: "First program", lifecycle_phase: "in_progress" },
+    { id: 19, name: "Second program", lifecycle_phase: "in_progress" },
+    { id: 21, name: "Pre-training program", lifecycle_phase: "registration_closed" },
+  ] });
+  api.sendAnnouncementsApi.mockResolvedValue({ data: { ...announcement, id: 8, training_program_id: 19 } });
+  render(<AnnouncementsPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "announcements.send" }));
+  const dialog = within(screen.getByRole("dialog"));
+  const program = dialog.getByLabelText("workspace.program");
+  expect(program.value).toBe("");
+  expect(within(program).queryByRole("option", { name: "Pre-training program" })).toBeNull();
+  fireEvent.change(program, { target: { value: "19" } });
+  fireEvent.change(dialog.getByLabelText("announcements.title"), { target: { value: "New schedule" } });
+  fireEvent.change(dialog.getByLabelText("announcements.details"), { target: { value: "Meet at ten." } });
+  fireEvent.click(dialog.getByRole("button", { name: "announcements.send" }));
+  await waitFor(() => expect(api.sendAnnouncementsApi).toHaveBeenCalledWith({
+    title: "New schedule", description: "Meet at ten.", department_id: null, training_program_id: "19",
+  }));
+});
 
 it("shows the announcement content in a dismissible dialog", async () => {
   render(<AnnouncementsPage />);

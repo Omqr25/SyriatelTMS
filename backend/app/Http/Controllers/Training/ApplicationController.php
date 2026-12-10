@@ -71,9 +71,9 @@ class ApplicationController extends Controller
         ]);
     }
 
-    public function findAll(Request $request)
+    public function findAll(Request $request, bool $current = false)
     {
-        $applications = $this->applicationService->findAll($request);
+        $applications = $this->applicationService->findAll($request, $current);
         return $this->successWithPagination(AllApplicationResource::collection($applications),['total_number'=>$applications->total()]);
     }
 

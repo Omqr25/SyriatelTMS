@@ -14,13 +14,15 @@ export const getAllEvaluationApi = async () => {
 
 
 export const getAllAnnouncementsApi = async () => {
-  const response = await api.get("announcement/getSentByMe");
+  const response = await api.get("hr/current/announcements");
   return response.data;
 };
 
 
-export const sendAnnouncementsApi = async (body) => {
-  const response = await api.post("announcement/hrSendAnnouncement", body);
+export const sendAnnouncementsApi = async ({ training_program_id, ...body }) => {
+  const response = await api.post("announcement/hrSendAnnouncement", body, {
+    headers: { "X-Training-Program": training_program_id },
+  });
   return response.data;
 };
 

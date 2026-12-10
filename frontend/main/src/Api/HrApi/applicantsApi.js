@@ -54,7 +54,7 @@ export const searchApplicants = async ({
     params.sort_direction = sort.direction;
   }
 
-  const response = await api.get("/application", {
+  const response = await api.get("/hr/current/applicants", {
     params,
     signal,
   });

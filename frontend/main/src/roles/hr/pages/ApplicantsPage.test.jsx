@@ -79,8 +79,8 @@ it.each([
   },
 );
 
-it("redirects from applicant details to Assigned Requests with the applicant ID", async () => {
-  const applicant = { id: 42, full_name: "Alice", status: "qualified" };
+it("redirects from applicant details to Assigned Requests with the applicant and owning program IDs", async () => {
+  const applicant = { id: 42, full_name: "Alice", status: "qualified", training_program_id: 17 };
   useApplicants.mockReturnValue({
     applicants: [applicant],
     applicant,
@@ -106,7 +106,7 @@ it("redirects from applicant details to Assigned Requests with the applicant ID"
     await screen.findByRole("button", { name: "Schedule from details" }),
   );
   expect(
-    await screen.findByText("/hr/assigned-requests?schedule=42"),
+    await screen.findByText("/hr/assigned-requests?schedule=42&training_program_id=17"),
   ).toBeTruthy();
 });
 
