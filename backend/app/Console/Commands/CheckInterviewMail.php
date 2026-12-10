@@ -39,6 +39,14 @@ class CheckInterviewMail extends Command
             $this->error('The Resend API key is missing. Set it in the backend environment.');
             $valid = false;
         }
+        if ($mailer === 'gmail-api') {
+            foreach (['client_id', 'client_secret', 'refresh_token'] as $key) {
+                if (blank(config("mail.mailers.gmail-api.{$key}"))) {
+                    $this->error('Set GMAIL_'.strtoupper($key).' in the backend environment.');
+                    $valid = false;
+                }
+            }
+        }
         if ($mailer === 'failover') {
             $this->warn('Check every failover transport: a log fallback records messages without delivering them.');
         }
