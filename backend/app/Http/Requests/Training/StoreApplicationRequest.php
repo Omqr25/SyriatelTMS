@@ -16,6 +16,10 @@ use stdClass;
 
 class StoreApplicationRequest extends FormRequest
 {
+    private const MINIMUM_AGE = 20;
+
+    private const MAXIMUM_AGE = 120;
+
     protected function prepareForValidation(): void
     {
         $answers = $this->input('answers');
@@ -39,7 +43,11 @@ class StoreApplicationRequest extends FormRequest
 
     public function messages(): array
     {
-        $messages = [];
+        $messages = [
+            'birth_date.date_format' => __('application_form.birth_date_invalid'),
+            'birth_date.after_or_equal' => __('application_form.birth_date_too_old', ['max' => self::MAXIMUM_AGE]),
+            'birth_date.before' => __('application_form.birth_date_too_recent', ['min' => self::MINIMUM_AGE]),
+        ];
 
         foreach (['cv', 'personal_photo', 'national_id', 'academic_qualification'] as $field) {
             $file = $this->file($field);
@@ -74,6 +82,7 @@ class StoreApplicationRequest extends FormRequest
      */
     public function rules(): array
     {
+        $today = today()->toImmutable();
         $identifier = static function (string $attribute, mixed $value, Closure $fail): void {
             if (! is_int($value) && ! is_string($value)) {
                 $fail('validation.integer')->translate();
@@ -93,7 +102,11 @@ class StoreApplicationRequest extends FormRequest
             'full_name' => ['required', 'string', 'max:30'],
             'email' => ['required', 'email', 'max:30','unique:applications,email','unique:users,email'],
             'phone_number' => ['required', 'string', 'max:10', 'regex:/^09[0-9]{8}$/',],
-            'birth_date' => ['required', 'date', 'before:' . today()->subYears(20)->toDateString(),],
+            'birth_date' => [
+                'bail', 'required', 'date_format:Y-m-d',
+                'after_or_equal:'.$today->subYearsNoOverflow(self::MAXIMUM_AGE)->toDateString(),
+                'before:'.$today->subYears(self::MINIMUM_AGE)->toDateString(),
+            ],
             'city' => ['required', Rule::enum(City::class)],
             'year_of_study' => ['required', Rule::enum(YearOfStudy::class)],
             'gpa' => ['required', 'numeric', 'between:0,100'],
