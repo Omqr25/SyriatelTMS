@@ -155,7 +155,7 @@ function ImportHistory({ onSelect, refreshKey, programId }) {
     },
   ];
   return (
-    <Card className={styles.section}>
+    <Card className={`${styles.section} ${styles.history}`}>
       <h2>{t("history")}</h2>
       {history.error ? (
         <div role="alert" className={styles.heading}>
@@ -259,7 +259,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
       isDirty={Boolean(programId || file || preview || busy)} isSubmitting={Boolean(busy)}
       showCloseButton={!busy} size="large">
       <div className={styles.workflow}>
-        <Card className={styles.section}>
+        <Card className={`${styles.section} ${styles.intake}`}>
           <div className={styles.templateAction}>
             <Button size="sm" variant="secondary" loading={busy === "template"} disabled={!!busy}
               onClick={() => run("template", downloadEnglishScoreTemplate)}>
