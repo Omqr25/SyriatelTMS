@@ -3,6 +3,7 @@ import api from "../axios";
 export const ENGLISH_SCORES_CHANGED = "syriatel-tms:english-score-import";
 
 const path = "/english-score-imports";
+const historyPath = (programId) => `hr/historical-records/${programId}/english-score-imports`;
 
 export async function previewEnglishScores(programId, file, locale) {
   const body = new FormData();
@@ -17,12 +18,12 @@ export async function confirmEnglishScores(id, replaceExisting, locale) {
   })).data.data;
 }
 
-export async function getEnglishScoreHistory(page, signal) {
-  return (await api.get("/hr/current/english-score-imports", { params: { page }, signal })).data;
+export async function getEnglishScoreHistory(page, signal, programId) {
+  return (await api.get(programId ? historyPath(programId) : "/hr/current/english-score-imports", { params: { page }, signal })).data;
 }
 
-export async function getEnglishScoreRows(id, page, exceptions, signal) {
-  return (await api.get(`${path}/${id}/rows`, { params: { page, exceptions: exceptions ? 1 : 0 }, signal })).data;
+export async function getEnglishScoreRows(id, page, exceptions, signal, programId) {
+  return (await api.get(`${programId ? historyPath(programId) : path}/${id}/rows`, { params: { page, exceptions: exceptions ? 1 : 0 }, signal })).data;
 }
 
 async function downloadWorkbook(endpoint, filename, locale) {
@@ -40,6 +41,6 @@ export function downloadEnglishScoreTemplate() {
   return downloadWorkbook(`${path}/template`, "english-score-template.xlsx");
 }
 
-export function downloadEnglishScoreExceptions(id, locale) {
-  return downloadWorkbook(`${path}/${id}/exceptions`, `english-score-exceptions-${id}.xlsx`, locale);
+export function downloadEnglishScoreExceptions(id, locale, programId) {
+  return downloadWorkbook(`${programId ? historyPath(programId) : path}/${id}/exceptions`, `english-score-exceptions-${id}.xlsx`, locale);
 }
