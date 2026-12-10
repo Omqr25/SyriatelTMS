@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Archive, Award, ClipboardList, FileText } from "lucide-react";
+import { Archive, Award, ClipboardList, Eye, FileText } from "lucide-react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import api from "../../../Api/axios";
@@ -15,6 +15,7 @@ import Pagination from "../../../components/ui/Pagination";
 import SearchFilterBar from "../../../components/ui/SearchFilterBar";
 import TabBar from "../../../components/ui/TabBar";
 import Table from "../../../components/ui/Table";
+import TableActionButton from "../../../components/ui/TableActionButton";
 import { CertificateFileProvider } from "../../../features/certificates/CertificateFileActions";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import { ACADEMIC_YEAR_KEYS, CITY_KEYS, MAJOR_KEYS } from "../../../constants";
@@ -110,7 +111,7 @@ function RecordList({ path, kind, open, statusLabel, formatDate, selectAbsenceVi
   };
   const columns = [...byKind[kind], date];
   if (kind !== "certificate-events") columns.push(column("details", t("workspace.details"), row =>
-    <Button size="sm" variant="secondary" onClick={() => open(row.id)}>{t("workspace.details")}</Button>));
+    <TableActionButton icon={Eye} label={label("viewDetails")} onClick={() => open(row.id)} />));
 
   const statusField = kind === "absences" ? label("classification") : common("status");
   const selects = statuses[kind] ? [["status", statusField, statuses[kind].map(value => [value, statusLabel(kind, value)])]] : [];

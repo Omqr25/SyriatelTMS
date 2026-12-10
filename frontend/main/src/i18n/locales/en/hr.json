@@ -722,6 +722,7 @@
     }
   },
   "historicalRecords": {
+    "viewDetails": "View Details",
     "sortField": "Sort Field",
     "descending": "Descending",
     "ascending": "Ascending",
