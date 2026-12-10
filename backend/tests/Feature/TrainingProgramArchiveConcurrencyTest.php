@@ -17,6 +17,7 @@ use App\Services\Surveys\SurveyLifecycle;
 use App\Services\Training\TrainingProgramService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Support\CertificateFixtures;
 use Tests\Support\IsolatedTestDatabase;
 use Tests\TestCase;
@@ -24,7 +25,9 @@ use Throwable;
 
 final class TrainingProgramArchiveConcurrencyTest extends TestCase
 {
-    use CertificateFixtures;
+    use CertificateFixtures {
+        member as private certificateFixtureMember;
+    }
 
     public function test_archive_serializes_with_certificate_retry_and_survey_publish(): void
     {
@@ -72,6 +75,11 @@ final class TrainingProgramArchiveConcurrencyTest extends TestCase
         $program->forceFill(['completed_on' => '2026-12-01'])->save();
 
         return $program;
+    }
+
+    private function member(string $role, array $attributes = []): User
+    {
+        return $this->certificateFixtureMember($role, $attributes + ['email' => Str::uuid().'@example.test']);
     }
 
     private function completedTrainee(TrainingProgram $program): Trainee
