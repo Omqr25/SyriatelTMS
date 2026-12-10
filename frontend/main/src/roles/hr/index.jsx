@@ -42,7 +42,7 @@ const traineesTabs = [
 const contentTabs = [
   { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage, listLayout: true, current: true },
   { id: "gallery", label: "navigation.photoGallery", Component: GalleryPage, listLayout: true },
-  { id: "surveys", label: "navigation.surveys", Component: HrSurveysPage, listLayout: true },
+  { id: "surveys", label: "navigation.surveys", Component: HrSurveysPage, listLayout: true, current: true },
 ];
 const organizationTabs = [
   { id: "departments", label: "nav.departments", Component: DepartmentsPage, listLayout: true },

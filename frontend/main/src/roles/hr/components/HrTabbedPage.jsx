@@ -33,16 +33,14 @@ export default function HrTabbedPage({ title, tabs }) {
     return <Navigate replace to={{ pathname, search: params.toString(), hash }} />;
   }
 
-  const record = { matching: "applicants", "english-scores": "applicants", surveys: "surveys" }[selected];
-  const renderHistory = (program) => selected === "surveys"
-    ? <Component key={selected} />
-    : <ProgramHistory key={record} program={program} initial={record} />;
+  const record = { matching: "applicants", "english-scores": "applicants" }[selected];
+  const renderHistory = (program) => <ProgramHistory key={record} program={program} initial={record} />;
   return (
     <div className={`${styles.page} ${layout.tabbed}`} data-page-scroll={listLayout ? "" : undefined}>
       <HrTabBar label={t(title)} tabs={tabs.map(({ id, label }) => ({ id, text: t(label) }))}
         prefix="hr" panelId="hr-tab-panel" selected={selected} select={select} />
       <div id="hr-tab-panel" className={listLayout ? layout.stack : styles.panel} role="tabpanel" aria-labelledby={`hr-tab-${selected}`}>
-        {record ? <ProgramWorkspace title={t(label)} history={renderHistory} allowsCompleted={selected === "surveys"}><Component key={selected} /></ProgramWorkspace> : <Component key={selected} />}
+        {record ? <ProgramWorkspace title={t(label)} history={renderHistory}><Component key={selected} /></ProgramWorkspace> : <Component key={selected} />}
       </div>
     </div>
   );

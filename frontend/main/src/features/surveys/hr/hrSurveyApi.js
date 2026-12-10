@@ -5,7 +5,7 @@ const programContext = (id) => id ? { headers: { "X-Training-Program": id } } : 
 const options = (language, config) => ({ ...config, headers: { ...config?.headers, "Accept-Language": language } });
 
 export async function listSurveys(params, signal) {
-  return (await api.get(path, { params, signal })).data;
+  return (await api.get("/hr/current/surveys", { params, signal })).data;
 }
 
 export async function listSurveyHistory(params, signal) {
