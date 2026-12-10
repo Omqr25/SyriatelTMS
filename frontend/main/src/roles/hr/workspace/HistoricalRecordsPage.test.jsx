@@ -95,7 +95,10 @@ it.each([
   }
 
   open(path);
-  fireEvent.click(await screen.findByRole("button", { name: "Details" }));
+  const action = await screen.findByRole("button", { name: "View Details" });
+  fireEvent.focus(action);
+  expect(screen.getByText("View Details")).toBeTruthy();
+  fireEvent.click(action);
   expect(screen.getByTestId("location").textContent).toBe(`?tab=attendance&view=${view}&record=${row.id}`);
   await checkDetail();
   cleanup();

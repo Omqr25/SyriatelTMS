@@ -723,6 +723,7 @@
     }
   },
   "historicalRecords": {
+    "viewDetails": "عرض التفاصيل",
     "sortField": "حقل الترتيب",
     "descending": "تنازلي",
     "ascending": "تصاعدي",
