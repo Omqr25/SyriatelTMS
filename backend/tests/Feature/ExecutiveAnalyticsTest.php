@@ -130,6 +130,7 @@ class ExecutiveAnalyticsTest extends TestCase
             ->assertJsonCount(2, 'data.timeline.data');
         $this->getJson("$base?program_id={$first->id}")->assertOk()
             ->assertJsonPath('data.program.id', $first->id)
+            ->assertJsonMissingPath('data.statistics.accepted_without_enrollment')
             ->assertJsonPath('data.statistics.enrolled', 1)
             ->assertJsonPath('data.departments.0.completed', 1)
             ->assertJsonPath('data.timeline.data.0.enrollments', 1);

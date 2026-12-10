@@ -65,7 +65,7 @@ it("renders Arabic attendance tabs and handles an unavailable record without cha
   });
   open("/hr/historical-records/7?tab=attendance&record=123");
 
-  expect(await screen.findByRole("tab", { name: "الحضور", selected: true })).toBeTruthy();
+  expect(await screen.findByRole("tab", { name: "الغيابات", selected: true })).toBeTruthy();
   expect(document.documentElement.dir).toBe("rtl");
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.getByTestId("location").textContent).toBe("?tab=attendance&record=123");
@@ -102,4 +102,43 @@ it.each([
   api.get.mockClear();
   open(`${path}&record=${row.id}`);
   await checkDetail();
+});
+
+it("changes the absence record type and resets it inside the shared filter panel", async () => {
+  await i18n.changeLanguage("en");
+  api.get.mockImplementation(async url => ({
+    data: url === base ? overview : { data: [], current_page: 1, last_page: 1 },
+  }));
+  open("/hr/historical-records/7?tab=attendance&view=leave");
+  const filters = await screen.findByRole("button", { name: /filters/i });
+  expect(screen.queryByRole("combobox", { name: "Record Type" })).toBeNull();
+  fireEvent.click(filters);
+  expect(screen.getByRole("combobox", { name: "Record Type" }).value).toBe("leave");
+  fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+  expect(screen.getByTestId("location").textContent).toBe("?tab=attendance&view=attendance");
+  fireEvent.click(screen.getByRole("button", { name: /filters/i }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Record Type" }), { target: { value: "absences" } });
+  expect(screen.getByTestId("location").textContent).toBe("?tab=attendance&view=absences");
+});
+
+it("reuses the read-only import report and loads both history and rows through the archive program", async () => {
+  await i18n.changeLanguage("en");
+  const imports = `${base}/english-score-imports`;
+  const batch = { id: 8, file_name: "scores.xlsx", program_name: program.name, uploader_name: "HR", confirmed_at: "2026-03-01",
+    summary: { counts: { applied: 1 }, matched_rows: 1, total_rows: 1, exception_rows: 1 } };
+  api.get.mockImplementation(async url => ({
+    data: url === base ? overview : {
+      data: url === imports ? [batch] : [{ row_number: 2, email: "saved@example.test", status: "applied" }],
+      meta: { total_pages: 1 },
+    },
+  }));
+  open("/hr/historical-records/7");
+
+  await screen.findByText("scores.xlsx");
+  fireEvent.click(screen.getByRole("button", { name: /view report/i }));
+  const report = within(await screen.findByRole("dialog"));
+  expect(await report.findByText("saved@example.test")).toBeTruthy();
+  expect(report.getByRole("button", { name: /download exception rows/i })).toBeTruthy();
+  expect(api.get).toHaveBeenCalledWith(`${imports}/8/rows`, expect.anything());
+  expect(screen.queryByRole("button", { name: /import scores/i })).toBeNull();
 });

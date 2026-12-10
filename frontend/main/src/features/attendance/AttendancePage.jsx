@@ -143,11 +143,11 @@ export function TraineeRecord({ id, role, back, act, busy, revision, programId, 
 
   return (
     <>
-      <PageHeader title={t("recordTitle")} action={
+      {!programId && <PageHeader title={t("recordTitle")} action={
         <Button icon={i18n.dir() === "rtl" ? ArrowRight : ArrowLeft} variant="secondary" onClick={back}>
           {t("back")}
         </Button>
-      } />
+      } />}
       {info.error && <AttendanceError reload={info.reload} />}
       {!person && info.pending && <Loading />}
       {person && (
@@ -157,7 +157,7 @@ export function TraineeRecord({ id, role, back, act, busy, revision, programId, 
             <dl className={styles.identification}>
               {[["id", person.id], ["email", person.email], ["program_id", person.training_program],
                 ["department", person.department], ["supervisor_id", person.supervisor]]
-                .map(([key, value]) => <div key={key}><dt>{t(`field.${key}`)}</dt><dd>{value ?? "—"}</dd></div>)}
+                .map(([key, value]) => <div key={key}><dt>{t(`field.${key}`)}</dt><dd><bdi>{value ?? "—"}</bdi></dd></div>)}
             </dl>
             <AbsenceCounts counts={person} />
           </Card>

@@ -20,6 +20,7 @@ import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import { ACADEMIC_YEAR_KEYS, CITY_KEYS, MAJOR_KEYS } from "../../../constants";
 import AdmissionFilters, { admissionFilterGroups } from "../components/AdmissionFilters";
 import StatusBadge from "../components/StatusBadge";
+import { EnglishScoreImportHistory } from "../pages/EnglishScoreImportsPage";
 import HistoricalRecordDetails, { HistoryLink, RecordFields } from "./HistoricalRecordDetails";
 import { formatProgramDate } from "./programPresentation";
 import styles from "./HistoricalRecords.module.css";
@@ -69,7 +70,7 @@ function ReadFailure({ result, record = false }) {
   </div>;
 }
 
-function RecordList({ path, kind, open, statusLabel, formatDate }) {
+function RecordList({ path, kind, open, statusLabel, formatDate, selectAbsenceView }) {
   const { t } = useTranslation("hr");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState({});
@@ -135,11 +136,32 @@ function RecordList({ path, kind, open, statusLabel, formatDate }) {
     return option ? [{ key, label: `${title} · ${option[1]}`, onRemove: () => updateFilter(key, "") }] : [];
   });
 
+  if (selectAbsenceView && kind !== "attendance") chips.unshift({
+    key: "view",
+    label: `${t("attendance:filter.record_type")} · ${label(kind)}`,
+    onRemove: () => selectAbsenceView("attendance"),
+  });
+
   return <div className={layout.stack}>
     <SearchFilterBar search={{
       label: t("workspace.search"), value: search, onChange: value => { setSearch(value); setPage(1); },
-    }} activeFilters={chips} onReset={() => { setSearch(""); setFilters({}); setDirection("desc"); setSort("date"); setPage(1); }}>
+    }} activeFilters={chips} onReset={() => { setSearch(""); setFilters({}); setDirection("desc"); setSort("date"); setPage(1);
+      if (selectAbsenceView && kind !== "attendance") selectAbsenceView("attendance");
+    }}>
       <div className={styles.controls}>
+        {selectAbsenceView && <Field label={t("attendance:filter.record_type")}>
+          <Select value={kind} onChange={(event) => selectAbsenceView(event.target.value)}>
+            {views.attendance.map(value => (
+              <option key={value} value={value}>{label(value === "attendance" ? "traineeAttendance" : value)}</option>
+            ))}
+          </Select>
+        </Field>}
+        <Field label={t("workspace.sort")}>
+          <Select value={direction} onChange={(event) => { setDirection(event.target.value); setPage(1); }}>
+            <option value="desc">{sort === "date" ? t("workspace.newest") : label("descending")}</option>
+            <option value="asc">{sort === "date" ? t("workspace.oldest") : label("ascending")}</option>
+          </Select>
+        </Field>
         {selects.map(([key, title, options]) => <Field label={title} key={key}>
           <Select value={filters[key] ?? ""} onChange={(event) => updateFilter(key, event.target.value)}>
             <option value="">{t("common:label.all")}</option>
@@ -158,12 +180,6 @@ function RecordList({ path, kind, open, statusLabel, formatDate }) {
             <option value="status">{common("status")}</option>
           </Select>
         </Field>}
-        <Field label={t("workspace.sort")}>
-          <Select value={direction} onChange={(event) => { setDirection(event.target.value); setPage(1); }}>
-            <option value="desc">{sort === "date" ? t("workspace.newest") : label("descending")}</option>
-            <option value="asc">{sort === "date" ? t("workspace.oldest") : label("ascending")}</option>
-          </Select>
-        </Field>
       </div>
       {admission.length > 0 && <div className={styles.controls}>
         <AdmissionFilters groups={admission} filters={filters} updateFilter={updateFilter} />
@@ -214,12 +230,16 @@ export default function HistoricalRecordsPage() {
 
   function select(next) {
     if (next === tab && !record) return true;
-    setParams({ tab: next });
+    setParams({ tab: next }, { state });
     return true;
   }
 
+  function selectRecordView(view) {
+    setParams({ tab, view }, { state });
+  }
+
   function openRecord(next, id) {
-    setParams(next === tab ? { tab, ...(views[tab]?.includes(params.get("view")) && { view: kind }), record: id } : { tab: next, record: id });
+    setParams(next === tab ? { tab, ...(views[tab]?.includes(params.get("view")) && { view: kind }), record: id } : { tab: next, record: id }, { state });
   }
 
   function closeRecord() {
@@ -227,7 +247,7 @@ export default function HistoricalRecordsPage() {
       const next = new URLSearchParams(current);
       next.delete("record");
       return next;
-    }, { replace: true });
+    }, { replace: true, state });
   }
 
   const back = <BackLink to={{ pathname: "/hr/training-programs", search: state?.programsSearch ?? "" }}
@@ -258,32 +278,39 @@ export default function HistoricalRecordsPage() {
             <HistoryLink icon={ClipboardList} to="/hr/content?tab=surveys">{label("surveyWorkspace")}</HistoryLink>}
         </div>
       </Card>
-      <TabBar label={label("title")} tabs={tabs.map(id => ({ id, text: label(id) }))} prefix="historical-records"
-        panelId="historical-panel" selected={tab} select={select} />
+      <div className={styles.tabStrip}>
+        <TabBar label={label("title")} tabs={tabs.map(id => ({ id, text: label(id) }))} prefix="historical-records"
+          panelId="historical-panel" selected={tab} select={select} />
+      </div>
       <section id="historical-panel" role="tabpanel" aria-labelledby={`historical-records-tab-${tab}`} className={layout.stack}>
-        {tab === "overview" ? <Card className={layout.stack}>
-          <RecordFields className={styles.metrics} fields={[
-            [label("applicants"), applicants], [label("trainees"), trainees],
-            [label("englishRecorded"), english_recorded], [label("englishMissing"), english_missing],
-          ]} />
-          <RecordFields fields={[
-            [label("programId"), program.id],
-            [t("registration.startDateRegistration"), formatDate(program.application_start_date)],
-            [t("registration.endDateRegistration"), formatDate(program.application_end_date)],
-            [t("registration.startDate"), formatDate(program.start_date)],
-            [t("registration.endDate"), formatDate(program.end_date)],
-          ]} />
-          {program.description && <RecordFields fields={[[label("description"), program.description]]} />}
-        </Card> : <>
-          {views[tab] && <div className={styles.controls}>
+        {tab === "overview" ? <>
+          <Card className={layout.stack}>
+            <RecordFields className={styles.metrics} fields={[
+              [label("applicants"), applicants], [label("trainees"), trainees],
+              [label("englishRecorded"), english_recorded], [label("englishMissing"), english_missing],
+            ]} />
+            <RecordFields fields={[
+              [t("registration.startDateRegistration"), formatDate(program.application_start_date)],
+              [t("registration.endDateRegistration"), formatDate(program.application_end_date)],
+              [t("registration.startDate"), formatDate(program.start_date)],
+              [t("registration.endDate"), formatDate(program.end_date)],
+            ]} />
+            <RecordFields className={styles.about} fields={[
+              [label("programId"), program.id], [label("description"), program.description],
+            ]} />
+          </Card>
+          <EnglishScoreImportHistory key={programId} programId={programId} />
+        </> : <>
+          {tab === "certificates" && <div className={styles.controls}>
             <Field label={t("workspace.records")}>
-              <Select value={kind} onChange={(event) => setParams({ tab, view: event.target.value })}>
+              <Select value={kind} onChange={(event) => selectRecordView(event.target.value)}>
                 {views[tab].map(value => <option key={value} value={value}>{label(value === "attendance" ? "traineeAttendance" : value)}</option>)}
               </Select>
             </Field>
           </div>}
           <RecordList key={`${programId}:${kind}`} path={path} kind={kind} open={id => openRecord(tab, id)}
-            statusLabel={statusLabel} formatDate={formatDate} />
+            statusLabel={statusLabel} formatDate={formatDate}
+            selectAbsenceView={tab === "attendance" ? selectRecordView : undefined} />
         </>}
       </section>
       {tab !== "overview" && record !== null && (details.data

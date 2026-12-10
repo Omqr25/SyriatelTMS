@@ -19,11 +19,11 @@ import ApplicantDetailsModal from "../components/ApplicantDetailsModal";
 import EvaluationDetailsModal from "../components/EvaluationDetailsModal";
 import styles from "./HistoricalRecords.module.css";
 
-export function RecordFields({ fields, className = "" }) {
+export function RecordFields({ fields, className = "", wideLabels = [] }) {
   return <dl className={`${styles.fields} ${className}`}>
-    {fields.map(([label, value]) => <div key={label}>
+    {fields.map(([label, value]) => <div key={label} className={wideLabels.includes(label) ? styles.wideField : undefined}>
       <dt>{label}</dt>
-      <dd dir="auto">{value ?? "—"}</dd>
+      <dd><bdi>{value ?? "—"}</bdi></dd>
     </div>)}
   </dl>;
 }
@@ -103,21 +103,24 @@ export default function HistoricalRecordDetails({ tab, row, program, path, onClo
       footer={<Button variant="secondary" onClick={onClose}>{t("common:action.close")}</Button>}>
     <div className={styles.detail}>
       {tab === "trainees" && <>
-        <RecordFields fields={[
+        <RecordFields wideLabels={[common("email")]} fields={[
           [label("traineeId"), row.id], [common("status"), status("trainees", row.status)],
-          [common("email"), detail.email], [common("phoneNumber"), detail.phone_number],
+          [common("phoneNumber"), detail.phone_number],
           [common("department"), detail.department], [label("supervisor"), detail.supervisor],
           [label("date"), formatDate(row.date)],
+          [common("email"), detail.email],
         ]} />
-        <Button variant="secondary" onClick={() => openRecord("applicants", detail.application_id)}>{label("applicantRecord")}</Button>
-        <Button variant="secondary" onClick={() => openRecord("attendance", row.id)}>{t("attendance:recordTitle")}</Button>
+        <div className={styles.links}>
+          <Button variant="secondary" onClick={() => openRecord("applicants", detail.application_id)}>{label("applicantRecord")}</Button>
+          <Button variant="secondary" onClick={() => openRecord("attendance", row.id)}>{t("attendance:recordTitle")}</Button>
+        </div>
       </>}
-      {tab === "absences" && <RecordFields fields={[
+      {tab === "absences" && <RecordFields wideLabels={[common("reason")]} fields={[
         [label("date"), formatDate(row.date)],
         [label("classification"), status(tab, row.classification)],
         [common("reason"), row.reason],
       ]} />}
-      {tab === "leave" && <RecordFields fields={[
+      {tab === "leave" && <RecordFields wideLabels={[common("reason")]} fields={[
         [label("date"), formatDate(row.start_date)],
         [label("endDate"), formatDate(row.end_date)],
         [common("status"), status(tab, row.status)],
@@ -125,7 +128,7 @@ export default function HistoricalRecordDetails({ tab, row, program, path, onClo
       ]} />}
       {tab === "attendance" && <TraineeRecord id={row.id} role="HR" back={onClose} programId={program.id} />}
       {tab === "announcements" && <>
-        <RecordFields fields={[
+        <RecordFields wideLabels={[label("description")]} fields={[
           [label("publisher"), row.publisher], [common("department"), row.department],
           [label("audience"), row.audience_count], [label("date"), formatDate(row.date, true)],
           [label("description"), detail.description],
@@ -139,8 +142,10 @@ export default function HistoricalRecordDetails({ tab, row, program, path, onClo
           [label("date"), formatDate(row.date)], [label("batch"), detail.batch_id],
           [label("attempts"), detail.attempts], [label("failure"), detail.failure],
         ]} />
-        {row.status === "issued" && <CertificateFileButtons certificate={{ ...row, program_name: program.name }} />}
-        <HistoryLink icon={Archive} to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&training_program_id=${program.id}`}>{t("certificates:archive.open")}</HistoryLink>
+        <div className={styles.links}>
+          {row.status === "issued" && <CertificateFileButtons certificate={{ ...row, program_name: program.name }} />}
+          <HistoryLink icon={Archive} to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&training_program_id=${program.id}`}>{t("certificates:archive.open")}</HistoryLink>
+        </div>
       </>}
     </div>
   </Modal>;

@@ -25,6 +25,7 @@ use App\Models\TrainingProgram;
 use App\Models\VacationRequest;
 use App\Services\Attendance\AttendanceLists;
 use App\Services\Training\ApplicationService;
+use App\Services\Training\EnglishScoreWorkbook;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -157,6 +158,27 @@ final class HistoricalRecordsController extends Controller
         $certificate = $program->certificates()->issued()->findOrFail($record);
 
         return $action === 'download' ? $files->download($request, $certificate) : $files->preview($request, $certificate);
+    }
+
+    public function englishScoreImports(TrainingProgram $program, EnglishScoreImportController $imports): JsonResponse
+    {
+        $this->ensureHistorical($program);
+
+        return $imports->index(historicalProgramId: $program->id);
+    }
+
+    public function englishScoreRows(Request $request, TrainingProgram $program, int $record, EnglishScoreImportController $imports): JsonResponse
+    {
+        $this->ensureHistorical($program);
+
+        return $imports->rows($request, $record, $program->id);
+    }
+
+    public function englishScoreExceptions(Request $request, TrainingProgram $program, int $record, EnglishScoreImportController $imports, EnglishScoreWorkbook $workbook): Response
+    {
+        $this->ensureHistorical($program);
+
+        return $imports->downloadExceptions($request, $record, $workbook, $program->id);
     }
 
     private function ensureHistorical(TrainingProgram $program): void

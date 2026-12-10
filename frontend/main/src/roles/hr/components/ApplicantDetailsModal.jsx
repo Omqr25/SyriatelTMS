@@ -24,7 +24,7 @@ export default function ApplicantDetailsModal({
       onClose={onClose}
     > 
       
-      <dl className={styles.grid}>
+      <dl className={`${styles.grid} ${readOnly ? styles.historical : ""}`}>
 
           <div>
           <dt>{c("label.status")}</dt>
@@ -65,12 +65,12 @@ export default function ApplicantDetailsModal({
 
         <div>
           <dt>{c("label.phoneNumber")}</dt>
-          <dd>{applicant.phone_number }</dd>
+          <dd><bdi>{applicant.phone_number}</bdi></dd>
         </div>
 
          <div>
           <dt>{c("label.email")}</dt>
-          <dd>{applicant.email}</dd>
+          <dd><bdi>{applicant.email}</bdi></dd>
         </div>
 
       

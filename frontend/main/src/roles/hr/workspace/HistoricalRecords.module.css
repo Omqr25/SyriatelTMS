@@ -22,13 +22,24 @@
 
 .fields {
   margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
   overflow-wrap: anywhere;
+  text-align: start;
 }
 
-.fields dt { font-weight: 600; }
+.fields > div { min-inline-size: 0; }
+.fields .wideField { grid-column: 1 / -1; }
+
+.fields dt {
+  color: var(--ink-600);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
 
 .fields dd {
   margin: 4px 0 0;
+  color: var(--ink-900);
   white-space: pre-wrap;
 }
 
@@ -61,3 +72,43 @@
 }
 
 .detail .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+
+.metrics > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--ink-100);
+  border-radius: var(--radius-sm);
+}
+
+.metrics dd { margin: 0; }
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--ink-200);
+}
+
+.about > :first-child { flex: 0 1 8rem; }
+.about > :last-child { flex: 1 1 14rem; }
+
+.tabStrip { min-inline-size: 0; }
+
+.tabStrip [role="tablist"] {
+  margin-block: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tabStrip [role="tablist"] > div {
+  grid-auto-columns: max-content;
+  max-inline-size: none;
+}
+
+.tabStrip [role="tab"] {
+  padding-inline: 8px;
+  white-space: nowrap;
+}

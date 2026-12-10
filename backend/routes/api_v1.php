@@ -219,6 +219,9 @@ Route::prefix('v1')->group(function () {
                     Route::get('/', 'overview');
                     Route::get('applicants/{record}/attachments/{type}', 'attachment');
                     Route::get('certificates/{record}/file/{action}', 'certificateFile')->whereIn('action', ['preview', 'download']);
+                    Route::get('english-score-imports', 'englishScoreImports');
+                    Route::get('english-score-imports/{record}/rows', 'englishScoreRows');
+                    Route::get('english-score-imports/{record}/exceptions', 'englishScoreExceptions');
                     Route::get('{kind}', 'index');
                     Route::get('{kind}/{record}', 'show');
                 });
