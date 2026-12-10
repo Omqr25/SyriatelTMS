@@ -85,9 +85,9 @@ function QuestionReport({ question, t, locale }) {
   );
 }
 
-function ResponseList({ id, department, t, locale }) {
+function ResponseList({ id, department, t, locale, context }) {
   const [page, setPage] = useState(1);
-  const { data, error, reload } = useReport((signal) => listSurveyResponses(id, page, signal, department || undefined), [id, page, department]);
+  const { data, error, reload } = useReport((signal) => listSurveyResponses(id, page, signal, department || undefined, ...context), [id, page, department, ...context]);
   return (
     <div className={styles.stack}>
       {!data && !error && <p role="status">{t("loading")}</p>}
@@ -116,9 +116,10 @@ function ResponseList({ id, department, t, locale }) {
   );
 }
 
-export default function HrSurveyAnalytics({ id, status, t, locale }) {
+export default function HrSurveyAnalytics({ id, status, t, locale, programId }) {
+  const context = programId ? [programId] : [];
   const [department, setDepartment] = useState("");
-  const { data, error, reload } = useReport((signal) => getSurveyAnalytics(id, signal, department), [id, status, department], status === "open");
+  const { data, error, reload } = useReport((signal) => getSurveyAnalytics(id, signal, department, ...context), [id, status, department, ...context], status === "open");
   const [showResponses, setShowResponses] = useState(false);
   const [exporting, setExporting] = useState(null);
   const [exportError, setExportError] = useState(null);
@@ -127,7 +128,7 @@ export default function HrSurveyAnalytics({ id, status, t, locale }) {
     setExporting(format);
     setExportError(null);
     try {
-      await downloadSurveyExport(id, format, locale, department || undefined);
+      await downloadSurveyExport(id, format, locale, department || undefined, ...context);
     } catch (reason) {
       setExportError(reason);
     } finally {
@@ -160,7 +161,7 @@ export default function HrSurveyAnalytics({ id, status, t, locale }) {
           </details>
           <details className={styles.collapsible} onToggle={(event) => setShowResponses(event.currentTarget.open)}>
             <summary>{t("individualResponses")}</summary>
-            {showResponses && <ResponseList key={department} id={id} department={department} t={t} locale={locale} />}
+            {showResponses && <ResponseList key={department} id={id} department={department} context={context} t={t} locale={locale} />}
           </details>
           <div className={styles.actions}>
             {["xlsx", "csv"].map((format) => (

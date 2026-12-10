@@ -1,7 +1,7 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Archive, ArchiveRestore, CalendarDays, CircleAlert, ClipboardList, Download, Pencil, Plus, School, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, History, CalendarDays, CircleAlert, ClipboardList, Download, Pencil, Plus, School, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
@@ -17,6 +17,7 @@ import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import useModalCloseGuard from "../../../hooks/useModalCloseGuard";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
+import { isHistoricalProgram } from "../workspace/programPresentation";
 import ProgramActions from "../components/ProgramActions";
 import ApplicantExportModal from "../components/ApplicantExportModal";
 import ApplicationFormEditor from "../components/ApplicationFormEditor";
@@ -235,6 +236,7 @@ function ProgramEditor({ program, onClose, onSave, reload }) {
 }
 
 export default function Registration() {
+  const navigate = useNavigate();
   const { t } = useTranslation("hr");
   const { programs, canManage, canArchive, loading, error, reload, save, remove, setArchived } = useRegistration();
   const [editor, setEditor] = useState(null);
@@ -322,6 +324,10 @@ export default function Registration() {
                 ))}
               </Card>
               <ProgramActions program={program} actions={[
+                ...(!program.is_draft && isHistoricalProgram(program) ? [{
+                  label: t("historicalRecords.title"), icon: History,
+                  run: () => navigate(`/hr/historical-records/${program.id}`),
+                }] : []),
                 { label: t("applicantExports.open"), icon: Download, run: () => setExportProgram(program) },
                 ...(canManage ? [
                   ...((program.lifecycle_phase ?? program.phase) !== "completed" ? [{ label: t("registration.edit"), icon: Pencil, run: () => setEditor({ program }) }] : []),

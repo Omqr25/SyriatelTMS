@@ -21,6 +21,11 @@ export default function ApplicantAnswers({ applicationId }) {
 
   if (!result) return <p role="status">{t("applicationForm.loadingAnswers")}</p>;
   if (result.failed) return <p role="alert">{t("applicationForm.answersFailed")}</p>;
+  return <ApplicantAnswerList result={result} />;
+}
+
+export function ApplicantAnswerList({ result }) {
+  const { t } = useTranslation("hr");
   if (result.application_form_id === null) return null;
 
   return (

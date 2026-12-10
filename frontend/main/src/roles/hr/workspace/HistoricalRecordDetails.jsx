@@ -1,0 +1,121 @@
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import Button from "../../../components/ui/Button";
+import Loading from "../../../components/ui/Loading";
+import Modal from "../../../components/ui/Modal";
+import { TraineeRecord } from "../../../features/attendance/AttendancePage";
+import { CertificateFileButtons } from "../../../features/certificates/CertificateFileActions";
+import InterviewFeedbackModal from "../../../features/interviews/InterviewFeedbackModal";
+import InterviewParticipants from "../../../features/interviews/InterviewParticipants";
+import HrSurveyAnalytics from "../../../features/surveys/hr/HrSurveyAnalytics";
+import { SurveyPreview } from "../../../features/surveys/hr/HrSurveySummary";
+import { getSurvey } from "../../../features/surveys/hr/hrSurveyApi";
+import { ApplicantAnswerList } from "../components/ApplicantAnswers";
+import ApplicantDetailsModal from "../components/ApplicantDetailsModal";
+import EvaluationDetailsModal from "../components/EvaluationDetailsModal";
+import styles from "./HistoricalRecords.module.css";
+
+export function RecordFields({ fields }) {
+  return <dl className={styles.fields}>
+    {fields.map(([label, value]) => <div key={label}>
+      <dt>{label}</dt>
+      <dd dir="auto">{value ?? "—"}</dd>
+    </div>)}
+  </dl>;
+}
+
+function SurveyRecord({ row, programId }) {
+  const { t, i18n } = useTranslation("hrSurvey");
+  const [attempt, setAttempt] = useState(0);
+  const [data, setData] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getSurvey(row.id, controller.signal, programId).then((survey) => {
+      if (!controller.signal.aborted) setData({ survey });
+    }).catch(() => {
+      if (!controller.signal.aborted) setData({ failed: true });
+    });
+    return () => controller.abort();
+  }, [row.id, programId, attempt]);
+
+  if (!data) return <Loading />;
+  if (data.failed) return <p role="alert">{t("requestFailed")} <Button variant="secondary" onClick={() => {
+    setData(null);
+    setAttempt(value => value + 1);
+  }}>{t("reload")}</Button></p>;
+
+  return <div className={styles.detail}>
+    <SurveyPreview survey={data.survey} t={t} locale={i18n.language} />
+    {data.survey.status !== "draft" &&
+      <HrSurveyAnalytics id={row.id} status={data.survey.status} t={t} locale={i18n.language} programId={programId} />}
+  </div>;
+}
+
+export default function HistoricalRecordDetails({ tab, row, program, path, onClose, openRecord, formatDate, statusLabel }) {
+  const { t } = useTranslation("hr");
+  const label = (name) => t(`historicalRecords.${name}`);
+  const common = (name) => t(`common:label.${name}`);
+  const detail = row.details;
+  if (tab === "applicants") {
+    return <ApplicantDetailsModal readOnly applicant={detail.applicant} attachments={detail.attachments}
+      attachmentPath={`${path}/applicants/${row.id}/attachments`} onClose={onClose} extraDetails={<>
+        <RecordFields fields={[
+          [t("englishScores:score"), row.english_test_score],
+          [label("applicationId"), row.id],
+          [label("commitment"), detail.applicant.commitment == null ? null : t(detail.applicant.commitment ? "evaluation:yes" : "evaluation:no")],
+          [label("previousTraining"), detail.applicant.previous_training == null ? null : t(detail.applicant.previous_training ? "evaluation:yes" : "evaluation:no")],
+        ]} />
+        <ApplicantAnswerList result={detail} />
+      </>} />;
+  }
+  if (tab === "evaluations") return <EvaluationDetailsModal evaluation={detail} onClose={onClose} />;
+  if (tab === "interviews") {
+    return <InterviewFeedbackModal savedRecord={row.evaluation != null || detail.feedback || detail.interview_note ? { ...detail, evaluation: row.evaluation } : {}}
+      onClose={onClose}>
+      {!detail.feedback && <InterviewParticipants details={detail.participants} />}
+      <RecordFields fields={[
+        [common("status"), statusLabel("interviews", row.status)],
+        [label("date"), formatDate(row.date, true)],
+        [t("interviews.location"), row.location],
+        [label("duration"), detail.duration_minutes],
+      ]} />
+      {detail.map_url && <a href={detail.map_url} target="_blank" rel="noreferrer">{label("map")}</a>}
+    </InterviewFeedbackModal>;
+  }
+
+  return <Modal title={row.name || label(tab)} size="large" onClose={onClose}>
+    <div className={styles.detail}>
+      {tab === "trainees" && <>
+        <RecordFields fields={[
+          [label("traineeId"), row.id], [common("status"), statusLabel("trainees", row.status)],
+          [common("email"), detail.email], [common("phoneNumber"), detail.phone_number],
+          [common("department"), detail.department], [label("supervisor"), detail.supervisor],
+          [label("date"), formatDate(row.date)],
+        ]} />
+        <Button variant="secondary" onClick={() => openRecord("applicants", detail.application_id)}>{label("applicantRecord")}</Button>
+        <Button variant="secondary" onClick={() => openRecord("attendance", row.id)}>{t("attendance:recordTitle")}</Button>
+      </>}
+      {tab === "attendance" && <TraineeRecord id={row.id} role="HR" back={onClose} programId={program.id} />}
+      {tab === "announcements" && <>
+        <RecordFields fields={[
+          [label("publisher"), row.publisher], [common("department"), row.department],
+          [label("audience"), row.audience_count], [label("date"), formatDate(row.date, true)],
+          [label("description"), detail.description],
+        ]} />
+        {row.survey_id && <Button variant="secondary" onClick={() => openRecord("surveys", row.survey_id)}>{t("workspace.results")}</Button>}
+      </>}
+      {tab === "surveys" && <SurveyRecord row={row} programId={program.id} />}
+      {tab === "certificates" && <>
+        <RecordFields fields={[
+          [label("number"), row.number], [common("status"), statusLabel("certificates", row.status)],
+          [label("date"), formatDate(row.date)], [label("batch"), detail.batch_id],
+          [label("attempts"), detail.attempts], [label("failure"), detail.failure],
+        ]} />
+        {row.status === "issued" && <CertificateFileButtons certificate={{ ...row, program_name: program.name }} />}
+        <Link to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&training_program_id=${program.id}`}>{t("certificates:archive.open")}</Link>
+      </>}
+    </div>
+  </Modal>;
+}
