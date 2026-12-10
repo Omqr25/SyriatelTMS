@@ -162,7 +162,7 @@ function GeneralOverview() {
   return <div className={styles.stack}>
     <h1 className={styles.title}>{t("hr:workspace.general")}</h1>
     <div className={styles.controls}>
-      <PortfolioYearPicker value={year}
+      <PortfolioYearPicker years={data?.years} value={year}
         onChange={(nextYear) => change({ year: nextYear, page: null, timeline_page: null })} />
       <Select aria-label={t("common:label.status")} value={lifecycle} onChange={(e) => change({ phase: e.target.value, page: null, timeline_page: null })}>
         <option value="">{t("hr:workspace.allPhases")}</option>
