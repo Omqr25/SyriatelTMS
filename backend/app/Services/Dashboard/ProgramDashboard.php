@@ -6,6 +6,7 @@ use App\Enums\ApplicationStatus;
 use App\Enums\CertificateState;
 use App\Enums\SurveyParticipationStatus;
 use App\Enums\TaskStatus;
+use App\Enums\TrainingProgramPhase;
 use App\Enums\TraineeStatus;
 use App\Http\Resources\Training\TrainingProgramResource;
 use App\Models\Absence;
@@ -150,17 +151,59 @@ final class ProgramDashboard
         ];
     }
 
-    public function departments(Builder $programs, string $today, ?int $department = null): array
+    public function administrativeScope(?TrainingProgram $program): Builder
+    {
+        return $program ? TrainingProgram::whereKey($program->id) : TrainingProgram::whereNull('drafted_at');
+    }
+
+    public function administrative(?TrainingProgram $program): array
+    {
+        $now = now(TrainingProgram::TIMEZONE);
+        $today = $now->toDateString();
+        $scope = $this->administrativeScope($program);
+        $statistics = $this->metrics($scope);
+        $completed = $this->filterPhase(clone $scope, 'completed', $today)->select('id');
+        $enrollments = Trainee::whereHas('application', fn ($query) => $query->whereIn('training_program_id', $completed));
+        $statistics['completion'] = $this->rate((clone $enrollments)->where('status', TraineeStatus::COMPLETED)->count(), $enrollments->count());
+        $phases = [];
+        if (! $program) {
+            foreach (TrainingProgramPhase::cases() as $phase) {
+                $phases[$phase->value] = $this->filterPhase(clone $scope, $phase->value, $today)->count();
+            }
+        }
+
+        return [
+            'program' => $program ? new TrainingProgramResource($program) : null,
+            'program_status' => $phases,
+            'statistics' => $statistics,
+            'timeline' => (clone $scope)->withCount([
+                'applications', 'enrollments', 'completedEnrollments',
+                'enrollments as active_enrollments_count' => fn ($query) => $query->where('trainees.status', TraineeStatus::ACTIVE),
+            ])->orderBy('start_date')->orderBy('id')->paginate(20, ['*'], 'timeline_page')
+                ->through(fn (TrainingProgram $row) => [
+                    ...$this->timelineRow($row),
+                    'draft' => $row->isDraft(),
+                ]),
+            'departments' => $this->departments($scope, $today),
+            'certificates' => $program && ! $program->isDraft() ? $this->certificates->statusCounts($program) : null,
+            'as_of' => $now->toIso8601String(),
+            'today' => $today,
+        ];
+    }
+
+    public function departments(Builder $programs, string $today, ?int $department = null, bool $bySupervisor = false): array
     {
         $rows = Trainee::query()->join('applications', 'applications.id', '=', 'trainees.application_id')
             ->join('training_programs', 'training_programs.id', '=', 'applications.training_program_id')
             ->whereIn('applications.training_program_id', (clone $programs)->select('id'));
-        $key = $department === null ? 'trainees.department_id' : 'trainees.trainer_id';
-        if ($department === null) {
+        $bySupervisor = $bySupervisor || $department !== null;
+        if (! $bySupervisor) {
+            $key = 'trainees.department_id';
             $rows->leftJoin('departments', 'departments.id', '=', $key);
             $name = 'departments.name';
         } else {
-            $rows->where('trainees.department_id', $department)
+            $key = 'trainees.trainer_id';
+            $rows->when($department !== null, fn ($query) => $query->where('trainees.department_id', $department))
                 ->leftJoin('trainers', 'trainers.id', '=', $key)->leftJoin('users', 'users.id', '=', 'trainers.user_id');
             $name = 'users.name';
         }
@@ -169,11 +212,13 @@ final class ProgramDashboard
             ->selectRaw("SUM(CASE WHEN trainees.status = 'active' THEN 1 ELSE 0 END) as active")
             ->selectRaw("SUM(CASE WHEN trainees.status = 'completed' THEN 1 ELSE 0 END) as completed")
             ->selectRaw("SUM(CASE WHEN trainees.status = 'fired' THEN 1 ELSE 0 END) as dismissed")
+            ->selectRaw("SUM(CASE WHEN trainees.status = 'inactive' THEN 1 ELSE 0 END) as inactive")
             ->selectRaw('SUM(CASE WHEN training_programs.completed_on IS NOT NULL OR training_programs.end_date < ? THEN 1 ELSE 0 END) as finished', [$today])
             ->selectRaw("SUM(CASE WHEN trainees.status = 'completed' AND (training_programs.completed_on IS NOT NULL OR training_programs.end_date < ?) THEN 1 ELSE 0 END) as finished_completed", [$today])
             ->groupBy($key, $name)->orderBy($name)->orderBy($key)->toBase()->get()->map(fn ($row) => [
                 'id' => $row->id, 'name' => $row->name, 'enrolled' => (int) $row->enrolled,
                 'active' => (int) $row->active, 'completed' => (int) $row->completed, 'dismissed' => (int) $row->dismissed,
+                'inactive' => (int) $row->inactive,
                 'completion' => $this->rate((int) $row->finished_completed, (int) $row->finished),
             ])->all();
     }

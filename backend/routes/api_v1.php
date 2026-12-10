@@ -230,6 +230,11 @@ Route::prefix('v1')->group(function () {
 
             Route::get('dashboard/hr', [DashboardController::class, 'HR']);
             Route::get('dashboard/hr/overview', [DashboardController::class, 'overview'])->middleware(UseRequestLocale::class);
+            Route::prefix('dashboard/hr/analytics')->controller(DashboardController::class)->group(function () {
+                Route::get('/', 'administrative');
+                Route::get('options', 'administrativeOptions');
+                Route::get('supervisors', 'administrativeSupervisors');
+            });
             Route::get('dashboard/hr/programs/{program}', [DashboardController::class, 'program'])->whereNumber('program')->middleware(UseRequestLocale::class);
             Route::prefix('dashboard/hr/executive')->controller(DashboardController::class)->group(function () {
                 Route::get('overview', 'executive');

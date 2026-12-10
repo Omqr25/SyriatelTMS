@@ -1,12 +1,14 @@
 # Enterprise Analytics V2
 
-The HR dashboard defaults to General Overview. The approved V2 order is filters, four KPI cards, the portfolio timeline, comparison and enrollment outcomes, then the program register. Program Overview shares the existing program selector and adds Overview, Recruitment, Training Performance, Departments, and Surveys & Certificates. Existing HR reports, historical record browsing, and certificate links remain available from the completed program context.
+The HR dashboard defaults to Portfolio Overview, which contains filters, four KPI cards, the Training Register timeline, program comparison, and enrollment outcomes.
 
-Executive Overview is an HR dashboard tab at `/hr/dashboard?tab=executive`. Existing HR authentication grants access automatically. The tab shows organization-wide training metrics by default and supports filtering to a specific program. Its read-only endpoints expose summaries and department and supervisor aggregates under the existing HR route middleware.
+Administrative Analytics at `/hr/dashboard?tab=analytics` combines the former program and executive views. One searchable program selector scopes program status and timeline, recruitment and admission, training performance, department and supervisor distribution, and surveys and certificates. Reports, historical records, and certificate links remain available from the historical program context. Legacy dashboard links resolve to the equivalent analytics scope.
+
+The read-only analytics endpoints use the existing HR route middleware. The view refreshes from the source records every minute while visible and when the browser regains focus.
 
 ## Data contracts
 
-- Program filters use training start year and effective lifecycle phase. Drafts are excluded from the portfolio and Executive access. An administrative archive remains separate from the lifecycle phase.
+- Portfolio filters use training start year and effective lifecycle phase. Drafts are excluded from Portfolio Overview and all-program analytics. HR can select a draft directly to review its planned schedule. An administrative archive remains separate from the lifecycle phase.
 - Portfolio metrics cover the full authorized filtered scope. The register and timeline/comparison have independent pages. When the timeline is paginated, comparison rows follow the timeline page.
 - Timeline positions use ordinal calendar days. Registration and training end dates are inclusive. The admission interval is the gap between registration and training, and the completion marker uses the persisted lifecycle cutoff. Today's position comes from the server's Damascus date.
 - Recruitment decisions describe current application outcomes. A pending activation figure counts accepted applications without an enrollment. Cancelled interviews are excluded.
@@ -16,4 +18,4 @@ Executive Overview is an HR dashboard tab at `/hr/dashboard?tab=executive`. Exis
 
 ## Checks
 
-Use the existing Laravel, Vitest, and Vite commands. `ExecutiveAnalyticsTest` covers HR access, denial for guests and supervisors, and filtering of portfolio and department metrics. `PortfolioTimeline.test.jsx` covers inclusive calendar intervals, row expansion, tooltip dismissal, and links. Before production rollout, use representative MySQL data and the intended deployment environment to benchmark filter, timeline, and department requests.
+Use the existing Laravel, Vitest, and Vite commands. `ExecutiveAnalyticsTest` covers HR access, denial for guests and supervisors, portfolio pagination, and scoped analytics. `PortfolioTimeline.test.jsx` covers inclusive calendar intervals, row expansion, tooltip dismissal, and links. Before production rollout, use representative MySQL data and the intended deployment environment to benchmark filter, timeline, and department requests.

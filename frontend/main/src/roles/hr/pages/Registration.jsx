@@ -307,7 +307,7 @@ export default function Registration() {
         <div className={styles.grid}>
           {visiblePrograms.map((program) => (
             <section key={program.id} className={styles.card}>
-              <Card as={Link} to={`/hr/dashboard?tab=program&training_program_id=${program.id}`}
+              <Card as={Link} to={`/hr/dashboard?tab=analytics&training_program_id=${program.id}`}
                 aria-label={program.name} className={`${layout.metricLink} ${styles.programLink}`}>
                 <div className={`${styles.flex} ${styles.programHeading}`}>
                   <School color="#e60000" size={22} aria-hidden="true" />

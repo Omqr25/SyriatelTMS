@@ -41,7 +41,7 @@ function stages(program) {
   ].filter(({ from, until }) => from < until);
 }
 
-export default function PortfolioTimeline({ programs, today, detail = false, programLink }) {
+export default function PortfolioTimeline({ programs, today, detail = false, programLink, title }) {
   const { t, i18n } = useTranslation("analytics");
   const [scale, setScale] = useState("month");
   const [expanded, setExpanded] = useState(() => new Set(programs.filter((p) => p.phase === "in_progress").slice(0, 1).map((p) => p.id)));
@@ -53,7 +53,7 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
   const week = new Intl.DateTimeFormat(i18n.language, { month: "short", day: "numeric", timeZone: "UTC" });
   const number = new Intl.NumberFormat(i18n.language);
   const dayLabel = (day) => format.format(day * DAY);
-  const phaseLabel = (program) => t(`hr:registration.phases.${program.phase}`);
+  const phaseLabel = (program) => t(program.draft ? "hr:workspace.selector.draft" : `hr:registration.phases.${program.phase}`);
 
   useEffect(() => {
     if (!tip) return;
@@ -78,7 +78,7 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
 
   const usable = programs.filter((p) => p.registration_start && p.end_date);
   const ranges = usable.map((p) => stages(p));
-  const heading = t(detail ? "timeline.detail" : "timeline.portfolio");
+  const heading = t(title ?? (detail ? "timeline.detail" : "timeline.portfolio"));
   if (!usable.length) return <Card className={styles.panel}><h2>{heading}</h2><p>{t("hr:workspace.noRecords")}</p></Card>;
 
   const start = Math.min(...ranges.flatMap((items) => items.map(({ from }) => from)));

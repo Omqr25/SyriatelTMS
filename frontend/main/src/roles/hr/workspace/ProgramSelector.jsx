@@ -28,8 +28,9 @@ function popupPosition(trigger, viewport) {
   };
 }
 
-export default function ProgramSelector({ programs, selected, onSelect, date }) {
+export default function ProgramSelector({ programs, selected, onSelect, date, emptyLabel }) {
   const { t, i18n } = useTranslation("hr");
+  const noSelection = emptyLabel ?? t("workspace.choose");
   const id = useId();
   const trigger = useRef(null);
   const popup = useRef(null);
@@ -156,7 +157,7 @@ export default function ProgramSelector({ programs, selected, onSelect, date }) 
       data-active={active?.value === value ? "" : undefined} className={styles.option}
       onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
       <div className={styles.optionText}>
-        <bdi>{program?.name ?? t("workspace.choose")}</bdi>
+        <bdi>{program?.name ?? noSelection}</bdi>
         {program && <span className={styles.dates}>
           <bdi dir="ltr"><bdi>{formatProgramDate(date, program.start_date)}</bdi> – <bdi>{formatProgramDate(date, program.end_date)}</bdi></bdi>
         </span>}
@@ -178,7 +179,7 @@ export default function ProgramSelector({ programs, selected, onSelect, date }) 
         if (!open) show(event.key === "ArrowUp");
       }}>
       <CalendarDays size={16} aria-hidden="true" />
-      <bdi id={`${id}-value`} className={styles.value} title={selected?.name}>{selected?.name ?? t("workspace.choose")}</bdi>
+      <bdi id={`${id}-value`} className={styles.value} title={selected?.name}>{selected?.name ?? noSelection}</bdi>
       {closedStatus?.label && <span id={`${id}-status`} className={styles.status}>
         <Badge tone={closedStatus.tone}>{closedStatus.label}</Badge>
       </span>}

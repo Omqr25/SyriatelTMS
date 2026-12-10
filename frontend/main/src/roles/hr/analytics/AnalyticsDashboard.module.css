@@ -6,7 +6,15 @@
 .heading > select { flex: 0 1 auto; width: auto; max-inline-size: 100%; }
 .controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 12px; }
 .controls > select { width: auto; min-inline-size: min(8rem, 100%); max-inline-size: 100%; }
-.controls > .programSelect { inline-size: min(100%, 34rem); }
+.sectionNav { min-inline-size: 0; }
+.sectionNav [role="tablist"] { margin-block: 0; }
+.sectionNav [role="tablist"] > div {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(min(126px, 100%), 1fr));
+  inline-size: 100%;
+}
+.sectionNav [role="tab"] { padding-inline: 8px; font-size: .95rem; }
+.allocationName { min-inline-size: 10rem; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .kpis > .kpi { display: grid; gap: 4px; padding: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
 .kpi strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
@@ -40,6 +48,7 @@
 .donut { inline-size: 126px; block-size: 126px; flex: none; border-radius: 50%; display: grid; place-items: center; }
 .donut > div { inline-size: 92px; block-size: 92px; border-radius: 50%; display: grid; place-content: center; text-align: center; background: var(--surface); }
 .donut strong { font-size: 1.4rem; }
+.donutLabel { padding-inline: 8px; font-size: .68rem; }
 .donutLayout dl { flex: 1 1 110px; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; color: var(--ink-700); font-size: .78rem; list-style: none; padding: 0; margin: 0; }
 .legend li { display: flex; gap: 5px; align-items: center; }

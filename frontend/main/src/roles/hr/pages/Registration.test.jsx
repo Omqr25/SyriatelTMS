@@ -286,7 +286,7 @@ it("keeps card information in place and restores focus when the action menu clos
   const heading = await openList(true, { delete_block: "linked" });
   const card = within(heading.closest("section"));
   const link = card.getByRole("link", { name: program.name });
-  expect(link.getAttribute("href")).toBe("/hr/dashboard?tab=program&training_program_id=7");
+  expect(link.getAttribute("href")).toBe("/hr/dashboard?tab=analytics&training_program_id=7");
   expect(link.contains(heading)).toBe(true);
   expect(within(link).getAllByText(/1\/2\/30|31\/3\/30|1\/1\/30|31\/1\/30/)).toHaveLength(4);
   expect(card.getAllByRole("link")).toHaveLength(1);

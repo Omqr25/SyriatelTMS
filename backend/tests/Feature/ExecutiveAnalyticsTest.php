@@ -85,6 +85,73 @@ class ExecutiveAnalyticsTest extends TestCase
             ->assertJsonCount(1, 'data.timeline.data');
     }
 
+    public function test_administrative_report_shares_program_scope_with_supervisor_allocation(): void
+    {
+        $base = '/api/v1/dashboard/hr/analytics';
+        $this->getJson($base)->assertUnauthorized();
+
+        $first = $this->program('Completed program', '2024-04-01');
+        $second = $this->program('Second program', '2024-05-01');
+        $draft = $this->program('Draft program', '2024-05-15');
+        $draft->forceFill(['drafted_at' => now()])->save();
+        $department = Department::factory()->create();
+        $supervisor = User::factory()->create();
+        $supervisor->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        $trainer = Trainer::factory()->forUser($supervisor)->forDepartment($department)->create();
+        $applicant = Application::factory()->forProgram($first)->accepted()->create();
+        $trainee = Trainee::factory()->create([
+            'user_id' => User::factory()->create()->id, 'application_id' => $applicant->id,
+            'department_id' => $department->id, 'trainer_id' => $trainer->id, 'status' => 'completed',
+        ]);
+        $otherDepartment = Department::factory()->create();
+        $otherSupervisor = User::factory()->create();
+        $otherTrainer = Trainer::factory()->forUser($otherSupervisor)->forDepartment($otherDepartment)->create();
+        $secondApplicant = Application::factory()->forProgram($second)->accepted()->create();
+        Trainee::factory()->create([
+            'user_id' => User::factory()->create()->id, 'application_id' => $secondApplicant->id,
+            'department_id' => $otherDepartment->id, 'trainer_id' => $otherTrainer->id, 'status' => 'inactive',
+        ]);
+        Application::factory()->forProgram($draft)->create();
+
+        $this->actingAs($supervisor, 'api');
+        $this->getJson($base)->assertForbidden();
+        $this->getJson("$base/options")->assertForbidden();
+        $this->getJson("$base/supervisors")->assertForbidden();
+
+        $hr = User::factory()->create();
+        $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
+        $this->actingAs($hr, 'api');
+        $this->getJson("$base/options")->assertOk()
+            ->assertJsonFragment(['id' => $draft->id, 'is_draft' => true]);
+        $this->getJson($base)->assertOk()
+            ->assertJsonPath('data.program_status.completed', 2)
+            ->assertJsonPath('data.statistics.applicants', 2)
+            ->assertJsonPath('data.statistics.completion.percent', 50)
+            ->assertJsonCount(2, 'data.timeline.data');
+        $this->getJson("$base?program_id={$first->id}")->assertOk()
+            ->assertJsonPath('data.program.id', $first->id)
+            ->assertJsonPath('data.statistics.enrolled', 1)
+            ->assertJsonPath('data.departments.0.completed', 1)
+            ->assertJsonPath('data.timeline.data.0.enrollments', 1);
+        $this->getJson("$base?program_id={$draft->id}")->assertOk()
+            ->assertJsonPath('data.program.is_draft', true)
+            ->assertJsonPath('data.certificates', null);
+        $this->getJson("$base/supervisors")->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonFragment(['id' => $otherTrainer->id, 'name' => $otherSupervisor->name, 'inactive' => 1]);
+        $this->getJson("$base/supervisors?program_id={$first->id}&department={$department->id}")->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $trainer->id)
+            ->assertJsonMissingPath('data.0.email');
+        $this->getJson("$base/supervisors?program_id={$second->id}&department={$department->id}")->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->getJson("$base?program_id=0")->assertUnprocessable();
+        $this->getJson("$base?program_id=999999")->assertNotFound();
+
+        $trainee->update(['status' => 'fired']);
+        $this->getJson("$base?program_id={$first->id}")->assertOk()
+            ->assertJsonPath('data.statistics.completed_trainees', 0)
+            ->assertJsonPath('data.departments.0.dismissed', 1);
+    }
+
     private function program(string $name, string $start): TrainingProgram
     {
         return TrainingProgram::factory()->create([
