@@ -63,6 +63,7 @@
     "planned": "Planned",
     "today": "Today",
     "programPhase": "Program / phase",
+    "stagesFor": "Stages for {{name}}",
     "days_one": "{{count}} day",
     "days_other": "{{count}} days",
     "barLabel": "{{name}} · {{stage}} · {{days}}",

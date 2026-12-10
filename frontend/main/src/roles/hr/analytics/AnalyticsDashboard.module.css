@@ -40,6 +40,9 @@ button.yearReset { justify-self: start; min-block-size: 44px; color: var(--blue-
 }
 .sectionNav [role="tab"] { padding-inline: 8px; font-size: .95rem; }
 .allocationName { min-inline-size: 10rem; }
+.supervisorDialog table :is(th, td) { padding-inline: 10px; }
+.supervisorDialog table th { white-space: normal; }
+.supervisorDialog table th:not(:first-child) { min-inline-size: 4.5rem; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
 .kpis > .kpi { display: grid; gap: 4px; padding: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
 .kpi strong { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
@@ -96,6 +99,9 @@ button.yearReset { justify-self: start; min-block-size: 44px; color: var(--blue-
 .programName, .groupTrack { background-color: var(--ink-100); }
 .programName button { border: 0; padding: 0; background: transparent; text-align: start; color: var(--ink-900); font: inherit; font-weight: 650; cursor: pointer; }
 .programName button svg { vertical-align: middle; }
+.programLabel { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 3px; }
+.programLabel button { display: grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: var(--radius-sm); }
+.programLabel button:hover { background: var(--ink-200); }
 [dir="rtl"] .programName button svg { transform: scaleX(-1); }
 .programName span, .stageName span + span { color: var(--ink-700); font-size: .72rem; }
 .stageName { padding-inline-start: 18px; }

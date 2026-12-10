@@ -41,7 +41,7 @@ function stages(program) {
   ].filter(({ from, until }) => from < until);
 }
 
-export default function PortfolioTimeline({ programs, today, detail = false, programLink, title }) {
+export default function PortfolioTimeline({ programs, today, detail = false, programLink, title, linkNames = false }) {
   const { t, i18n } = useTranslation("analytics");
   const [scale, setScale] = useState("month");
   const [expanded, setExpanded] = useState(() => new Set(programs.filter((p) => p.phase === "in_progress").slice(0, 1).map((p) => p.id)));
@@ -74,6 +74,19 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
       else next.add(id);
       return next;
     });
+  }
+
+  function programTitle(program, open) {
+    if (detail) return <strong>{program.name}</strong>;
+    const disclosure = <button type="button" aria-expanded={open} onClick={() => toggle(program.id)}
+      aria-label={linkNames ? t("timeline.stagesFor", { name: program.name }) : undefined}>
+      {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
+      {!linkNames && ` ${program.name}`}
+    </button>;
+    return linkNames ? <div className={styles.programLabel}>
+      {disclosure}
+      <Link to={programLink(program.id, "overview")} className={styles.link}><bdi>{program.name}</bdi></Link>
+    </div> : disclosure;
   }
 
   const usable = programs.filter((p) => p.registration_start && p.end_date);
@@ -133,9 +146,7 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
             <span>{t(`timeline.${stage.id}`)}</span>
             <span>{dayLabel(stage.from)} – {dayLabel(stage.until - 1)}</span>
           </> : <>
-            {detail ? <strong>{program.name}</strong> : <button type="button" aria-expanded={open} onClick={() => toggle(program.id)}>
-              {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />} {program.name}
-            </button>}
+            {programTitle(program, open)}
             <span>{phaseLabel(program)} · {t("timeline.days", { count: ordinal(program.end_date) - ordinal(program.start_date) + 1 })}</span>
           </>}
         </div>)}
