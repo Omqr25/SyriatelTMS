@@ -22,12 +22,18 @@ export function LegacyHrRoute({ path, tab, legacy }) {
 export default function HrTabbedPage({ title, tabs }) {
   const { t } = useTranslation("hr");
   const { selected, select } = useHrTabs(tabs.map(({ id }) => id));
-  const { Component, label, listLayout } = tabs.find(({ id }) => id === selected);
+  const { Component, label, listLayout, current } = tabs.find(({ id }) => id === selected);
+  const { pathname, search, hash } = useLocation();
 
-  const record = { list: title === "navigation.applicants" ? "applicants" : "trainees",
-    matching: "applicants", "english-scores": "applicants", assigned: "applicants",
+  const params = new URLSearchParams(search);
+  if (current && params.has("training_program_id")) {
+    params.delete("training_program_id");
+    return <Navigate replace to={{ pathname, search: params.toString(), hash }} />;
+  }
+
+  const record = { matching: "applicants", "english-scores": "applicants", assigned: "applicants",
     interviews: "interviews", evaluations: "evaluations", attendance: "attendance",
-    announcements: "announcements", surveys: "surveys" }[selected];
+    surveys: "surveys" }[selected];
   const renderHistory = (program) => selected === "surveys"
     ? <Component key={selected} />
     : <ProgramHistory key={record} program={program} initial={record} />;

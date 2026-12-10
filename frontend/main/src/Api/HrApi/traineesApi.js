@@ -1,7 +1,7 @@
 import api from "../axios";
 export const getAllTraineesApi = async (params = {}) => {
   try {
-    const response = await api.get("/trainee", { params });
+    const response = await api.get("/hr/current/trainees", { params });
     return response.data;
   } catch (error) {
     console.error("API Error:", error);

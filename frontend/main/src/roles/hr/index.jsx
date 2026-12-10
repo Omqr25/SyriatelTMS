@@ -26,7 +26,7 @@ import NotificationsPage from "../../components/notification/NotificationsPage";
 import ProfilePage from "./pages/ProfilePage";
 
 const applicantsTabs = [
-  { id: "list", label: "navigation.applicantList", Component: ApplicantsPage, listLayout: true },
+  { id: "list", label: "navigation.applicantList", Component: ApplicantsPage, listLayout: true, current: true },
   { id: "matching", label: "navigation.matching", Component: MatchingPlacementsPage, listLayout: true },
   { id: "english-scores", label: "navigation.englishScores", Component: EnglishScoreImportsPage },
 ];
@@ -35,12 +35,12 @@ const admissionsTabs = [
   { id: "interviews", label: "nav.interviews", Component: InterviewsPage, listLayout: true },
 ];
 const traineesTabs = [
-  { id: "list", label: "navigation.traineeList", Component: TraineesPage, listLayout: true },
+  { id: "list", label: "navigation.traineeList", Component: TraineesPage, listLayout: true, current: true },
   { id: "evaluations", label: "nav.evaluations", Component: EvaluationsPage, listLayout: true },
   { id: "attendance", label: "navigation.attendance", Component: HrAttendancePage },
 ];
 const contentTabs = [
-  { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage, listLayout: true },
+  { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage, listLayout: true, current: true },
   { id: "gallery", label: "navigation.photoGallery", Component: GalleryPage, listLayout: true },
   { id: "surveys", label: "navigation.surveys", Component: HrSurveysPage, listLayout: true },
 ];

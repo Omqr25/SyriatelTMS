@@ -3,6 +3,7 @@
 namespace App\Services\Announcemnts;
 
 use App\Enums\TrainingProgramOperation;
+use App\Services\Training\CurrentProgramRecords;
 use App\Services\Training\ProgramLifecycleGuard;
 use App\Services\Training\ProgramWorkspace;
 use App\Services\Training\TrainingProgramService;
@@ -200,10 +201,11 @@ class AnnoncementService
         });
     }
 
-    public function getSentByMe(User $user)
+    public function getSentByMe(User $user, bool $current = false)
     {
         return Announcement::where('publisher_id', $user->id)
-            ->when(ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
+            ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
+            ->when($current ? null : ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
             ->with(['publisher', 'department', 'survey', 'trainingProgram'])->withCount('audiences')
             ->latest()->orderByDesc('id')->get();
     }

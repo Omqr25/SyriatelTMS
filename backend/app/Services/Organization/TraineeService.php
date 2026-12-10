@@ -9,6 +9,7 @@ use App\Enums\TraineeStatus;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Models\Trainee;
+use App\Services\Training\CurrentProgramRecords;
 use App\Services\Training\TrainingProgramService;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class TraineeService
         //
     }
 
-    public function findAll(Request $request)
+    public function findAll(Request $request, bool $current = false)
     {
         $filters = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
@@ -34,10 +35,12 @@ class TraineeService
             'status' => ['sometimes', Rule::enum(TraineeStatus::class)->only([TraineeStatus::ACTIVE, TraineeStatus::COMPLETED])],
         ]);
 
-        $program = ProgramWorkspace::selected();
+        $program = $current ? null : ProgramWorkspace::selected();
         $historical = $program && ($program->hasEnded() || ! $program->isVisible());
 
         return Trainee::filter($filters)
+            ->when($current, fn ($query) => $query->whereHas('application', fn ($query) => $query
+                ->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id'))))
             ->when($program, fn ($query) => $query->whereHas('application', fn ($query) => $query->where('training_program_id', $program->id)))
             ->when(! $historical || isset($filters['status']), fn ($query) => $query->where('status', $filters['status'] ?? TraineeStatus::ACTIVE))
             ->with(['user', 'department', 'trainer.user'])

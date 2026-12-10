@@ -50,9 +50,9 @@ class AnnoncementController extends Controller
     }
 
 
-    public function getSentByMe(Request $request)
+    public function getSentByMe(Request $request, bool $current = false)
     {
-        $announcements = $this->annoncementService->getSentByMe($request->user());
+        $announcements = $this->annoncementService->getSentByMe($request->user(), $current);
         return $this->success(AnnouncemntResource::collection($announcements));
 
     }

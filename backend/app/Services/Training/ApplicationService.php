@@ -186,7 +186,7 @@ class ApplicationService
         return $application->load(self::RESOURCE_RELATIONS);
     }
 
-    public function findAll(Request $request)
+    public function findAll(Request $request, bool $current = false)
     {
         $options = $request->validate([
             'gpa_eligibility' => ['sometimes', 'required', 'string', Rule::in(['eligible', 'not_eligible'])],
@@ -195,9 +195,10 @@ class ApplicationService
             'sort_direction' => ['sometimes', 'required', 'string', Rule::in(['asc', 'desc'])],
         ]);
 
-        $program = ProgramWorkspace::selected();
+        $program = $current ? null : ProgramWorkspace::selected();
         $historical = $program && ($program->hasEnded() || ! $program->isVisible());
         $query = Application::filter($request->query())
+            ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
             ->when($program, fn ($query) => $query->where('training_program_id', $program->id))
             ->when(! $historical, fn ($query) => $query->whereNotIn('status', [
                 ApplicationStatus::FIRED->value,

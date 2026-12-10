@@ -194,6 +194,12 @@ Route::prefix('v1')->group(function () {
         Route::middleware(['role:HR', UseRequestLocale::class])->group(function () {
             Route::get('hr/profile', [AuthController::class, 'hrProfile']);
 
+            Route::prefix('hr/current')->group(function () {
+                Route::get('applicants', [ApplicationController::class, 'findAll'])->defaults('current', true);
+                Route::get('trainees', [TraineeController::class, 'findAll'])->defaults('current', true);
+                Route::get('announcements', [AnnoncementController::class, 'getSentByMe'])->defaults('current', true);
+            });
+
             Route::prefix('hr/historical-records/{program}')->where(['program' => '[0-9]+', 'record' => '[0-9]+'])
                 ->controller(\App\Http\Controllers\Training\HistoricalRecordsController::class)->group(function () {
                     Route::get('/', 'overview');
