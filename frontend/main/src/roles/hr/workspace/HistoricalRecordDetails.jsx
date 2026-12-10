@@ -85,7 +85,7 @@ export default function HistoricalRecordDetails({ tab, row, program, path, onClo
     </InterviewFeedbackModal>;
   }
 
-  return <Modal title={row.name || label(tab)} size="large" onClose={onClose}>
+  return <Modal title={row.name || row.trainee_name || row.trainee?.name || label(tab)} size="large" onClose={onClose}>
     <div className={styles.detail}>
       {tab === "trainees" && <>
         <RecordFields fields={[
@@ -97,6 +97,17 @@ export default function HistoricalRecordDetails({ tab, row, program, path, onClo
         <Button variant="secondary" onClick={() => openRecord("applicants", detail.application_id)}>{label("applicantRecord")}</Button>
         <Button variant="secondary" onClick={() => openRecord("attendance", row.id)}>{t("attendance:recordTitle")}</Button>
       </>}
+      {tab === "absences" && <RecordFields fields={[
+        [label("date"), formatDate(row.date)],
+        [label("classification"), statusLabel(tab, row.classification)],
+        [common("reason"), row.reason],
+      ]} />}
+      {tab === "leave" && <RecordFields fields={[
+        [label("date"), formatDate(row.start_date)],
+        [label("endDate"), formatDate(row.end_date)],
+        [common("status"), statusLabel(tab, row.status)],
+        [common("reason"), row.reason],
+      ]} />}
       {tab === "attendance" && <TraineeRecord id={row.id} role="HR" back={onClose} programId={program.id} />}
       {tab === "announcements" && <>
         <RecordFields fields={[

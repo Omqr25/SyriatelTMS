@@ -107,7 +107,7 @@ function RecordList({ path, kind, open, statusLabel, formatDate }) {
   };
   const columns = [...byKind[kind], date];
   if (kind !== "certificate-events") columns.push(column("details", t("workspace.details"), row =>
-    <Button size="sm" variant="secondary" onClick={() => open(row.trainee_id ?? row.trainee?.id ?? row.id)}>{t("workspace.details")}</Button>));
+    <Button size="sm" variant="secondary" onClick={() => open(row.id)}>{t("workspace.details")}</Button>));
 
   const statusField = kind === "absences" ? label("classification") : common("status");
   const selects = statuses[kind] ? [["status", statusField, statuses[kind].map(value => [value, statusLabel(kind, value)])]] : [];
@@ -184,7 +184,8 @@ export default function HistoricalRecordsPage() {
   const tab = tabs.includes(requestedTab) ? requestedTab : "overview";
   const record = params.get("record");
   const kind = views[tab]?.includes(params.get("view")) ? params.get("view") : tab;
-  const details = useRead(overview.data && tab !== "overview" && validId(record) ? `${path}/${tab}/${record}` : null);
+  const detailKind = tab === "attendance" ? kind : tab;
+  const details = useRead(overview.data && tab !== "overview" && validId(record) ? `${path}/${detailKind}/${record}` : null);
   const label = (name) => t(`historicalRecords.${name}`);
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const dateFormatter = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Asia/Damascus" });
@@ -215,7 +216,7 @@ export default function HistoricalRecordsPage() {
   }
 
   function openRecord(next, id) {
-    setParams(next === tab ? { tab, ...(kind !== tab && { view: kind }), record: id } : { tab: next, record: id });
+    setParams(next === tab ? { tab, ...(views[tab]?.includes(params.get("view")) && { view: kind }), record: id } : { tab: next, record: id });
   }
 
   function closeRecord() {
@@ -277,7 +278,7 @@ export default function HistoricalRecordsPage() {
         </>}
       </section>
       {tab !== "overview" && record !== null && (details.data
-        ? <HistoricalRecordDetails key={`${programId}:${tab}:${record}`} tab={tab} row={details.data.data} program={program} path={path}
+        ? <HistoricalRecordDetails key={`${programId}:${detailKind}:${record}`} tab={detailKind} row={details.data.data} program={program} path={path}
             openRecord={openRecord} onClose={closeRecord} formatDate={formatDate} statusLabel={statusLabel} />
         : <Modal title={t("workspace.details")} onClose={closeRecord}>
             {details.error || !validId(record) ? <ReadFailure result={details.error ? details : { error: 404 }} record /> : <Loading />}
