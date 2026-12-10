@@ -20,11 +20,15 @@
   background: var(--surface);
 }
 
-.trigger:hover,
 .trigger[aria-expanded="true"],
 .action:hover,
 .action:focus-visible {
   background: var(--ink-100);
+}
+
+.trigger:hover {
+  color: var(--red-700);
+  background: var(--red-100);
 }
 
 .menu {
