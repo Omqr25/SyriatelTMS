@@ -22,19 +22,20 @@ it.each([
   expect([...axis.ticks.map((tick) => tick.day), axis.until]).toEqual(boundaries.map(day));
 });
 
-it("provides keyboard toggles, tooltip dismissal, and stage-specific links", async () => {
+it("links the program name separately from the stage toggle and preserves the timeline links", async () => {
   await i18n.changeLanguage("en");
   render(<MemoryRouter><PortfolioTimeline programs={[{
     id: 8, name: "Feb intake", phase: "upcoming", registration_start: "2024-02-01", registration_end: "2024-02-10",
     start_date: "2024-02-29", end_date: "2024-02-29", completion_date: "2024-03-01",
     applicants: 11, enrollments: 3, active: 3, completed: 0,
-  }]} today="2024-02-22" programLink={(id, tab) => `/program/${id}/${tab}`} /></MemoryRouter>);
+  }]} today="2024-02-22" linkNames programLink={(id, tab) => `/program/${id}/${tab}`} /></MemoryRouter>);
   const scale = screen.getByRole("combobox", { name: "Timeline scale" });
   expect([...scale.options].map((option) => option.value)).toEqual(["week", "month", "twoMonths", "halfYear", "year"]);
   expect(scale.value).toBe("month");
   fireEvent.change(scale, { target: { value: "year" } });
   expect(screen.getByText("2024")).toBeTruthy();
-  const row = screen.getByRole("button", { name: "Feb intake" });
+  expect(screen.getByRole("link", { name: "Feb intake", exact: true }).getAttribute("href")).toBe("/program/8/overview");
+  const row = screen.getByRole("button", { name: "Stages for Feb intake" });
   expect(row.getAttribute("aria-expanded")).toBe("false");
   row.focus();
   fireEvent.click(row);
