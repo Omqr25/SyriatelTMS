@@ -277,7 +277,7 @@ function RecruitmentSection({ stats }) {
       <Panel title="decisions"><Decisions stats={stats} t={t} label={label} /></Panel>
       <Panel title="admissions"><MetricRows items={[
         [label("assigned"), stats.assigned], [label("qualified"), stats.qualified],
-        [label("scheduled"), stats.scheduled], [t("acceptedWithoutEnrollment"), stats.accepted_without_enrollment],
+        [label("scheduled"), stats.scheduled],
       ]} /></Panel>
     </div>
   </>;

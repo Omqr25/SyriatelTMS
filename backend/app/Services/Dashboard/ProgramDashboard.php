@@ -248,7 +248,6 @@ final class ProgramDashboard
             'qualified' => (int) $applicantCounts->get(ApplicationStatus::QUALIFIED->value, 0),
             'accepted' => (int) $applicantCounts->only(self::ACCEPTED)->sum(),
             'rejected' => (int) $applicantCounts->get(ApplicationStatus::REJECTED->value, 0),
-            'accepted_without_enrollment' => (clone $applications)->where('status', ApplicationStatus::ACCEPTED)->whereDoesntHave('trainee')->count(),
             'scheduled' => (clone $interviews)->whereNull('evaluation')->count(),
             'conducted' => (clone $interviews)->whereNotNull('evaluation')->count(),
             'enrolled' => (int) $traineeCounts->sum(),

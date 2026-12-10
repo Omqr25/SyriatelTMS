@@ -95,6 +95,9 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
   ]);
   fireEvent.click(tabs.getByRole("tab", { name: "Recruitment & Admission" }));
   expect(screen.getByRole("heading", { name: "Application decisions" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Admission activity" })).toBeTruthy();
+  expect(screen.getByText("Scheduled interviews")).toBeTruthy();
+  expect(screen.queryByText("Accepted applications without enrollment")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Training program 2025 cohort" }));
   fireEvent.click(screen.getByRole("option", { name: /2026 cohort/ }));
   expect(await screen.findByRole("heading", { name: "Application decisions" })).toBeTruthy();
