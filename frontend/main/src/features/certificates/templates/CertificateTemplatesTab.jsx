@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Archive, Copy, FileText, Plus } from 'lucide-react';
+import { Archive, Copy, Eye, Plus, SquarePen } from 'lucide-react';
 import layout from "../../../components/layout/PageLayout.module.css";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import Button from '../../../components/ui/Button';
+import Card from '../../../components/ui/Card';
+import ProgramActions from '../../../roles/hr/components/ProgramActions';
+import TemplateThumbnail from './TemplateThumbnail';
 import GuardedFormModal from '../../../components/ui/GuardedFormModal';
 import Loading from '../../../components/ui/Loading';
 import SearchFilterBar from '../../../components/ui/SearchFilterBar';
@@ -23,6 +26,7 @@ export default function CertificateTemplatesTab({ guard }) {
   const [revision, setRevision] = useState(0);
   const [editor, setEditor] = useState(null);
   const pageContent = useRef(null);
+  const thumbnails = useRef(new Map());
   const [dialog, setDialog] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -90,23 +94,24 @@ export default function CertificateTemplatesTab({ guard }) {
     {error && <div className={styles.actions} role="alert"><span>{error}</span>
       <Button size="sm" variant="soft" onClick={() => { setError(''); reload(); }}>{t('retry')}</Button></div>}
     {loading && !result ? <Loading /> : <div className={styles.cards} aria-busy={loading}>
-      {(result?.data ?? []).map(item => <article key={item.id} className={styles.card}>
+      {(result?.data ?? []).map(item => <Card as="article" key={item.id} className={styles.card}>
+        <TemplateThumbnail key={item.version_id} item={item} cache={thumbnails.current} disabled={busy}
+          onClick={() => open(item, 'preview')} t={t} />
         <div className={styles.cardHeading}>
-          <div className={styles.cardIcon}><FileText size={21} aria-hidden /></div>
-          <div><h3>{item.name}</h3><span className={styles.muted}>{t('version', { number: item.version })}</span></div>
-        </div>
-        <div className={styles.actions}>
-          <Button size="sm" variant="soft" disabled={busy} onClick={() => open(item, 'preview')}>{t('preview')}</Button>
-          {!item.archived && <Button size="sm" variant="soft" disabled={busy} onClick={() => open(item, 'edit')}>{t('edit')}</Button>}
-          <Button size="sm" variant="secondary" icon={Copy} disabled={busy}
-            onClick={() => {
+          <h3><bdi>{item.name}</bdi></h3>
+          <span className={styles.muted}>{t('version', { number: item.version })}</span>
+          <ProgramActions label={t('cardActions', { name: item.name })} disabled={busy} actions={[
+            { label: t('preview'), icon: Eye, run: () => open(item, 'preview') },
+            ...(!item.archived ? [{ label: t('edit'), icon: SquarePen, run: () => open(item, 'edit') }] : []),
+            { label: t('duplicate'), icon: Copy, run: () => {
               const initialName = `${item.name} — ${t('copy')}`;
               setDialog({ type: 'duplicate', item, name: initialName, initialName });
-            }}>{t('duplicate')}</Button>
-          {!item.archived && <Button size="sm" variant="secondary" icon={Archive} disabled={busy}
-            onClick={() => setDialog({ type: 'archive', item })}>{t('archive')}</Button>}
+            } },
+            ...(!item.archived ? [{ label: t('archive'), icon: Archive, destructive: true,
+              run: () => setDialog({ type: 'archive', item }) }] : []),
+          ]} />
         </div>
-      </article>)}
+      </Card>)}
       {!result?.data?.length && <p className={styles.muted}>{t('empty')}</p>}
     </div>}
     {result?.last_page > 1 && <div className={styles.actions}>

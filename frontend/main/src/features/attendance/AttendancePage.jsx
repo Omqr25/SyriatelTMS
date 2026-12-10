@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, ArrowRight, Plus } from "lucide-react";
+import BackLink from "../../components/ui/BackLink";
+import { Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -144,9 +145,7 @@ export function TraineeRecord({ id, role, back, act, busy, revision, programId, 
   return (
     <>
       {!programId && <PageHeader title={t("recordTitle")} action={
-        <Button icon={i18n.dir() === "rtl" ? ArrowRight : ArrowLeft} variant="secondary" onClick={back}>
-          {t("back")}
-        </Button>
+        <BackLink onClick={back}>{t("back")}</BackLink>
       } />}
       {info.error && <AttendanceError reload={info.reload} />}
       {!person && info.pending && <Loading />}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import layout from "../../components/layout/PageLayout.module.css";
+import BackLink from "../../components/ui/BackLink";
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import SearchFilterBar from '../../components/ui/SearchFilterBar';
@@ -35,7 +36,7 @@ export default function CertificateArchiveTab() {
 
   if (program) {
     return <section className={`${styles.issuance} ${layout.stack}`} data-page-scroll="">
-      <div><Button variant="soft" onClick={() => open(null)}>{t('archive.back')}</Button></div>
+      <div><BackLink onClick={() => open(null)}>{t('archive.back')}</BackLink></div>
       <ArchiveProgram program={program} key={program} />
     </section>;
   }
@@ -112,7 +113,6 @@ function ArchiveProgram({ program }) {
       {archive && <>
         <div className={styles.actions}>
           <span className={styles.selectionCount} aria-live="polite">{t('archive.selectedCount', { count: selection.selected })}</span>
-          <Button variant="soft" onClick={selection.clear}>{t('archive.deselectAll')}</Button>
         </div>
         <Table rows={archive.results.data} emptyText={t('archive.noResults')} columns={[
           { key: 'select', align: 'center', compact: true, header: <input type="checkbox" aria-label={t('archive.selectAll')} checked={selection.allChecked}
@@ -179,13 +179,13 @@ function ProgramPackages({ program, total, selection }) {
     setPackages(current => [item, ...current.filter(previous => previous.id !== item.id)]);
     setReload(value => value + 1);
   }
-  function build(format, all) {
-    if (!total || (!all && !selection.selected) || active) {
-      setActionError(t(!total ? 'archive.noIssued' : !all && !selection.selected ? 'archive.selectFirst' : 'archive.packageInProgress'));
+  function build(format) {
+    if (!total || !selection.selected || active) {
+      setActionError(t(!total ? 'archive.noIssued' : !selection.selected ? 'archive.selectFirst' : 'archive.packageInProgress'));
       return;
     }
     return perform(async () => save(await requestCertificatePackage(program, {
-      format, request_key: crypto.randomUUID(), ...(all ? { selection: 'all' } : selection.payload),
+      format, request_key: crypto.randomUUID(), ...selection.payload,
     })));
   }
   function download(item) {
@@ -216,10 +216,8 @@ function ProgramPackages({ program, total, selection }) {
     <h2>{t('archive.packages')}</h2>
     <p>{t('archive.packageHelp')}</p>
     <div className={styles.actions}>
-      {['pdf', 'zip'].map(format => <Button key={format} disabled={busy}
-        onClick={() => build(format, false)}>{t(`archive.downloadSelected.${format}`)}</Button>)}
-      {['pdf', 'zip'].map(format => <Button key={format} variant="soft" disabled={busy}
-        onClick={() => build(format, true)}>{t(`archive.downloadAll.${format}`)}</Button>)}
+      {['pdf', 'zip'].map(format => <Button key={format} disabled={busy || !selection.selected}
+        onClick={() => build(format)}>{t(`archive.downloadSelected.${format}`)}</Button>)}
     </div>
     {loadError && <p role="alert">{loadError} <Button variant="soft" disabled={busy} onClick={() => setReload(value => value + 1)}>{t('retry')}</Button></p>}
     {actionError && <p role="alert">{actionError}</p>}

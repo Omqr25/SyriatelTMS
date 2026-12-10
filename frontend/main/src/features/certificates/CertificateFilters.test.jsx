@@ -122,17 +122,20 @@ it("offers guidance before a program is selected", async () => {
   expect(api.postIssuance).not.toHaveBeenCalled();
 });
 
-it("keeps archive selection and all-download scope when search hides the selected row", async () => {
+it("selects all archive certificates across pages and downloads only the selected scope", async () => {
   api.getArchiveCertificates.mockImplementation(async (_, { search }) => ({
     program: { name: "Program" }, total: 2, results: { last_page: 2, data: search ? [] : [{ id: 1, trainee_name: "Alice" }] },
   }));
   api.getCertificatePackages.mockResolvedValue([]);
   api.requestCertificatePackage.mockResolvedValue({ id: 3, status: "queued", format: "zip" });
   await open(<CertificateArchiveTab />, "/?archiveProgram=7");
-  click("archive.downloadSelected.zip");
-  expect(screen.getByRole("alert").textContent).toContain("archive.selectFirst");
+  const selectedZip = screen.getByRole("button", { name: "archive.downloadSelected.zip" });
+  expect(selectedZip.disabled).toBe(true);
+  expect(screen.queryByRole("button", { name: "archive.downloadAll.zip" })).toBeNull();
+  const header = screen.getByRole("checkbox", { name: "archive.selectAll" });
   expect(api.requestCertificatePackage).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("checkbox", { name: "issuance.selectTrainee" }));
+  expect(header.indeterminate).toBe(true);
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Hidden" } });
   await tick(300);
   expect(screen.queryByText("Alice")).toBeNull();
@@ -146,6 +149,16 @@ it("keeps archive selection and all-download scope when search hides the selecte
   expect(api.getArchiveCertificates.mock.calls.some(([, query]) => query.search === "Cancelled draft")).toBe(false);
   expect(api.getArchiveCertificates.mock.lastCall[1]).toEqual({ search: "", page: 1 });
   expect(screen.getByRole("checkbox", { name: "issuance.selectTrainee" }).checked).toBe(true);
-  await act(async () => click("archive.downloadAll.zip"));
-  expect(api.requestCertificatePackage).toHaveBeenCalledWith("7", expect.objectContaining({ format: "zip", selection: "all" }));
+  fireEvent.click(header);
+  expect(header.checked).toBe(true);
+  expect(header.indeterminate).toBe(false);
+  fireEvent.click(header);
+  expect(selectedZip.disabled).toBe(true);
+  fireEvent.click(header);
+  fireEvent.click(screen.getByRole("checkbox", { name: "issuance.selectTrainee" }));
+  expect(header.indeterminate).toBe(true);
+  await act(async () => click("archive.downloadSelected.zip"));
+  expect(api.requestCertificatePackage).toHaveBeenCalledWith("7", expect.objectContaining({
+    format: "zip", selection: "all", except_ids: [1],
+  }));
 });

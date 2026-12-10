@@ -22,7 +22,13 @@ export async function loadCertificateFonts(families, metrics) {
 
 export const certificateFont = (family, style, hash) => `certificate-${family}-${style}-${hash.slice(0, 8)}`;
 
-export async function backgroundImage(blob, mime, signal) {
+function imageBlob(canvas) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(image => image ? resolve(image) : reject(new Error('Background preview failed')), 'image/png');
+  });
+}
+
+export async function backgroundImage(blob, mime, signal, maxEdge = 2600) {
   if (mime !== 'application/pdf') return blob;
   const [{ GlobalWorkerOptions, getDocument }, { default: worker }] = await Promise.all([
     import('pdfjs-dist'),
@@ -41,17 +47,33 @@ export async function backgroundImage(blob, mime, signal) {
     const document = await task.promise;
     const page = await document.getPage(1);
     const unit = page.getViewport({ scale: 1 });
-    const scale = Math.min(3, 2600 / Math.max(unit.width, unit.height));
+    const scale = Math.min(3, maxEdge / Math.max(unit.width, unit.height));
     const viewport = page.getViewport({ scale });
     const canvas = window.document.createElement('canvas');
     canvas.width = Math.ceil(viewport.width);
     canvas.height = Math.ceil(viewport.height);
     await page.render({ canvas, viewport, annotationMode: 0 }).promise;
-    return await new Promise((resolve, reject) => {
-      canvas.toBlob(image => image ? resolve(image) : reject(new Error('Background preview failed')), 'image/png');
-    });
+    return await imageBlob(canvas);
   } finally {
     signal.removeEventListener('abort', abort);
     await task.destroy();
+  }
+}
+
+export async function thumbnailImage(blob, mime, signal) {
+  const maxEdge = 480;
+  if (mime === 'application/pdf') return backgroundImage(blob, mime, signal, maxEdge);
+  const image = await createImageBitmap(blob);
+  try {
+    signal.throwIfAborted();
+    if (Math.max(image.width, image.height) <= maxEdge) return blob;
+    const ratio = maxEdge / Math.max(image.width, image.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * ratio));
+    canvas.height = Math.max(1, Math.round(image.height * ratio));
+    canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await imageBlob(canvas);
+  } finally {
+    image.close();
   }
 }

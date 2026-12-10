@@ -1,4 +1,5 @@
-import { ArrowLeft, ArrowRight, Redo2, Undo2 } from "lucide-react";
+import BackLink from "../../../components/ui/BackLink";
+import { Redo2, Undo2 } from "lucide-react";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Button from '../../../components/ui/Button';
@@ -216,8 +217,7 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
     step(event.shiftKey ? 'redo' : 'undo');
   }}>
     <header className={styles.editorHeader}>
-      <Button variant="secondary" size="sm" aria-label={t('back')} title={t('back')}
-        icon={i18n.dir() === 'rtl' ? ArrowRight : ArrowLeft}
+      <BackLink iconOnly size="sm" aria-label={t('back')} title={t('back')}
         onClick={() => { if (!guard.current || guard.current()) onClose(); }} disabled={busy} />
       <h2>{t(editable ? (id ? 'edit' : 'create') : 'preview')}</h2>
       {editable && <Button type="submit" form="certificate-template-form" loading={busy}>{t('save')}</Button>}

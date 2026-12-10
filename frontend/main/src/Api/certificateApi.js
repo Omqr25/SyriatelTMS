@@ -17,7 +17,7 @@ const localized = options => ({
 
 export const listCertificateTemplates = async (params, signal) =>
   (await api.get(templates, localized({ params, signal }))).data;
-export const getCertificateTemplate = async id => data(await api.get(`${templates}/${id}`));
+export const getCertificateTemplate = async (id, signal) => data(await api.get(`${templates}/${id}`, { signal }));
 export const getCertificateAssets = async () => data(await api.get(`${templates}/assets`));
 export const getCertificateFont = async (family, style) =>
   (await api.get(`${templates}/fonts/${family}/${style}`, { responseType: 'arraybuffer' })).data;

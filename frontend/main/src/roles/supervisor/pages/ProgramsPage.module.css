@@ -88,8 +88,6 @@
 :global([dir="rtl"]) .directional { transform: scaleX(-1); }
 .breadcrumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; font-size: 14px; }
 .breadcrumbs span { color: var(--ink-500); border-inline-start: 1px solid var(--ink-200); padding-inline-start: 12px; }
-.breadcrumbs a, .backLink { display: inline-flex; align-items: center; gap: 7px; color: var(--red-700); font-weight: 650; text-decoration: none; }
-.backLink { margin-block-end: 14px; }
 
 .count, .review {
   padding: 4px 9px;
@@ -215,3 +213,40 @@
 .memberStatus[data-status="completed"] { background: light-dark(#e6f5ec, var(--green-50)); color: light-dark(#237446, var(--green-700)); }
 .memberStatus[data-status="for review"] { background: light-dark(#f0eafe, var(--purple-50)); color: light-dark(#6b42a3, var(--purple-700)); }
 .memberStatus[data-status="need fix"], .memberStatus[data-status="overdue"] { background: light-dark(#fff0e7, var(--red-50)); color: light-dark(#9a4717, var(--amber-700)); }
+
+.programCard { display: grid; gap: 20px; min-inline-size: 0; }
+.programHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+.programHeader .heroBody { flex-basis: min(100%, 140px); }
+.programHeader .heroBody p[dir="auto"] { text-align: match-parent; }
+.programCard .milestoneGrid { grid-auto-rows: 1fr; }
+.programCard .milestoneGrid > li:only-child { max-inline-size: none; }
+.programCard .milestoneCard {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto auto;
+  background: var(--ink-50, var(--surface));
+}
+.milestoneHeading, .milestoneStats { display: flex; align-items: center; gap: 8px; }
+.milestoneHeading h4 { flex: 1; min-inline-size: 0; margin: 0; font-size: 16px; }
+.milestoneHeading > svg { flex-shrink: 0; color: var(--ink-500); }
+.milestoneStats { align-items: baseline; justify-content: space-between; }
+.milestoneStats p { margin: 0; }
+.milestoneStats strong { color: var(--green-700); }
+.milestoneCard progress {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink-200);
+}
+.milestoneCard progress::-webkit-progress-bar { background: var(--ink-200); }
+.milestoneCard progress::-webkit-progress-value { background: var(--green-600, var(--green-700)); }
+.milestoneCard progress::-moz-progress-bar { background: var(--green-600, var(--green-700)); }
+
+.rosterDetail { display: grid; gap: 14px; }

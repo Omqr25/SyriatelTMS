@@ -1,8 +1,7 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  ArrowLeft,
   Play,
   UploadCloud,
   FileText,
@@ -16,6 +15,7 @@ import {
   startTask,
   submitEvidence,
 } from "../../../../Api/Trainee/trainingProgramApi";
+import BackLink from "../../../../components/ui/BackLink";
 import Button from "../../../../components/ui/Button";
 import Loading from "../../../../components/ui/Loading";
 import styles from "./TaskWorkspace.module.css";
@@ -117,7 +117,7 @@ export default function TaskDetailsPage() {
       <section className={styles.page} data-page-scroll="">
         <p role="alert">{error}</p>
         <Button onClick={() => setRetry((x) => x + 1)}>{t("retry")}</Button>
-        <Link to="/trainee/training-programs">{t("back")}</Link>
+        <BackLink to="/trainee/training-programs">{t("back")}</BackLink>
       </section>
     );
   const history = [...(task.evidences || [])].sort((a, b) => b.id - a.id);
@@ -131,10 +131,7 @@ export default function TaskDetailsPage() {
   const step = status === "need fix" ? 2 : steps.indexOf(status);
   return (
     <section className={styles.page} data-page-scroll="">
-      <Link className={styles.back} to="/trainee/training-programs">
-        <ArrowLeft size={16} />
-        {t("back")}
-      </Link>
+      <div><BackLink to="/trainee/training-programs">{t("back")}</BackLink></div>
       <header className={styles.header}>
         <div>
           <p className={styles.eyebrow}>

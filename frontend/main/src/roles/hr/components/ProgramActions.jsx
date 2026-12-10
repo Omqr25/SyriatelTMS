@@ -3,7 +3,7 @@ import { EllipsisVertical } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import styles from "./ProgramActions.module.css";
 
-export default function ProgramActions({ program, actions }) {
+export default function ProgramActions({ program, actions, label = null, disabled = false }) {
   const { t } = useTranslation("hr");
   const [open, setOpen] = useState(false);
   const container = useRef(null);
@@ -11,6 +11,7 @@ export default function ProgramActions({ program, actions }) {
   const menu = useRef(null);
   const enterAtEnd = useRef(false);
   const id = useId();
+  const menuLabel = label ?? t("registration.programActions", { name: program.name });
 
   function close(restore = true) {
     setOpen(false);
@@ -45,8 +46,8 @@ export default function ProgramActions({ program, actions }) {
 
   return (
     <div className={styles.anchor} ref={container}>
-      <button type="button" ref={trigger} className={styles.trigger}
-        aria-label={t("registration.programActions", { name: program.name })} aria-haspopup="menu"
+      <button type="button" ref={trigger} className={styles.trigger} disabled={disabled}
+        aria-label={menuLabel} aria-haspopup="menu"
         aria-expanded={open} aria-controls={open ? id : undefined}
         onClick={() => open ? close() : setOpen(true)}
         onKeyDown={(event) => {
@@ -59,7 +60,7 @@ export default function ProgramActions({ program, actions }) {
         <EllipsisVertical size={19} aria-hidden="true" />
       </button>
       {open && (
-        <div id={id} className={styles.menu} role="menu" aria-label={t("registration.programActions", { name: program.name })}
+        <div id={id} className={styles.menu} role="menu" aria-label={menuLabel}
           ref={menu} onKeyDown={navigate}>
           {actions.map(({ label, icon: Icon, run, destructive, reason }) => (
             <div key={label} role="none" className={destructive ? styles.destructive : undefined}>
