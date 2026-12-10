@@ -71,6 +71,36 @@ php artisan interviews:mail-check
 
 ## Run the worker
 
+### Gmail API on Railway Trial
+
+Railway Trial disables outbound SMTP. The Gmail API mailer sends over HTTPS from
+the Gmail account that authorized the OAuth token. Enable the Gmail API in Google
+Cloud and obtain an offline refresh token for the `https://www.googleapis.com/auth/gmail.send`
+scope. An external OAuth app in Testing has a seven-day refresh token for this scope.
+Revoke any shared or exposed tokens and rotate exposed client secrets before deployment.
+
+Set these Railway variables on the Laravel service. If Railway uses a separate default
+queue worker, set the same variables and database configuration on that service.
+
+```dotenv
+MAIL_MAILER=gmail-api
+MAIL_FROM_ADDRESS=your-account@gmail.com
+MAIL_FROM_NAME="Syriatel Training Team"
+GMAIL_CLIENT_ID=your-oauth-client-id
+GMAIL_CLIENT_SECRET=your-oauth-client-secret
+GMAIL_REFRESH_TOKEN=your-offline-refresh-token
+QUEUE_CONNECTION=database
+```
+
+Use the authorized Gmail address as the sender. The checked-in Railway Dockerfile
+starts the default database queue worker alongside the web server. If Railway overrides
+that start command, check for a running default worker before adding one.
+Deploy the same revision to the web and worker processes and restart them after changing
+the variables. Run `php artisan interviews:mail-check` inside the running backend, then
+schedule a fresh interview with test accounts and check both inboxes.
+
+### Queue operation
+
 With `QUEUE_CONNECTION=database`, saving appointments only inserts pending jobs.
 A worker must run using the same code, database and mail configuration as the web
 backend. For local XAMPP, keep this running in a separate terminal:
