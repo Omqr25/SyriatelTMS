@@ -40,3 +40,24 @@
 
 .detail > a,
 .detail > button { justify-self: start; }
+
+.actionLink {
+  text-decoration: none;
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: start;
+}
+
+.actionLink svg { flex: none; }
+
+.metrics {
+  padding-block-end: 14px;
+  border-block-end: 1px solid var(--ink-200);
+}
+
+.metrics dd {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.detail .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }

@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Archive, Award, ClipboardList, FileText } from "lucide-react";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import api from "../../../Api/axios";
 import layout from "../../../components/layout/PageLayout.module.css";
+import BackLink from "../../../components/ui/BackLink";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -18,7 +20,7 @@ import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import { ACADEMIC_YEAR_KEYS, CITY_KEYS, MAJOR_KEYS } from "../../../constants";
 import AdmissionFilters, { admissionFilterGroups } from "../components/AdmissionFilters";
 import StatusBadge from "../components/StatusBadge";
-import HistoricalRecordDetails, { RecordFields } from "./HistoricalRecordDetails";
+import HistoricalRecordDetails, { HistoryLink, RecordFields } from "./HistoricalRecordDetails";
 import { formatProgramDate } from "./programPresentation";
 import styles from "./HistoricalRecords.module.css";
 
@@ -176,6 +178,7 @@ function RecordList({ path, kind, open, statusLabel, formatDate }) {
 
 export default function HistoricalRecordsPage() {
   const { programId } = useParams();
+  const { state } = useLocation();
   const { t, i18n } = useTranslation("hr");
   const [params, setParams] = useSearchParams();
   const path = `hr/historical-records/${programId}`;
@@ -227,14 +230,19 @@ export default function HistoricalRecordsPage() {
     }, { replace: true });
   }
 
-  if (!validId(programId) || overview.error) return <Card><ReadFailure result={overview.error ? overview : { error: 404 }} /></Card>;
-  if (!overview.data) return <Loading />;
+  const back = <BackLink to={{ pathname: "/hr/training-programs", search: state?.programsSearch ?? "" }}
+    state={{ programsScroll: state?.programsScroll }} replace>{label("back")}</BackLink>;
+  if (!validId(programId) || overview.error) return <div className={layout.stack}>{back}<Card>
+    <ReadFailure result={overview.error ? overview : { error: 404 }} />
+  </Card></div>;
+  if (!overview.data) return <div className={layout.stack}>{back}<Loading /></div>;
   const { program, applicants, trainees, english_recorded, english_missing } = overview.data;
   const archived = Boolean(program.administratively_archived_at ?? program.archived_at);
   const context = `training_program_id=${program.id}`;
 
   return <CertificateFileProvider key={programId} filePath={`${path}/certificates`}>
     <div className={`${layout.stack} ${layout.sections}`} data-page-scroll="">
+      {back}
       <Card className={layout.stack}>
         <div className={styles.heading}>
           <h1 dir="auto">{program.name}</h1>
@@ -242,29 +250,30 @@ export default function HistoricalRecordsPage() {
           <Badge>{t("workspace.readOnly")}</Badge>
         </div>
         <div className={styles.links}>
-          <Link to="/hr/training-programs">{label("back")}</Link>
-          <Link to={`/hr/reports?${context}`}>{t("nav.reports")}</Link>
+          <HistoryLink icon={FileText} to={`/hr/reports?${context}`}>{t("nav.reports")}</HistoryLink>
           {program.lifecycle_phase === "completed" &&
-            <Link to={`/hr/certificates?tab=issuance&program=${program.id}&${context}`}>{t("workspace.issueCertificates")}</Link>}
-          <Link to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&${context}`}>{t("certificates:archive.open")}</Link>
+            <HistoryLink icon={Award} to={`/hr/certificates?tab=issuance&program=${program.id}&${context}`}>{t("workspace.issueCertificates")}</HistoryLink>}
+          <HistoryLink icon={Archive} to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&${context}`}>{t("certificates:archive.open")}</HistoryLink>
           {!archived && program.lifecycle_phase === "completed" &&
-            <Link to={`/hr/content?tab=surveys&${context}`}>{label("surveyWorkspace")}</Link>}
+            <HistoryLink icon={ClipboardList} to="/hr/content?tab=surveys">{label("surveyWorkspace")}</HistoryLink>}
         </div>
       </Card>
       <TabBar label={label("title")} tabs={tabs.map(id => ({ id, text: label(id) }))} prefix="historical-records"
         panelId="historical-panel" selected={tab} select={select} />
       <section id="historical-panel" role="tabpanel" aria-labelledby={`historical-records-tab-${tab}`} className={layout.stack}>
         {tab === "overview" ? <Card className={layout.stack}>
+          <RecordFields className={styles.metrics} fields={[
+            [label("applicants"), applicants], [label("trainees"), trainees],
+            [label("englishRecorded"), english_recorded], [label("englishMissing"), english_missing],
+          ]} />
           <RecordFields fields={[
             [label("programId"), program.id],
-            [label("description"), program.description || null],
             [t("registration.startDateRegistration"), formatDate(program.application_start_date)],
             [t("registration.endDateRegistration"), formatDate(program.application_end_date)],
             [t("registration.startDate"), formatDate(program.start_date)],
             [t("registration.endDate"), formatDate(program.end_date)],
-            [label("applicants"), applicants], [label("trainees"), trainees],
-            [label("englishRecorded"), english_recorded], [label("englishMissing"), english_missing],
           ]} />
+          {program.description && <RecordFields fields={[[label("description"), program.description]]} />}
         </Card> : <>
           {views[tab] && <div className={styles.controls}>
             <Field label={t("workspace.records")}>

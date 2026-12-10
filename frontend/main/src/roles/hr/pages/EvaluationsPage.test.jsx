@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, it, vi } from "vitest";
 import { getAllEvaluationApi } from "../../../Api/HrApi/hrApi";
 import i18n from "../../../i18n";
+import { MemoryRouter } from "react-router-dom";
 import EvaluationsPage from "./EvaluationsPage";
 
 vi.mock("../../../Api/HrApi/hrApi", () => ({ getAllEvaluationApi: vi.fn() }));
@@ -25,7 +26,7 @@ it.each([
     })),
   });
 
-  render(<EvaluationsPage />);
+  render(<MemoryRouter><EvaluationsPage /></MemoryRouter>);
   await screen.findByText("Current result");
   const [saved, legacy] = rows;
   const table = within(screen.getByRole("table"));

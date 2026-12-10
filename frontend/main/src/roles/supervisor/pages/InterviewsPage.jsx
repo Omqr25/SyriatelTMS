@@ -1,6 +1,7 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import { Check, X } from 'lucide-react';
@@ -13,6 +14,9 @@ import styles from './Pages.module.css';
 
 export default function InterviewsPage() {
   const { t } = useTranslation('hr');
+  const [query] = useSearchParams();
+  const recordId = query.get('record');
+  const record = useRef(null);
   const [loading, setLoading] = useState(true);
   const [interviews, setInterviews] = useState([]);
   const [selection, setSelection] = useState(null);
@@ -41,10 +45,19 @@ export default function InterviewsPage() {
     return () => window.clearTimeout(timeout);
   }, [nextStart, now]);
 
+  useEffect(() => {
+    if (!loading && recordId && record.current) {
+      record.current.scrollIntoView?.({ block: 'center' });
+      record.current.focus({ preventScroll: true });
+    }
+  }, [interviews, loading, recordId]);
+
   const columns = [
     {
       key: 'applicant', header: t('interviews.applicant'),
-      render: (row) => <strong className={styles.strong}>{row.application.full_name}</strong>,
+      render: (row) => String(row.id) === recordId
+        ? <strong ref={record} tabIndex={-1} className={styles.strong}>{row.application.full_name}</strong>
+        : <strong className={styles.strong}>{row.application.full_name}</strong>,
     },
     { key: 'time', align: 'center', compact: true, header: t('interviews.dateTime') },
     { key: 'location', header: t('interviews.location') },

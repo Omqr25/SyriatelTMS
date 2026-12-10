@@ -27,6 +27,12 @@ export default function LoginPage() {
     if (module?.role === ROLES.TRAINEE && user.must_change_password !== true && isTraineeSurveyDetailPath(returnPath)) {
       return returnPath;
     }
+    const notification = state?.notificationReturn;
+    if (user.must_change_password !== true && typeof notification === "string"
+      && /^\/(hr|supervisor|trainee)\/notification\/[1-9]\d*$/.test(notification)
+      && notification.startsWith(`${module?.basePath}/notification/`)) {
+      return notification;
+    }
     return roleEntryPath(module?.basePath, user) ?? "/";
   }
 

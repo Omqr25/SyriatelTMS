@@ -37,7 +37,7 @@ afterEach(() => {
   hasBrowserPush.mockReturnValue(false);
 });
 
-function showSettingsHub() {
+function showSettingsHub(entry = "/") {
   localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   vi.stubGlobal('caches', {
     open: vi.fn(async () => ({ put: vi.fn(async () => {}) })),
@@ -46,7 +46,7 @@ function showSettingsHub() {
   getUnreadCount.mockResolvedValue(0);
 
   render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={[entry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <NotificationProvider accessToken={accessToken} userId={42}>
         <SettingsHubPage />
       </NotificationProvider>
@@ -57,6 +57,15 @@ function showSettingsHub() {
 function getPushSwitch() {
   return screen.getByRole('switch', { name: 'hr:notificationsPage.pushTitle' });
 }
+
+it.each([
+  [{ pathname: '/hr/settings', state: { settingsReturn: '/hr/trainees?tab=attendance#records' } }, '/hr/trainees?tab=attendance#records'],
+  ['/supervisor/settings', '/supervisor/dashboard'],
+  [{ pathname: '/trainee/settings', state: { settingsReturn: '/hr/dashboard' } }, '/trainee/dashboard'],
+])('returns to the previous role page or the role dashboard', (entry, target) => {
+  showSettingsHub(entry);
+  expect(screen.getByRole('link', { name: 'action.back' }).getAttribute('href')).toBe(target);
+});
 
 it('registers browsers that already granted permission when a session opens', async () => {
   hasBrowserPush.mockReturnValue(true);

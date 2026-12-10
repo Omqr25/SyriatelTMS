@@ -1,3 +1,4 @@
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { getApplicantAnswers } from "../../../Api/HrApi/applicantsApi";
@@ -24,7 +25,7 @@ it("shows the submitted question and choice in the assigned application details"
     ] },
   ] });
 
-  render(<AssignedRequestsPage />);
+  render(<MemoryRouter><AssignedRequestsPage /></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: "action.viewDetails" }));
 
   const details = within(await screen.findByRole("dialog"));

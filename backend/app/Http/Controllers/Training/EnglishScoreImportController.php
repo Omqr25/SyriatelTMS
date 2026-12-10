@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Training;
 
 use App\Services\Training\ProgramWorkspace;
+use App\Services\Training\CurrentProgramRecords;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Training\PreviewEnglishScoreImportRequest;
@@ -21,10 +22,11 @@ class EnglishScoreImportController extends Controller
 
     public function __construct(private EnglishScoreImportService $imports) {}
 
-    public function index(): JsonResponse
+    public function index(bool $current = false): JsonResponse
     {
         $history = EnglishScoreImport::whereNotNull('confirmed_at')
-            ->when(ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
+            ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
+            ->when($current ? null : ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
             ->latest('confirmed_at')->orderByDesc('id')->paginate(10);
 
         return $this->successWithPagination(EnglishScoreImportResource::collection($history));

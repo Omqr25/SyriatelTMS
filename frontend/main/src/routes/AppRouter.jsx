@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import NotificationDestination from '../components/notification/NotificationDestination';
 import AppShell from '../components/layout/AppShell';
 import { useAuth } from '../context/AuthContext';
 import LoginPage from '../features/auth/LoginPage';
@@ -12,7 +13,9 @@ function RequireRole({ role, children }) {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const isSurvey = isTraineeSurveyDetailPath(pathname);
-  if (!user) return <Navigate to="/login" state={isSurvey ? { surveyReturn: pathname } : undefined} replace />;
+  const isNotification = /^\/(hr|supervisor|trainee)\/notification\/[1-9]\d*$/.test(pathname);
+  if (!user) return <Navigate to="/login"
+    state={isSurvey ? { surveyReturn: pathname } : isNotification ? { notificationReturn: pathname } : undefined} replace />;
   const destination = roleEntryPath(roleRegistry[user.roles[0]]?.basePath, user);
   if (user.roles[0] !== role) return <Navigate to={destination ?? '/login'} replace />;
   if (role === 'TRAINEE' && user.survey_only === true && !isSurvey && pathname.replace(/\/$/, '') !== traineeSurveysPath) {
@@ -46,6 +49,7 @@ export default function AppRouter() {
           }
         >
 
+          <Route path="notification/:id" element={<NotificationDestination basePath={module.basePath} />} />
           <Route index element={<Navigate to={module.nav[0].path} replace />} />
           {[...module.nav, ...(module.accountNav ?? [])].map(({ path, Component }) => (
             <Route key={path} path={path} element={<Component />} />

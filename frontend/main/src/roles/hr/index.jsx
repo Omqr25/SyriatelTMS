@@ -28,7 +28,7 @@ import ProfilePage from "./pages/ProfilePage";
 const applicantsTabs = [
   { id: "list", label: "navigation.applicantList", Component: ApplicantsPage, listLayout: true, current: true },
   { id: "matching", label: "navigation.matching", Component: MatchingPlacementsPage, listLayout: true },
-  { id: "english-scores", label: "navigation.englishScores", Component: EnglishScoreImportsPage },
+  { id: "english-scores", label: "navigation.englishScores", Component: EnglishScoreImportsPage, current: true },
 ];
 const admissionsTabs = [
   { id: "assigned", label: "navigation.assigned", Component: AssignedRequestsPage, listLayout: true, current: true },

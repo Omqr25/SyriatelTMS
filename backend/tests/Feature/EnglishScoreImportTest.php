@@ -101,6 +101,13 @@ class EnglishScoreImportTest extends TestCase
         $this->getJson(self::URL)->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/application')->assertOk()->assertJsonFragment(['id' => $match->id, 'english_test_score' => '0.00']);
         $this->getJson('/api/v1/application/'.$match->id)->assertJsonMissingPath('data.english_test_score');
+
+        $current = '/api/v1/hr/current/english-score-imports';
+        $this->getJson($current, ['X-Training-Program' => (string) $other->id])
+            ->assertOk()->assertJsonPath('data.0.id', $id);
+        $program->forceFill(['archived_at' => now()])->save();
+        $this->getJson($current)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson(self::URL)->assertJsonCount(1, 'data');
     }
 
     public function test_report_retains_excel_rows_and_distinguishes_conflicts_invalid_values_and_stale_matches(): void

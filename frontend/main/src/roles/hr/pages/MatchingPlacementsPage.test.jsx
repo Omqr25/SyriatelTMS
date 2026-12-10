@@ -68,7 +68,7 @@ function showPage(path = "/hr/placements") {
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
-  getProgramsApi.mockResolvedValue({ programs: [{ id: 5, name: "November cycle", has_applicants: true }, { id: 6, name: "Earlier cycle", archived_at: date }] });
+  getProgramsApi.mockResolvedValue({ programs: [{ id: 5, name: "November cycle", lifecycle_phase: "registration_closed", has_applicants: true }, { id: 6, name: "Earlier cycle", archived_at: date }] });
   getDepartmentsApi.mockResolvedValue({ data: [{ id: 3, name: "Technology" }] });
   matching.getMatchingRuns.mockResolvedValue(overview);
   matching.getMatchingPositions.mockResolvedValue(positions);
@@ -119,6 +119,20 @@ it("queues a run and polls its results, then locks an alternate position for the
   expect(matching.removePlacementLock).toHaveBeenCalledWith(5, 106, "en");
   expect(screen.queryByRole("button", { name: "Remove lock" })).toBeNull();
   expect(screen.getByRole("button", { name: "View placement details for Sara" })).toBeTruthy();
+});
+
+it("loads an eligible program automatically and switches program-scoped reads", async () => {
+  getProgramsApi.mockResolvedValue({ programs: [
+    { id: 8, name: "Future", lifecycle_phase: "upcoming" },
+    { id: 5, name: "Closed registration", lifecycle_phase: "registration_closed", has_applicants: true },
+    { id: 7, name: "In training", lifecycle_phase: "in_progress" },
+  ] });
+  showPage();
+  const programs = await screen.findByRole("combobox", { name: "Training cycle" });
+  expect(programs.value).toBe("5");
+  expect(within(programs).queryByRole("option", { name: "Future" })).toBeNull();
+  fireEvent.change(programs, { target: { value: "7" } });
+  await waitFor(() => expect(matching.getMatchingRuns).toHaveBeenLastCalledWith(7, expect.any(AbortSignal)));
 });
 
 it("opens an archived run deep link and requests the next results page", async () => {

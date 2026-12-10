@@ -193,6 +193,39 @@ class CurrentHrProgramRecordsTest extends TestCase
         $this->getJson("/api/v1/hr/historical-records/$historical/evaluations/{$evaluations[2]}")->assertOk();
     }
 
+    public function test_notification_rechecks_grace_and_requires_the_actual_recipient(): void
+    {
+        $this->travelTo(Carbon::parse('2030-07-12 22:00:00', 'UTC'));
+        $trainee = $this->attendanceTrainee();
+        $program = $trainee->application->trainingProgram;
+        $program->forceFill(['start_date' => '2030-07-01', 'end_date' => '2030-07-06', 'completed_on' => '2030-07-07'])->save();
+        $evaluation = Evaluation::factory()->for($trainee)->for($trainee->trainer)->create();
+        $hr = $this->attendanceUser(UserRole::TRAINING_TEAM);
+        $notification = \App\Models\Notification::create([
+            'type' => 'evaluation_completed', 'title' => 'Evaluation', 'description' => 'Saved',
+            'metadata' => ['record_type' => 'evaluation', 'record_id' => $evaluation->id],
+        ]);
+        $notification->notified()->create(['notified_id' => $hr->id]);
+        $path = "/api/v1/notification/{$notification->id}/destination";
+
+        $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api')->getJson($path)->assertNotFound();
+        $this->actingAs($hr, 'api')->getJson('/api/v1/notification/myNotifications')->assertOk()
+            ->assertJsonPath('data.0.destination_path', "/hr/notification/{$notification->id}");
+        $this->getJson($path)->assertOk()->assertJsonPath('data.path', "/hr/trainees?tab=evaluations&record={$evaluation->id}");
+        $this->travel(1)->days();
+        $this->getJson($path)->assertOk()->assertJsonPath('data.path', "/hr/historical-records/{$program->id}?tab=evaluations&record={$evaluation->id}");
+
+        $supervisor = $trainee->trainer->user;
+        $interview = Interview::factory()->for($trainee->trainer)->for($trainee->application)->create();
+        $notice = \App\Models\Notification::create([
+            'type' => 'interview', 'title' => 'Interview', 'description' => 'Scheduled',
+            'metadata' => ['interview_id' => $interview->id],
+        ]);
+        $notice->notified()->create(['notified_id' => $supervisor->id]);
+        $this->actingAs($supervisor, 'api')->getJson("/api/v1/notification/{$notice->id}/destination")
+            ->assertOk()->assertJsonPath('data.path', "/supervisor/interviews?record={$interview->id}");
+    }
+
     private function program(array $overrides = []): TrainingProgram
     {
         return TrainingProgram::factory()->create($overrides + [

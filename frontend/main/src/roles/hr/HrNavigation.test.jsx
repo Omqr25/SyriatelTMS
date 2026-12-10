@@ -1,3 +1,4 @@
+import api from "../../Api/axios";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
@@ -290,4 +291,19 @@ it("defaults to Departments and preserves explicit Supervisor context and histor
   expect(address()).toBe("/hr/organization?tab=departments");
   fireEvent.click(screen.getByRole("button", { name: "Browser Forward" }));
   expect(address()).toBe(supervisors);
+});
+
+it("resolves the signed-in notification link at click time and keeps record context", async () => {
+  getUnreadCount.mockResolvedValue(0);
+  const request = vi.spyOn(api, "get").mockResolvedValueOnce({
+    data: { data: { path: "/hr/admissions?tab=interviews&feedback=21" } },
+  });
+  try {
+    await open("/hr/notification/42");
+    expect(await screen.findByText("Interview content")).toBeTruthy();
+    expect(request).toHaveBeenCalledWith("notification/42/destination", { signal: expect.any(AbortSignal) });
+    expect(screen.getByTestId("location").textContent).toBe("/hr/admissions?tab=interviews&feedback=21");
+  } finally {
+    request.mockRestore();
+  }
 });
