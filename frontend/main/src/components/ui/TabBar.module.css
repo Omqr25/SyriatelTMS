@@ -52,3 +52,15 @@
   border-block-end-color: currentColor;
   font-weight: 700;
 }
+
+@media (max-width: 580px) {
+  .tabs,
+  .embedded {
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+
+  .track { grid-auto-columns: minmax(min-content, 1fr); }
+
+  .tab { overflow-wrap: normal; }
+}

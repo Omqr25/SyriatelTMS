@@ -56,3 +56,16 @@
 }
 
 .templateAction { justify-self: end; }
+
+@media (max-width: 580px) {
+  .history { padding: 12px; }
+
+  .intake {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .workflow button { white-space: normal; }
+}
