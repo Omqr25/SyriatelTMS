@@ -21,8 +21,8 @@ vi.mock("./hrSurveyApi", () => ({
   surveyAction: vi.fn(),
 }));
 
-const cohort = { id: 7, name: "Winter cohort" };
-const previousCohort = { id: 5, name: "Autumn cohort" };
+const cohort = { id: 7, name: "Winter cohort", lifecycle_phase: "in_progress" };
+const previousCohort = { id: 5, name: "Autumn cohort", lifecycle_phase: "in_progress" };
 const survey = {
   id: 12,
   title: "Workshop check-in",
@@ -60,6 +60,23 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+});
+
+it("requires an explicit destination even when only one program is eligible", async () => {
+  getProgramsApi.mockResolvedValue({ programs: [cohort] });
+  open();
+  expect(screen.queryByLabelText("Training cohort")).toBeNull();
+  const create = screen.getByRole("button", { name: "New Survey" });
+  await waitFor(() => expect(create.disabled).toBe(false));
+  fireEvent.click(create);
+  const dialog = within(screen.getByRole("dialog"));
+  const program = dialog.getByLabelText("Training cohort");
+  expect(program.value).toBe("");
+  expect(program.required).toBe(true);
+  fireEvent.change(program, { target: { value: "7" } });
+  await waitFor(() => expect(api.countEligibleSurveyTrainees).toHaveBeenCalledWith(
+    expect.objectContaining({ training_program_id: "7" }), expect.any(AbortSignal),
+  ));
 });
 
 it("saves an ordered draft and sends its current revision when scheduling in Damascus time", async () => {

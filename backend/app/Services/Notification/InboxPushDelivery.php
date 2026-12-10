@@ -148,7 +148,8 @@ class InboxPushDelivery
         }
 
         $notification = $recipient->notification;
-        $path = match ($recipient->user->roles->first()?->role) {
+        $role = $recipient->user->roles->first()?->role;
+        $path = NotificationDestination::link($notification, $role) ?? match ($role) {
             UserRole::TRAINING_TEAM => '/hr/notification',
             UserRole::TRAINER => '/supervisor/notification',
             UserRole::TRAINEE => '/trainee/notification',
@@ -162,7 +163,7 @@ class InboxPushDelivery
                 'inbox_path' => $path,
             ],
         ];
-        if (in_array($notification->type, Notification::SURVEY_TYPES, true) && isset($notification->metadata['survey_id'])) {
+        if ($role === UserRole::TRAINEE && in_array($notification->type, Notification::SURVEY_TYPES, true) && isset($notification->metadata['survey_id'])) {
             $surveyId = (int) $notification->metadata['survey_id'];
             $message['data']['survey_id'] = (string) $surveyId;
             $message['data']['inbox_path'] = '/trainee/surveys/'.$surveyId;

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Training;
 
+use App\Services\Evaluation\EvaluationLifecycle;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -34,6 +35,7 @@ class TrainingProgramResource extends JsonResource
             ),
             'archived_at' => ($this->archived_at ?? $this->drafted_at)?->toIso8601String(),
             $this->mergeWhen(isset($this->applications_exists), fn () => [
+                'evaluation_closes_at' => $this->resource->isDraft() ? null : EvaluationLifecycle::closesAt($this->resource)->toIso8601String(),
                 'revision' => $this->revision,
                 'has_applicants' => (bool) $this->applications_exists,
                 'delete_block' => $this->resource->deletionBlock(),

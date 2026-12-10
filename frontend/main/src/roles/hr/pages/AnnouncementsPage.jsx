@@ -1,4 +1,4 @@
-import { useProgramWorkspace } from "../workspace/ProgramWorkspace";
+import { useSearchParams } from "react-router-dom";
 import { Clock, Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,6 +13,8 @@ import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import Loading from "../../../components/ui/Loading";
 import useAnnouncements from "../../../hooks/useAnnouncements";
 import { getDepartmentsApi } from "../../../Api/HrApi/departmentsApi";
+import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
+import { isHistoricalProgram, programPhase } from "../workspace/programPresentation";
 import {
   deleteAnnouncementApi, getAllAnnouncementsApi, sendAnnouncementsApi, updateAnnouncementApi,
 } from "../../../Api/HrApi/hrApi";
@@ -20,6 +22,7 @@ import styles from "./AnnouncementsPage.module.css";
 
 function AnnouncementFormModal({
   editing,
+  programs,
   departments,
   departmentsError,
   allTrainees,
@@ -32,7 +35,8 @@ function AnnouncementFormModal({
     title: editing?.title ?? "",
     details: editing?.description ?? "",
     department_id: editing?.department_id != null ? String(editing.department_id) : "",
-  }), [editing]);
+    programId: !editing && programs.length === 1 ? String(programs[0].id) : "",
+  }), [editing, programs]);
   const [values, setValues] = useState(initialValues);
   const [validationError, setValidationError] = useState(false);
   const formId = useId();
@@ -55,7 +59,8 @@ function AnnouncementFormModal({
       description,
       department_id: values.department_id ? Number(values.department_id) : null,
     };
-    const saved = await onSave(body);
+    if (!editing && !values.programId) return;
+    const saved = await onSave(editing ? body : { ...body, training_program_id: values.programId });
     if (saved) forceClose();
   }
 
@@ -78,6 +83,15 @@ function AnnouncementFormModal({
     >
       {({ forceClose }) => (
         <form id={formId} className={form.form} onSubmit={(event) => handleSubmit(event, forceClose)}>
+          {!editing && (
+            <Field label={t("workspace.program")} localizeValidation>
+              <Select name="training_program_id" value={values.programId} required disabled={loadingCreate}
+                onChange={(event) => updateField("programId", event.target.value)}>
+                <option value="">{t("workspace.choose")}</option>
+                {programs.map((program) => <option key={program.id} value={program.id}>{program.name}</option>)}
+              </Select>
+            </Field>
+          )}
           <Field label={t("announcements.title")} localizeValidation
             error={validationError && !values.title.trim() ? t("common:formValidation.required") : undefined}>
             <Input
@@ -124,16 +138,21 @@ function AnnouncementFormModal({
 }
 
 export default function AnnouncementsPage() {
-  const program = useProgramWorkspace();
-  const canWrite = !program || (program.lifecycle_phase === "in_progress" && !program.archived_at);
   const { t, i18n } = useTranslation("hr");
   const { announcements, loading, loadingCreate, sendAnnouncement, mutateAnnouncement } = useAnnouncements(
     getAllAnnouncementsApi, sendAnnouncementsApi,
   );
   const [dialog, setDialog] = useState(null);
+  const [query, setQuery] = useSearchParams();
+  const requested = announcements.find(({ id }) => String(id) === query.get("record"));
+  const activeDialog = dialog ?? (requested ? { type: "details", announcement: requested } : null);
   const [departments, setDepartments] = useState([]);
   const [departmentsError, setDepartmentsError] = useState(false);
-  const editing = dialog?.announcement;
+  const [programs, setPrograms] = useState([]);
+  const [programsError, setProgramsError] = useState(false);
+  const trainingPrograms = useMemo(() => programs.filter((program) =>
+    programPhase(program) === "in_progress" && !isHistoricalProgram(program)), [programs]);
+  const editing = activeDialog?.announcement;
   const allTrainees = t("common:audience.allTrainees");
   const dateFormat = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "short", timeStyle: "short", timeZone: "Asia/Damascus",
@@ -149,12 +168,28 @@ export default function AnnouncementsPage() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const controller = new AbortController();
+    getProgramsApi(controller.signal).then(({ programs }) => {
+      if (!controller.signal.aborted) setPrograms(programs);
+    }).catch(() => {
+      if (!controller.signal.aborted) setProgramsError(true);
+    });
+    return () => controller.abort();
+  }, []);
+
   function openDialog(type, announcement) {
     setDialog({ type, announcement });
   }
 
   function closeDialog() {
-    if (!loadingCreate) setDialog(null);
+    if (loadingCreate) return;
+    setDialog(null);
+    if (query.has("record")) {
+      const next = new URLSearchParams(query);
+      next.delete("record");
+      setQuery(next, { replace: true });
+    }
   }
 
   function saveAnnouncement(body) {
@@ -180,7 +215,8 @@ export default function AnnouncementsPage() {
 
   return (
     <>
-      {canWrite && <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
+      {programsError && <p role="alert" className={styles.error}>{t("workspace.loadError")}</p>}
+      {trainingPrograms.length > 0 && <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
         {t("announcements.send")}
       </FloatingActionButton>}
       <div className={styles.list}>
@@ -209,7 +245,8 @@ export default function AnnouncementsPage() {
               <div className={styles.actions}>
                 <Button size="sm" variant="secondary" icon={Eye}
                   onClick={() => openDialog("details", announcement)}>{t("workspace.details")}</Button>
-                {canWrite && !announcement.survey_id && !announcement.read_only && <>
+                {!announcement.survey_id && !announcement.read_only
+                  && trainingPrograms.some(({ id }) => id === announcement.training_program_id) && <>
                   <Button size="sm" variant="secondary" icon={Pencil}
                     onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>
                   <Button size="sm" variant="soft" icon={Trash2}
@@ -225,6 +262,7 @@ export default function AnnouncementsPage() {
         <AnnouncementFormModal
           key={`${dialog.type}-${editing?.id ?? "new"}`}
           editing={editing}
+          programs={trainingPrograms}
           departments={departments}
           departmentsError={departmentsError}
           allTrainees={allTrainees}
@@ -233,7 +271,7 @@ export default function AnnouncementsPage() {
           onSave={saveAnnouncement}
         />
       )}
-      {dialog?.type === "details" && (
+      {activeDialog?.type === "details" && (
         <Modal title={editing.title} onClose={closeDialog}>
           <p className={styles.details}>{editing.description}</p>
         </Modal>

@@ -26,6 +26,7 @@ export default function TrainingProgramTaskCard({ task, available }) {
   };
 
   const late =
+    !task.historical &&
     task.deadline_iso &&
     new Date(task.deadline_iso) <= new Date() &&
     ["pending", "in progress", "need fix"].includes(task.status);

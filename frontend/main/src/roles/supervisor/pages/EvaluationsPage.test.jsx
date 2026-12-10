@@ -175,7 +175,7 @@ it("shows historical expired and pending requests as read-only and excludes them
   expect(history.open).toBe(false);
   history.open = true;
   expect(within(history).getByText("805")).toBeTruthy();
-  expect(within(history).getByText("Expired")).toBeTruthy();
+  expect(within(history).getByText("Rejected automatically (deadline passed)")).toBeTruthy();
   expect(within(history).queryByRole("button", { name: "Review Request" })).toBeNull();
   const buttons = within(history).getAllByRole("button", { name: "View details", exact: true });
   expect(buttons).toHaveLength(2);

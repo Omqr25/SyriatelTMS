@@ -7,6 +7,7 @@ use App\Models\CertificateBatch;
 use App\Models\CertificateTemplateVersion;
 use App\Models\Trainee;
 use App\Models\TrainingProgram;
+use App\Services\Training\ProgramLifecycleGuard;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -72,6 +73,7 @@ final class CertificateIssuanceRoster
 
     public function plan(TrainingProgram $program, CertificateTemplateVersion $version, array $selection): array
     {
+        app(ProgramLifecycleGuard::class)->ensureNotArchived($program);
         if ($version->template->archived_at !== null) {
             throw ValidationException::withMessages(['issuance' => __('certificates.template_archived')]);
         }

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Surveys\CloneSurveyRequest;
 use App\Http\Requests\Surveys\SaveSurveyRequest;
 use App\Models\Survey;
+use App\Models\TrainingProgram;
 use App\Services\Surveys\SurveyAnalytics;
 use App\Services\Surveys\SurveyBuilder;
 use App\Services\Surveys\SurveyLifecycle;
@@ -27,15 +28,16 @@ class HrSurveyController extends Controller
         private readonly SurveyAnalytics $analytics,
     ) {}
 
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, bool $current = false): JsonResponse
     {
         $filters = $request->validate([
             'status' => ['sometimes', Rule::enum(SurveyStatus::class)],
-            'training_program_id' => ['sometimes', 'integer', 'exists:training_programs,id'],
+            ...($current ? [] : ['training_program_id' => ['sometimes', 'integer', 'exists:training_programs,id']]),
         ]);
 
         $query = Survey::query()
-            ->when(ProgramWorkspace::requestedId(), fn (Builder $query, $id) => $query->where('training_program_id', $id))
+            ->when($current, fn (Builder $query) => $this->scopeCurrentSurveys($query))
+            ->when($current ? null : ProgramWorkspace::requestedId(), fn (Builder $query, $id) => $query->where('training_program_id', $id))
             ->when(
                 isset($filters['status']),
                 fn (Builder $query) => $query->where('status', $filters['status']),
@@ -43,6 +45,19 @@ class HrSurveyController extends Controller
             );
 
         return $this->listResponse($query);
+    }
+
+    private function scopeCurrentSurveys(Builder $query): Builder
+    {
+        $programs = TrainingProgram::visible()->get();
+        $training = $programs->filter(fn (TrainingProgram $program) => $this->roster->denial($program, false) === null);
+        $completed = $programs->diff($training)
+            ->filter(fn (TrainingProgram $program) => $this->roster->denial($program, true) === null);
+
+        return $query->where(fn (Builder $programs) => $programs
+            ->whereIn('training_program_id', $training->modelKeys())
+            ->orWhere(fn (Builder $alumni) => $alumni->where('include_completed_trainees', true)
+                ->whereIn('training_program_id', $completed->modelKeys())));
     }
 
     public function history(Request $request): JsonResponse

@@ -23,7 +23,9 @@ function Workspace({ programId, milestoneId }) {
   const [params, setParams] = useSearchParams();
   const { pathname, search } = useLocation();
   const program = useProgramQuery(getProgramApi, programId);
-  const candidates = useProgramQuery(getTaskCandidatesApi, programId);
+  const canAssign = program.data?.can_assign_tasks;
+  const canCreateDraft = program.data?.can_update;
+  const candidates = useProgramQuery(getTaskCandidatesApi, canAssign ? programId : null);
   const [selected, setSelected] = useState([]);
   const [recipients, setRecipients] = useState(null);
   const [announcement, setAnnouncement] = useState("");
@@ -95,10 +97,12 @@ function Workspace({ programId, milestoneId }) {
         <>
           <header className={styles.hero}>
             <span className={styles.heroIcon}><Layers3 size={26} aria-hidden="true" /></span>
-            <div className={styles.heroBody}><h1>{phase.name}</h1>{phase.description && <p>{phase.description}</p>}</div>
-            <div className={styles.actions}>
-              <Button variant="secondary" size="sm" icon={Plus} onClick={() => setRecipients([])}>{t("newDraft")}</Button>
+            <div className={styles.heroBody}>
+              <h1>{phase.name}</h1>
+              {phase.description && <p>{phase.description}</p>}
+              {program.data.historical && <p>{t("historicalReadOnly")}</p>}
             </div>
+            {canCreateDraft && <Button variant="secondary" size="sm" icon={Plus} onClick={() => setRecipients([])}>{t("newDraft")}</Button>}
           </header>
 
           <TabBar links label={t("viewLabel")} selected={view} tabs={[
@@ -119,7 +123,7 @@ function Workspace({ programId, milestoneId }) {
             ) : <div className={styles.empty}>
               <UsersRound size={26} aria-hidden="true" />
               <h2>{t("noGroups")}</h2>
-              <p>{t("groupHint")}</p>
+              {canAssign && <p>{t("groupHint")}</p>}
               <Button variant="secondary" onClick={() => changeView("trainees")}>{t("trainees")}</Button>
             </div>
           ) : traineeId ? (
@@ -145,7 +149,7 @@ function Workspace({ programId, milestoneId }) {
                 <Button size="sm" variant="secondary" onClick={candidates.reload}>{t("taskWorkspace:retry")}</Button>
               </div>}
               <div className={styles.rosterHeading}>
-                <div><h2>{t("trainees")}</h2><p>{t("selectHint")}</p></div>
+                <div><h2>{t("trainees")}</h2>{canAssign && <p>{t("selectHint")}</p>}</div>
               </div>
 
               <div className={styles.rosterSearch}>
@@ -200,7 +204,9 @@ function Workspace({ programId, milestoneId }) {
         </>
       )}
 
-      {recipients && phase && <CreateTaskModal phase={phase} programId={programId} recipients={recipients} onUpdated={saved} onClose={() => setRecipients(null)} />}
+      {recipients && phase && (recipients.length ? canAssign : canCreateDraft) && (
+        <CreateTaskModal phase={phase} programId={programId} recipients={recipients} onUpdated={saved} onClose={() => setRecipients(null)} />
+      )}
     </div>
   );
 }

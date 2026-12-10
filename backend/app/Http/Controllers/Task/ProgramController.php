@@ -7,12 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Task\StoreProgramRequest;
 use App\Http\Requests\Task\UpdateProgramRequest;
 use App\Http\Resources\Task\ProgramResource;
-use App\Models\Program;
-use App\Models\User;
 use App\Services\Task\ProgramService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 
 class ProgramController extends Controller
 {
@@ -28,8 +24,11 @@ class ProgramController extends Controller
 
     public function ownedPrograms(Request $request)
     {
-        $programs=$this->programService->ownedPrograms($request);
-        return $this->success(ProgramResource::collection($programs));
+        return response()->json([
+            'message' => 'Success',
+            'data' => ProgramResource::collection($this->programService->ownedPrograms($request)),
+            'can_create' => $this->programService->canCreate($request->user('api')),
+        ]);
     }
 
     public function myProgram(Request $request)

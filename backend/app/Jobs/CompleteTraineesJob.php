@@ -31,7 +31,7 @@ class CompleteTraineesJob implements ShouldQueue
     {
         DB::transaction(function () {
             $program = TrainingProgram::lockForUpdate()->find($this->program->id);
-            if (! $program?->hasEnded()) {
+            if (! $program?->isVisible() || ! $program->hasEnded()) {
                 return;
             }
 

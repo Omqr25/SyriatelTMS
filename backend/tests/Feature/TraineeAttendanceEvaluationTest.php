@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\ApplicationStatus;
 use App\Enums\UserRole;
 use App\Models\{User, Trainee, Trainer, Department, Application, TrainingProgram, Evaluation, Absence, ReevaluationRequest, Role};
 use Tests\Support\UsesIsolatedForwardMigrations;
@@ -27,7 +28,10 @@ class TraineeAttendanceEvaluationTest extends TestCase
         $program = TrainingProgram::factory()->create([
             'start_date' => today()->subDays(10), 'end_date' => today()->addDays(3), 'status' => 'Closed',
         ]);
-        $application = Application::factory()->create(['training_program_id' => $program->id]);
+        $application = Application::factory()->create([
+            'training_program_id' => $program->id,
+            'status' => ApplicationStatus::ACTIVE,
+        ]);
         return Trainee::factory()->create(['user_id' => User::factory()->create()->id, 'department_id' => $department->id,
             'trainer_id' => $trainer->id, 'application_id' => $application->id]);
     }

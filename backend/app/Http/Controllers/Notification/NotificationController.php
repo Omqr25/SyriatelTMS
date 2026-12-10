@@ -6,6 +6,7 @@ use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Notification\NotificationResource;
 use App\Services\Notification\NotificationService;
+use App\Services\Notification\NotificationDestination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -38,6 +39,18 @@ class NotificationController extends Controller
                 $validated['search'] ?? null,
             )
         ));
+    }
+
+    public function destination(Request $request, int $id, NotificationDestination $destination): JsonResponse
+    {
+        $user = $request->user();
+        $notification = $user->notified()->where('notification_id', $id)
+            ->whereHas('notification', fn ($query) => $query->where('type', '<>', \App\Models\Notification::ANNOUNCEMENT_SYNC))
+            ->firstOrFail()->notification;
+        $role = $user->roles->first()?->role;
+        abort_unless($role, 403);
+
+        return $this->success(['path' => $destination->resolve($notification, $role)]);
     }
 
     public function unreadCount(Request $request): JsonResponse

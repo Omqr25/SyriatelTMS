@@ -10,6 +10,7 @@ use App\Models\CertificateEvent;
 use App\Models\Trainee;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Training\ProgramLifecycleGuard;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
@@ -79,6 +80,7 @@ final class CertificateRoster
 
         return DB::transaction(function () use ($actor, $program, $trainee, $exclude, $reason) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
+            app(ProgramLifecycleGuard::class)->ensureNotArchived($program);
             $trainee = $this->lockTrainee($program, $trainee->id);
             if ($exclude ? $this->status($program, $trainee) !== 'ready' :
                 ! $this->exclusion($program, $trainee) || $this->existing($program, $trainee)) {

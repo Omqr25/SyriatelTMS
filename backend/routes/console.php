@@ -52,6 +52,7 @@ Artisan::command('surveys:send-reminders', function (SurveyReminderService $remi
 Schedule::command('surveys:lifecycle')->everyMinute()->withoutOverlapping(5);
 Schedule::command('surveys:send-reminders')->everyFifteenMinutes()->withoutOverlapping(10);
 Schedule::command('training-programs:remind-hr')->hourly()->withoutOverlapping();
+Schedule::command('training-programs:remind-hr-to-archive')->hourly()->withoutOverlapping();
 Schedule::command('evaluations:expire-requests')->everyMinute()->withoutOverlapping();
 Schedule::command('training-programs:update-status')
     ->everyMinute()->withoutOverlapping(10);

@@ -9,7 +9,7 @@ import styles from './CertificatesPage.module.css';
 
 const CertificateFiles = createContext(null);
 
-export function CertificateFileProvider({ children }) {
+export function CertificateFileProvider({ children, filePath }) {
   const { t } = useTranslation('certificates');
   const [actionError, setActionError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,7 +29,7 @@ export function CertificateFileProvider({ children }) {
   async function openFile(certificate, download) {
     setBusy(true); setActionError('');
     try {
-      const { blob, filename } = await getCertificateFile(certificate.id, download);
+      const { blob, filename } = await getCertificateFile(certificate.id, download, filePath && `${filePath}/${certificate.id}/file`);
       if (!mounted.current) return;
       const url = URL.createObjectURL(blob);
       if (download) {

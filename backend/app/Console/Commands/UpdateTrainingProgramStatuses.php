@@ -22,7 +22,7 @@ class UpdateTrainingProgramStatuses extends Command
     {
         $today = today(TrainingProgram::TIMEZONE)->toDateString();
         $failed = false;
-        TrainingProgram::query()->where(function ($q) use ($today) {
+        TrainingProgram::whereNull('archived_at')->where(function ($q) use ($today) {
             $q->where(fn ($q) => $q->visible()->whereDate('application_start_date', '<=', $today)
                 ->where(fn ($q) => $q->whereNull('registration_has_opened')->orWhere('registration_has_opened', false)))
                 ->orWhere(fn ($q) => $q->operational()->where('status', TrainingProgramStatus::CLOSED)
@@ -41,7 +41,7 @@ class UpdateTrainingProgramStatuses extends Command
             }
         });
 
-        TrainingProgram::whereNull('drafted_at')
+        TrainingProgram::visible()
             ->where(fn ($q) => $q->where('end_date', '<', $today)->orWhereNotNull('completed_on'))
             ->where(function ($q) {
                 $q->whereNull('completed_on')

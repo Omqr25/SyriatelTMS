@@ -79,8 +79,8 @@ it.each([
   },
 );
 
-it("redirects from applicant details to Assigned Requests with the applicant ID", async () => {
-  const applicant = { id: 42, full_name: "Alice", status: "qualified" };
+it("redirects from applicant details to the operational Assigned Requests list with the applicant ID", async () => {
+  const applicant = { id: 42, full_name: "Alice", status: "qualified", training_program_id: 17 };
   useApplicants.mockReturnValue({
     applicants: [applicant],
     applicant,

@@ -27,6 +27,7 @@ use App\Services\File\FileStorageService;
 use App\Services\MatchingServiceClient;
 use App\Services\Notification\InboxPublisher;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -186,7 +187,7 @@ class ApplicationService
         return $application->load(self::RESOURCE_RELATIONS);
     }
 
-    public function findAll(Request $request)
+    public function findAll(Request $request, bool $current = false)
     {
         $options = $request->validate([
             'gpa_eligibility' => ['sometimes', 'required', 'string', Rule::in(['eligible', 'not_eligible'])],
@@ -195,9 +196,10 @@ class ApplicationService
             'sort_direction' => ['sometimes', 'required', 'string', Rule::in(['asc', 'desc'])],
         ]);
 
-        $program = ProgramWorkspace::selected();
+        $program = $current ? null : ProgramWorkspace::selected();
         $historical = $program && ($program->hasEnded() || ! $program->isVisible());
         $query = Application::filter($request->query())
+            ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
             ->when($program, fn ($query) => $query->where('training_program_id', $program->id))
             ->when(! $historical, fn ($query) => $query->whereNotIn('status', [
                 ApplicationStatus::FIRED->value,
@@ -241,19 +243,24 @@ class ApplicationService
             );
     }
 
-    public function assignedAndQualifiedApplications()
+    private function recruitmentProgramIds(bool $current): Builder|array
     {
-        $training_program = ProgramWorkspace::selected() ?? $this->trainingProgramService->upcomingTrainingProgram();
-
-        if (! $training_program) {
-            return collect();
+        if ($current) {
+            return CurrentProgramRecords::programs()->select('id');
         }
 
+        $program = ProgramWorkspace::selected() ?? $this->trainingProgramService->upcomingTrainingProgram();
+
+        return $program ? [$program->id] : [];
+    }
+
+    public function assignedAndQualifiedApplications(bool $current = false)
+    {
         return Application::with([
             'latestAssignment.trainer.user.roles',
             'latestAssignment.trainer.department',
         ])
-            ->where('training_program_id', $training_program->id)
+            ->whereIn('training_program_id', $this->recruitmentProgramIds($current))
             ->whereIn('status', [
                 ApplicationStatus::ASSIGNED,
                 ApplicationStatus::QUALIFIED,
@@ -264,20 +271,14 @@ class ApplicationService
         //            ->orWhere('status',ApplicationStatus::QUALIFIED)->get();
     }
 
-    public function interviewApplications()
+    public function interviewApplications(bool $current = false)
     {
-        $training_program = ProgramWorkspace::selected() ?? $this->trainingProgramService->upcomingTrainingProgram();
-
-        if (! $training_program) {
-            return collect();
-        }
-
         return Application::with([
             'latestInterview',
             'latestAssignment.trainer.user.roles',
             'latestAssignment.trainer.department',
         ])
-            ->where('applications.training_program_id', $training_program->id)
+            ->whereIn('applications.training_program_id', $this->recruitmentProgramIds($current))
             ->whereIn('applications.status', [
                 ApplicationStatus::FOR_INTERVIEW,
                 ApplicationStatus::INTERVIEWED,

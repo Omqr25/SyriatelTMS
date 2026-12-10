@@ -292,4 +292,78 @@ class TraineeTaskWorkflowTest extends TestCase
         $this->artisan('app:update-overdue-tasks')->assertSuccessful();
         $this->assertSame(TaskStatus::COMPLETED,$this->task->fresh()->status);
     }
+
+    public function test_supervisor_can_read_and_download_past_tasks_without_changing_status_or_progress(): void
+    {
+        $phase = $this->task->milestone;
+        $program = $phase->program;
+        $cycle = $program->trainingProgram;
+        $subtask = ['title' => 'Read the guide', 'completed' => true];
+        $link = 'https://example.test/training-guide.pdf';
+        $this->task->update(['status' => TaskStatus::IN_PROGRESS, 'subtasks' => [$subtask]]);
+        $this->task->attachments()->create(['path' => $link]);
+        $evidence = $this->upload()->assertOk()->json('data.id');
+        $draft = Task::factory()->create(['milestone_id' => $phase->id, 'status' => TaskStatus::DRAFT]);
+        $pending = Task::factory()->create([
+            'milestone_id' => $phase->id,
+            'trainee_id' => $this->trainee->id,
+            'deadline' => $this->task->deadline,
+        ]);
+
+        $this->actingAs($this->trainer->user, 'api');
+        $planUrl = '/api/v1/program/'.$program->id;
+        $this->getJson($planUrl)->assertOk()
+            ->assertJsonPath('data.historical', false)
+            ->assertJsonPath('data.can_assign_tasks', true);
+        $this->getJson($this->url())->assertOk()->assertJsonPath('data.task.can_review', true);
+
+        $this->travelTo($cycle->completionAt()->addSecond());
+        $this->getJson('/api/v1/program/ownedPrograms')->assertOk()
+            ->assertJsonPath('data.0.id', $program->id)
+            ->assertJsonPath('data.0.historical', true);
+        $this->getJson($planUrl)->assertOk()
+            ->assertJsonPath('data.can_update', false)
+            ->assertJsonPath('data.can_delete', false)
+            ->assertJsonPath('data.can_assign_tasks', false)
+            ->assertJsonPath('data.phases.0.id', $phase->id)
+            ->assertJsonCount(3, 'data.phases.0.tasks');
+        $this->getJson($planUrl.'/task-candidates')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/task/'.$phase->id)->assertOk()->assertJsonCount(3, 'data');
+        $this->getJson($this->url())->assertOk()
+            ->assertJsonPath('data.can_update', false)
+            ->assertJsonPath('data.task.status', 'for review')
+            ->assertJsonPath('data.task.can_review', false)
+            ->assertJsonPath('data.task.subtasks.0', $subtask)
+            ->assertJsonPath('data.task.attachments.0.path', $link)
+            ->assertJsonPath('data.task.evidences.0.id', $evidence);
+        $this->getJson('/api/v1/task/tasks/'.$draft->id)->assertOk()
+            ->assertJsonPath('data.task.can_delete', false);
+        $download = '/api/v1/task/'.$evidence.'/download';
+        $this->get($download)->assertOk();
+
+        $this->putJson($planUrl, ['title' => 'Changed'])->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->putJson($planUrl, ['phases' => []])->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->deleteJson($planUrl)->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->postJson('/api/v1/task/'.$phase->id.'/tasks', [
+            'name' => 'Late task', 'deadline' => now()->addDay()->toIso8601String(), 'priority' => 1,
+        ])->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->putJson('/api/v1/task/tasks/'.$draft->id, ['trainee_id' => $this->trainee->id])
+            ->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->deleteJson('/api/v1/task/tasks/'.$draft->id)->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->postJson($this->url('/feedback'), ['evidence_id' => $evidence, 'status' => 'completed', 'feedback' => 'Late review'])
+            ->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+
+        (new \App\Jobs\MarkTaskAsOverdueJob($pending))->handle();
+        $this->artisan('app:update-overdue-tasks')->assertSuccessful();
+        $this->assertSame(TaskStatus::PENDING, $pending->fresh()->status);
+        $this->assertSame(TaskStatus::ForReview, $this->task->fresh()->status);
+        $this->assertSame(TaskStatus::DRAFT, $draft->fresh()->status);
+        $this->assertDatabaseCount('feedbacks', 0);
+
+        $other = $this->user('SUPERVISOR');
+        Trainer::factory()->create(['user_id' => $other->id, 'department_id' => $program->department_id]);
+        $this->actingAs($other, 'api')->getJson($planUrl)->assertForbidden();
+        $this->getJson($this->url())->assertForbidden();
+        $this->getJson($download)->assertForbidden();
+    }
 }

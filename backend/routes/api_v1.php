@@ -86,6 +86,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [NotificationController::class, 'index']);
             Route::get('myNotifications', [NotificationController::class, 'myNotifications']);
             Route::get('sentByMe', [NotificationController::class, 'index']);
+            Route::get('{id}/destination', [NotificationController::class, 'destination'])->whereNumber('id');
             Route::get('unread-count', [NotificationController::class, 'unreadCount']);
             Route::patch('read-all', [NotificationController::class, 'markAllAsRead']);
             Route::patch('{id}/read', [NotificationController::class, 'markAsRead'])->whereNumber('id');
@@ -193,6 +194,38 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(['role:HR', UseRequestLocale::class])->group(function () {
             Route::get('hr/profile', [AuthController::class, 'hrProfile']);
+
+            Route::prefix('hr/current')->group(function () {
+                Route::get('surveys', [HrSurveyController::class, 'index'])->defaults('current', true);
+                Route::get('english-score-imports', [EnglishScoreImportController::class, 'index'])->defaults('current', true);
+                Route::get('applicants', [ApplicationController::class, 'findAll'])->defaults('current', true);
+                Route::get('trainees', [TraineeController::class, 'findAll'])->defaults('current', true);
+                Route::get('announcements', [AnnoncementController::class, 'getSentByMe'])->defaults('current', true);
+                Route::get('assigned-applications', [ApplicationController::class, 'assignedAndQualifiedApplications'])->defaults('current', true);
+                Route::get('interviews', [ApplicationController::class, 'interviewApplications'])->defaults('current', true);
+                Route::get('interviews/{interview}/feedback', [ApplicationController::class, 'interviewFeedback'])->whereNumber('interview')->defaults('current', true);
+                Route::get('evaluations', [EvaluationController::class, 'findAll'])->defaults('current', true);
+                Route::prefix('attendance')->group(function () {
+                    Route::get('summary', [AttendanceRecordsController::class, 'summary'])->defaults('current', true);
+                    Route::get('options', [AttendanceRecordsController::class, 'options'])->defaults('current', true);
+                    Route::get('trainees/{trainee}', [AttendanceRecordsController::class, 'show'])->whereNumber('trainee')->defaults('current', true);
+                    Route::get('absences', [AbsenceController::class, 'index'])->defaults('current', true);
+                    Route::get('leaves', [VacationRequestController::class, 'approved'])->defaults('current', true);
+                });
+            });
+
+            Route::prefix('hr/historical-records/{program}')->where(['program' => '[0-9]+', 'record' => '[0-9]+'])
+                ->controller(\App\Http\Controllers\Training\HistoricalRecordsController::class)->group(function () {
+                    Route::get('/', 'overview');
+                    Route::get('applicants/{record}/attachments/{type}', 'attachment');
+                    Route::get('certificates/{record}/file/{action}', 'certificateFile')->whereIn('action', ['preview', 'download']);
+                    Route::get('english-score-imports', 'englishScoreImports');
+                    Route::get('english-score-imports/{record}/rows', 'englishScoreRows');
+                    Route::get('english-score-imports/{record}/exceptions', 'englishScoreExceptions');
+                    Route::get('{kind}', 'index');
+                    Route::get('{kind}/{record}', 'show');
+                });
+
             Route::prefix('training-programs/{program}/matching')
                 ->where(['program' => '[0-9]+', 'run' => '[0-9]+', 'position' => '[0-9]+', 'application' => '[0-9]+'])
                 ->middleware(UseRequestLocale::class)
@@ -253,6 +286,7 @@ Route::prefix('v1')->group(function () {
                     ->middleware(UseRequestLocale::class);
                 Route::post('/', [TrainingProgramController::class, 'store']);
                 Route::put('{training_program_id}', [TrainingProgramController::class, 'update']);
+                Route::get('{program}/archive-readiness', [TrainingProgramController::class, 'archiveReadiness'])->whereNumber('program');
                 Route::post('{training_program_id}/archive', [TrainingProgramController::class, 'archive']);
                 Route::post('{training_program_id}/restore', [TrainingProgramController::class, 'restore']);
                 Route::delete('{training_program_id}', [TrainingProgramController::class, 'delete']);

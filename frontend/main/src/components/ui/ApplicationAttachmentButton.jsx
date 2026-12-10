@@ -5,14 +5,14 @@ import { toast } from "react-toastify";
 import { downloadApplicationAttachment } from "../../Api/applicationAttachmentsApi";
 import Button from "./Button";
 
-export default function ApplicationAttachmentButton({ applicationId, attachmentType, children }) {
+export default function ApplicationAttachmentButton({ applicationId, attachmentType, path, children }) {
   const [downloading, setDownloading] = useState(false);
   const { t } = useTranslation("common");
 
   async function download() {
     setDownloading(true);
     try {
-      await downloadApplicationAttachment(applicationId, attachmentType);
+      await downloadApplicationAttachment(applicationId, attachmentType, path);
     } catch (error) {
       if (error.response?.status !== 401) {
         toast.error(t("attachmentDownloadFailed"), {

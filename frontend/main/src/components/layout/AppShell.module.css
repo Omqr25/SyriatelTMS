@@ -244,10 +244,10 @@
 @media (max-width: 580px) {
   .roleWithHeading { display: none; }
   .titleGroup h2 {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
+    min-inline-size: 0;
+    font-size: clamp(17px, 5vw, 20px);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
   }
   .menuBtn, .tools { flex-shrink: 0; }
   .tools { gap: 6px; }

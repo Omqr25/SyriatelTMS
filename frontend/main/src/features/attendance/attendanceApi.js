@@ -2,8 +2,13 @@ import api from "../../Api/axios";
 
 const requestLocale = () => ({ headers: { "Accept-Language": document.documentElement.lang } });
 
-export const getAttendance = (path, query, signal) =>
-  api.get(path, { params: new URLSearchParams(query), signal, ...requestLocale() }).then(({ data }) => data);
+export function getAttendance(path, query, signal) {
+  const params = new URLSearchParams(query);
+  const { headers } = requestLocale();
+  const programId = params.get("training_program_id");
+  if (programId) headers["X-Training-Program"] = programId;
+  return api.get(path, { params, signal, headers }).then(({ data }) => data);
+}
 
 export const attendanceLists = {
   absence: "attendance/absences",

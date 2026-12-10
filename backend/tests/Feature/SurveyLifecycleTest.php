@@ -169,6 +169,56 @@ class SurveyLifecycleTest extends TestCase
         $this->assertSame(SurveyStatus::ARCHIVED, app(SurveyLifecycle::class)->archive($closed->id)->status);
     }
 
+    public function test_archived_program_survey_drafts_are_readable_and_cannot_be_published_or_scheduled(): void
+    {
+        $survey = $this->draft(['include_completed_trainees' => true]);
+        $this->enroll($survey->trainingProgram);
+        TrainingProgram::whereKey($survey->training_program_id)->update([
+            'completed_on' => today(TrainingProgram::TIMEZONE)->subDays(8)->toDateString(),
+            'archived_at' => now(),
+        ]);
+
+        $url = '/api/v1/hr/surveys/'.$survey->id;
+        $this->actingAs($survey->creator, 'api')->getJson($url)
+            ->assertOk()->assertJsonPath('data.status', 'draft');
+        foreach ([
+            ['start_mode' => 'now'],
+            ['start_mode' => 'scheduled', 'opens_at' => now()->addHour()->toIso8601String()],
+        ] as $data) {
+            $this->postJson($url.'/publish', $data + ['expected_revision' => $survey->revision])
+                ->assertConflict()->assertJsonPath('code', 'PROGRAM_ARCHIVED');
+        }
+
+        $this->assertSame(SurveyStatus::DRAFT, $survey->fresh()->status);
+        $this->assertDatabaseCount('survey_recipients', 0);
+        $this->assertDatabaseCount('announcements', 0);
+    }
+
+    public function test_operational_hr_survey_list_uses_existing_program_eligibility(): void
+    {
+        $this->travelTo(today()->setTime(12, 0));
+        $first = $this->draft([]);
+        $second = $this->draft([]);
+        $completed = $this->draft(['include_completed_trainees' => true]);
+        $completed->trainingProgram->forceFill(['completed_on' => today()])->save();
+        $ordinary = $this->draft([]);
+        $ordinary->update(['training_program_id' => $completed->training_program_id]);
+        $archived = $this->draft(['include_completed_trainees' => true]);
+        $archived->trainingProgram->forceFill(['archived_at' => now()])->save();
+        $future = $this->draft([]);
+        $future->trainingProgram->forceFill(['start_date' => today()->addDays(2)])->save();
+
+        $path = '/api/v1/hr/current/surveys';
+        $this->actingAs($this->userWithRole(UserRole::TRAINER), 'api')->getJson($path)->assertForbidden();
+        $list = $this->actingAs($this->userWithRole(UserRole::TRAINING_TEAM), 'api')
+            ->getJson("$path?status=draft&training_program_id={$archived->training_program_id}", [
+                'X-Training-Program' => (string) $archived->training_program_id,
+            ])->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing([$first->id, $second->id, $completed->id], array_column($list, 'id'));
+        $this->getJson("/api/v1/hr/historical-records/{$archived->training_program_id}/surveys")
+            ->assertOk()->assertJsonPath('data.0.id', $archived->id);
+    }
+
     private function draft(array $attributes): Survey
     {
         $hr = $this->userWithRole(UserRole::TRAINING_TEAM);

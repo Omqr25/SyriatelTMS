@@ -7,20 +7,22 @@ export const getDashboardDataApi = async () => {
 };
 
 export const getAllEvaluationApi = async () => {
-  const response = await api.get("evaluation/allEvaluations");
+  const response = await api.get("hr/current/evaluations");
   console.log(response.data)
   return response.data;
 };
 
 
 export const getAllAnnouncementsApi = async () => {
-  const response = await api.get("announcement/getSentByMe");
+  const response = await api.get("hr/current/announcements");
   return response.data;
 };
 
 
-export const sendAnnouncementsApi = async (body) => {
-  const response = await api.post("announcement/hrSendAnnouncement", body);
+export const sendAnnouncementsApi = async ({ training_program_id, ...body }) => {
+  const response = await api.post("announcement/hrSendAnnouncement", body, {
+    headers: { "X-Training-Program": training_program_id },
+  });
   return response.data;
 };
 

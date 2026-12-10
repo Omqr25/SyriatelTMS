@@ -101,6 +101,28 @@ class EnglishScoreImportTest extends TestCase
         $this->getJson(self::URL)->assertJsonCount(1, 'data');
         $this->getJson('/api/v1/application')->assertOk()->assertJsonFragment(['id' => $match->id, 'english_test_score' => '0.00']);
         $this->getJson('/api/v1/application/'.$match->id)->assertJsonMissingPath('data.english_test_score');
+
+        $current = '/api/v1/hr/current/english-score-imports';
+        $this->getJson($current, ['X-Training-Program' => (string) $other->id])
+            ->assertOk()->assertJsonPath('data.0.id', $id);
+        $history = "/api/v1/hr/historical-records/{$program->id}/english-score-imports";
+        $this->getJson($history)->assertNotFound();
+        $draft = $this->preview($program, [['Test', 'absent@example.test', '55']])->assertCreated()->json('data.id');
+        $program->forceFill(['archived_at' => now()])->save();
+        $other->forceFill(['archived_at' => now()])->save();
+        $otherHistory = "/api/v1/hr/historical-records/{$other->id}/english-score-imports";
+
+        $this->getJson($current)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson(self::URL)->assertJsonCount(1, 'data');
+        $this->getJson($history, ['X-Training-Program' => (string) $other->id])
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $id);
+        $this->getJson("$history/$id/rows")->assertOk()->assertJsonPath('data.0.score', '0.00');
+        $this->get("$history/$id/exceptions")->assertOk()->assertDownload("english-score-exceptions-$id.xlsx");
+        $this->getJson($otherHistory)->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson("$otherHistory/$id/rows")->assertNotFound();
+        $this->getJson("$otherHistory/$id/exceptions")->assertNotFound();
+        $this->getJson("$history/$draft/rows")->assertNotFound();
+        $this->actingAs($this->user('SUPERVISOR'), 'api')->getJson($history)->assertForbidden();
     }
 
     public function test_report_retains_excel_rows_and_distinguishes_conflicts_invalid_values_and_stale_matches(): void

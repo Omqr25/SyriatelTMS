@@ -35,7 +35,7 @@ class VacationRequestService
         return $this->list($request);
     }
 
-    public function list(Request $request)
+    public function list(Request $request, bool $current = false)
     {
         $user = $request->user('api');
         $statuses = AttendanceAccess::isHr($user)
@@ -44,10 +44,12 @@ class VacationRequestService
         $filters = AttendanceLists::filters($request, ['name', 'start_date', 'end_date', 'created_at', 'status'], [
             'status' => ['nullable', Rule::in($statuses)],
             'date' => ['nullable', 'date_format:Y-m-d'],
-        ]);
-        $trainees = AttendanceLists::filterTrainees(AttendanceAccess::trainees($user), $user, $filters);
+            ...($current ? ['entry' => ['nullable', 'integer', 'min:1']] : []),
+        ], $current);
+        $trainees = AttendanceLists::filterTrainees(AttendanceAccess::trainees($user, $current), $user, $filters);
         $query = $this->visible($user)->with(self::RELATIONS)
             ->whereIn('vacation_requests.trainee_id', $trainees->select('trainees.id'))
+            ->when($filters['entry'] ?? null, fn (Builder $q, $id) => $q->whereKey($id))
             ->when($filters['status'] ?? null, fn (Builder $q, $status) => $q->where('status', $status))
             ->when($filters['date'] ?? null, fn (Builder $q, $date) => $q->overlapping($date, $date));
 

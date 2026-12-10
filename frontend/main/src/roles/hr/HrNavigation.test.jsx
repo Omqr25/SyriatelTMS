@@ -1,3 +1,4 @@
+import api from "../../Api/axios";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { useEffect } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
@@ -169,6 +170,17 @@ it("restores attendance filters and record context while prioritizing a fresh de
   expect(screen.getByTestId("location").textContent).toBe(deepLink);
 });
 
+it("removes old program context from the current list and restores it on the specialized tab", async () => {
+  getUnreadCount.mockResolvedValue(0);
+  const matching = "/hr/applicants?tab=matching&training_program_id=17&run=42";
+  await open(matching);
+  fireEvent.click(screen.getByRole("tab", { name: "Applicants" }));
+  expect(screen.getByTestId("location").textContent).toBe("/hr/applicants?tab=list");
+  expect(screen.getByText("Applicant list content")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Vacancy Matching" }));
+  expect(screen.getByTestId("location").textContent).toBe(matching);
+});
+
 it("keeps Certificates tab context separate and respects the unsaved-template guard", async () => {
   getUnreadCount.mockResolvedValue(0);
   const archive = "/hr/certificates?tab=archive&archiveProgram=9";
@@ -196,10 +208,10 @@ it("keeps Certificates tab context separate and respects the unsaved-template gu
 it.each([
   ["placements?program=5&run=91&tab=positions#record", "applicants", "matching", { program: "5", run: "91", section: "positions" }, "#record"],
   ["english-score-imports?batch=8", "applicants", "english-scores", { batch: "8" }],
-  ["assigned-requests?schedule=42", "admissions", "assigned", { schedule: "42" }],
-  ["interviews?feedback=21", "admissions", "interviews", { feedback: "21" }],
-  ["evaluations?record=33", "trainees", "evaluations", { record: "33" }],
-  ["attendance?tab=leave&trainee=42&date=2026-11-25", "trainees", "attendance", { trainee: "42", date: "2026-11-25", record_type: "leave" }],
+  ["assigned-requests?schedule=42&training_program_id=17", "admissions", "assigned", { schedule: "42" }],
+  ["interviews?feedback=21&training_program_id=17", "admissions", "interviews", { feedback: "21" }],
+  ["evaluations?record=33&training_program_id=17", "trainees", "evaluations", { record: "33" }],
+  ["attendance?tab=leave&trainee=42&date=2026-11-25&training_program_id=17&program_id=17", "trainees", "attendance", { trainee: "42", date: "2026-11-25", record_type: "leave" }],
   ["announcements", "content", "announcements", {}],
   ["gallery", "content", "gallery", {}],
   ["surveys?survey=12#preview", "content", "surveys", { survey: "12" }, "#preview"],
@@ -279,4 +291,19 @@ it("defaults to Departments and preserves explicit Supervisor context and histor
   expect(address()).toBe("/hr/organization?tab=departments");
   fireEvent.click(screen.getByRole("button", { name: "Browser Forward" }));
   expect(address()).toBe(supervisors);
+});
+
+it("resolves the signed-in notification link at click time and keeps record context", async () => {
+  getUnreadCount.mockResolvedValue(0);
+  const request = vi.spyOn(api, "get").mockResolvedValueOnce({
+    data: { data: { path: "/hr/admissions?tab=interviews&feedback=21" } },
+  });
+  try {
+    await open("/hr/notification/42");
+    expect(await screen.findByText("Interview content")).toBeTruthy();
+    expect(request).toHaveBeenCalledWith("notification/42/destination", { signal: expect.any(AbortSignal) });
+    expect(screen.getByTestId("location").textContent).toBe("/hr/admissions?tab=interviews&feedback=21");
+  } finally {
+    request.mockRestore();
+  }
 });

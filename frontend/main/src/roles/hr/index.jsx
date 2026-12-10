@@ -1,3 +1,4 @@
+import HistoricalRecordsPage from "./workspace/HistoricalRecordsPage";
 import { ProgramWorkspace } from "./workspace/ProgramWorkspace";
 import { HrAttendancePage } from "../../features/attendance/AttendancePage";
 import { HrCertificatesPage } from "../../features/certificates/CertificatesPage";
@@ -25,23 +26,23 @@ import NotificationsPage from "../../components/notification/NotificationsPage";
 import ProfilePage from "./pages/ProfilePage";
 
 const applicantsTabs = [
-  { id: "list", label: "navigation.applicantList", Component: ApplicantsPage, listLayout: true },
+  { id: "list", label: "navigation.applicantList", Component: ApplicantsPage, listLayout: true, current: true },
   { id: "matching", label: "navigation.matching", Component: MatchingPlacementsPage, listLayout: true },
-  { id: "english-scores", label: "navigation.englishScores", Component: EnglishScoreImportsPage },
+  { id: "english-scores", label: "navigation.englishScores", Component: EnglishScoreImportsPage, current: true },
 ];
 const admissionsTabs = [
-  { id: "assigned", label: "navigation.assigned", Component: AssignedRequestsPage, listLayout: true },
-  { id: "interviews", label: "nav.interviews", Component: InterviewsPage, listLayout: true },
+  { id: "assigned", label: "navigation.assigned", Component: AssignedRequestsPage, listLayout: true, current: true },
+  { id: "interviews", label: "nav.interviews", Component: InterviewsPage, listLayout: true, current: true },
 ];
 const traineesTabs = [
-  { id: "list", label: "navigation.traineeList", Component: TraineesPage, listLayout: true },
-  { id: "evaluations", label: "nav.evaluations", Component: EvaluationsPage, listLayout: true },
-  { id: "attendance", label: "navigation.attendance", Component: HrAttendancePage },
+  { id: "list", label: "navigation.traineeList", Component: TraineesPage, listLayout: true, current: true },
+  { id: "evaluations", label: "nav.evaluations", Component: EvaluationsPage, listLayout: true, current: true },
+  { id: "attendance", label: "navigation.attendance", Component: HrAttendancePage, current: true },
 ];
 const contentTabs = [
-  { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage, listLayout: true },
+  { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage, listLayout: true, current: true },
   { id: "gallery", label: "navigation.photoGallery", Component: GalleryPage, listLayout: true },
-  { id: "surveys", label: "navigation.surveys", Component: HrSurveysPage, listLayout: true },
+  { id: "surveys", label: "navigation.surveys", Component: HrSurveysPage, listLayout: true, current: true },
 ];
 const organizationTabs = [
   { id: "departments", label: "nav.departments", Component: DepartmentsPage, listLayout: true },
@@ -84,6 +85,7 @@ export const hrModule = {
   ],
   accountNav: accountRoutes(ProfilePage),
   extraRoutes: [
+    { path: "historical-records/:programId", labelKey: "hr:historicalRecords.title", Component: HistoricalRecordsPage },
     { path: "notification", labelKey: "hr:notificationsPage.title", Component: NotificationsPage },
     ...legacyRoutes.map(([path, parent, tab, legacy]) => ({
       path,

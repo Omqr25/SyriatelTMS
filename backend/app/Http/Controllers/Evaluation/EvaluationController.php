@@ -24,9 +24,9 @@ class EvaluationController extends Controller
         protected EvaluationService $evaluationService
     ) {}
 
-    public function findAll(Request $request)
+    public function findAll(Request $request, bool $current = false)
     {
-        $evaluations = $this->evaluationService->findAll($request);
+        $evaluations = $this->evaluationService->findAll($request, $current);
         return $this->success(EvaluationResource::collection($evaluations));
     }
     public function initialForm(Request $request, int $trainee_id)

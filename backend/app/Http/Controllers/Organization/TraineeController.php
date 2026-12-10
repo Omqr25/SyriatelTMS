@@ -21,9 +21,9 @@ class TraineeController extends Controller
     {
 
     }
-     public function findAll(Request $request)
+     public function findAll(Request $request, bool $current = false)
      {
-         $trainees = $this->traineeService->findAll($request);
+         $trainees = $this->traineeService->findAll($request, $current);
          return $this->successWithPagination(AllTraineeResource::collection($trainees));
      }
 

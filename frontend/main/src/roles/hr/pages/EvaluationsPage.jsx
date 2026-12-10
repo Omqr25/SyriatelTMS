@@ -1,4 +1,5 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
+import { useSearchParams } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
@@ -8,7 +9,6 @@ import { useEffect, useState } from "react";
 import Loading from "../../../components/ui/Loading";
 import { getAllEvaluationApi } from "../../../Api/HrApi/hrApi";
 import { toast } from "react-toastify";
-import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
 import EvaluationDetailsModal from "../components/EvaluationDetailsModal";
 
 export default function EvaluationsPage() {
@@ -16,13 +16,16 @@ export default function EvaluationsPage() {
 
   const [loading, setLoading] = useState(false);
   const [trainees, setTrainees] = useState([]);
-  const [viewDetails, setViewDetails] = useState(false);
-  const [evaluation, setEvaluation] = useState(false);
+  const [query, setQuery] = useSearchParams();
+  const recordId = query.get("record");
+  const evaluation = trainees.find(({ id }) => String(id) === recordId);
 
-  const handelViewDetails = (tr) => {
-    setEvaluation(tr);
-    setViewDetails(true)
-  };
+  function selectRecord(id) {
+    const next = new URLSearchParams(query);
+    if (id == null) next.delete("record");
+    else next.set("record", id);
+    setQuery(next, { replace: id == null });
+  }
 
   const getAllEvaluations = async () => {
     setLoading(true);
@@ -72,7 +75,7 @@ export default function EvaluationsPage() {
       header: t("label.actions", { ns: "common" }),
       render: (tr) => (
         <TableActionButton icon={Eye} label={t("action.viewDetails", { ns: "common" })}
-          onClick={() => handelViewDetails(tr)} />
+          onClick={() => selectRecord(tr.id)} />
       ),
     },
   ];
@@ -81,11 +84,9 @@ export default function EvaluationsPage() {
     <Loading />
   ) : (
     <>
-        <Table columns={columns} rows={trainees.filter((evaluation) => !evaluation.historical)} emptyText={t("trainees.empty")} />
-        <EvaluationHistory columns={columns} rows={trainees.filter((evaluation) => evaluation.historical)}
-          emptyText={t("trainees.empty")} />
+        <Table columns={columns} rows={trainees} emptyText={t("trainees.empty")} />
     {
-      viewDetails && (<EvaluationDetailsModal onClose={()=>setViewDetails(false)} evaluation={evaluation} />)
+      evaluation && <EvaluationDetailsModal onClose={() => selectRecord(null)} evaluation={evaluation} />
     }
     </>
     

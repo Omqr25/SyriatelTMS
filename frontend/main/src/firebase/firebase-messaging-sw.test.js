@@ -64,6 +64,8 @@ it("opens only approved same-origin notification destinations", async () => {
   expect(push.clients.openWindow).toHaveBeenLastCalledWith("https://tms.example.test/supervisor/notification");
   await push.trigger("notificationclick", { notification: { ...note, data: { path: "/trainee/surveys/12" } } });
   expect(push.clients.openWindow).toHaveBeenLastCalledWith("https://tms.example.test/trainee/surveys/12");
+  await push.trigger("notificationclick", { notification: { ...note, data: { path: "/hr/notification/42" } } });
+  expect(push.clients.openWindow).toHaveBeenLastCalledWith("https://tms.example.test/hr/notification/42");
   await push.trigger("notificationclick", { notification: { ...note, data: { path: "/trainee/surveys/12/../../settings" } } });
   expect(push.clients.openWindow).toHaveBeenLastCalledWith("https://tms.example.test/");
   await push.trigger("notificationclick", { notification: { ...note, data: { path: "https://elsewhere.example" } } });

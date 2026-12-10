@@ -1,4 +1,4 @@
-import { useProgramWorkspace } from "../workspace/ProgramWorkspace";
+import { isRecruitingProgram } from "../workspace/programPresentation";
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -72,7 +72,7 @@ function BatchSummary({ summary }) {
   );
 }
 
-function BatchRows({ batch }) {
+function BatchRows({ batch, programId }) {
   const { t, i18n } = useTranslation("englishScores");
   const [downloading, setDownloading] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
@@ -80,8 +80,8 @@ function BatchRows({ batch }) {
   const [exceptions, setExceptions] = useState(false);
   const [retry, setRetry] = useState(0);
   const loadRows = useCallback(
-    (rowPage, signal) => getEnglishScoreRows(batch.id, rowPage, exceptions, signal),
-    [batch.id, exceptions],
+    (rowPage, signal) => getEnglishScoreRows(batch.id, rowPage, exceptions, signal, programId),
+    [batch.id, exceptions, programId],
   );
   const result = useImportPageData(loadRows, page, retry);
 
@@ -89,7 +89,7 @@ function BatchRows({ batch }) {
     setDownloading(true);
     setDownloadFailed(false);
     try {
-      await downloadEnglishScoreExceptions(batch.id, i18n.language);
+      await downloadEnglishScoreExceptions(batch.id, i18n.language, programId);
     } catch {
       setDownloadFailed(true);
     } finally {
@@ -136,11 +136,12 @@ function BatchRows({ batch }) {
   );
 }
 
-function ImportHistory({ onSelect, refreshKey }) {
+function ImportHistory({ onSelect, refreshKey, programId }) {
   const { t, i18n } = useTranslation("englishScores");
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
-  const history = useImportPageData(getEnglishScoreHistory, page, refreshKey + retry);
+  const loadHistory = useCallback((page, signal) => getEnglishScoreHistory(page, signal, programId), [programId]);
+  const history = useImportPageData(loadHistory, page, refreshKey + retry);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const columns = [
     { key: "program_name", header: t("program") },
@@ -154,7 +155,7 @@ function ImportHistory({ onSelect, refreshKey }) {
     },
   ];
   return (
-    <Card className={styles.section}>
+    <Card className={`${styles.section} ${styles.history}`}>
       <h2>{t("history")}</h2>
       {history.error ? (
         <div role="alert" className={styles.heading}>
@@ -169,12 +170,12 @@ function ImportHistory({ onSelect, refreshKey }) {
   );
 }
 
-function ImportReport({ batch }) {
+function ImportReport({ batch, programId }) {
   return (
     <>
       <p className={styles.description}><bdi>{batch.file_name}</bdi> · {batch.uploader_name}</p>
       <BatchSummary summary={batch.summary} />
-      <BatchRows key={batch.id} batch={batch} />
+      <BatchRows key={batch.id} batch={batch} programId={programId} />
     </>
   );
 }
@@ -182,8 +183,7 @@ function ImportReport({ batch }) {
 function ImportWorkflow({ onClose, onConfirmed }) {
   const { t, i18n } = useTranslation("englishScores");
   const [programs, setPrograms] = useState([]);
-  const context = useProgramWorkspace();
-  const [programId, setProgramId] = useState(() => context ? String(context.id) : "");
+  const [programId, setProgramId] = useState("");
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [report, setReport] = useState(null);
@@ -197,7 +197,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
     const request = new AbortController();
     getProgramsApi(request.signal).then(({ programs: options }) => {
       if (!request.signal.aborted) {
-        setPrograms(options.filter((program) => program.has_applicants));
+        setPrograms(options.filter((program) => program.has_applicants && isRecruitingProgram(program)));
         setProgramError(false);
       }
     }).catch(() => {
@@ -259,7 +259,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
       isDirty={Boolean(programId || file || preview || busy)} isSubmitting={Boolean(busy)}
       showCloseButton={!busy} size="large">
       <div className={styles.workflow}>
-        <Card className={styles.section}>
+        <Card className={`${styles.section} ${styles.intake}`}>
           <div className={styles.templateAction}>
             <Button size="sm" variant="secondary" loading={busy === "template"} disabled={!!busy}
               onClick={() => run("template", downloadEnglishScoreTemplate)}>
@@ -275,7 +275,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
           )}
           <form className={styles.fields} onSubmit={createPreview}>
             <Field label={t("program")}>
-              <Select value={programId} required disabled={!!busy || Boolean(context)} onChange={(event) => {
+              <Select value={programId} required disabled={!!busy} onChange={(event) => {
                 setProgramId(event.target.value);
                 setPreview(null);
               }}>
@@ -322,24 +322,34 @@ function ImportWorkflow({ onClose, onConfirmed }) {
   );
 }
 
+export function EnglishScoreImportHistory({ programId, refreshKey = 0 }) {
+  const { t } = useTranslation("englishScores");
+  const [report, setReport] = useState(null);
+
+  return (
+    <>
+      <ImportHistory onSelect={setReport} refreshKey={refreshKey} programId={programId} />
+      {report && createPortal(
+        <Modal title={t("reportFor", { program: report.program_name })} onClose={() => setReport(null)}>
+          <div className={styles.section}><ImportReport batch={report} programId={programId} /></div>
+        </Modal>,
+        document.body,
+      )}
+    </>
+  );
+}
+
 export default function EnglishScoreImportsPage() {
   const { t } = useTranslation("englishScores");
   const [importOpen, setImportOpen] = useState(false);
-  const [report, setReport] = useState(null);
   const [historyRevision, setHistoryRevision] = useState(0);
 
   return (
     <div className={styles.page} data-page-scroll="">
-      <ImportHistory onSelect={setReport} refreshKey={historyRevision} />
+      <EnglishScoreImportHistory refreshKey={historyRevision} />
       <FloatingActionButton icon={Upload} onClick={() => setImportOpen(true)}>{t("importScores")}</FloatingActionButton>
       {importOpen && <ImportWorkflow onClose={() => setImportOpen(false)}
         onConfirmed={() => setHistoryRevision((value) => value + 1)} />}
-      {report && createPortal(
-        <Modal title={t("reportFor", { program: report.program_name })} onClose={() => setReport(null)}>
-          <div className={styles.section}><ImportReport batch={report} /></div>
-        </Modal>,
-        document.body,
-      )}
     </div>
   );
 }

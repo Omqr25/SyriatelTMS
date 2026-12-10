@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Enums\VacationRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Absence;
 use App\Models\Announcement;
@@ -54,7 +55,8 @@ final class ProgramHistoryController extends Controller
                 fn ($row) => $row->trainee?->user?->name, fn ($row) => $row->date, fn () => 'absent', 'name', 'trainee.user',
             ],
             'leave' => [
-                VacationRequest::whereIn('trainee_id', $traineeIds)->with('trainee.user:id,name'),
+                VacationRequest::whereIn('trainee_id', $traineeIds)
+                    ->where('status', VacationRequestStatus::ACCEPTED)->with('trainee.user:id,name'),
                 fn ($row) => $row->trainee?->user?->name, fn ($row) => $row->start_date, fn ($row) => $row->status->value, 'name', 'trainee.user',
             ],
             'announcements' => [

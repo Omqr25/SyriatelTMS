@@ -4,6 +4,7 @@ namespace App\Services\Evaluation;
 
 
 use App\Services\Training\ProgramWorkspace;
+use App\Services\Training\CurrentProgramRecords;
 use App\Enums\EvaluationRequestStatus;
 use App\Enums\UserRole;
 use App\Enums\TraineeStatus;
@@ -33,10 +34,12 @@ class EvaluationService
         private EvaluationCatalog $catalog,
     ) {}
 
-    public function findAll(Request $request)
+    public function findAll(Request $request, bool $current = false)
     {
         return DB::transaction(fn () => Evaluation::with(self::DETAILS)
-            ->when(ProgramWorkspace::selected(), fn ($query, $program) => $query->whereHas('trainee.application',
+            ->when($current, fn ($query) => $query->whereHas('trainee.application',
+                fn ($application) => $application->whereIn('training_program_id', CurrentProgramRecords::evaluationProgramIds())))
+            ->when($current ? null : ProgramWorkspace::selected(), fn ($query, $program) => $query->whereHas('trainee.application',
                 fn ($application) => $application->where('training_program_id', $program->id)))
             ->latest()->get());
     }
@@ -125,7 +128,12 @@ class EvaluationService
             $this->inbox->publish(
                 $user, $recipients, 'evaluation_completed', (string) $evaluation->id,
                 'Evaluation Completed', 'A trainee evaluation has been completed.',
-                ['evaluation_id' => $evaluation->id],
+                [
+                    'evaluation_id' => $evaluation->id,
+                    'training_program_id' => $trainee->application->training_program_id,
+                    'record_type' => 'evaluation',
+                    'record_id' => $evaluation->id,
+                ],
             );
 
             return $evaluation->load(self::DETAILS);
@@ -239,7 +247,12 @@ class EvaluationService
             $this->inbox->publish(
                 $user, [$trainee->trainer->user_id], 'reevaluation_request_created', (string) $reevaluation_request->id,
                 'New Reevaluation Request', $user->name . ' has submitted a reevaluation request.',
-                ['reevaluation_request_id' => $reevaluation_request->id],
+                [
+                    'reevaluation_request_id' => $reevaluation_request->id,
+                    'training_program_id' => $trainee->application->training_program_id,
+                    'record_type' => 'reevaluation_request',
+                    'record_id' => $reevaluation_request->id,
+                ],
             );
             return $reevaluation_request->setRelation('evaluation', $evaluation->load(self::DETAILS));
         }, 3);
@@ -276,7 +289,12 @@ class EvaluationService
                 $this->inbox->publish(
                     $user, [$evaluation->trainee->user_id], 'reevaluation_completed', (string) $reevaluation->id,
                     'Reevaluation Completed', 'Your trainer has completed your reevaluation. View your updated result.',
-                    ['evaluation_id' => $evaluation->id],
+                    [
+                        'evaluation_id' => $evaluation->id,
+                        'training_program_id' => $trainee->application->training_program_id,
+                        'record_type' => 'evaluation',
+                        'record_id' => $evaluation->id,
+                    ],
                 );
             }
 

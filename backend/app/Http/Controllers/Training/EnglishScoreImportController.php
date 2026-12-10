@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Training;
 
 use App\Services\Training\ProgramWorkspace;
+use App\Services\Training\CurrentProgramRecords;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Training\PreviewEnglishScoreImportRequest;
@@ -21,10 +22,12 @@ class EnglishScoreImportController extends Controller
 
     public function __construct(private EnglishScoreImportService $imports) {}
 
-    public function index(): JsonResponse
+    public function index(bool $current = false, ?int $historicalProgramId = null): JsonResponse
     {
         $history = EnglishScoreImport::whereNotNull('confirmed_at')
-            ->when(ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
+            ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
+            ->when($historicalProgramId, fn ($query, $id) => $query->where('training_program_id', $id))
+            ->when($current || $historicalProgramId !== null ? null : ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
             ->latest('confirmed_at')->orderByDesc('id')->paginate(10);
 
         return $this->successWithPagination(EnglishScoreImportResource::collection($history));
@@ -54,9 +57,9 @@ class EnglishScoreImportController extends Controller
         return $this->success(EnglishScoreImportResource::make($batch));
     }
 
-    public function rows(Request $request, int $id): JsonResponse
+    public function rows(Request $request, int $id, ?int $historicalProgramId = null): JsonResponse
     {
-        $batch = $this->visibleBatch($request, $id);
+        $batch = $this->visibleBatch($request, $id, $historicalProgramId);
         $rows = $batch->rows()
             ->when($request->boolean('exceptions'), fn ($query) => $query->whereIn('status', EnglishScoreImportService::EXCEPTIONS))
             ->orderBy('row_number')->paginate(25);
@@ -64,9 +67,9 @@ class EnglishScoreImportController extends Controller
         return $this->successWithPagination(EnglishScoreImportRowResource::collection($rows));
     }
 
-    public function downloadExceptions(Request $request, int $id, EnglishScoreWorkbook $workbook): StreamedResponse
+    public function downloadExceptions(Request $request, int $id, EnglishScoreWorkbook $workbook, ?int $historicalProgramId = null): StreamedResponse
     {
-        $batch = $this->visibleBatch($request, $id);
+        $batch = $this->visibleBatch($request, $id, $historicalProgramId);
         $rows = $batch->rows()->whereIn('status', EnglishScoreImportService::EXCEPTIONS)->orderBy('row_number');
         $locale = app()->getLocale();
 
@@ -80,8 +83,13 @@ class EnglishScoreImportController extends Controller
         );
     }
 
-    private function visibleBatch(Request $request, int $id): EnglishScoreImport
+    private function visibleBatch(Request $request, int $id, ?int $historicalProgramId): EnglishScoreImport
     {
+        if ($historicalProgramId !== null) {
+            return EnglishScoreImport::where('training_program_id', $historicalProgramId)
+                ->whereNotNull('confirmed_at')->findOrFail($id);
+        }
+
         return EnglishScoreImport::where(fn ($query) => $query->whereNotNull('confirmed_at')
             ->orWhere(fn ($draft) => $draft->where('created_by', $request->user()->id)->where('expires_at', '>', now())))
             ->findOrFail($id);

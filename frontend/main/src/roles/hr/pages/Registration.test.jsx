@@ -349,3 +349,26 @@ it("polls while the modal is idle, speeds up on active work, and stops on close"
     vi.useRealTimers();
   }
 });
+
+it.each([
+  ["upcoming", {}, false],
+  ["archived", { is_draft: true, archived_at: "2030-01-02" }, false],
+  ["completed", {}, true],
+  ["archived", { administratively_archived_at: "2030-01-02", archived_at: "2030-01-02" }, true],
+])("offers historical records only for completed or administratively archived programs (%s)", async (phase, fields, available) => {
+  api.getProgramsApi.mockResolvedValue({ can_manage: true, can_archive: true, programs: [{ ...program, phase, ...fields }] });
+  render(<MemoryRouter><Registration /></MemoryRouter>);
+  if (fields.archived_at) {
+    fireEvent.click(await screen.findByRole("button", { name: "searchFilter.filters" }));
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
+  }
+  expect((await screen.findByRole("link", { name: program.name })).getAttribute("href"))
+    .toBe("/hr/dashboard?tab=analytics&training_program_id=7");
+  fireEvent.click(button("registration.programActions"));
+  const history = screen.queryByRole("menuitem", { name: "historicalRecords.title" });
+  expect(Boolean(history)).toBe(available);
+  if (available) {
+    fireEvent.click(history);
+    expect(screen.queryByRole("menu")).toBeNull();
+  }
+});

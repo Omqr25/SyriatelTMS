@@ -8,13 +8,42 @@ The server checks the effective cutoff before the completion job runs. The job r
 
 | Entry point | Rule |
 |---|---|
-| HR calendar update and deletion | Reject completed programs. Preserve existing revision, linkage, date-change confirmation and permission checks. HR may prepare an uncompleted archived schedule for restore. |
+| HR calendar update and deletion | Reject completed and archived programs. Preserve existing revision, linkage, date-change confirmation and permission checks. |
 | HR draft publication | Drafts are excluded from public intake. Publishing through the existing restore endpoint validates the calendar and requires an unexpired training schedule. |
 | Application form save and publish | Allow preparation in a draft or before registration begins, subject to existing form revision and published-form protection. Reject administrative archive and completion. |
 | Guest application submission | Only an eligible program with open registration can receive a new application. |
 | HR trainee activation | Recruitment can continue after registration closes and during training. Activation rejects drafts, archived programs and completed programs. It still requires an accepted, assigned applicant. |
 
 The [training program workspace documentation](training-program-workspaces.md#isolation-and-cutoff) describes how recruitment, matching, training and content operations apply the shared guard. Callers must also enforce their role, ownership and record checks.
+
+## Evaluations and historical training records
+
+`completion_at` is the first midnight after training, based on `completed_on` when present. The last training day is the preceding Damascus calendar date. Initial evaluations open seven days before that date or on the training start date, whichever is later. The evaluation window includes the seventh day after training. Trainees can request re-evaluation after receiving an initial result through the last training day. The current supervisor can decide pending requests through the end of the evaluation window.
+
+At `evaluation_closes_at`, the first instant of day eight, the expiry job records pending requests as `expired` and leaves existing results intact. Clients can display the expiry as an automatic rejection with the deadline as its reason. Historical task and plan reads preserve progress and access rules. HR leave history includes Accepted requests.
+
+## Manual archive and restore
+
+HR can query `GET /api/v1/training_program/{id}/archive-readiness`. The response data includes `can_archive`, `blockers`, `warnings` and `revision`. Archive and restore use the existing endpoints and take `expected_revision`. The archive write repeats every readiness check under the program lock. If blocked, it returns HTTP 409 with `data.reason = archive_blocked` and the current readiness fields. The expiry job must persist expired requests before archival can proceed.
+
+| Blocker | Meaning |
+|---|---|
+| `PROGRAM_NOT_COMPLETED` | The program has yet to finish or its completion job is still pending. |
+| `EVALUATION_WINDOW_OPEN` | The program has yet to reach day eight after training. |
+| `REEVALUATION_PENDING` | A stored re-evaluation request is still pending. |
+| `CERTIFICATE_ISSUANCE_PENDING` | A certificate is queued or generating. |
+| `SURVEY_ACTIVE` | A program survey is scheduled or open. |
+| `PROGRAM_ARCHIVED` | HR already archived the program. |
+
+`EVALUATIONS_INCOMPLETE` and `CERTIFICATES_UNISSUED` are warnings. Unfinished tasks keep their recorded state. Certificate issuance and survey publication acquire the program lock before accessing their records, so they cannot start while the program is archived.
+
+Restoring an eligible administrative archive returns it to Completed. The audit records the actor and transition time. The original completion date and historical records persist across archive and restore. The restore endpoint also retains its draft publication path. Legacy archives created before training completed stay read-only.
+
+## Archive reminders
+
+The hourly `training-programs:remind-hr-to-archive` command sends one inbox event to active HR users once a program has been complete for 30 days and is still unarchived. The first scheduled run includes programs whose reminders are already overdue.
+
+The inbox event type is `training_program_archive_reminder`. Its metadata contains `training_program_id`, `record_type=training_program`, and `record_id` equal to the program ID. The durable event key prevents duplicate reminders across scheduler retries and restore cycles. Evaluation inbox events also provide `training_program_id`, `record_type` and `record_id` alongside their existing identifiers.
 
 ## Integration contract
 

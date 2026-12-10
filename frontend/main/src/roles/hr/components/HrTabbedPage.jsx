@@ -1,5 +1,3 @@
-import { ProgramWorkspace } from "../workspace/ProgramWorkspace";
-import ProgramHistory from "../workspace/ProgramHistory";
 import { useTranslation } from "react-i18next";
 import { Navigate, useLocation } from "react-router-dom";
 import HrTabBar, { useHrTabs } from "./HrTabs";
@@ -22,21 +20,23 @@ export function LegacyHrRoute({ path, tab, legacy }) {
 export default function HrTabbedPage({ title, tabs }) {
   const { t } = useTranslation("hr");
   const { selected, select } = useHrTabs(tabs.map(({ id }) => id));
-  const { Component, label, listLayout } = tabs.find(({ id }) => id === selected);
+  const { Component, listLayout, current } = tabs.find(({ id }) => id === selected);
+  const { pathname, search, hash } = useLocation();
 
-  const record = { list: title === "navigation.applicants" ? "applicants" : "trainees",
-    matching: "applicants", "english-scores": "applicants", assigned: "applicants",
-    interviews: "interviews", evaluations: "evaluations", attendance: "attendance",
-    announcements: "announcements", surveys: "surveys" }[selected];
-  const renderHistory = (program) => selected === "surveys"
-    ? <Component key={selected} />
-    : <ProgramHistory key={record} program={program} initial={record} />;
+  const params = new URLSearchParams(search);
+  const legacyProgramFilter = selected === "attendance" && params.has("program_id");
+  if (current && (params.has("training_program_id") || legacyProgramFilter)) {
+    params.delete("training_program_id");
+    if (legacyProgramFilter) params.delete("program_id");
+    return <Navigate replace to={{ pathname, search: params.toString(), hash }} />;
+  }
+
   return (
     <div className={`${styles.page} ${layout.tabbed}`} data-page-scroll={listLayout ? "" : undefined}>
       <HrTabBar label={t(title)} tabs={tabs.map(({ id, label }) => ({ id, text: t(label) }))}
         prefix="hr" panelId="hr-tab-panel" selected={selected} select={select} />
       <div id="hr-tab-panel" className={listLayout ? layout.stack : styles.panel} role="tabpanel" aria-labelledby={`hr-tab-${selected}`}>
-        {record ? <ProgramWorkspace title={t(label)} history={renderHistory} allowsCompleted={selected === "surveys"}><Component key={selected} /></ProgramWorkspace> : <Component key={selected} />}
+        <Component key={selected} />
       </div>
     </div>
   );

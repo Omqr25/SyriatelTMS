@@ -20,6 +20,8 @@ class NotificationResource extends JsonResource
             'description' => $this->description,
             'type' => $this->type,
             'metadata' => $this->metadata,
+            'destination_path' => $this->whenHas('recipient_read_at', fn () =>
+                \App\Services\Notification\NotificationDestination::link($this->resource, $request->user()?->roles->first()?->role)),
             'read' => $this->whenHas('recipient_read_at', fn () => $this->recipient_read_at !== null),
             'read_at' => $this->whenHas('recipient_read_at', fn ($date) => $date?->toIso8601String()),
             'notifier_id' => $this->notifier_id,

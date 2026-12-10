@@ -9,6 +9,7 @@ import TabBar from "../../components/ui/TabBar";
 import FloatingActionButton from "../../components/ui/FloatingActionButton";
 import SearchFilterBar from "../../components/ui/SearchFilterBar";
 import { Field, Input, Select } from "../../components/ui/Field";
+import Modal from "../../components/ui/Modal";
 import Loading from "../../components/ui/Loading";
 import PageHeader from "../../components/ui/PageHeader";
 import AttendanceDialog from "./AttendanceDialog";
@@ -48,7 +49,7 @@ function Filters({ role, kind, query, configure, options, rowStart }) {
   const category = (key, choices = []) => fields.push({ key, label: t(`filter.${key}`), choices });
   const choice = (key, values, labels) => category(key, values.map((id) => ({ id, name: t(`${labels}.${id}`) })));
 
-  if (roleIsStaff) category("program_id", options?.programs);
+  if (role === "SUPERVISOR") category("program_id", options?.programs);
   if (role === "HR") category("supervisor_id", options?.supervisors);
   if (kind !== "records") fields.push({ key: "date", label: t("filter.date") });
   if (kind === "summary") category("record_type", [
@@ -121,14 +122,17 @@ function AttendanceList({ kind, role, query, configure, options, data, params, o
   );
 }
 
-function TraineeRecord({ id, role, back, act, busy, revision }) {
+export function TraineeRecord({ id, role, back, act, busy, revision, programId, current = false, entry, entryType }) {
   const { t, i18n } = useTranslation(["attendance", "common"]);
-  const info = useAttendanceData(`attendance/trainees/${id}`, "", revision);
+  const context = programId ? `training_program_id=${programId}` : "";
+  const prefix = current ? "hr/current/" : "";
+  const info = useAttendanceData(`${prefix}attendance/trainees/${id}`, context, revision);
   const [absencePage, setAbsencePage] = useState(1);
   const [leavePage, setLeavePage] = useState(1);
   const person = info.result?.data;
-  const absence = useAttendanceData(person ? attendanceLists.absence : null, `trainee_id=${id}&page=${absencePage}`, revision);
-  const leave = useAttendanceData(person ? attendanceLists[role] : null, `trainee_id=${id}&page=${leavePage}`, revision);
+  const traineeQuery = `trainee_id=${id}${context ? `&${context}` : ""}`;
+  const absence = useAttendanceData(person ? prefix + attendanceLists.absence : null, `${traineeQuery}&page=${absencePage}${entryType === "absence" && entry ? `&entry=${entry}` : ""}`, revision);
+  const leave = useAttendanceData(person ? prefix + attendanceLists[role] : null, `${traineeQuery}&page=${leavePage}${entryType === "leave" && entry ? `&entry=${entry}` : ""}`, revision);
 
   useEffect(() => {
     const page = absence.result?.meta;
@@ -139,11 +143,11 @@ function TraineeRecord({ id, role, back, act, busy, revision }) {
 
   return (
     <>
-      <PageHeader title={t("recordTitle")} action={
+      {!programId && <PageHeader title={t("recordTitle")} action={
         <Button icon={i18n.dir() === "rtl" ? ArrowRight : ArrowLeft} variant="secondary" onClick={back}>
           {t("back")}
         </Button>
-      } />
+      } />}
       {info.error && <AttendanceError reload={info.reload} />}
       {!person && info.pending && <Loading />}
       {person && (
@@ -153,7 +157,7 @@ function TraineeRecord({ id, role, back, act, busy, revision }) {
             <dl className={styles.identification}>
               {[["id", person.id], ["email", person.email], ["program_id", person.training_program],
                 ["department", person.department], ["supervisor_id", person.supervisor]]
-                .map(([key, value]) => <div key={key}><dt>{t(`field.${key}`)}</dt><dd>{value ?? "—"}</dd></div>)}
+                .map(([key, value]) => <div key={key}><dt>{t(`field.${key}`)}</dt><dd><bdi>{value ?? "—"}</bdi></dd></div>)}
             </dl>
             <AbsenceCounts counts={person} />
           </Card>
@@ -170,22 +174,27 @@ function TraineeRecord({ id, role, back, act, busy, revision }) {
 export function AttendancePage({ role }) {
   const { t } = useTranslation("attendance");
   const [query, setQuery] = useSearchParams();
+  const requestId = query.get("request");
+  const request = useAttendanceData(role !== "HR" && /^[1-9]\d*$/.test(requestId ?? "")
+    ? `vacation_request/find/${requestId}` : null);
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const ids = role === "TRAINEE" ? traineeTabs : staffTabs;
+  const prefix = role === "HR" ? "hr/current/" : "";
   const tab = role === "HR" ? "summary" : ids.includes(query.get("tab")) ? query.get("tab") : "absence";
   const recordId = role !== "TRAINEE" && /^\d+$/.test(query.get("trainee") ?? "") ? query.get("trainee") : null;
-  const options = useAttendanceData(role === "TRAINEE" || recordId ? null : "attendance/options");
+  const options = useAttendanceData(role === "TRAINEE" || recordId ? null : prefix + "attendance/options");
   const params = new URLSearchParams();
   const sortKey = query.get("sort");
   (tab === "summary" ? summaryQueries : queries).forEach((key) => {
     if (!query.has(key)) return;
+    if (role === "HR" && key === "program_id") return;
     if (tab === "summary" && ["sort", "direction"].includes(key) && !summarySorts.includes(sortKey)) return;
     params.set(key, query.get(key));
   });
   const listPath = attendanceLists[tab === "leave" ? role : tab];
-  const data = useAttendanceData(recordId ? null : listPath, params.toString(), revision);
+  const data = useAttendanceData(recordId ? null : prefix + listPath, params.toString(), revision);
   const configure = useCallback((values, replace = false) => {
     const next = new URLSearchParams(query);
     Object.entries(values).forEach(([key, value]) => {
@@ -244,8 +253,10 @@ export function AttendancePage({ role }) {
       <div id="attendance-panel" role={role === "HR" ? undefined : "tabpanel"}
         aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={recordId ? `${layout.stack} ${layout.sections}` : layout.stack}>
         {recordId ? (
-          <TraineeRecord key={recordId} id={recordId} role={role} revision={revision} act={act} busy={busy}
-            back={() => configure({ trainee: "" })} />
+          <TraineeRecord key={recordId} id={recordId} role={role} revision={revision} act={act} busy={busy} current={role === "HR"}
+            entry={/^\d+$/.test(query.get("entry") ?? "") ? query.get("entry") : null}
+            entryType={query.get("record_type")}
+            back={() => configure({ trainee: "", entry: "" })} />
         ) : (
           <>
             {options.error && <AttendanceError reload={options.reload} />}
@@ -255,6 +266,13 @@ export function AttendancePage({ role }) {
           </>
         )}
       </div>
+      {role !== "HR" && /^[1-9]\d*$/.test(requestId ?? "") && (
+        <Modal size="small" title={t("tabs.leave")} onClose={() => configure({ request: "" }, true)}>
+          {request.error ? <AttendanceError reload={request.reload} /> : !request.result ? <Loading /> : (
+            <AttendanceTable kind="leave" role="HR" data={{ result: { data: [request.result.data], meta: { current_page: 1, last_page: 1 } } }} inRecord />
+          )}
+        </Modal>
+      )}
       {dialog && <AttendanceDialog dialog={dialog} close={() => setDialog(null)} submit={submit} busy={busy} bounds={dialog.bounds} />}
     </div>
   );

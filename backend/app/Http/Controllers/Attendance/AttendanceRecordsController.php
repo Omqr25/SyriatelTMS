@@ -22,26 +22,26 @@ class AttendanceRecordsController extends Controller
         return $this->successWithPagination(TraineeAttendanceResource::collection($this->lists->records($request)));
     }
 
-    public function summary(Request $request)
+    public function summary(Request $request, bool $current = false)
     {
         abort_unless(AttendanceAccess::isHr($request->user('api')), 403);
 
-        return $this->successWithPagination(TraineeAttendanceResource::collection($this->lists->summary($request)));
+        return $this->successWithPagination(TraineeAttendanceResource::collection($this->lists->summary($request, $current)));
     }
 
-    public function show(Request $request, int $trainee)
+    public function show(Request $request, int $trainee, bool $current = false)
     {
         $this->authorizeStaff($request);
-        $record = $this->lists->record($request->user('api'), $trainee);
+        $record = $this->lists->record($request->user('api'), $trainee, $current);
 
         return $this->success(TraineeAttendanceResource::make($record));
     }
 
-    public function options(Request $request)
+    public function options(Request $request, bool $current = false)
     {
         $this->authorizeStaff($request);
 
-        return $this->success($this->lists->options($request->user('api')));
+        return $this->success($this->lists->options($request->user('api'), $current));
     }
 
     private function authorizeStaff(Request $request): void
