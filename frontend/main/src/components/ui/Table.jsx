@@ -12,9 +12,10 @@ function cellClass(column, localClass) {
  * Columns support align: 'start' | 'center', and compact no-wrap cells.
  * Custom renderers keep control of cell contents.
  */
-export default function Table({ columns, rows, rowKey = 'id', emptyText }) {
+export default function Table({ columns, rows, rowKey = 'id', emptyText, scrollLabel }) {
   return (
-    <div className={`${styles.wrap} ${styles.sharedWrap}`}>
+    <div className={`${styles.wrap} ${styles.sharedWrap}`} role={scrollLabel ? 'region' : undefined}
+      aria-label={scrollLabel} tabIndex={scrollLabel ? 0 : undefined}>
       <table className={styles.table}>
         <thead className={styles.header}>
           <tr>

@@ -620,7 +620,6 @@
   "workspace": {
     "general": "Portfolio Overview",
     "program": "Training program",
-    "programOverview": "Program Analytics",
     "choose": "Select a training program",
     "chooseHint": "Select a program to view its records.",
     "noPrograms": "No training programs found.",

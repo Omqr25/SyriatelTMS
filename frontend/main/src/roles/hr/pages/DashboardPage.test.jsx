@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import api from "../../../Api/axios";
@@ -36,60 +36,111 @@ const programs = [
   { id: 11, name: "2025 cohort", lifecycle_phase: "completed", registration_start: "2024-11-01", registration_end: "2024-12-01", start_date: "2025-01-01", end_date: "2025-04-01", applicants: 4, enrollments: 1, completed: 1 },
   { id: 12, name: "2026 cohort", lifecycle_phase: "in_progress", registration_start: "2025-11-01", registration_end: "2025-12-01", start_date: "2026-01-01", end_date: "2026-12-31", applicants: 0, enrollments: 0 },
 ];
-const statistics = { applicants: 4, completed_trainees: 1 };
+const analytics = "dashboard/hr/analytics";
+const statistics = { applicants: 4, completed_trainees: 1, survey_participation: { numerator: 1, denominator: 2, percent: 50 } };
 const department = { id: 7, name: "Engineering", enrolled: 1 };
 const wrap = (data) => Promise.resolve({ data: { data } });
 
-it("keeps historical cohorts in the general view and switches to an independent program", async () => {
-  await i18n.changeLanguage("en");
-  api.get.mockImplementation((path) => {
-    if (path === "dashboard/hr/executive/options") return wrap(programs);
-    if (path === "dashboard/hr/executive/overview") {
-      return wrap({ statistics, timeline: { data: [] }, departments: [department] });
-    }
-    if (path === "dashboard/hr/executive/departments/7") return wrap([{ id: 8, name: "Training supervisor", enrolled: 1 }]);
-    if (path === "dashboard/hr/overview") {
-      return wrap({ statistics, programs: { data: programs.map((p) => ({ ...p, phase: p.lifecycle_phase })), current_page: 1, last_page: 1 }, activity: [], recruitment: [] });
-    }
-    if (path === "/training_program/management/list") return wrap({ programs });
+function mockAnalytics({ report = {} } = {}) {
+  api.get.mockImplementation((path, { params } = {}) => {
+    const program = programs.find((row) => String(row.id) === params?.program_id);
+    const timeline = {
+      data: (program ? [program] : programs).map((row) => ({ ...row, phase: row.lifecycle_phase })),
+      current_page: 1,
+      last_page: 1,
+    };
+    if (path === "dashboard/hr/overview") return wrap({ statistics, timeline, today: "2026-12-07" });
+    if (path === `${analytics}/options`) return wrap(programs);
+    if (path === `${analytics}/supervisors`) return wrap([
+      { id: 8, name: "Engineering supervisor", enrolled: 1 },
+      ...(!params.department ? [{ id: 9, name: "Support supervisor", enrolled: 1 }] : []),
+    ]);
     if (path.includes("/history/")) return Promise.resolve({ data: { data: [], current_page: 1, last_page: 1 } });
-    const program = programs.find((row) => path.endsWith(String(row.id)));
-    return wrap({ program, timeline: { ...program, phase: program.lifecycle_phase }, statistics: { applicants: program.applicants },
-      departments: [department], certificates: {}, today: "2026-12-07" });
+    if (path === analytics) return wrap({
+      program, statistics: program ? { ...statistics, applicants: program.applicants } : statistics,
+      timeline, program_status: { in_progress: 1, completed: 1 }, departments: [department],
+      certificates: program ? {} : null, today: "2026-12-07", ...report,
+    });
+    throw new Error(`Unexpected request ${path}`);
   });
+}
 
+it("preserves the portfolio and scopes the unified analytics sections to one program", async () => {
+  await i18n.changeLanguage("en");
+  mockAnalytics();
   render(<MemoryRouter initialEntries={["/hr/dashboard"]}><DashboardPage /></MemoryRouter>);
+
   expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-    "Portfolio Overview", "Program Analytics", "Executive Analytics",
+    "Portfolio Overview", "Administrative Analytics",
   ]);
   expect(screen.getByRole("heading", { name: "Portfolio Overview" })).toBeTruthy();
   const programLink = await screen.findByRole("link", { name: "2025 cohort" });
   expect(screen.getByRole("heading", { name: "Training Register", exact: true })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Training program register" })).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
+
   fireEvent.click(programLink);
   expect(await screen.findByText("Historical · read-only")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Issue certificates" }).getAttribute("href"))
     .toBe("/hr/certificates?tab=issuance&program=11&training_program_id=11");
   expect(screen.getByRole("link", { name: "View certificates" }).getAttribute("href"))
     .toBe("/hr/certificates?tab=archive&archiveProgram=11&training_program_id=11");
-  expect(screen.getByRole("heading", { name: "Program Analytics" })).toBeTruthy();
-  const tabs = within(screen.getByRole("tablist", { name: "Program Analytics" }));
+  expect(screen.getByRole("heading", { name: "Administrative Analytics" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Program Timeline" })).toBeTruthy();
+
+  const tabs = within(screen.getByRole("tablist", { name: "Analytics sections" }));
   expect(tabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
-    "Program Summary", "Recruitment & Admission", "Training Performance", "Trainee Distribution", "Surveys & Certificates",
+    "Training Program Status", "Recruitment & Admission", "Training Performance",
+    "Trainee Distribution by Department", "Surveys & Certificates",
   ]);
   fireEvent.click(tabs.getByRole("tab", { name: "Recruitment & Admission" }));
   expect(screen.getByRole("heading", { name: "Application decisions" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Training program 2025 cohort" }));
   fireEvent.click(screen.getByRole("option", { name: /2026 cohort/ }));
   expect(await screen.findByRole("heading", { name: "Application decisions" })).toBeTruthy();
-  expect(screen.queryByText("Track training activities and outcomes for this program.")).toBeNull();
-  expect(screen.queryByText("hr:workspace.phaseInfo.in_progress")).toBeNull();
   expect(screen.queryByText("Historical · read-only")).toBeNull();
-  expect(api.get).toHaveBeenCalledWith("dashboard/hr/programs/12", expect.any(Object));
-  fireEvent.click(screen.getByRole("tab", { name: "Trainee Distribution", exact: true }));
+  expect(api.get).toHaveBeenLastCalledWith(analytics, expect.objectContaining({ params: { program_id: "12", timeline_page: 1 } }));
+
+  fireEvent.click(tabs.getByRole("tab", { name: "Trainee Distribution by Department" }));
+  expect(await screen.findByText("Support supervisor")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Engineering" }));
-  expect(await screen.findByText("Training supervisor")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: "Executive Analytics" })).toBeTruthy();
-  expect(api.get).toHaveBeenCalledWith("dashboard/hr/executive/departments/7", expect.objectContaining({ params: { program_id: "12" } }));
+  expect(await screen.findByText("Engineering supervisor")).toBeTruthy();
+  expect(screen.queryByText("Support supervisor")).toBeNull();
+  expect(screen.getByRole("heading", { name: "Trainee Allocation by Supervisor" })).toBeTruthy();
+  expect(api.get).toHaveBeenLastCalledWith(`${analytics}/supervisors`, expect.objectContaining({ params: { program_id: "12", department: 7 } }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Training program 2026 cohort" }));
+  fireEvent.click(screen.getByRole("option", { name: "All training programs" }));
+  expect(await screen.findByText("Support supervisor")).toBeTruthy();
+  expect(api.get).toHaveBeenLastCalledWith(`${analytics}/supervisors`, expect.objectContaining({ params: {} }));
+});
+
+it("preserves a legacy department link and renders the mandatory Arabic labels", async () => {
+  await i18n.changeLanguage("ar");
+  mockAnalytics();
+  render(<MemoryRouter initialEntries={["/hr/dashboard?tab=executive&program_id=12&department=7"]}><DashboardPage /></MemoryRouter>);
+
+  const mainTabs = within(screen.getByRole("tablist", { name: "لوحة التحكم" }));
+  expect(mainTabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["ملخص البرامج", "التحليل الإداري"]);
+  expect(await screen.findByText("Engineering supervisor")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "توزيع المتدربين على الأقسام" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "توزيع المتدربين على المشرفين" })).toBeTruthy();
+  expect(api.get).toHaveBeenCalledWith(`${analytics}/supervisors`, expect.objectContaining({ params: { program_id: "12", department: 7 } }));
+
+  fireEvent.click(screen.getByRole("tab", { name: "حالة البرامج التدريبية" }));
+  expect(screen.getByRole("heading", { name: "الجدول الزمني للبرنامج" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "الاستقطاب والقبول" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "أداء التدريب" })).toBeTruthy();
+});
+
+it("refreshes the current scope when the dashboard regains focus", async () => {
+  await i18n.changeLanguage("en");
+  mockAnalytics();
+  render(<MemoryRouter initialEntries={["/hr/dashboard?tab=program&training_program_id=12&section=recruitment"]}><DashboardPage /></MemoryRouter>);
+  expect(await screen.findByRole("heading", { name: "Application decisions" })).toBeTruthy();
+
+  mockAnalytics({ report: { statistics: { ...statistics, applicants: 37 } } });
+  fireEvent.focus(window);
+  await waitFor(() => expect(screen.getAllByText("37").length).toBeGreaterThan(0));
+  expect(api.get).toHaveBeenLastCalledWith(analytics, expect.objectContaining({ params: { program_id: "12", timeline_page: 1 } }));
 });

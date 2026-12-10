@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import api from "../../../Api/axios";
 import Badge from "../../../components/ui/Badge";
@@ -11,18 +11,18 @@ import Pagination from "../../../components/ui/Pagination";
 import Table from "../../../components/ui/Table";
 import HrTabBar, { useHrTabs } from "../components/HrTabs";
 import ProgramHistory from "../workspace/ProgramHistory";
-import { ProgramWorkspace, useProgramWorkspace } from "../workspace/ProgramWorkspace";
+import ProgramSelector from "../workspace/ProgramSelector";
 import PortfolioTimeline from "../analytics/PortfolioTimeline";
 import styles from "../analytics/AnalyticsDashboard.module.css";
 
 const phases = ["upcoming", "registration_open", "registration_closed", "in_progress", "completed"];
-const views = { general: "hr:workspace.general", program: "hr:workspace.programOverview", executive: "executive" };
+const views = { general: "hr:workspace.general", analytics: "administrative" };
 const sections = ["overview", "recruitment", "training", "departments", "feedback"];
 const portfolioLabels = ["programs", "applicants", "enrolled", "completion"];
-const profileLabels = ["applicants", "enrolled", "active", "completed_trainees"];
 const palette = ["#527366", "#c52c36", "#708199", "#a9b6c8", "#637b9e", "#906725", "#9e613d", "#78808e"];
+const analyticsPath = "dashboard/hr/analytics";
 
-function useAnalyticsReport(path, filters = {}) {
+function useAnalyticsReport(path, filters = {}, live = false) {
   const key = JSON.stringify([path, filters]);
   const [result, setResult] = useState(null);
   const [revision, retry] = useState(0);
@@ -30,13 +30,31 @@ function useAnalyticsReport(path, filters = {}) {
     const [url, params] = JSON.parse(key);
     if (!url) return;
     const controller = new AbortController();
-    api.get(url, { params, signal: controller.signal }).then(({ data }) => {
-      if (!controller.signal.aborted) setResult({ key, data: data.data });
-    }).catch(() => {
-      if (!controller.signal.aborted) setResult({ key, error: true });
-    });
-    return () => controller.abort();
-  }, [key, revision]);
+    let pending = false;
+    async function load() {
+      if (pending || (live && document.hidden)) return;
+      pending = true;
+      try {
+        const { data } = await api.get(url, { params, signal: controller.signal });
+        if (!controller.signal.aborted) setResult({ key, data: data.data });
+      } catch {
+        if (!controller.signal.aborted) setResult({ key, error: true });
+      } finally {
+        pending = false;
+      }
+    }
+    load();
+    if (!live) return () => controller.abort();
+    const interval = window.setInterval(load, 60_000);
+    window.addEventListener("focus", load);
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+      window.removeEventListener("focus", load);
+      document.removeEventListener("visibilitychange", load);
+    };
+  }, [key, revision, live]);
   return { ...(result?.key === key ? result : {}), retry: () => { setResult(null); retry((value) => value + 1); } };
 }
 
@@ -54,17 +72,9 @@ function useLabels() {
   };
 }
 
-function Failure({ retry }) {
+function Failure({ retry, message = "hr:workspace.loadError" }) {
   const { t } = useTranslation("analytics");
-  return <Card role="alert">{t("hr:workspace.loadError")} <Button onClick={retry}>{t("hr:dashboard.retry")}</Button></Card>;
-}
-
-function ViewTitle({ type, children }) {
-  const { t } = useTranslation("analytics");
-  return <div className={styles.heading}>
-    <h1 className={styles.title}>{t(type)}</h1>
-    {children}
-  </div>;
+  return <Card role="alert">{t(message)} <Button onClick={retry}>{t("hr:dashboard.retry")}</Button></Card>;
 }
 
 function Metrics({ keys, data, hints = {} }) {
@@ -92,7 +102,7 @@ function Bar({ percent, muted = false }) {
   </div>;
 }
 
-function Donut({ items }) {
+function Donut({ items, totalLabel }) {
   const { value } = useLabels();
   const total = items.reduce((sum, [, count]) => sum + count, 0);
   let offset = 0;
@@ -103,7 +113,7 @@ function Donut({ items }) {
   }).join(", ");
   return <div className={styles.donutLayout}>
     <div className={styles.donut} style={{ background: total ? `conic-gradient(${gradient})` : "var(--ink-100)" }}>
-      <div><strong>{value(total)}</strong></div>
+      <div><strong>{value(total)}</strong>{totalLabel && <small className={styles.donutLabel}>{totalLabel}</small>}</div>
     </div>
     <dl className={styles.metricRows}>{items.map(([name, count], i) => <div key={name}>
       <dt><span className={styles.dot} style={{ "--stage-fill": palette[i % palette.length] }} />{name}</dt>
@@ -113,12 +123,12 @@ function Donut({ items }) {
 }
 
 const rawCount = (stats, key) => Number(stats[key] ?? 0);
-const programHref = (id, section = "overview") => `?tab=program&training_program_id=${id}&section=${section}`;
+const programHref = (id, section = "overview") => `?tab=analytics&training_program_id=${id}&section=${section}`;
 
 function Decisions({ stats, label, t }) {
   const accepted = rawCount(stats, "accepted");
   const rejected = rawCount(stats, "rejected");
-  return <Donut items={[[label("accepted"), accepted], [label("rejected"), rejected],
+  return <Donut totalLabel={label("applicants")} items={[[label("accepted"), accepted], [t("rejectedApplications"), rejected],
     [t("otherStatuses"), Math.max(0, rawCount(stats, "applicants") - accepted - rejected)]]} />;
 }
 
@@ -189,228 +199,208 @@ function GeneralOverview() {
   </div>;
 }
 
-function DepartmentTable({ rows, supervisor = false, onSelect }) {
+function DepartmentTable({ rows, supervisor = false, onSelect, selected }) {
   const { t, label, value } = useLabels();
-  return <Table rows={rows} emptyText={t("hr:workspace.noRecords")} columns={[
-    { key: "name", header: t(supervisor ? "supervisor" : "department"), render: (row) => (
-      onSelect && row.id != null ? <button type="button" className={styles.linkButton} onClick={() => onSelect(row.id)}>{row.name}</button> : (row.name || t("unattributed"))
-    ) },
-    ...["enrolled", "active", "completed", "dismissed", ...(!supervisor ? ["completion"] : [])].map((key) => ({
-      key, header: label(key), render: (row) => value(row[key]),
+  return <Table rows={rows} emptyText={t("hr:workspace.noRecords")}
+    scrollLabel={t(supervisor ? "supervisorDistribution" : "sections.departments")} columns={[
+    { key: "name", header: t(supervisor ? "supervisor" : "department"), headerClassName: styles.allocationName, render: (row) => {
+      const name = row.name ?? t("unattributed");
+      return onSelect && row.id != null
+        ? <button type="button" className={styles.linkButton} aria-pressed={String(row.id) === selected}
+            onClick={() => onSelect(String(row.id) === selected ? null : row.id)}><bdi>{name}</bdi></button>
+        : <bdi>{name}</bdi>;
+    } },
+    ...["enrolled", "active", "completed", "inactive", "dismissed", "completion"].map((key) => ({
+      key, align: "center",
+      header: key === "inactive" ? t("inactive") : key === "completion" ? t("completedCohortRate") : label(key),
+      render: (row) => value(row[key]),
     })),
   ]} />;
 }
 
-function DepartmentBreakdown({ departments, selected, onSelect, program }) {
+function TraineeDistribution({ departments, selected, onSelect, program }) {
   const { t } = useLabels();
-  const department = departments.find(({ id }) => String(id) === selected);
-  const url = department && `dashboard/hr/executive/departments/${department.id}`;
-  const { data, error, retry } = useAnalyticsReport(url, { program_id: program || undefined });
-  if (!department) return <DepartmentTable rows={departments} onSelect={onSelect} />;
+  const department = departments.find(({ id }) => id != null && String(id) === selected);
+  const { data, error, retry } = useAnalyticsReport(`${analyticsPath}/supervisors`, {
+    program_id: program || undefined, department: department?.id,
+  }, true);
   return <>
-    <div className={styles.heading}><strong>{department.name}</strong>
-      <Button variant="secondary" size="sm" onClick={() => onSelect(null)}>{t("allDepartments")}</Button></div>
-    {error ? <Failure retry={retry} /> : data ? <DepartmentTable rows={data} supervisor /> : <Loading />}
+    <Panel title="sections.departments">
+      <DepartmentTable rows={departments} selected={selected} onSelect={onSelect} />
+    </Panel>
+    <Panel title="supervisorDistribution">
+      {department && <div className={styles.heading}>
+        <strong><bdi>{department.name ?? t("unattributed")}</bdi></strong>
+        <Button variant="secondary" size="sm" onClick={() => onSelect(null)}>{t("allDepartments")}</Button>
+      </div>}
+      {error ? <Failure retry={retry} message="loadError" /> : data ? <DepartmentTable rows={data} supervisor /> : <Loading />}
+    </Panel>
   </>;
 }
 
-function OverviewSection({ data }) {
-  const { t, label, value } = useLabels();
-  const { statistics: stats, timeline } = data;
+function ScheduleProgress({ timeline, today }) {
+  const { t, value } = useLabels();
   const days = (day) => Date.parse(`${day}T00:00:00Z`) / 86_400_000;
-  const duration = Math.max(0, days(timeline.end_date) - days(timeline.start_date) + 1);
-  const elapsed = timeline.phase === "completed" ? duration : Math.max(0, Math.min(duration, days(data.today) - days(timeline.start_date)));
-  const percent = duration ? 100 * elapsed / duration : null;
+  const duration = days(timeline.end_date) - days(timeline.start_date) + 1;
+  const elapsed = timeline.phase === "completed" ? duration : Math.max(0, Math.min(duration, days(today) - days(timeline.start_date)));
+  const percent = 100 * elapsed / duration;
+  if (!Number.isFinite(percent) || duration <= 0) return null;
+  return <Panel title="trainingProgress">
+    <strong>{value({ percent })}</strong><Bar percent={percent} />
+    <div className={styles.heading}><span>{t("totalDays", { count: duration })}</span>
+      <span>{t("elapsedDays", { count: elapsed })}</span><span>{t("remainingDays", { count: duration - elapsed })}</span></div>
+  </Panel>;
+}
+
+function ProgramStatus({ data, onPageChange }) {
+  const { t, phase } = useLabels();
+  const { program, timeline, today } = data;
   return <>
-    <Panel title="trainingProgress">
-      <strong>{value({ percent })}</strong><Bar percent={percent} />
-      <div className={styles.heading}><span>{t("totalDays", { count: duration })}</span>
-        <span>{t("elapsedDays", { count: elapsed })}</span><span>{t("remainingDays", { count: duration - elapsed })}</span></div>
+    <Panel title="sections.overview">
+      {program ? <div className={styles.controls}>
+        <strong><bdi>{program.name}</bdi></strong>
+        <Badge>{program.is_draft ? t("hr:workspace.selector.draft") : phase(program.lifecycle_phase)}</Badge>
+        {program.administratively_archived_at && <Badge>{t("hr:workspace.selector.archived")}</Badge>}
+      </div> : <Donut items={phases.map((key) => [phase(key), rawCount(data.program_status, key)])} />}
     </Panel>
-    <Metrics keys={profileLabels} data={stats} />
-    <PortfolioTimeline programs={[timeline]} today={data.today} detail programLink={programHref} />
-    <div className={styles.split}>
-      <Panel title="recruitmentOutcomes"><Decisions stats={stats} t={t} label={label} /></Panel>
-      <Panel title="operationalSummary">
-        <MetricRows items={["conducted", "evaluated", "absence_days", "tasks", "survey_participation", "issued"].map((key) => [label(key), stats[key]])} />
-      </Panel>
-    </div>
+    {program && !program.is_draft && timeline.data[0] && <ScheduleProgress timeline={timeline.data[0]} today={today} />}
+    <PortfolioTimeline programs={timeline.data} today={today} detail={Boolean(program)} programLink={programHref} title="programTimeline" />
+    {!program && <Pagination currentPage={timeline.current_page} totalPages={timeline.last_page} onPageChange={onPageChange} />}
   </>;
 }
 
 function RecruitmentSection({ stats }) {
-  const { t, label, value } = useLabels();
+  const { t, label } = useLabels();
   return <>
     <Metrics keys={["applicants", "accepted", "conducted", "enrolled"]} data={stats} />
     <div className={styles.split}>
       <Panel title="decisions"><Decisions stats={stats} t={t} label={label} /></Panel>
-      <Panel title="recruitmentIndicators">
-        {["applicants", "conducted", "accepted", "enrolled"].map((key) => <div className={styles.series} key={key}>
-          <div className={styles.heading}><span>{label(key)}</span><strong>{value(stats[key])}</strong></div>
-          <Bar percent={stats.applicants ? 100 * stats[key] / Math.max(stats.applicants, stats.conducted) : 0} />
-        </div>)}
-      </Panel>
+      <Panel title="admissions"><MetricRows items={[
+        [label("assigned"), stats.assigned], [label("qualified"), stats.qualified],
+        [label("scheduled"), stats.scheduled], [t("acceptedWithoutEnrollment"), stats.accepted_without_enrollment],
+      ]} /></Panel>
     </div>
-    <Panel title="admissions"><MetricRows items={[
-      [label("scheduled"), stats.scheduled], [t("acceptedWithoutEnrollment"), stats.accepted_without_enrollment], [label("rejected"), stats.rejected],
-    ]} /></Panel>
   </>;
 }
 
-function TrainingSection({ data, onDepartment }) {
+function TrainingSection({ stats }) {
   const { t, label } = useLabels();
-  const stats = data.statistics;
   const statuses = ["completed", "in progress", "pending", "for review", "need fix", "overdue", "cancelled", "draft"];
   return <>
-    <Metrics keys={["active", "evaluated", "absence_days", "approved_leave"]} data={stats} />
+    <Metrics keys={["active", "completed_trainees", "completion", "tasks"]} data={stats} hints={{ completion: t("completedCohorts") }} />
     <div className={styles.split}>
       <Panel title="taskDelivery">
-        <Donut items={statuses.map((key) => [t(`taskStatus.${key}`), Number(stats.task_status?.[key] ?? 0)])} />
+        <Donut items={statuses.map((key) => [t(`taskStatus.${key}`), rawCount(stats.task_status ?? {}, key)])} />
+        <MetricRows items={[[t("taskCompletion"), stats.task_completion]]} />
       </Panel>
       <Panel title="evaluationAttendance">
         <MetricRows items={[
-          [label("evaluated"), stats.evaluated], [t("evaluationCoverage"), stats.evaluation_coverage],
-          [label("absence_days"), stats.absence_days], [label("approved_leave"), stats.approved_leave],
-          [t("taskCompletion"), stats.task_completion],
+          [t("scoredEvaluations"), stats.evaluated], [label("average_evaluation"), stats.average_evaluation],
+          [t("evaluationCoverage"), stats.evaluation_coverage], [label("absence_days"), stats.absence_days],
+          [label("approved_leave"), stats.approved_leave],
         ]} />
       </Panel>
     </div>
-    <Panel title="departmentProgress"><DepartmentTable rows={data.departments} onSelect={onDepartment} /></Panel>
   </>;
 }
 
-function FeedbackSection({ data }) {
+function FeedbackSection({ stats, certificates }) {
   const { t, label } = useLabels();
-  const stats = data.statistics;
-  const counts = data.certificates;
-  const issued = rawCount(counts, "issued");
-  const remaining = ["ready", "queued", "generating", "failed"].reduce((sum, key) => sum + rawCount(counts, key), 0);
   const participation = stats.survey_participation;
+  const issued = certificates ? rawCount(certificates, "issued") : stats.issued;
+  const remaining = certificates
+    ? ["ready", "queued", "generating", "failed"].reduce((sum, key) => sum + rawCount(certificates, key), 0)
+    : null;
   return <>
-    <Metrics keys={["surveys", "submitted", "survey_participation", "announcements"]} data={{ ...stats, submitted: participation?.numerator }} />
+    <Metrics keys={["surveys", "survey_participation", "announcements"]} data={stats} />
     <div className={styles.split}>
-      <Panel title="hr:workspace.metric.survey_participation">
-        <Donut items={[[t("submitted"), participation?.numerator ?? 0],
-          [t("notSubmitted"), (participation?.denominator ?? 0) - (participation?.numerator ?? 0)]]} />
+      <Panel title="surveyResponses">
+        <Donut totalLabel={t("eligibleSurveyRecipients")} items={[[t("submitted"), participation.numerator],
+          [t("notSubmitted"), participation.denominator - participation.numerator]]} />
       </Panel>
-      <Panel title="certificates:title">
-        <MetricRows items={[[label("completed_trainees"), stats.completed_trainees], [label("issued"), issued],
-          [t("remainingToIssue"), remaining]]} />
-        <Bar percent={remaining + issued ? issued * 100 / (remaining + issued) : 0} />
+      <Panel title="certificateIssuance">
+        <MetricRows items={[[label("issued"), issued], ...(remaining == null ? [] : [[t("remainingToIssue"), remaining]])]} />
+        {remaining != null && issued + remaining > 0 && <Bar percent={issued * 100 / (issued + remaining)} />}
       </Panel>
     </div>
   </>;
 }
 
-function ProgramOverview() {
-  const program = useProgramWorkspace()?.id;
+function HistoricalActions({ program, records, onToggle }) {
   const { t } = useLabels();
+  const scope = `training_program_id=${program.id}`;
+  return <Card className={styles.panel}>
+    <div className={styles.controls}>
+      <Badge>{t("hr:workspace.readOnly")}</Badge>
+      <button type="button" className={styles.linkButton} aria-expanded={Boolean(records)} onClick={onToggle}>{t("hr:workspace.archive")}</button>
+      <Link className={styles.link} to={`/hr/reports?${scope}`}>{t("hr:nav.reports")}</Link>
+      {program.lifecycle_phase === "completed" && <Link className={styles.link}
+        to={`/hr/certificates?tab=issuance&program=${program.id}&${scope}`}>{t("hr:workspace.issueCertificates")}</Link>}
+      <Link className={styles.link} to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&${scope}`}>{t("certificates:archive.open")}</Link>
+    </div>
+  </Card>;
+}
+
+function AdministrativeAnalytics() {
+  const { t, i18n } = useTranslation("analytics");
   const [params, setParams] = useSearchParams();
+  const scope = params.get("training_program_id") || "";
   const requestedSection = params.get("section");
   const section = sections.includes(requestedSection) ? requestedSection : "overview";
-  const { data, error, retry } = useAnalyticsReport(program && `dashboard/hr/programs/${program}`);
-  function change(nextSection) {
-    if (section === nextSection) return false;
-    const next = new URLSearchParams(params);
-    next.set("section", nextSection);
-    setParams(next);
-    return true;
+  const timelinePage = scope ? 1 : params.get("timeline_page") || 1;
+  const { data: options, error: optionsError, retry: retryOptions } = useAnalyticsReport(`${analyticsPath}/options`, {}, true);
+  const selected = options?.find(({ id }) => String(id) === scope);
+  const unavailable = Boolean(options && scope && !selected);
+  const { data, error, retry } = useAnalyticsReport(unavailable ? null : analyticsPath, {
+    program_id: scope || undefined, timeline_page: timelinePage,
+  }, true);
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "Asia/Damascus" });
+
+  function change(updates) {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      for (const [key, value] of Object.entries(updates)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    });
   }
-  function openDepartment(id) {
-    setParams({ tab: "executive", program_id: program, department: id });
-  }
-  if (!program) return <Card>{t("hr:workspace.chooseHint")}</Card>;
-  if (error) return <Failure retry={retry} />;
-  if (!data) return <Loading />;
-  const cohort = data.program;
-  const historical = cohort.lifecycle_phase === "completed" || cohort.administratively_archived_at;
-  const scope = `training_program_id=${program}`;
+
+  const program = data?.program;
+  const historical = program && (program.lifecycle_phase === "completed" || program.administratively_archived_at);
   const records = params.get("records");
-  const phaseHint = t(`hr:workspace.phaseInfo.${cohort.lifecycle_phase}`, { defaultValue: "" });
   return <div className={styles.stack}>
-    {historical && <Card className={styles.panel}><p>{t("historicalNotice")}</p>
-      <div className={styles.controls}>
-        <button type="button" className={styles.linkButton} onClick={() => setParams((current) => {
-          const next = new URLSearchParams(current);
-          if (records) next.delete("records");
-          else next.set("records", "applicants");
-          return next;
-        })}>{t("hr:workspace.archive")}</button>
-        <Link className={styles.link} to={`/hr/reports?${scope}`}>{t("hr:nav.reports")}</Link>
-        {cohort.lifecycle_phase === "completed" && <Link className={styles.link} to={`/hr/certificates?tab=issuance&program=${program}&${scope}`}>{t("hr:workspace.issueCertificates")}</Link>}
-        <Link className={styles.link} to={`/hr/certificates?tab=archive&archiveProgram=${program}&${scope}`}>{t("certificates:archive.open")}</Link>
-      </div>
-    </Card>}
-    {!historical && phaseHint && <p className={styles.hint}>{phaseHint}</p>}
-    <HrTabBar label={t("hr:workspace.programOverview")} prefix="analytics-program" panelId="analytics-program-panel"
-      selected={section} select={change} tabs={sections.map((id) => ({ id, text: t(`sections.${id}`) }))} />
-    <div id="analytics-program-panel" className={styles.stack} role="tabpanel" aria-labelledby={`analytics-program-tab-${section}`}>
-      {section === "overview" && <OverviewSection data={data} />}
-      {section === "recruitment" && <RecruitmentSection stats={data.statistics} />}
-      {section === "training" && <TrainingSection data={data} onDepartment={openDepartment} />}
-      {section === "departments" && <Panel title="departmentPerformance">
-        <DepartmentTable rows={data.departments} onSelect={openDepartment} />
-      </Panel>}
-      {section === "feedback" && <FeedbackSection data={data} />}
+    <h1 className={styles.title}>{t("administrative")}</h1>
+    {optionsError ? <Failure retry={retryOptions} message="loadProgramsError" /> : options && <ProgramSelector
+      programs={options} selected={selected} date={date} emptyLabel={t("allPrograms")}
+      onSelect={(id) => change({ training_program_id: id, department: null, timeline_page: null, records: null })} />}
+    {historical && <HistoricalActions program={program} records={records} onToggle={() => change({ records: records ? null : "applicants" })} />}
+    <div className={styles.sectionNav}>
+      <HrTabBar label={t("analyticsSections")} prefix="analytics" panelId="analytics-panel" selected={section}
+        select={(id) => {
+          if (section === id) return false;
+          change({ section: id });
+          return true;
+        }} tabs={sections.map((id) => ({ id, text: t(`sections.${id}`) }))} />
     </div>
-    {historical && records && <ProgramHistory program={cohort} initial={records} />}
+    <div id="analytics-panel" className={styles.stack} role="tabpanel" aria-labelledby={`analytics-tab-${section}`}>
+      {unavailable ? <Card role="alert">{t("hr:workspace.unavailable")}</Card> : error
+        ? <Failure retry={retry} message="loadError" /> : !data ? <Loading /> : <>
+          {section === "overview" && <ProgramStatus data={data} onPageChange={(page) => change({ timeline_page: page })} />}
+          {section === "recruitment" && <RecruitmentSection stats={data.statistics} />}
+          {section === "training" && <TrainingSection stats={data.statistics} />}
+          {section === "departments" && <TraineeDistribution departments={data.departments} selected={params.get("department")}
+            program={scope} onSelect={(id) => change({ department: id })} />}
+          {section === "feedback" && <FeedbackSection stats={data.statistics} certificates={data.certificates} />}
+        </>}
+    </div>
+    {historical && records && <ProgramHistory key={program.id} program={program} initial={records} />}
   </div>;
 }
 
-function ExecutiveOverview() {
-  const { t, label, value } = useLabels();
-  const [params, setParams] = useSearchParams();
-  const scope = params.get("program_id") || "";
-  const { data: programs, error: optionsError, retry: retryOptions } = useAnalyticsReport("dashboard/hr/executive/options");
-  const { data, error, retry } = useAnalyticsReport("dashboard/hr/executive/overview", {
-    program_id: scope || undefined, timeline_page: params.get("timeline_page") || 1,
-  });
-  const change = (key, value) => setParams((current) => {
-    const next = new URLSearchParams(current);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    if (key === "program_id") { next.delete("department"); next.delete("timeline_page"); }
-    return next;
-  });
-  const selectDepartment = (id) => change("department", id);
-  const stats = data?.statistics ?? {};
-  return <div className={styles.stack}>
-    <ViewTitle type="executive"><Badge>{t("executiveReadOnly")}</Badge></ViewTitle>
-    <div className={styles.controls}><Select className={styles.programSelect} aria-label={t("hr:workspace.program")} disabled={!programs} value={scope} onChange={(e) => change("program_id", e.target.value)}>
-      <option value="">{t("allPrograms")}</option>
-      {programs?.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-    </Select></div>
-    {optionsError && <Failure retry={retryOptions} />}
-    {error ? <Failure retry={retry} /> : !data ? <Loading /> : <>
-      <Metrics data={stats} keys={["enrolled", "active", "completion", "survey_participation"]} hints={{ completion: t("completedCohorts") }} />
-      <PortfolioTimeline programs={data.timeline.data} today={data.today} programLink={programHref} />
-      <Pagination currentPage={data.timeline.current_page} totalPages={data.timeline.last_page} onPageChange={(page) => change("timeline_page", page)} />
-      <div className={styles.split}>
-        <Panel title="departmentDistribution">
-          {!data.departments.length && <p>{t("hr:workspace.noRecords")}</p>}
-          {data.departments.map((department) => <div className={styles.series} key={department.id ?? "unattributed"}>
-            <div className={styles.heading}>
-              {department.id != null ? <button type="button" className={styles.linkButton} onClick={() => selectDepartment(department.id)}>{department.name}</button> : t("unattributed")}
-              <strong>{value(department.enrolled)}</strong>
-            </div>
-            <Bar muted percent={stats.enrolled ? department.enrolled * 100 / stats.enrolled : 0} />
-          </div>)}
-        </Panel>
-        <Panel title="managementIndicators">
-          <MetricRows items={[...["evaluated", "absence_days", "approved_leave", "issued", "tasks"].map((key) => [label(key), stats[key]]),
-            [t("submitted"), stats.survey_participation?.numerator]]} />
-        </Panel>
-      </div>
-      <Panel title="departmentBreakdown">
-        <DepartmentBreakdown departments={data.departments} selected={params.get("department")}
-          program={scope} onSelect={selectDepartment} />
-      </Panel>
-    </>}
-  </div>;
-}
-
-export default function DashboardPage() {
-  const { t } = useLabels();
+function DashboardViews() {
+  const { t } = useTranslation("analytics");
   const ids = Object.keys(views);
   const { selected, select } = useHrTabs(ids);
   return <div className={styles.stack} data-page-scroll="">
@@ -418,10 +408,25 @@ export default function DashboardPage() {
       tabs={ids.map((id) => ({ id, text: t(views[id]) }))} />
     <div id="dashboard-panel" role="tabpanel" aria-labelledby={`dashboard-tab-${selected}`} className={styles.stack}>
       {selected === "general" && <GeneralOverview />}
-      {selected === "program" && <><ViewTitle type="hr:workspace.programOverview" />
-        <ProgramWorkspace><ProgramOverview /></ProgramWorkspace>
-      </>}
-      {selected === "executive" && <ExecutiveOverview />}
+      {selected === "analytics" && <AdministrativeAnalytics />}
     </div>
   </div>;
+}
+
+export default function DashboardPage() {
+  const [params] = useSearchParams();
+  const tab = params.get("tab");
+  if (tab === "program" || tab === "executive") {
+    const next = new URLSearchParams(params);
+    next.set("tab", "analytics");
+    if (tab === "executive") {
+      const program = next.get("program_id");
+      if (program) next.set("training_program_id", program);
+      else next.delete("training_program_id");
+      if (next.has("department")) next.set("section", "departments");
+    }
+    next.delete("program_id");
+    return <Navigate replace to={{ search: next.toString() }} />;
+  }
+  return <DashboardViews />;
 }
