@@ -27,12 +27,12 @@ class AbsenceController extends Controller
         return $this->successWithPagination(AbsenceResource::collection($this->absenceService->allAbsences($request, legacy: true)));
     }
 
-    public function index(Request $request)
+    public function index(Request $request, bool $current = false)
     {
         $user = $request->user('api');
         $trainee = AttendanceAccess::traineeId($user) ? AttendanceLists::withCounts(AttendanceAccess::trainees($user))->first() : null;
 
-        return $this->successWithPagination(AbsenceResource::collection($this->absenceService->allAbsences($request)), [
+        return $this->successWithPagination(AbsenceResource::collection($this->absenceService->allAbsences($request, current: $current)), [
             'counts' => $trainee ? AttendanceLists::counts($trainee) : null,
         ]);
     }

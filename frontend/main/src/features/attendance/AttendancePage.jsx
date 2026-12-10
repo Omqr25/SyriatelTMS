@@ -48,7 +48,7 @@ function Filters({ role, kind, query, configure, options, rowStart }) {
   const category = (key, choices = []) => fields.push({ key, label: t(`filter.${key}`), choices });
   const choice = (key, values, labels) => category(key, values.map((id) => ({ id, name: t(`${labels}.${id}`) })));
 
-  if (roleIsStaff) category("program_id", options?.programs);
+  if (role === "SUPERVISOR") category("program_id", options?.programs);
   if (role === "HR") category("supervisor_id", options?.supervisors);
   if (kind !== "records") fields.push({ key: "date", label: t("filter.date") });
   if (kind === "summary") category("record_type", [
@@ -121,16 +121,17 @@ function AttendanceList({ kind, role, query, configure, options, data, params, o
   );
 }
 
-export function TraineeRecord({ id, role, back, act, busy, revision, programId }) {
+export function TraineeRecord({ id, role, back, act, busy, revision, programId, current = false }) {
   const { t, i18n } = useTranslation(["attendance", "common"]);
   const context = programId ? `training_program_id=${programId}` : "";
-  const info = useAttendanceData(`attendance/trainees/${id}`, context, revision);
+  const prefix = current ? "hr/current/" : "";
+  const info = useAttendanceData(`${prefix}attendance/trainees/${id}`, context, revision);
   const [absencePage, setAbsencePage] = useState(1);
   const [leavePage, setLeavePage] = useState(1);
   const person = info.result?.data;
   const traineeQuery = `trainee_id=${id}${context ? `&${context}` : ""}`;
-  const absence = useAttendanceData(person ? attendanceLists.absence : null, `${traineeQuery}&page=${absencePage}`, revision);
-  const leave = useAttendanceData(person ? attendanceLists[role] : null, `${traineeQuery}&page=${leavePage}`, revision);
+  const absence = useAttendanceData(person ? prefix + attendanceLists.absence : null, `${traineeQuery}&page=${absencePage}`, revision);
+  const leave = useAttendanceData(person ? prefix + attendanceLists[role] : null, `${traineeQuery}&page=${leavePage}`, revision);
 
   useEffect(() => {
     const page = absence.result?.meta;
@@ -176,18 +177,20 @@ export function AttendancePage({ role }) {
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
   const ids = role === "TRAINEE" ? traineeTabs : staffTabs;
+  const prefix = role === "HR" ? "hr/current/" : "";
   const tab = role === "HR" ? "summary" : ids.includes(query.get("tab")) ? query.get("tab") : "absence";
   const recordId = role !== "TRAINEE" && /^\d+$/.test(query.get("trainee") ?? "") ? query.get("trainee") : null;
-  const options = useAttendanceData(role === "TRAINEE" || recordId ? null : "attendance/options");
+  const options = useAttendanceData(role === "TRAINEE" || recordId ? null : prefix + "attendance/options");
   const params = new URLSearchParams();
   const sortKey = query.get("sort");
   (tab === "summary" ? summaryQueries : queries).forEach((key) => {
     if (!query.has(key)) return;
+    if (role === "HR" && key === "program_id") return;
     if (tab === "summary" && ["sort", "direction"].includes(key) && !summarySorts.includes(sortKey)) return;
     params.set(key, query.get(key));
   });
   const listPath = attendanceLists[tab === "leave" ? role : tab];
-  const data = useAttendanceData(recordId ? null : listPath, params.toString(), revision);
+  const data = useAttendanceData(recordId ? null : prefix + listPath, params.toString(), revision);
   const configure = useCallback((values, replace = false) => {
     const next = new URLSearchParams(query);
     Object.entries(values).forEach(([key, value]) => {
@@ -246,7 +249,7 @@ export function AttendancePage({ role }) {
       <div id="attendance-panel" role={role === "HR" ? undefined : "tabpanel"}
         aria-labelledby={role === "HR" ? undefined : `attendance-tab-${tab}`} className={recordId ? `${layout.stack} ${layout.sections}` : layout.stack}>
         {recordId ? (
-          <TraineeRecord key={recordId} id={recordId} role={role} revision={revision} act={act} busy={busy}
+          <TraineeRecord key={recordId} id={recordId} role={role} revision={revision} act={act} busy={busy} current={role === "HR"}
             back={() => configure({ trainee: "" })} />
         ) : (
           <>

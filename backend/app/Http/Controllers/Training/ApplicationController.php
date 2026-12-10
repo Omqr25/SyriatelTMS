@@ -22,6 +22,7 @@ use App\Models\Application;
 use App\Models\Interview;
 use App\Services\File\FileStorageService;
 use App\Services\Training\ApplicationService;
+use App\Services\Training\CurrentProgramRecords;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
 
@@ -77,20 +78,22 @@ class ApplicationController extends Controller
         return $this->successWithPagination(AllApplicationResource::collection($applications),['total_number'=>$applications->total()]);
     }
 
-    public function assignedAndQualifiedApplications()
+    public function assignedAndQualifiedApplications(bool $current = false)
     {
-        $applications = $this->applicationService->assignedAndQualifiedApplications();
+        $applications = $this->applicationService->assignedAndQualifiedApplications($current);
         return $this->success(AssignedApplicationResource::collection($applications));
     }
 
-    public function interviewApplications()
+    public function interviewApplications(bool $current = false)
     {
-        $applications=$this->applicationService->interviewApplications();
+        $applications=$this->applicationService->interviewApplications($current);
         return $this->success(InterviewApplicationResource::collection($applications));
     }
 
-    public function interviewFeedback(Interview $interview)
+    public function interviewFeedback(Interview $interview, bool $current = false)
     {
+        abort_if($current && ! $interview->application()
+            ->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id'))->exists(), 404);
         abort_if($interview->evaluation === null, 404, __('interview.feedback_pending'));
 
         return $this->success([

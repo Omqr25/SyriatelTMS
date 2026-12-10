@@ -14,12 +14,12 @@ use Illuminate\Validation\Rule;
 
 class AttendanceLists
 {
-    public static function filters(Request $request, array $sorts, array $fields = []): array
+    public static function filters(Request $request, array $sorts, array $fields = [], bool $current = false): array
     {
         return $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
             'trainee_id' => ['nullable', 'integer', 'min:1'],
-            'program_id' => ['nullable', 'integer', 'min:1'],
+            ...($current ? [] : ['program_id' => ['nullable', 'integer', 'min:1']]),
             'supervisor_id' => ['nullable', 'integer', 'min:1'],
             'sort' => ['nullable', Rule::in($sorts)],
             'direction' => ['nullable', Rule::in(['asc', 'desc'])],
@@ -93,7 +93,7 @@ class AttendanceLists
         return self::sort(self::withCounts($query), $filters, 'name', 'asc')->paginate(25)->withQueryString();
     }
 
-    public function summary(Request $request)
+    public function summary(Request $request, bool $current = false)
     {
         $user = $request->user('api');
         $filters = self::filters($request, ['name', 'total_absences', 'excused_absences', 'unexcused_absences', 'approved_leaves'], [
@@ -101,7 +101,7 @@ class AttendanceLists
             'record_type' => ['nullable', Rule::in(['absence', 'leave'])],
             'classification' => ['nullable', Rule::in(['excused', 'unexcused'])],
             'date' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+        ], $current);
 
         $approved = fn (Builder $query) => $query->where('status', VacationRequestStatus::ACCEPTED);
         $date = $filters['date'] ?? null;
@@ -112,8 +112,8 @@ class AttendanceLists
         $matchingLeave = fn (Builder $query) => $approved($query)
             ->when($date, fn (Builder $q) => $q->overlapping($date, $date));
 
-        // Keep active trainees and historical trainees who were visible in the previous record lists.
-        $query = self::filterTrainees(AttendanceAccess::trainees($user), $user, $filters)
+        // Include inactive trainees with records within the selected scope.
+        $query = self::filterTrainees(AttendanceAccess::trainees($user, $current), $user, $filters)
             ->with('user:id,name,email')
             ->where(fn (Builder $q) => $q->where('trainees.status', TraineeStatus::ACTIVE)
                 ->orWhereHas('absences')->orWhereHas('vacationRequests', $approved));
@@ -138,9 +138,9 @@ class AttendanceLists
             $filters, 'name', 'asc')->paginate(25)->withQueryString();
     }
 
-    public function record(User $user, int $id): Trainee
+    public function record(User $user, int $id, bool $current = false): Trainee
     {
-        return self::withCounts(AttendanceAccess::trainees($user))
+        return self::withCounts(AttendanceAccess::trainees($user, $current))
             ->with(['user:id,name,email', 'trainer.user:id,name', 'department:id,name', 'application.trainingProgram:id,name'])
             ->findOrFail($id);
     }
@@ -154,13 +154,17 @@ class AttendanceLists
         ];
     }
 
-    public function options(User $user): array
+    public function options(User $user, bool $current = false): array
     {
-        $applications = AttendanceAccess::trainees($user)->whereNotNull('trainees.application_id')->select('trainees.application_id');
-        $programs = TrainingProgram::whereHas('applications', fn (Builder $q) => $q->whereIn('applications.id', $applications))
+        $trainees = AttendanceAccess::trainees($user, $current);
+        $programs = $current ? [] : TrainingProgram::whereHas('applications', fn (Builder $q) => $q
+            ->whereIn('applications.id', $trainees->whereNotNull('trainees.application_id')->select('trainees.application_id')))
             ->orderBy('name')->get(['id', 'name']);
         $supervisors = AttendanceAccess::isHr($user)
-            ? Trainer::has('trainees')->with('user:id,name')->orderBy('id')->get(['id', 'user_id'])
+            ? Trainer::query()->when($current,
+                fn (Builder $q) => $q->whereIn('id', $trainees->select('trainees.trainer_id')),
+                fn (Builder $q) => $q->has('trainees'))
+                ->with('user:id,name')->orderBy('id')->get(['id', 'user_id'])
                 ->map(fn (Trainer $trainer) => ['id' => $trainer->id, 'name' => $trainer->user?->name])
             : [];
 

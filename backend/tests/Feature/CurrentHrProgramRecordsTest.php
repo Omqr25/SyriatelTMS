@@ -6,9 +6,12 @@ use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
 use App\Jobs\DeliverInboxPush;
+use App\Models\Absence;
 use App\Models\Announcement;
 use App\Models\Application;
 use App\Models\Department;
+use App\Models\Evaluation;
+use App\Models\Interview;
 use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\TrainingProgram;
@@ -98,6 +101,96 @@ class CurrentHrProgramRecordsTest extends TestCase
             'announcement_id' => $created,
             'audience_id' => Trainee::findOrFail($expectedTrainees[2])->user_id,
         ]);
+    }
+
+    public function test_recruitment_lists_and_feedback_use_all_recruiting_programs(): void
+    {
+        $this->travelTo(Carbon::parse('2030-07-12 22:00:00', 'UTC'));
+        $trainer = $this->attendanceTrainee()->trainer;
+        $active = $this->program();
+        $gap = $this->program(['start_date' => '2030-07-20']);
+        $registration = $this->program(['application_end_date' => '2030-07-14', 'start_date' => '2030-07-20']);
+        $ended = $this->program(['end_date' => '2030-07-12']);
+        $archived = $this->program(['archived_at' => now()]);
+
+        foreach ([$active, $gap, $registration, $ended, $archived] as $program) {
+            $assigned[] = Application::factory()->forProgram($program)->create(['status' => ApplicationStatus::QUALIFIED])->id;
+            $applicant = Application::factory()->forProgram($program)->create(['status' => ApplicationStatus::INTERVIEWED]);
+            $interviewed[] = $applicant->id;
+            $interviews[] = Interview::factory()->for($trainer)->for($applicant)->create();
+        }
+        $cancelled = Application::factory()->forProgram($active)->create(['status' => ApplicationStatus::FOR_INTERVIEW]);
+        Interview::factory()->for($trainer)->for($cancelled)->create();
+        Interview::factory()->for($trainer)->for($cancelled)->create(['cancelled_at' => now()]);
+
+        $this->actingAs($trainer->user, 'api')->getJson('/api/v1/hr/current/interviews')->assertForbidden();
+        $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api');
+        $headers = ['X-Training-Program' => (string) $ended->id];
+        foreach (['assigned-applications' => $assigned, 'interviews' => $interviewed] as $list => $ids) {
+            $payload = $this->getJson("/api/v1/hr/current/$list?training_program_id={$ended->id}", $headers)->assertOk();
+            $this->assertEqualsCanonicalizing(array_slice($ids, 0, 3), array_column($payload->json('data'), 'id'));
+        }
+
+        $this->getJson("/api/v1/hr/current/interviews/{$interviews[1]->id}/feedback")->assertOk();
+        $this->getJson("/api/v1/hr/current/interviews/{$interviews[3]->id}/feedback")->assertNotFound();
+        $this->getJson("/api/v1/hr/historical-records/{$ended->id}/interviews/{$interviews[3]->id}")->assertOk();
+    }
+
+    public function test_evaluations_follow_actual_grace_while_attendance_only_uses_current_programs(): void
+    {
+        $this->travelTo(Carbon::parse('2030-07-12 22:00:00', 'UTC'));
+        $trainer = $this->attendanceTrainee()->trainer;
+        $programs = [
+            $this->program(),
+            $this->program(['end_date' => '2030-07-13']),
+            $this->program(['start_date' => '2030-07-01', 'completed_on' => '2030-07-07']), // Last grace day.
+            $this->program(['start_date' => '2030-07-01', 'end_date' => '2030-07-06']), // Same boundary without a completion marker.
+            $this->program(['start_date' => '2030-07-01', 'completed_on' => '2030-07-06']), // Grace expired despite a later planned end.
+            $this->program(['archived_at' => now()]),
+        ];
+        foreach ($programs as $index => $program) {
+            $application = Application::factory()->forProgram($program)->create(['status' => ApplicationStatus::ACTIVE]);
+            $trainees[] = $trainee = Trainee::factory()->for(User::factory()->state(['name' => "Sample Trainee $index"]))
+                ->for($trainer)->for($trainer->department)->for($application)
+                ->create(['status' => $program->hasEnded() ? TraineeStatus::COMPLETED : TraineeStatus::ACTIVE]);
+            $evaluations[] = Evaluation::factory()->for($trainer)->for($trainee)->create()->id;
+            $absences[] = Absence::factory()->for($trainer)->for($trainee)->create(['date' => '2030-07-10'])->id;
+            $leaves[] = $this->attendanceLeave($trainee, ['status' => 'accepted', 'start_date' => '2030-07-11', 'end_date' => '2030-07-11'])->id;
+        }
+        $this->attendanceLeave($trainees[0], ['status' => 'pending']);
+        $this->attendanceLeave($trainees[1], ['status' => 'rejected']);
+
+        $evaluationPath = '/api/v1/hr/current/evaluations';
+        $attendancePath = '/api/v1/hr/current/attendance';
+        $this->actingAs($trainer->user, 'api')->getJson($evaluationPath)->assertForbidden();
+        $this->getJson("$attendancePath/summary")->assertForbidden();
+        $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api');
+        $evaluationRows = $this->getJson($evaluationPath)->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(array_slice($evaluations, 0, 4), array_column($evaluationRows, 'id'));
+        $this->assertSame([false], array_values(array_unique(array_column($evaluationRows, 'historical'))));
+        $this->travel(1)->days();
+        $evaluationRows = $this->getJson($evaluationPath)->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing(array_slice($evaluations, 0, 2), array_column($evaluationRows, 'id'));
+        $this->travelTo(Carbon::parse('2030-07-12 22:00:00', 'UTC'));
+
+        $historical = $programs[2]->id;
+        $headers = ['X-Training-Program' => (string) $historical];
+        $this->getJson("$attendancePath/summary?program_id=$historical&record_type=leave&date=2030-07-11&sort=name&direction=asc", $headers)
+            ->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.id', $trainees[0]->id)
+            ->assertJsonPath('data.0.approved_leaves', 1)->assertJsonPath('data.1.approved_leaves', 1);
+        $this->getJson("$attendancePath/options", $headers)->assertOk()->assertJsonPath('data.programs', [])
+            ->assertJsonPath('data.supervisors.0.id', $trainer->id);
+        foreach (['absences' => $absences, 'leaves' => $leaves] as $list => $ids) {
+            $payload = $this->getJson("$attendancePath/$list?program_id=$historical", $headers)->assertOk();
+            $this->assertEqualsCanonicalizing(array_slice($ids, 0, 2), array_column($payload->json('data'), 'id'));
+            $historyTab = $list === 'leaves' ? 'leave' : $list;
+            $this->getJson("/api/v1/hr/historical-records/$historical/$historyTab")->assertOk()
+                ->assertJsonPath('data.0.id', $ids[2]);
+        }
+        $this->getJson("$attendancePath/leaves?status=pending")->assertUnprocessable();
+        $this->getJson("$attendancePath/trainees/{$trainees[0]->id}")->assertOk()->assertJsonPath('data.total_absences', 1);
+        $this->getJson("$attendancePath/trainees/{$trainees[2]->id}")->assertNotFound();
+        $this->getJson("/api/v1/hr/historical-records/$historical/evaluations/{$evaluations[2]}")->assertOk();
     }
 
     private function program(array $overrides = []): TrainingProgram

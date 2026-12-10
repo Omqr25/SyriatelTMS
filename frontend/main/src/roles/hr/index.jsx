@@ -31,13 +31,13 @@ const applicantsTabs = [
   { id: "english-scores", label: "navigation.englishScores", Component: EnglishScoreImportsPage },
 ];
 const admissionsTabs = [
-  { id: "assigned", label: "navigation.assigned", Component: AssignedRequestsPage, listLayout: true },
-  { id: "interviews", label: "nav.interviews", Component: InterviewsPage, listLayout: true },
+  { id: "assigned", label: "navigation.assigned", Component: AssignedRequestsPage, listLayout: true, current: true },
+  { id: "interviews", label: "nav.interviews", Component: InterviewsPage, listLayout: true, current: true },
 ];
 const traineesTabs = [
   { id: "list", label: "navigation.traineeList", Component: TraineesPage, listLayout: true, current: true },
-  { id: "evaluations", label: "nav.evaluations", Component: EvaluationsPage, listLayout: true },
-  { id: "attendance", label: "navigation.attendance", Component: HrAttendancePage },
+  { id: "evaluations", label: "nav.evaluations", Component: EvaluationsPage, listLayout: true, current: true },
+  { id: "attendance", label: "navigation.attendance", Component: HrAttendancePage, current: true },
 ];
 const contentTabs = [
   { id: "announcements", label: "nav.announcements", Component: AnnouncementsPage, listLayout: true, current: true },
