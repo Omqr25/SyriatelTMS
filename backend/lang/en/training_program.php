@@ -11,6 +11,8 @@ return [
     'overlap' => 'This period overlaps with another training program.',
     'confirm_dates' => 'Applicants are registered. Confirm the change to their program dates.',
     'stale' => 'This program has changed. Reopen it to review the latest dates.',
+    'archive_blocked' => 'This program is not ready to archive.',
+    'legacy_archive_restore_blocked' => 'This legacy archive cannot be restored to a completed program.',
     'registration_closed' => 'This program is closed to new applications.',
     'lifecycle_program_completed' => 'This training program has ended. Its records are read-only.',
     'lifecycle_program_archived' => 'Restore this training program before changing its operational records.',

@@ -14,6 +14,13 @@ final class ProgramLifecycleGuard
         return TrainingProgram::sharedLock()->findOrFail($id);
     }
 
+    public function ensureNotArchived(TrainingProgram $program): void
+    {
+        if ($program->archived_at !== null) {
+            throw new ProgramLifecycleConflict('PROGRAM_ARCHIVED');
+        }
+    }
+
     public function allows(?TrainingProgram $program, Operation $operation): bool
     {
         return $program !== null
@@ -47,13 +54,12 @@ final class ProgramLifecycleGuard
             return 'PROGRAM_COMPLETED';
         }
 
-        // HR may revise an uncompleted archived calendar in preparation for restore.
-        if ($operation === Operation::EditCalendar) {
-            return null;
-        }
-
         if ($program->archived_at !== null) {
             return 'PROGRAM_ARCHIVED';
+        }
+
+        if ($operation === Operation::EditCalendar) {
+            return null;
         }
         if ($program->isDraft()) {
             return in_array($operation, [Operation::Prepare, Operation::Setup], true) ? null : 'INVALID_PROGRAM_PHASE';

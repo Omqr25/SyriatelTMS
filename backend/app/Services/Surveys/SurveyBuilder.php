@@ -72,10 +72,11 @@ class SurveyBuilder
     public function clone(Survey $source, int $userId, array $data): Survey
     {
         return DB::transaction(function () use ($source, $userId, $data): Survey {
+            $destination = app(ProgramLifecycleGuard::class)->lock((int) $data['training_program_id']);
             $source = Survey::query()->lockForUpdate()->findOrFail($source->getKey());
             abort_unless(in_array($source->status, [SurveyStatus::CLOSED, SurveyStatus::ARCHIVED], true), 409, __('survey_builder.history_only'));
 
-            $this->guardDestination((int) $data['training_program_id'], $source->include_completed_trainees);
+            $this->roster->ensureOperational($destination, $source->include_completed_trainees);
             $draft = Survey::query()->create($this->surveyFields($data + $source->only(self::SURVEY_FIELDS)) + [
                 'created_by' => $userId,
                 'source_survey_id' => $source->getKey(),

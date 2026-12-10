@@ -263,6 +263,7 @@ Route::prefix('v1')->group(function () {
                     ->middleware(UseRequestLocale::class);
                 Route::post('/', [TrainingProgramController::class, 'store']);
                 Route::put('{training_program_id}', [TrainingProgramController::class, 'update']);
+                Route::get('{program}/archive-readiness', [TrainingProgramController::class, 'archiveReadiness'])->whereNumber('program');
                 Route::post('{training_program_id}/archive', [TrainingProgramController::class, 'archive']);
                 Route::post('{training_program_id}/restore', [TrainingProgramController::class, 'restore']);
                 Route::delete('{training_program_id}', [TrainingProgramController::class, 'delete']);

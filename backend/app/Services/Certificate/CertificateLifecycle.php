@@ -4,7 +4,9 @@ namespace App\Services\Certificate;
 
 use App\Enums\CertificateState;
 use App\Models\Certificate;
+use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Training\ProgramLifecycleGuard;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -27,6 +29,10 @@ final class CertificateLifecycle
     public function claim(int $id, string $dispatch): ?array
     {
         return DB::transaction(function () use ($id, $dispatch) {
+            $program = $this->lockOwningProgram($id);
+            if ($program === null || $program->archived_at !== null) {
+                return null;
+            }
             $current = Certificate::lockForUpdate()->find($id);
             if (! $current || $current->dispatch_token !== $dispatch) {
                 return null;
@@ -58,6 +64,10 @@ final class CertificateLifecycle
     public function exhaust(int $id, string $dispatch): void
     {
         DB::transaction(function () use ($id, $dispatch) {
+            $program = $this->lockOwningProgram($id);
+            if ($program === null || $program->archived_at !== null) {
+                return;
+            }
             $current = Certificate::lockForUpdate()->find($id);
             if ($current && $current->dispatch_token === $dispatch &&
                 in_array($current->state, [CertificateState::Queued, CertificateState::Generating], true)) {
@@ -105,6 +115,8 @@ final class CertificateLifecycle
     private function transition(Certificate $certificate, CertificateState $state, callable $changes, ?string $token = null): Certificate
     {
         return DB::transaction(function () use ($certificate, $state, $changes, $token) {
+            $guard = app(ProgramLifecycleGuard::class);
+            $guard->ensureNotArchived($guard->lock($certificate->training_program_id));
             $current = Certificate::lockForUpdate()->findOrFail($certificate->id);
             if ($state === CertificateState::Issued && $current->state === CertificateState::Issued &&
                 $current->path === $this->storage->issuedPath($current->id, $token)) {
@@ -118,5 +130,12 @@ final class CertificateLifecycle
 
             return $current;
         }, 3);
+    }
+
+    private function lockOwningProgram(int $certificateId): ?TrainingProgram
+    {
+        $programId = Certificate::whereKey($certificateId)->value('training_program_id');
+
+        return $programId === null ? null : app(ProgramLifecycleGuard::class)->lock((int) $programId);
     }
 }

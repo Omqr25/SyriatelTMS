@@ -169,6 +169,31 @@ class SurveyLifecycleTest extends TestCase
         $this->assertSame(SurveyStatus::ARCHIVED, app(SurveyLifecycle::class)->archive($closed->id)->status);
     }
 
+    public function test_archived_program_survey_drafts_are_readable_and_cannot_be_published_or_scheduled(): void
+    {
+        $survey = $this->draft(['include_completed_trainees' => true]);
+        $this->enroll($survey->trainingProgram);
+        TrainingProgram::whereKey($survey->training_program_id)->update([
+            'completed_on' => today(TrainingProgram::TIMEZONE)->subDays(8)->toDateString(),
+            'archived_at' => now(),
+        ]);
+
+        $url = '/api/v1/hr/surveys/'.$survey->id;
+        $this->actingAs($survey->creator, 'api')->getJson($url)
+            ->assertOk()->assertJsonPath('data.status', 'draft');
+        foreach ([
+            ['start_mode' => 'now'],
+            ['start_mode' => 'scheduled', 'opens_at' => now()->addHour()->toIso8601String()],
+        ] as $data) {
+            $this->postJson($url.'/publish', $data + ['expected_revision' => $survey->revision])
+                ->assertConflict()->assertJsonPath('code', 'PROGRAM_ARCHIVED');
+        }
+
+        $this->assertSame(SurveyStatus::DRAFT, $survey->fresh()->status);
+        $this->assertDatabaseCount('survey_recipients', 0);
+        $this->assertDatabaseCount('announcements', 0);
+    }
+
     private function draft(array $attributes): Survey
     {
         $hr = $this->userWithRole(UserRole::TRAINING_TEAM);

@@ -2,19 +2,33 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CertificateState;
+use App\Enums\EvaluationRequestStatus;
+use App\Enums\SurveyStatus;
+use App\Enums\TaskStatus;
+use App\Enums\TraineeStatus;
+use App\Enums\UserStatus;
+use App\Enums\VacationRequestStatus;
 use App\Jobs\CloseTrainingApplicationsJob;
+use App\Jobs\CompleteTraineesJob;
 use App\Jobs\OpenTrainingApplicationsJob;
 use App\Mail\ProgramDatesChangedMail;
 use App\Models\Application;
 use App\Models\Certificate;
 use App\Models\Department;
+use App\Models\Evaluation;
+use App\Models\Milestone;
 use App\Models\Notification;
 use App\Models\Program;
+use App\Models\ReevaluationRequest;
 use App\Models\Role;
+use App\Models\Survey;
+use App\Models\Task;
 use App\Models\Trainee;
 use App\Models\Trainer;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Models\VacationRequest;
 use App\Services\Training\TrainingProgramService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -40,7 +54,7 @@ class TrainingProgramManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['jwt.secret' => str_repeat('test-secret-', 8)]);
+        config(['jwt.secret' => str_repeat('test-secret-', 8), 'app.key' => str_repeat('a', 32)]);
         $this->travelTo(Carbon::parse('2030-01-01'));
         Queue::fake();
         Mail::fake();
@@ -87,6 +101,7 @@ class TrainingProgramManagementTest extends TestCase
             $this->postJson(self::API, self::FIELDS)->assertForbidden();
             $this->putJson($url, ['name' => 'Other'])->assertForbidden();
             $this->deleteJson($url)->assertForbidden();
+            $this->getJson($url.'/archive-readiness')->assertForbidden();
             $this->postJson($url.'/archive')->assertForbidden();
             $this->postJson($url.'/restore')->assertForbidden();
         }
@@ -256,9 +271,12 @@ class TrainingProgramManagementTest extends TestCase
         $this->getJson(self::API.'/management/list')->assertJsonPath('data.programs.0.phase', 'archived')
             ->assertJsonPath('data.programs.0.is_draft', true)
             ->assertJsonPath('data.programs.0.administratively_archived_at', null);
+        $this->postJson(self::API.'/'.$draft->id.'/archive', ['expected_revision' => 1])->assertConflict()
+            ->assertJsonPath('data.blockers', ['PROGRAM_NOT_COMPLETED']);
         $this->postJson(self::API.'/'.$draft->id.'/restore')->assertUnprocessable()->assertJsonValidationErrors('expected_revision');
         $this->postJson(self::API.'/'.$draft->id.'/restore', ['expected_revision' => 1])->assertOk()->assertJsonPath('data.phase', 'registration_open');
         $this->assertFalse($draft->fresh()->isDraft());
+        $this->assertDatabaseHas('training_program_audits', ['training_program_id' => $draft->id, 'action' => 'publish']);
         $this->getJson(self::API.'/openProgram')->assertJsonPath('data.id', $draft->id);
         $this->deleteJson(self::API.'/'.$draft->id, ['expected_revision' => 2])->assertConflict()->assertJsonPath('data.reason', 'opened');
     }
@@ -291,37 +309,57 @@ class TrainingProgramManagementTest extends TestCase
         $this->assertDatabaseCount('notifications', 2);
     }
 
-    public function test_archiving_preserves_records_stops_intake_and_restores_the_current_schedule(): void
+    public function test_archive_preserves_records_and_restores_only_to_completed(): void
     {
-        $this->login();
+        $actor = $this->login();
         $program = $this->createProgram();
         $url = self::API.'/'.$program->id;
-        $this->travelTo(Carbon::parse('2030-01-11'));
-        $applicant = Application::factory()->forProgram($program)->create();
-        $this->getJson(self::API.'/openProgram')->assertOk();
+        $trainee = $this->enrollTrainee($program);
+        $plan = Program::factory()->create(['training_program_id' => $program->id, 'department_id' => $trainee->department_id]);
+        $milestone = Milestone::factory()->create(['program_id' => $plan->id]);
+        $task = Task::factory()->create(['milestone_id' => $milestone->id, 'trainee_id' => $trainee->id]);
+        $leave = VacationRequest::factory()->create(['trainee_id' => $trainee->id, 'status' => VacationRequestStatus::ACCEPTED]);
+
+        $this->travelTo(Carbon::parse('2030-03-08', TrainingProgram::TIMEZONE));
+        $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.blockers', ['PROGRAM_NOT_COMPLETED']);
+        $this->artisan('training-programs:update-status')->assertSuccessful();
+        $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.can_archive', true)
+            ->assertJsonPath('data.warnings', ['EVALUATIONS_INCOMPLETE', 'CERTIFICATES_UNISSUED']);
         $this->postJson($url.'/archive', ['expected_revision' => 1])->assertOk()
             ->assertJsonPath('data.phase', 'archived')->assertJsonPath('data.delete_block', 'archived');
-        (new OpenTrainingApplicationsJob($program))->handle(app(TrainingProgramService::class));
+        $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.blockers', ['PROGRAM_ARCHIVED']);
         $this->getJson(self::API.'/openProgram')->assertNotFound();
         $this->getJson($url)->assertNotFound();
-        $this->getJson(self::API)->assertJsonCount(0, 'data');
         $this->getJson(self::API.'/management/list')->assertJsonPath('data.programs.0.phase', 'archived');
-        $this->assertDatabaseHas('applications', ['id' => $applicant->id, 'training_program_id' => $program->id]);
         $this->deleteJson($url, ['expected_revision' => 2])->assertConflict();
-        $this->postJson($url.'/restore', ['expected_revision' => 1])->assertConflict();
-        $this->putJson($url, ['end_date' => '2030-03-01', 'confirm_date_change' => true])->assertOk()->assertJsonPath('data.phase', 'archived');
-        $this->postJson($url.'/restore', ['expected_revision' => 3])->assertOk()->assertJsonPath('data.phase', 'registration_open');
-        $this->getJson(self::API.'/openProgram')->assertOk();
-        $this->deleteJson($url, ['expected_revision' => 4])->assertConflict()->assertJsonPath('data.reason', 'opened');
-        $this->assertDatabaseHas('training_program_audits', ['action' => 'restore', 'training_program_id' => $program->id]);
+        $this->postJson($url.'/restore', ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'stale');
+        $this->putJson($url, ['end_date' => '2030-03-01', 'confirm_date_change' => true])->assertConflict();
+        $this->postJson($url.'/restore', ['expected_revision' => 2])->assertOk()->assertJsonPath('data.phase', 'completed')
+            ->assertJsonPath('data.completion_at', '2030-03-01T00:00:00+03:00');
+        $this->getJson(self::API.'/openProgram')->assertNotFound();
+        $this->assertSame(TraineeStatus::COMPLETED, $trainee->fresh()->status);
+        $this->assertSame(UserStatus::INACTIVE, $trainee->user->status);
+        $this->assertSame(TaskStatus::PENDING, $task->fresh()->status);
+        $this->assertSame(VacationRequestStatus::ACCEPTED, $leave->fresh()->status);
+        $this->assertSame('2030-02-28', $program->fresh()->end_date->toDateString());
+        $this->postJson($url.'/archive', ['expected_revision' => 3])->assertOk()->assertJsonPath('data.revision', 4);
+        $audits = DB::table('training_program_audits')->where('training_program_id', $program->id)
+            ->whereIn('action', ['archive', 'restore'])->orderBy('id')->get();
+        $this->assertSame(['archive', 'restore', 'archive'], $audits->pluck('action')->all());
+        $this->assertEquals([$actor->id], $audits->pluck('actor_id')->unique()->values()->all());
+        $this->assertNotNull($audits[1]->created_at);
     }
 
-    public function test_archived_program_rejects_direct_application_and_restore_checks_for_overlaps(): void
+    public function test_legacy_early_archive_remains_read_only_even_after_its_original_cutoff(): void
     {
         $this->login();
         $program = $this->createProgram();
         $url = self::API.'/'.$program->id;
-        $this->postJson($url.'/archive', ['expected_revision' => 1])->assertOk();
+        $this->postJson($url.'/archive', ['expected_revision' => 1], ['Accept-Language' => 'ar'])->assertConflict()
+            ->assertJsonPath('message', __('training_program.archive_blocked', locale: 'ar'))
+            ->assertJsonPath('data.blockers', ['PROGRAM_NOT_COMPLETED']);
+        $program->forceFill(['archived_at' => now()])->save();
+        $archivedAt = $program->archived_at;
         $this->travelTo(Carbon::parse('2030-01-12'));
         Storage::fake('private');
         $file = fn () => UploadedFile::fake()->create('document.pdf', 1, 'application/pdf');
@@ -346,25 +384,76 @@ class TrainingProgramManagementTest extends TestCase
             'cv' => $file(), 'national_id' => $file(), 'academic_qualification' => $file(), 'personal_photo' => $file(),
         ];
         $this->postJson('/api/v1/application', $application)->assertConflict();
-        $this->createProgram(['name' => 'Another program']);
-        $this->postJson($url.'/restore', ['expected_revision' => 2])->assertUnprocessable()->assertJsonValidationErrors('application_start_date');
-        $this->assertNotNull($program->fresh()->archived_at);
         $this->assertDatabaseCount('applications', 0);
+        $this->putJson($url, ['end_date' => '2030-03-01'])->assertConflict()->assertJsonPath('code', 'PROGRAM_ARCHIVED');
+        $this->deleteJson($url, ['expected_revision' => 1])->assertConflict();
+        $this->postJson($url.'/restore', ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'legacy_archive');
+        $this->travelTo(Carbon::parse('2030-03-08', TrainingProgram::TIMEZONE));
+        $this->artisan('training-programs:update-status')->assertSuccessful();
+        (new CompleteTraineesJob($program))->handle();
+        $this->postJson($url.'/restore', ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'legacy_archive');
+        $this->assertEquals($archivedAt, $program->fresh()->archived_at);
+        $this->assertNull($program->fresh()->completed_on);
         $this->assertDatabaseMissing('training_program_audits', ['action' => 'restore']);
     }
 
-    public function test_registration_does_not_open_while_archived_through_the_saved_window(): void
+    public function test_archive_rechecks_all_pending_operations_after_a_readiness_check(): void
     {
-        $this->login();
+        $actor = $this->login();
         $program = $this->createProgram();
         $url = self::API.'/'.$program->id;
-        $this->postJson($url.'/archive', ['expected_revision' => 1])->assertOk();
-        $this->travelTo(Carbon::parse('2030-01-12'));
+        $trainee = $this->enrollTrainee($program);
+        $evaluation = Evaluation::factory()->create(['trainee_id' => $trainee->id, 'trainer_id' => $trainee->trainer_id, 'score' => 90]);
+
+        $this->travelTo(Carbon::parse('2030-03-08', TrainingProgram::TIMEZONE));
         $this->artisan('training-programs:update-status')->assertSuccessful();
-        $this->putJson($url, ['application_start_date' => '2030-01-15'])->assertOk();
-        $this->assertFalse($program->fresh()->registration_has_opened);
-        $this->postJson($url.'/restore', ['expected_revision' => 3])->assertOk()->assertJsonPath('data.phase', 'upcoming');
-        $this->deleteJson($url, ['expected_revision' => 4])->assertOk();
+        $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.can_archive', true);
+
+        $request = ReevaluationRequest::factory()->create([
+            'trainee_id' => $trainee->id, 'trainer_id' => $trainee->trainer_id, 'evaluation_id' => $evaluation->id,
+            'status' => EvaluationRequestStatus::PENDING, 'decision_note' => null,
+        ]);
+        $certificate = Certificate::factory()->create([
+            'trainee_id' => $trainee->id, 'training_program_id' => $program->id, 'state' => CertificateState::Queued,
+        ]);
+        $survey = Survey::create([
+            'training_program_id' => $program->id, 'created_by' => $actor->id, 'title' => 'Feedback',
+            'status' => SurveyStatus::SCHEDULED, 'include_completed_trainees' => true,
+        ]);
+        $this->postJson($url.'/archive', ['expected_revision' => 1])->assertConflict()
+            ->assertJsonPath('data.blockers', ['REEVALUATION_PENDING', 'CERTIFICATE_ISSUANCE_PENDING', 'SURVEY_ACTIVE'])
+            ->assertJsonPath('data.revision', 1);
+        $this->assertNull($program->fresh()->archived_at);
+        $this->assertSame(EvaluationRequestStatus::PENDING, $request->fresh()->status);
+
+        $this->artisan('evaluations:expire-requests')->assertSuccessful();
+        $certificate->forceFill(['state' => CertificateState::Generating])->save();
+        $survey->update(['status' => SurveyStatus::OPEN]);
+        $this->getJson($url.'/archive-readiness')->assertOk()
+            ->assertJsonPath('data.blockers', ['CERTIFICATE_ISSUANCE_PENDING', 'SURVEY_ACTIVE'])
+            ->assertJsonPath('data.warnings', ['CERTIFICATES_UNISSUED']);
+
+        $certificate->forceFill(['state' => CertificateState::Failed])->save();
+        $survey->update(['status' => SurveyStatus::CLOSED]);
+        $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.can_archive', true)
+            ->assertJsonPath('data.warnings', ['CERTIFICATES_UNISSUED']);
+        $this->postJson($url.'/archive', ['expected_revision' => 1])->assertOk();
+        $this->postJson($url.'/restore', ['expected_revision' => 2])->assertOk();
+        $this->assertSame(EvaluationRequestStatus::EXPIRED, $request->fresh()->status);
+        $this->assertSame('90.00', $evaluation->fresh()->score);
+        $this->assertSame(SurveyStatus::CLOSED, $survey->fresh()->status);
+    }
+
+    private function enrollTrainee(TrainingProgram $program): Trainee
+    {
+        $department = Department::factory()->create();
+        $trainer = Trainer::factory()->create(['user_id' => User::factory()->create()->id, 'department_id' => $department->id]);
+        $application = Application::factory()->forProgram($program)->create(['status' => 'active']);
+
+        return Trainee::factory()->create([
+            'application_id' => $application->id, 'user_id' => User::factory()->create()->id,
+            'department_id' => $department->id, 'trainer_id' => $trainer->id,
+        ]);
     }
 
     public function test_date_changes_notify_only_affected_people_once_with_the_committed_dates(): void
