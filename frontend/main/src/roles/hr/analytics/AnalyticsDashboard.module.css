@@ -6,6 +6,31 @@
 .heading > select { flex: 0 1 auto; width: auto; max-inline-size: 100%; }
 .controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 12px; }
 .controls > select { width: auto; min-inline-size: min(8rem, 100%); max-inline-size: 100%; }
+.yearPicker { position: relative; }
+.yearTrigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-block-size: 44px; min-inline-size: 8rem; }
+.yearPopover {
+  position: absolute;
+  z-index: 20;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-start: 0;
+  inline-size: min(14.5rem, calc(100vw - 3rem));
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
+  border: 1px solid var(--ink-300);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+.yearPopover p { margin: 4px; font-size: .85rem; }
+.yearHeading, .yearNavigation { display: flex; align-items: center; justify-content: space-between; }
+.yearHeading { padding-inline-start: 5px; font-size: .85rem; }
+.yearNavigation button { min-inline-size: 36px; min-block-size: 36px; padding: 4px; }
+.yearSlots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
+.yearSlots button { min-block-size: 44px; padding-inline: 3px; }
+.yearSlots button:disabled { color: var(--ink-500); opacity: .65; }
+.yearSlots button[aria-pressed="true"]:not(:disabled) { background: var(--blue-700); color: var(--surface); }
+button.yearReset { justify-self: start; min-block-size: 44px; color: var(--blue-700); }
 .sectionNav { min-inline-size: 0; }
 .sectionNav [role="tablist"] { margin-block: 0; }
 .sectionNav [role="tablist"] > div {

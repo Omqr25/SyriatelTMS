@@ -1,6 +1,8 @@
 {
   "trainingYear": "سنة بدء التدريب",
   "allYears": "جميع السنوات",
+  "earlierYears": "السنوات السابقة",
+  "laterYears": "السنوات اللاحقة",
   "applicationRecords": "جميع سجلات التقديم",
   "inProgressHint": "{{count}} قيد التنفيذ",
   "activeHint": "{{count}} نشط",

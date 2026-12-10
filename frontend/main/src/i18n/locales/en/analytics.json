@@ -1,6 +1,8 @@
 {
   "trainingYear": "Training start year",
   "allYears": "All years",
+  "earlierYears": "Earlier years",
+  "laterYears": "Later years",
   "applicationRecords": "All application records",
   "inProgressHint": "{{count}} currently in progress",
   "activeHint": "{{count}} active",
