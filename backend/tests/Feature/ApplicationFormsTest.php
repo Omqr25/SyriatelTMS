@@ -120,6 +120,27 @@ class ApplicationFormsTest extends TestCase
         return $this->post(self::APPLY, $data + $this->fixedFields($program), ['Accept' => 'application/json']);
     }
 
+    public function test_guest_birth_date_has_an_upper_age_limit_and_keeps_the_existing_minimum(): void
+    {
+        $program = $this->program(0);
+
+        $this->withHeader('Accept-Language', 'en')->submit($program, ['birth_date' => '1580-01-01'])
+            ->assertUnprocessable()->assertJsonValidationErrors('birth_date')
+            ->assertJsonPath('errors.birth_date.0', 'Enter a date of birth within the last 120 years.');
+        $this->withHeader('Accept-Language', 'ar')->submit($program, ['birth_date' => '1909-12-31'])
+            ->assertUnprocessable()->assertJsonPath('errors.birth_date.0', 'أدخل تاريخ ميلاد يقع ضمن السنوات الـ120 الماضية.');
+        $this->withHeader('Accept-Language', 'en')->submit($program, ['birth_date' => '2010-01-01'])
+            ->assertUnprocessable()->assertJsonPath('errors.birth_date.0', 'Applicants must be older than 20 years.');
+        $this->submit($program, ['birth_date' => '2030-01-02'])
+            ->assertUnprocessable()->assertJsonValidationErrors('birth_date');
+        $this->submit($program, ['birth_date' => '1909-12-31T23:59:59-12:00'])
+            ->assertUnprocessable()->assertJsonPath('errors.birth_date.0', 'Enter a valid date of birth.');
+        $this->assertDatabaseCount('applications', 0);
+
+        $this->submit($program, ['birth_date' => '1910-01-01'])->assertCreated();
+        $this->assertDatabaseCount('applications', 1);
+    }
+
     public function test_guest_submission_and_hr_history_use_the_original_form_and_all_four_value_shapes(): void
     {
         $program = $this->program();
