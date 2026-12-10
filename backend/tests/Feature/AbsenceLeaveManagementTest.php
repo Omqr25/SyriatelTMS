@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
+use App\Enums\VacationRequestStatus;
 use App\Models\Absence;
 use App\Models\Notification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -206,5 +207,24 @@ class AbsenceLeaveManagementTest extends TestCase
         $url = "/api/v1/vacation_request/find/{$leave->id}";
         $this->actingAs($former, 'api')->getJson($url)->assertForbidden();
         $this->actingAs($incoming->user, 'api')->getJson($url)->assertOk()->assertJsonPath('data.status', 'expired');
+    }
+
+    public function test_hr_program_history_lists_only_accepted_leave_in_the_selected_program(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        $program = $trainee->application->trainingProgram;
+        $leaves = [];
+        foreach (VacationRequestStatus::cases() as $status) {
+            $leaves[$status->value] = $this->attendanceLeave($trainee, ['status' => $status]);
+        }
+        $this->attendanceLeave($this->attendanceTrainee(), ['status' => VacationRequestStatus::ACCEPTED]);
+        $this->travelTo($program->completionAt());
+
+        $url = "/api/v1/dashboard/hr/programs/{$program->id}/history/leave";
+        $this->actingAs($trainee->trainer->user, 'api')->getJson($url)->assertForbidden();
+        $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api')->getJson($url)->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.id', $leaves[VacationRequestStatus::ACCEPTED->value]->id)
+            ->assertJsonPath('data.0.status', VacationRequestStatus::ACCEPTED->value);
     }
 }

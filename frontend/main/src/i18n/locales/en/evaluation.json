@@ -3,7 +3,7 @@
   "previousEvaluations": "Previous Program Evaluations",
   "previousRequests": "Previous Program Re-evaluation Requests",
   "trainingProgramId": "Training program ID",
-  "expiredRequest": "Expired",
+  "expiredRequest": "Rejected automatically (deadline passed)",
   "backToEvaluations": "Back to evaluations",
   "requestStatusLabel": "Request status",
   "reviewRequest": "Review Request",

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\CertificateState;
+use App\Exceptions\ProgramLifecycleConflict;
 use App\Jobs\GenerateCertificate;
 use App\Models\Certificate;
 use App\Models\CertificateTemplateVersion;
@@ -10,7 +11,9 @@ use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\Certificate\CertificateFontAssets;
 use App\Services\Certificate\CertificateLifecycle;
+use App\Services\Certificate\CertificateReservations;
 use App\Services\Certificate\CertificateStorage;
+use App\Services\Training\TrainingProgramService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Queue\WorkerOptions;
@@ -122,6 +125,91 @@ final class CertificateIssuanceTest extends TestCase
         $this->assertSame('Manual Source', Certificate::where('trainee_id', $a->id)->firstOrFail()->snapshot['trainee_name']);
         $hr->roles()->detach();
         $this->getJson($path.'/roster')->assertForbidden();
+    }
+
+    public function test_archive_blocks_new_issuance_and_retry_but_preserves_issued_downloads(): void
+    {
+        $hr = $this->member('HR');
+        $program = $this->program();
+        $issuedTrainee = $this->trainee($program);
+        $other = $this->trainee($program);
+        $failed = Certificate::factory()->create([
+            'trainee_id' => $this->trainee($program)->id,
+            'training_program_id' => $program->id,
+            'state' => CertificateState::Failed,
+        ]);
+        $issued = Certificate::factory()->create([
+            'trainee_id' => $issuedTrainee->id,
+            'training_program_id' => $program->id,
+        ]);
+        Storage::fake('local')->put($issued->path, '%PDF artifact');
+        $version = $this->version($hr);
+        TrainingProgram::whereKey($program->id)->update(['archived_at' => now()]);
+
+        // Confirmation may already hold a program model from before the archive committed.
+        try {
+            app(CertificateReservations::class)->confirm($hr, $program, $version, [$other->id], (string) Str::uuid(), true);
+            $this->fail('A stale program model allowed issuance after archive.');
+        } catch (ProgramLifecycleConflict $exception) {
+            $this->assertSame('PROGRAM_ARCHIVED', $exception->reasonCode);
+        }
+
+        $path = $this->path($program);
+        $this->actingAs($hr, 'api');
+        $this->postJson($path.'/retry', ['certificate_id' => $failed->id])->assertConflict()
+            ->assertJsonPath('code', 'PROGRAM_ARCHIVED');
+        $this->putJson($path.'/trainees/'.$other->id.'/name', ['name' => 'Manual Name'])
+            ->assertConflict()->assertJsonPath('code', 'PROGRAM_ARCHIVED');
+        $this->putJson($path.'/trainees/'.$other->id.'/exclusion', ['excluded' => true, 'reason' => 'Review required'])
+            ->assertConflict()->assertJsonPath('code', 'PROGRAM_ARCHIVED');
+        $this->getJson($path.'/roster')->assertOk()->assertJsonPath('data.counts.failed', 1);
+        $this->get('/api/v1/certificates/'.$issued->id.'/download')->assertOk()->assertStreamedContent('%PDF artifact');
+        $this->assertSame(CertificateState::Failed, $failed->fresh()->state);
+        $this->assertDatabaseCount('certificate_batches', 0);
+        $this->assertDatabaseCount('certificate_jobs', 0);
+    }
+
+    public function test_legacy_archived_issuance_stays_frozen_and_restore_resumes_with_fresh_tickets(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00', TrainingProgram::TIMEZONE));
+        $hr = $this->member('HR');
+        $program = $this->program();
+        $trainees = [$this->trainee($program)->id, $this->trainee($program)->id];
+        $batch = app(CertificateReservations::class)->confirm(
+            $hr, $program, $this->version($hr), $trainees, (string) Str::uuid(), true,
+        );
+        [$queued, $generating] = $batch->certificates()->orderBy('id')->get()->all();
+        $lifecycle = app(CertificateLifecycle::class);
+        [$generating] = $lifecycle->claim($generating->id, $generating->dispatch_token);
+        $originalGeneratingAttempt = $generating->attempt_token;
+        TrainingProgram::whereKey($program->id)->update([
+            'completed_on' => $program->completionAt()->toDateString(),
+            'archived_at' => now(),
+        ]);
+
+        $this->runDue(2);
+        $lifecycle->exhaust($generating->id, $generating->dispatch_token);
+        $this->assertDatabaseCount('certificate_jobs', 0);
+        $this->assertSame(CertificateState::Queued, $queued->fresh()->state);
+        $this->assertSame(CertificateState::Generating, $generating->fresh()->state);
+        $this->assertSame($originalGeneratingAttempt, $generating->fresh()->attempt_token);
+
+        app(TrainingProgramService::class)->setArchived($program->id, false, $hr, $program->revision);
+        $this->assertDatabaseCount('certificate_jobs', 2);
+        $newQueued = $queued->fresh();
+        $newGenerating = $generating->fresh();
+        $this->assertNotSame($queued->dispatch_token, $newQueued->dispatch_token);
+        $this->assertNotSame($generating->dispatch_token, $newGenerating->dispatch_token);
+        $this->assertNull($lifecycle->claim($queued->id, $queued->dispatch_token));
+        $this->assertNotNull($lifecycle->claim($queued->id, $newQueued->dispatch_token));
+        $this->assertEqualsCanonicalizing(
+            [now()->timestamp, now()->addSeconds(config('certificates.job_timeout'))->timestamp],
+            DB::table('certificate_jobs')->pluck('available_at')->all(),
+        );
+        $this->assertNull($lifecycle->claim($generating->id, $newGenerating->dispatch_token));
+        $this->travel(config('certificates.job_timeout'))->seconds();
+        [, $previous] = $lifecycle->claim($generating->id, $newGenerating->dispatch_token);
+        $this->assertSame($originalGeneratingAttempt, $previous);
     }
 
     public function test_full_real_batch_partial_failure_and_retry_only_failed(): void

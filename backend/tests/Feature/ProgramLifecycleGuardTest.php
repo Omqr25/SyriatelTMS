@@ -95,9 +95,17 @@ class ProgramLifecycleGuardTest extends TestCase
         $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
         $this->actingAs($hr, 'api');
         $url = '/api/v1/training_program/'.$program->id;
+        $this->travelTo(CarbonImmutable::parse('2030-03-07 23:59:59', TrainingProgram::TIMEZONE));
+        $this->getJson($url.'/archive-readiness')->assertOk()
+            ->assertJsonPath('data.can_archive', false)
+            ->assertJsonPath('data.blockers', ['EVALUATION_WINDOW_OPEN']);
+        $this->postJson($url.'/archive', ['expected_revision' => 1])->assertConflict();
+        $this->travel(1)->seconds();
+        $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.can_archive', true);
         $this->postJson($url.'/archive', ['expected_revision' => 1])->assertOk()
             ->assertJsonPath('data.phase', 'archived')
-            ->assertJsonPath('data.lifecycle_phase', 'completed');
+            ->assertJsonPath('data.lifecycle_phase', 'completed')
+            ->assertJsonPath('data.evaluation_closes_at', '2030-03-08T00:00:00+03:00');
         $this->postJson($url.'/restore', ['expected_revision' => 2])->assertOk()
             ->assertJsonPath('data.phase', 'completed')
             ->assertJsonPath('data.completion_at', '2030-03-01T00:00:00+03:00');

@@ -3,7 +3,7 @@
   "previousEvaluations": "تقييمات البرامج السابقة",
   "previousRequests": "طلبات إعادة التقييم للبرامج السابقة",
   "trainingProgramId": "معرّف البرنامج التدريبي",
-  "expiredRequest": "منتهي المهلة",
+  "expiredRequest": "مرفوض تلقائيًا بسبب انتهاء المهلة",
   "backToEvaluations": "العودة إلى التقييمات",
   "requestStatusLabel": "حالة الطلب",
   "reviewRequest": "مراجعة الطلب",

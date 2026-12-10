@@ -45,7 +45,7 @@ class EvaluationPolicy
         $status = EvaluationLifecycle::status($request);
         if ($status !== EvaluationRequestStatus::PENDING) {
             return Response::deny(__($status === EvaluationRequestStatus::EXPIRED
-                ? 'evaluation.evaluation_window_closed' : 'evaluation.decided_reevaluation'));
+                ? 'evaluation.reevaluation_expired' : 'evaluation.decided_reevaluation'));
         }
         if (! $request->evaluation || (int) $request->evaluation->trainee_id !== (int) $trainee->id) {
             return Response::deny(__('evaluation.no_evaluation_yet'));

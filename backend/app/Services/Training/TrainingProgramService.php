@@ -2,16 +2,26 @@
 
 namespace App\Services\Training;
 
+use App\Enums\CertificateState;
+use App\Enums\EvaluationRequestStatus;
+use App\Enums\SurveyStatus;
 use App\Enums\TrainingProgramOperation;
+use App\Enums\TrainingProgramPhase;
 use App\Enums\TrainingProgramStatus;
+use App\Enums\VacationRequestStatus;
 use App\Exceptions\ErrorException;
 use App\Exceptions\ProgramLifecycleConflict;
 use App\Helpers\ApiCode;
 use App\Jobs\CloseTrainingApplicationsJob;
 use App\Jobs\CompleteTraineesJob;
 use App\Jobs\OpenTrainingApplicationsJob;
+use App\Models\ReevaluationRequest;
+use App\Models\Survey;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Certificate\CertificateDispatch;
+use App\Services\Certificate\CertificateIssuanceRoster;
+use App\Services\Evaluation\EvaluationLifecycle;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -27,6 +37,7 @@ class TrainingProgramService
     public function __construct(
         private ProgramDateChangeNotifier $dateChanges,
         private ProgramLifecycleGuard $lifecycle,
+        private CertificateIssuanceRoster $certificateRoster,
     ) {}
 
     public function upcomingTrainingProgram()
@@ -111,29 +122,100 @@ class TrainingProgramService
             $this->lockCalendar();
             $program = TrainingProgram::lockForUpdate()->findOrFail($id);
             $this->checkRevision($program, $revision);
-            if ($program->isDraft() ? ! $archive : (bool) $program->archived_at !== $archive) {
-                $before = $this->snapshot($program);
-                $publishing = $program->isDraft();
-                $this->applyRegistrationStatus($program);
+
+            $before = $this->snapshot($program);
+            if ($archive) {
+                $readiness = $this->archiveReadiness($program);
+                if (! $readiness['can_archive']) {
+                    throw new ErrorException(__('training_program.archive_blocked'), 409, ['reason' => 'archive_blocked'] + $readiness);
+                }
+                $program->archived_at = now();
+                $action = 'archive';
+            } elseif ($program->isDraft()) {
                 $program->drafted_at = null;
-                $program->archived_at = $archive ? now() : null;
-                if ($publishing && $program->hasEnded()) {
+                if ($program->hasEnded()) {
                     throw new ProgramLifecycleConflict('INVALID_PROGRAM_PHASE');
                 }
-                if (! $archive && ! $program->hasEnded()) {
-                    $this->validateCalendar($program);
+                $this->validateCalendar($program);
+                $action = 'publish';
+            } elseif ($program->archived_at !== null) {
+                if (! $this->hasActuallyCompleted($program) || $program->archived_at->lt($program->completionAt())
+                    || now(TrainingProgram::TIMEZONE)->lt(EvaluationLifecycle::closesAt($program))) {
+                    throw new ErrorException(__('training_program.legacy_archive_restore_blocked'), 409, ['reason' => 'legacy_archive']);
                 }
+                $program->archived_at = null;
+                $action = 'restore';
+            } else {
+                return $program->loadExists(self::LINKS);
+            }
+
+            if ($action !== 'restore') {
                 $this->applyRegistrationStatus($program);
-                $program->revision++;
-                $program->save();
-                $this->audit($program, $actor, $publishing ? 'publish' : ($archive ? 'archive' : 'restore'), $before, $this->snapshot($program));
-                if (! $archive && ! $program->hasEnded()) {
-                    $this->scheduleTransitions($program, self::DATES);
-                }
+            }
+            $program->revision++;
+            $program->save();
+            $this->audit($program, $actor, $action, $before, $this->snapshot($program));
+            if ($action === 'publish') {
+                $this->scheduleTransitions($program, self::DATES);
+            } elseif ($action === 'restore') {
+                app(CertificateDispatch::class)->resumeAfterRestore($program);
             }
 
             return $program->loadExists(self::LINKS);
         }, 3);
+    }
+
+    public function archiveReadiness(TrainingProgram $program): array
+    {
+        $blockers = [];
+        $warnings = [];
+        if ($program->archived_at !== null) {
+            $blockers[] = 'PROGRAM_ARCHIVED';
+        }
+
+        if (! $this->hasActuallyCompleted($program)) {
+            $blockers[] = 'PROGRAM_NOT_COMPLETED';
+        } else {
+            if ($program->completed_on === null || $program->applications()->needingTrainingCompletion()->exists()
+                || $program->enrollments()->whereHas('vacationRequests',
+                    fn ($query) => $query->where('status', VacationRequestStatus::PENDING))->exists()) {
+                $blockers[] = 'PROGRAM_NOT_COMPLETED';
+            }
+            if (now(TrainingProgram::TIMEZONE)->lt(EvaluationLifecycle::closesAt($program))) {
+                $blockers[] = 'EVALUATION_WINDOW_OPEN';
+            }
+            if (ReevaluationRequest::where('status', EvaluationRequestStatus::PENDING)
+                ->whereHas('trainee.application', fn ($query) => $query->where('training_program_id', $program->id))
+                ->exists()) {
+                $blockers[] = 'REEVALUATION_PENDING';
+            }
+            if ($program->certificates()->whereIn('state', [CertificateState::Queued, CertificateState::Generating])->exists()) {
+                $blockers[] = 'CERTIFICATE_ISSUANCE_PENDING';
+            }
+            if (Survey::where('training_program_id', $program->id)->whereIn('status', [SurveyStatus::OPEN, SurveyStatus::SCHEDULED])->exists()) {
+                $blockers[] = 'SURVEY_ACTIVE';
+            }
+            if ($program->completedEnrollments()->whereDoesntHave('evaluation',
+                fn ($query) => $query->where(fn ($query) => $query->whereNotNull('overall_rating')->orWhereNotNull('score')))->exists()) {
+                $warnings[] = 'EVALUATIONS_INCOMPLETE';
+            }
+            if (array_intersect(['ready', 'queued', 'generating', 'failed'], array_keys($this->certificateRoster->statusCounts($program)))) {
+                $warnings[] = 'CERTIFICATES_UNISSUED';
+            }
+        }
+
+        return [
+            'can_archive' => $blockers === [],
+            'blockers' => $blockers,
+            'warnings' => $warnings,
+            'revision' => $program->revision,
+        ];
+    }
+
+    private function hasActuallyCompleted(TrainingProgram $program): bool
+    {
+        return $program->lifecyclePhase() === TrainingProgramPhase::Completed
+            && now(TrainingProgram::TIMEZONE)->gte($program->completionAt());
     }
 
     public function delete(int $id, User $actor, int $expectedRevision): void
@@ -206,7 +288,7 @@ class TrainingProgramService
     {
         DB::transaction(function () use ($id) {
             $program = TrainingProgram::lockForUpdate()->find($id);
-            if ($program) {
+            if ($program && $program->archived_at === null) {
                 $this->applyRegistrationStatus($program);
                 if ($program->isDirty()) {
                     $program->save();

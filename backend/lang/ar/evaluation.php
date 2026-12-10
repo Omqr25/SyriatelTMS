@@ -7,6 +7,7 @@ return [
     'training_not_started' => 'لم يبدأ التدريب بعد.',
     'request_window_closed' => 'انتهت مهلة طلب إعادة التقييم.',
     'evaluation_window_closed' => 'انتهت مهلة التقييم.',
+    'reevaluation_expired' => 'رُفض طلب إعادة التقييم تلقائيًا بسبب انتهاء المهلة.',
     'evaluation_window_not_open' => 'لم تبدأ مهلة التقييم بعد.',
     'reviewer_unavailable' => 'المشرف المعيّن غير متاح.',
     'unauthorized_view' => 'ليست لديك صلاحية عرض هذا التقييم.',

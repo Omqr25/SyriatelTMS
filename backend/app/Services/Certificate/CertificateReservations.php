@@ -11,6 +11,7 @@ use App\Models\CertificateTemplate;
 use App\Models\CertificateTemplateVersion;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Training\ProgramLifecycleGuard;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -57,6 +58,7 @@ final class CertificateReservations
                 if ($previous = CertificateBatch::where('request_key', $requestKey)->first()) {
                     return $this->matchRequest($previous, $requestHash);
                 }
+                app(ProgramLifecycleGuard::class)->ensureNotArchived($program);
 
                 $version = CertificateTemplateVersion::findOrFail($version->id);
                 $template = CertificateTemplate::lockForUpdate()->findOrFail($version->certificate_template_id);

@@ -9,6 +9,7 @@ use App\Exceptions\ErrorException;
 use App\Helpers\ApiCode;
 use App\Models\Program;
 use App\Enums\TaskStatus;
+use App\Models\TrainingProgram;
 use Illuminate\Validation\ValidationException;
 use App\Models\User;
 use App\Services\Training\TrainingProgramService;
@@ -28,9 +29,21 @@ class ProgramService
 
     public function ownedPrograms(Request $request)
     {
-        return Program::where('trainer_id', $request->user('api')->trainer?->id)->withCount('milestones')->orderBy('created_at', 'desc')
+        return Program::where('trainer_id', $request->user('api')->trainer?->id)
+            ->whereNotNull('trainer_id')
+            ->with('trainingProgram')->withCount('milestones')->orderByDesc('created_at')
             ->get();
     }
+
+    public function canCreate(User $user): bool
+    {
+        $cycle = $this->planCycle();
+
+        return Gate::forUser($user)->allows('create', Program::class)
+            && app(ProgramLifecycleGuard::class)->allows($cycle, TrainingProgramOperation::Setup)
+            && ! Program::where('training_program_id', $cycle->id)->where('trainer_id', $user->trainer->id)->exists();
+    }
+
     public function myProgram(User $user)
     {
 
@@ -43,7 +56,6 @@ class ProgramService
 
         // Team membership requires the same supervisor, department and training cycle.
         $program = Program::withCount('milestones')
-            ->with(['milestones.tasks' => fn ($query) => $query->where('status', '!=', TaskStatus::DRAFT->value)->with(['trainee', 'attachments'])])
             ->where('training_program_id', $trainingProgramId)
             ->where('department_id', $trainee->department_id)
             ->where('trainer_id', $trainee->trainer_id)->first();
@@ -51,12 +63,13 @@ class ProgramService
         if (!$program) {
             throw new ErrorException(__('program.no_program_for_you'), ApiCode::NOT_FOUND);
         }
-        return $program;
+        return $this->loadDetails($program, includeDrafts: false);
     }
+
     public function store(User $user, array $data)
     {
         Gate::forUser($user)->authorize('create', Program::class);
-        $training_program=ProgramWorkspace::selected() ?? $this->trainingProgramService->currentTrainingProgram() ?? $this->trainingProgramService->openProgram();
+        $training_program = $this->planCycle();
         if (!$training_program) {
             throw new ErrorException(__('program.no_open_training'));
         }
@@ -87,7 +100,7 @@ class ProgramService
                     }
                 }
             }
-            return $program->load('milestones.tasks.trainee', 'milestones.tasks.attachments');
+            return $this->loadDetails($program);
         });
     }
     public function taskCandidates(User $user, ?int $programId): array
@@ -96,13 +109,17 @@ class ProgramService
         if ($program) Gate::forUser($user)->authorize('view', $program);
         if (!$program) {
             Gate::forUser($user)->authorize('create', Program::class);
-            $cycle = ProgramWorkspace::selected() ?? $this->trainingProgramService->currentTrainingProgram() ?? $this->trainingProgramService->openProgram();
+            $cycle = $this->planCycle();
             if (!$cycle) return [];
             $program = new Program([
                 'trainer_id' => $user->trainer->id,
                 'department_id' => $user->trainer->department_id,
                 'training_program_id' => $cycle->id,
             ]);
+            $program->setRelation('trainingProgram', $cycle);
+        }
+        if (! app(ProgramLifecycleGuard::class)->allows($program->trainingProgram, TrainingProgramOperation::Train)) {
+            return [];
         }
         return $this->taskService->eligibleTrainees($program)->get()
             ->map(fn ($trainee) => ['id' => $trainee->id, 'name' => $trainee->user->name])
@@ -113,7 +130,7 @@ class ProgramService
     {
         $program = Program::findOrFail($programId);
         Gate::forUser(auth('api')->user())->authorize('view', $program);
-        return $program->load('milestones.tasks.trainee', 'milestones.tasks.attachments');
+        return $this->loadDetails($program);
     }
 
     public function update(int $programId, array $data): Program
@@ -153,7 +170,7 @@ class ProgramService
                     }
                 }
             }
-            return $program->load('milestones.tasks');
+            return $this->loadDetails($program);
         });
     }
 
@@ -169,5 +186,23 @@ class ProgramService
             }
             $program->delete();
         });
+    }
+
+    private function planCycle(): ?TrainingProgram
+    {
+        return ProgramWorkspace::selected()
+            ?? $this->trainingProgramService->currentTrainingProgram()
+            ?? $this->trainingProgramService->openProgram();
+    }
+
+    private function loadDetails(Program $program, bool $includeDrafts = true): Program
+    {
+        return $program->load([
+            'trainingProgram',
+            'milestones' => fn ($milestones) => $milestones->chaperone(),
+            'milestones.tasks' => fn ($tasks) => $tasks->chaperone()
+                ->when(! $includeDrafts, fn ($query) => $query->where('status', '!=', TaskStatus::DRAFT->value))
+                ->with('trainee.user.roles', 'trainee.department', 'attachments'),
+        ]);
     }
 }

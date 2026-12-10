@@ -5,18 +5,14 @@ namespace App\Http\Controllers\Task;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Task\AddEvidenceRequest;
-use App\Http\Requests\Task\AddTaskAttachmentsRequest;
 use App\Http\Requests\Task\AddTaskFeedbackRequest;
 use App\Http\Requests\Task\StoreTaskRequest;
 use App\Http\Requests\Task\UpdateTaskRequest;
 use App\Http\Resources\Task\EvidenceResource;
-use App\Http\Resources\Task\TaskAttachmentResource;
 use App\Http\Resources\Task\TaskFeedbackResource;
 use App\Http\Resources\Task\TaskResource;
-use App\Models\Milestone;
 use App\Models\Task;
 use App\Services\Task\TaskService;
-use Illuminate\Auth\Access\Gate;
 use Illuminate\Http\Request;
 
 class TaskController extends Controller
@@ -45,11 +41,11 @@ class TaskController extends Controller
 
     public function find(int $task_id)
     {
-        $task = $this->taskService->find($task_id);
-    
+        $task = TaskResource::make($this->taskService->find($task_id))->resolve();
+
         return $this->success([
-            'task' => TaskResource::make($task),
-            'can_update' => \Illuminate\Support\Facades\Gate::forUser(auth('api')->user())->allows('update', $task),
+            'task' => $task,
+            'can_update' => $task['can_update'],
         ]);
     }
     public function update(UpdateTaskRequest $request, int $task_id)

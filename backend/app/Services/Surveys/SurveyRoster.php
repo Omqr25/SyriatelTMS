@@ -18,7 +18,10 @@ class SurveyRoster
 {
     public function denial(TrainingProgram $program, bool $includeCompleted): ?string
     {
-        if ($includeCompleted && ! $program->archived_at && $program->hasEnded()) {
+        if ($program->archived_at !== null) {
+            return 'PROGRAM_ARCHIVED';
+        }
+        if ($includeCompleted && $program->hasEnded()) {
             return null;
         }
 

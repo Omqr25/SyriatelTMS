@@ -122,6 +122,7 @@ export default function TaskDetailsPage() {
     );
   const history = [...(task.evidences || [])].sort((a, b) => b.id - a.id);
   const late =
+    !task.historical &&
     task.deadline_iso &&
     new Date(task.deadline_iso) <= new Date() &&
     ["pending", "in progress", "need fix", "overdue"].includes(task.status);
@@ -140,7 +141,7 @@ export default function TaskDetailsPage() {
             {t(task.is_mine ? "myTask" : "teamTask")}
           </p>
           <h1>{task.name}</h1>
-          <p>{t("intro")}</p>
+          {!task.historical && <p>{t("intro")}</p>}
         </div>
         <span className={styles.badge} data-status={status}>
           {t(`statuses.${status}`)}
@@ -312,7 +313,9 @@ export default function TaskDetailsPage() {
           </section>
           <section className={`${styles.panel} ${styles.actionPanel}`}>
             <h2>{t("next")}</h2>
-            {!task.is_mine ? (
+            {task.historical ? (
+              <p>{t("milestoneWorkspace:historicalReadOnly")}</p>
+            ) : !task.is_mine ? (
               <p>{t("readOnly")}</p>
             ) : late || status === "overdue" ? (
               <p>{t("overdue")}</p>

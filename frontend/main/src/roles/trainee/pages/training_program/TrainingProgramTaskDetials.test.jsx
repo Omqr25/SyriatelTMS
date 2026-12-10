@@ -78,6 +78,15 @@ describe('trainee task workspace', () => {
     expect(screen.queryByRole('button', { name: 'start' })).toBeNull();
   });
 
+  it('keeps the saved status visible when a historical task deadline has passed', async () => {
+    task = { ...task, historical: true, deadline_iso: '2000-01-01T00:00:00Z' };
+    show();
+    await screen.findByText('milestoneWorkspace:historicalReadOnly');
+    expect(screen.getByText('statuses.pending', { selector: '[data-status="pending"]' })).toBeTruthy();
+    expect(screen.queryByText('statuses.overdue')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'start' })).toBeNull();
+  });
+
   it('recovers from a load error with Retry', async () => {
     api.get.mockRejectedValueOnce({ response: { data: { message: 'Service unavailable' } } });
     show();

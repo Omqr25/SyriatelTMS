@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
-use App\Models\{Application, Department, Evaluation, ReevaluationRequest, Role, Trainee, Trainer, TrainingProgram, User};
+use App\Models\{Application, Department, Evaluation, Notification, ReevaluationRequest, Role, Trainee, Trainer, TrainingProgram, User};
 use App\Services\Evaluation\EvaluationCatalog;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -86,17 +86,23 @@ class EvaluationLifecycleTest extends TestCase
             'fired during grace' => ['2030-01-23', 'fired', false],
             'fired' => ['2030-01-19', 'fired', false],
             'inactive' => ['2030-01-19', 'inactive', false],
+            'before legacy opening' => ['2030-01-07 23:59:59', 'active', false, '2030-01-16'],
+            'legacy opening' => ['2030-01-08 00:00:00', 'active', true, '2030-01-16'],
+            'legacy last second of grace' => ['2030-01-22 23:59:59', 'completed', true, '2030-01-16'],
+            'legacy first second after grace' => ['2030-01-23 00:00:00', 'completed', false, '2030-01-16'],
         ];
     }
 
     #[DataProvider('initialWindow')]
-    public function test_initial_window_is_authoritative_at_form_and_write(string $date, string $status, bool $allowed): void
+    public function test_initial_window_is_authoritative_at_form_and_write(
+        string $date, string $status, bool $allowed, ?string $completion = null,
+    ): void
     {
         // Supply a UTC instant to check that eligibility still uses the Damascus business date.
         $this->travelTo(Carbon::parse($date, 'Asia/Damascus')->utc());
         $this->trainee->update(['status' => $status]);
-        if ($date >= '2030-01-21') {
-            $this->program->forceFill(['completed_on' => '2030-01-21'])->save();
+        if ($completion !== null || $date >= '2030-01-21') {
+            $this->program->forceFill(['completed_on' => $completion ?? '2030-01-21'])->save();
         }
         $url = "/api/v1/evaluation/trainee/{$this->trainee->id}";
         $this->getJson("$url/form")->assertStatus($allowed ? 200 : 403);
@@ -164,6 +170,9 @@ class EvaluationLifecycleTest extends TestCase
         $url = '/api/v1/evaluation/me/reevaluation_request';
         $this->travelTo(Carbon::parse('2030-01-04 23:59:59'));
         $this->postJson($url, $request)->assertForbidden();
+        $this->travelTo(Carbon::parse('2030-01-12 23:59:59'));
+        $this->getJson('/api/v1/evaluation/me')->assertOk()->assertJsonPath('data.can_request_reevaluation', false);
+        $this->postJson($url, $request)->assertForbidden();
         $this->travelTo(Carbon::parse('2030-01-20 23:59:59'));
         foreach (['fired', 'inactive'] as $status) {
             $this->trainee->update(['status' => $status]);
@@ -226,6 +235,7 @@ class EvaluationLifecycleTest extends TestCase
         $this->travelTo(Carbon::parse('2030-01-28 00:00:00', 'Asia/Damascus')->utc());
         $row = collect($this->getJson('/api/v1/evaluation/trainer/reevaluation_requests')->assertOk()->json('data'))->firstWhere('id', $pending->id);
         $this->assertSame(['expired', false, true], [$row['status'], $row['actionable'], $row['historical']]);
+        $this->assertSame(__('evaluation.reevaluation_expired', [], 'en'), $row['unavailable_reason']);
         $this->getJson("$url/form")->assertForbidden();
         $this->patchJson("$url/decision", ['decision' => 'rejected', 'decision_note' => 'Too late'])->assertForbidden();
         $this->assertSame('pending', $pending->fresh()->status->value);
@@ -234,6 +244,52 @@ class EvaluationLifecycleTest extends TestCase
         $this->assertEquals(array_replace($pending->getAttributes(), ['status' => 'expired']), $pending->fresh()->getAttributes());
         $this->assertSame('80.00', $evaluation->fresh()->score);
         $this->assertEqualsCanonicalizing(['accepted', 'expired', 'rejected'], ReevaluationRequest::pluck('status')->map->value->all());
+    }
+
+    public function test_reevaluation_uses_recorded_completion_for_request_and_expiration(): void
+    {
+        $evaluation = $this->saveLegacy();
+        $other = $this->enroll($this->program);
+        $this->saveLegacy($other);
+        $requestUrl = '/api/v1/evaluation/me/reevaluation_request';
+        $payload = ['reason' => 'Please review this evaluation'];
+
+        $this->travelTo(Carbon::parse('2030-01-15 23:59:59', 'Asia/Damascus')->utc());
+        $this->actingAs($this->trainee->user, 'api')->postJson($requestUrl, $payload)->assertOk();
+        $pending = $this->trainee->reevaluationRequest()->firstOrFail();
+
+        $this->travelTo(Carbon::parse('2030-01-16 00:00:00', 'Asia/Damascus')->utc());
+        $this->program->forceFill(['completed_on' => '2030-01-16'])->save();
+        $other->user->roles()->attach(Role::firstOrCreate(['role' => UserRole::TRAINER]));
+        $this->actingAs($other->user, 'api')->postJson($requestUrl, $payload)->assertForbidden();
+
+        $this->actingAs($this->supervisor, 'api');
+        $decisionUrl = "/api/v1/evaluation/reevaluation_requests/{$pending->id}";
+        $this->travelTo(Carbon::parse('2030-01-22 23:59:59', 'Asia/Damascus')->utc());
+        $this->artisan('evaluations:expire-requests')->assertSuccessful();
+        $this->getJson("$decisionUrl/form")->assertOk();
+        $this->assertSame('pending', $pending->fresh()->status->value);
+
+        $this->travelTo(Carbon::parse('2030-01-23 00:00:00', 'Asia/Damascus')->utc());
+        $this->getJson('/api/v1/evaluation/trainer/reevaluation_requests')->assertOk()
+            ->assertJsonPath('data.0.status', 'expired')->assertJsonPath('data.0.historical', true);
+        $this->patchJson("$decisionUrl/decision", ['decision' => 'accepted'] + $this->payload())->assertForbidden();
+        $this->artisan('evaluations:expire-requests')->assertSuccessful();
+        $this->assertSame('expired', $pending->fresh()->status->value);
+        $this->assertSame('80.00', $evaluation->fresh()->score);
+        $program = $this->program->fresh();
+        $this->assertSame('2030-01-20', $program->end_date->toDateString());
+        $this->assertSame('2030-01-16', $program->completed_on->toDateString());
+    }
+
+    public function test_expiration_preserves_requests_on_already_archived_programs(): void
+    {
+        $this->program->forceFill(['archived_at' => '2030-01-19 12:00:00'])->save();
+        $pending = $this->request($this->saveLegacy());
+
+        $this->travelTo(Carbon::parse('2030-01-29', 'Asia/Damascus'));
+        $this->artisan('evaluations:expire-requests')->assertSuccessful();
+        $this->assertSame('pending', $pending->fresh()->status->value);
     }
 
     public function test_reassignment_revokes_old_read_and_write_paths_and_preserves_original_author(): void
@@ -300,6 +356,13 @@ class EvaluationLifecycleTest extends TestCase
         $this->assertDatabaseHas('notifieds', ['notified_id' => $other->id]);
         $this->assertDatabaseMissing('notifieds', ['notified_id' => $this->supervisor->id]);
         $this->assertSame($this->trainer->id, $original->fresh()->trainer_id);
+        $requestId = $this->trainee->reevaluationRequest()->firstOrFail()->id;
+        $this->assertSame([
+            'reevaluation_request_id' => $requestId,
+            'training_program_id' => $this->program->id,
+            'record_type' => 'reevaluation_request',
+            'record_id' => $requestId,
+        ], Notification::where('type', 'reevaluation_request_created')->sole()->metadata);
     }
 
     public function test_missing_trainer_and_revoked_role_fail_closed(): void

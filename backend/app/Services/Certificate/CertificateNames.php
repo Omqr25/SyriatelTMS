@@ -10,6 +10,7 @@ use App\Models\CertificateNameWindow;
 use App\Models\Trainee;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Training\ProgramLifecycleGuard;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -29,7 +30,7 @@ final class CertificateNames
         $opens = $manualIsEarlier ? $manual : $automatic;
 
         return [
-            'state' => $now->gte($closes) ? 'closed' : ($now->lt($opens) ? 'scheduled' : 'open'),
+            'state' => $program->archived_at !== null || $now->gte($closes) ? 'closed' : ($now->lt($opens) ? 'scheduled' : 'open'),
             'opens_at' => $opens,
             'closes_at' => $closes,
             'source' => $manualIsEarlier ? 'manual' : 'automatic',
@@ -42,6 +43,7 @@ final class CertificateNames
 
         return DB::transaction(function () use ($actor, $program) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
+            app(ProgramLifecycleGuard::class)->ensureNotArchived($program);
             $now = $this->roster->time();
             if ($now->gte($this->roster->cutoff($program))) {
                 throw ValidationException::withMessages(['name' => __('certificates.name_closed')]);
@@ -69,6 +71,7 @@ final class CertificateNames
     {
         return DB::transaction(function () use ($actor, $program, $trainee, $value, $source) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
+            app(ProgramLifecycleGuard::class)->ensureNotArchived($program);
             $trainee = $this->roster->lockTrainee($program, $trainee->id);
             if ($source === CertificateName::TRAINEE) {
                 Gate::forUser($actor)->authorize('submitName', [Certificate::class, $trainee]);

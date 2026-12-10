@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Training\StoreTrainingProgramRequest;
 use App\Http\Requests\Training\UpdateTrainingProgramRequest;
 use App\Http\Resources\Training\TrainingProgramResource;
+use App\Models\TrainingProgram;
 use App\Services\Training\TrainingProgramService;
 use Illuminate\Http\Request;
 
@@ -48,6 +49,11 @@ class TrainingProgramController extends Controller
     public function archive(Request $request, int $training_program_id)
     {
         return $this->setArchived($request, $training_program_id, true);
+    }
+
+    public function archiveReadiness(TrainingProgram $program)
+    {
+        return $this->success($this->trainingProgramService->archiveReadiness($program));
     }
 
     public function restore(Request $request, int $training_program_id)
