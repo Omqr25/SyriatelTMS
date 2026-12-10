@@ -121,14 +121,16 @@ function AttendanceList({ kind, role, query, configure, options, data, params, o
   );
 }
 
-function TraineeRecord({ id, role, back, act, busy, revision }) {
+export function TraineeRecord({ id, role, back, act, busy, revision, programId }) {
   const { t, i18n } = useTranslation(["attendance", "common"]);
-  const info = useAttendanceData(`attendance/trainees/${id}`, "", revision);
+  const context = programId ? `training_program_id=${programId}` : "";
+  const info = useAttendanceData(`attendance/trainees/${id}`, context, revision);
   const [absencePage, setAbsencePage] = useState(1);
   const [leavePage, setLeavePage] = useState(1);
   const person = info.result?.data;
-  const absence = useAttendanceData(person ? attendanceLists.absence : null, `trainee_id=${id}&page=${absencePage}`, revision);
-  const leave = useAttendanceData(person ? attendanceLists[role] : null, `trainee_id=${id}&page=${leavePage}`, revision);
+  const traineeQuery = `trainee_id=${id}${context ? `&${context}` : ""}`;
+  const absence = useAttendanceData(person ? attendanceLists.absence : null, `${traineeQuery}&page=${absencePage}`, revision);
+  const leave = useAttendanceData(person ? attendanceLists[role] : null, `${traineeQuery}&page=${leavePage}`, revision);
 
   useEffect(() => {
     const page = absence.result?.meta;

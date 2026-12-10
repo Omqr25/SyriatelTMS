@@ -2,8 +2,8 @@ import api from './axios';
 import { encodedFileBlob } from './downloadEncodedFile';
 
 export const getCertificates = async () => (await api.get('certificates')).data.data;
-export const getCertificateFile = async (id, download = false) => {
-  const { data } = await api.get(`certificates/${id}/${download ? 'download' : 'preview'}`, {
+export const getCertificateFile = async (id, download = false, path = `certificates/${id}`) => {
+  const { data } = await api.get(`${path}/${download ? 'download' : 'preview'}`, {
     params: { format: 'json' },
   });
   return { blob: encodedFileBlob(data).blob, filename: data?.filename };

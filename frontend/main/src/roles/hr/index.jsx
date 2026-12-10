@@ -1,3 +1,4 @@
+import HistoricalRecordsPage from "./workspace/HistoricalRecordsPage";
 import { ProgramWorkspace } from "./workspace/ProgramWorkspace";
 import { HrAttendancePage } from "../../features/attendance/AttendancePage";
 import { HrCertificatesPage } from "../../features/certificates/CertificatesPage";
@@ -84,6 +85,7 @@ export const hrModule = {
   ],
   accountNav: accountRoutes(ProfilePage),
   extraRoutes: [
+    { path: "historical-records/:programId", labelKey: "hr:historicalRecords.title", Component: HistoricalRecordsPage },
     { path: "notification", labelKey: "hr:notificationsPage.title", Component: NotificationsPage },
     ...legacyRoutes.map(([path, parent, tab, legacy]) => ({
       path,

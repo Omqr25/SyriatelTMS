@@ -1,0 +1,42 @@
+.heading,
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.heading h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.controls,
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 14px;
+}
+
+.controls { max-inline-size: 34rem; }
+
+.fields {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.fields dt { font-weight: 600; }
+
+.fields dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}
+
+.detail {
+  display: grid;
+  min-inline-size: 0;
+  gap: 16px;
+}
+
+.detail > a,
+.detail > button { justify-self: start; }

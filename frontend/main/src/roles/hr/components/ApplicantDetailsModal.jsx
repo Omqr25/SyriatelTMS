@@ -11,6 +11,9 @@ export default function ApplicantDetailsModal({
   onClose,
   onAssign,
   onSchedule,
+  readOnly = false,
+  attachments,
+  attachmentPath,
 }) {
   const { t } = useTranslation("hr");
   const c = (key) => t(key, { ns: "common" });
@@ -30,7 +33,7 @@ export default function ApplicantDetailsModal({
 
         <div>
           <dt>{c("label.gpa")}</dt>
-          <dd>{applicant.gpa}%</dd>
+          <dd>{applicant.gpa == null ? "—" : `${applicant.gpa}%`}</dd>
         </div>
         <div>
           <dt>{c("label.academicYear")}</dt>
@@ -73,7 +76,7 @@ export default function ApplicantDetailsModal({
       
          <div>
           <dt>{c("label.age")}</dt>
-          <dd>{new Date().getFullYear() - new Date(applicant.birth_date).getFullYear()}</dd>
+          <dd>{applicant.birth_date ? new Date().getFullYear() - new Date(applicant.birth_date).getFullYear() : "—"}</dd>
         </div>
 
          <div>
@@ -83,7 +86,7 @@ export default function ApplicantDetailsModal({
 
          <div>
           <dt>{c("label.SubmissionDate")}</dt>
-          <dd>{ new Date(applicant.submission_date).toISOString().split('T')[0] ||"empty "}</dd>
+          <dd>{applicant.submission_date?.slice(0, 10) ?? "—"}</dd>
         </div>
 
         <div>
@@ -112,16 +115,17 @@ export default function ApplicantDetailsModal({
           ["academic_qualification", "label.academicQualification"],
           ["national_id", "label.nationalID"],
           ["personal_photo", "label.personalPhoto"],
-        ].map(([type, label]) => (
-          <ApplicationAttachmentButton key={type} applicationId={applicant.id} attachmentType={type}>
+        ].filter(([type]) => !attachments || attachments.includes(type)).map(([type, label]) => (
+          <ApplicationAttachmentButton key={type} applicationId={applicant.id} attachmentType={type} path={attachmentPath && `${attachmentPath}/${type}`}>
             {c(label)}
           </ApplicationAttachmentButton>
         ))}
       </div>
 
-      {applicant.status === "active" && <p>{t("applicants.activeTraineeHelp")} <Link to="/hr/trainees">{t("nav.trainees")}</Link></p>}
-      {applicant.status === "accepted" && <p>{t("applicants.acceptedHelp")} <Link to="/hr/interviews">{t("nav.interviews")}</Link></p>}
-      <div className={styles.actions}>
+      {readOnly && attachments?.length === 0 && <p>—</p>}
+      {!readOnly && applicant.status === "active" && <p>{t("applicants.activeTraineeHelp")} <Link to="/hr/trainees">{t("nav.trainees")}</Link></p>}
+      {!readOnly && applicant.status === "accepted" && <p>{t("applicants.acceptedHelp")} <Link to="/hr/interviews">{t("nav.interviews")}</Link></p>}
+      {!readOnly && <div className={styles.actions}>
         {applicant.status=="pending" && <Button onClick={onAssign}>{t("applicants.assignToDept")}</Button>}
 
       {applicant.status === "qualified" && (
@@ -129,7 +133,7 @@ export default function ApplicantDetailsModal({
     {t("applicants.scheduleInterview")}
   </Button>
 )}
-      </div>
+      </div>}
     </Modal>
   );
 }

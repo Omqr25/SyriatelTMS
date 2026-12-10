@@ -193,6 +193,16 @@ Route::prefix('v1')->group(function () {
 
         Route::middleware(['role:HR', UseRequestLocale::class])->group(function () {
             Route::get('hr/profile', [AuthController::class, 'hrProfile']);
+
+            Route::prefix('hr/historical-records/{program}')->where(['program' => '[0-9]+', 'record' => '[0-9]+'])
+                ->controller(\App\Http\Controllers\Training\HistoricalRecordsController::class)->group(function () {
+                    Route::get('/', 'overview');
+                    Route::get('applicants/{record}/attachments/{type}', 'attachment');
+                    Route::get('certificates/{record}/file/{action}', 'certificateFile')->whereIn('action', ['preview', 'download']);
+                    Route::get('{kind}', 'index');
+                    Route::get('{kind}/{record}', 'show');
+                });
+
             Route::prefix('training-programs/{program}/matching')
                 ->where(['program' => '[0-9]+', 'run' => '[0-9]+', 'position' => '[0-9]+', 'application' => '[0-9]+'])
                 ->middleware(UseRequestLocale::class)
