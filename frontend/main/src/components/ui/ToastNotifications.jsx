@@ -1,7 +1,6 @@
-import { useLayoutEffect } from "react";
 import { CircleAlert, CircleCheck, Info, TriangleAlert, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { cssTransition, toast, ToastContainer } from "react-toastify";
+import { cssTransition, ToastContainer } from "react-toastify";
 import styles from "./ToastNotifications.module.css";
 
 const icons = { success: CircleCheck, error: CircleAlert, warning: TriangleAlert };
@@ -15,22 +14,19 @@ function ToastIcon({ type, isLoading }) {
 
 export default function ToastNotifications() {
   const { t, i18n } = useTranslation("common");
-
-  useLayoutEffect(() => toast.onChange(({ id, type, status }) => {
-    if (status === "added" && type === "error") {
-      // Apply the shared error policy before the toast's timer starts.
-      toast.update(id, { autoClose: false, delay: null });
-    }
-  }), []);
+  const rtl = i18n.dir() === "rtl";
 
   return <ToastContainer
     aria-label={t("toastFeedback")}
     role={undefined}
     className={styles.container}
     toastClassName={styles.toast}
-    position={i18n.dir() === "rtl" ? "top-left" : "top-right"}
-    rtl={i18n.dir() === "rtl"}
+    position={rtl ? "top-left" : "top-right"}
+    rtl={rtl}
     autoClose={5000}
+    hideProgressBar={false}
+    pauseOnHover={false}
+    pauseOnFocusLoss={false}
     newestOnTop
     draggable={false}
     closeOnClick={false}
