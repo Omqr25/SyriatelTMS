@@ -100,6 +100,10 @@
   border-radius: 14px;
 }
 
+.historicalPlan {
+  margin-block-start: 16px;
+}
+
 .phaseHeader {
   display: flex;
   align-items: flex-start;

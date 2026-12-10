@@ -83,8 +83,6 @@ export default function TaskDetailsPage() {
 
   const [showUpdateTask, setShowUpdateTask] = useState(false);
 
-  const canReview = task?.status === "for review";
-
   const evidences = useMemo(
     () => (Array.isArray(task?.evidences) ? task.evidences : []),
     [task?.evidences],
@@ -306,29 +304,30 @@ export default function TaskDetailsPage() {
             <div className={styles.sectionHeader}>
               <h2>{t("task.basicInfo")}</h2>
 
-              <div className={styles.headerActions}>
-                <Button
-                  disabled={!task.can_update}
-                  onClick={() => setShowUpdateTask(true)}
-                  size="sm"
-                  icon={SquarePen}
-                  variant="secondary"
-                  aria-label={t("task.edit")}
-                >
-                  {t("task.edit")}
-                </Button>
-
-                <Button
-                  disabled={!task.can_delete}
-                  onClick={() => setDeleteModel(true)}
-                  size="sm"
-                  icon={Trash}
-                  variant="danger"
-                  aria-label={t("task.delete")}
-                >
-                  {t("task.delete")}
-                </Button>
-              </div>
+              {(task.can_update || task.can_delete) && (
+                <div className={styles.headerActions}>
+                  {task.can_update && (
+                    <Button
+                      onClick={() => setShowUpdateTask(true)}
+                      size="sm"
+                      icon={SquarePen}
+                      variant="secondary"
+                    >
+                      {t("task.edit")}
+                    </Button>
+                  )}
+                  {task.can_delete && (
+                    <Button
+                      onClick={() => setDeleteModel(true)}
+                      size="sm"
+                      icon={Trash}
+                      variant="danger"
+                    >
+                      {t("task.delete")}
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className={styles.detailsGrid}>
@@ -393,6 +392,19 @@ export default function TaskDetailsPage() {
               {task.instructions || t("task.noInstructions")}
             </p>
           </section>
+
+          {task.subtasks?.length > 0 && (
+            <section className={styles.section}>
+              <h2>{t("taskWorkspace:subtasks")}</h2>
+              <ul>
+                {task.subtasks.map((item, index) => (
+                  <li key={index}>
+                    {item.title} · {t(item.completed ? "taskWorkspace:subtaskDone" : "taskWorkspace:subtaskPending")}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section className={styles.section}>
             <h2>{t("task.attachments")}</h2>
@@ -482,11 +494,11 @@ export default function TaskDetailsPage() {
             )}
           </section>
 
-          <footer className={styles.actions}>
+          {task.can_review && <footer className={styles.actions}>
             <Button
               variant="primary"
               icon={ClipboardCheck}
-              disabled={!latestEvidence?.id || Boolean(latestEvidence?.feedback?.id) || !canReview || loadingAction}
+              disabled={loadingAction}
               loading={loadingAction && feedbackAction === "evaluate"}
               onClick={() => setFeedbackAction("evaluate")}
             >
@@ -496,22 +508,23 @@ export default function TaskDetailsPage() {
             <Button
               variant="secondary"
               icon={RotateCcw}
-              disabled={!latestEvidence?.id || Boolean(latestEvidence?.feedback?.id) || !canReview || loadingAction}
+              disabled={loadingAction}
               loading={loadingAction && feedbackAction === "revision"}
               onClick={() => setFeedbackAction("revision")}
             >
               {t("task.requestRevision")}
             </Button>
-          </footer>
+          </footer>}
 
-          {!latestEvidence?.id && (
+          {task.historical && <p className={styles.actionHint}>{t("milestoneWorkspace:historicalReadOnly")}</p>}
+          {!task.historical && !latestEvidence?.id && (
             <p className={styles.actionHint}>
               {t("task.feedbackRequiresSubmission")}
             </p>
           )}
         </Card>
 
-        {feedbackAction && (
+        {feedbackAction && task.can_review && (
           <TaskFeedbackModal
             action={feedbackAction}
             loading={loadingAction}
@@ -523,7 +536,7 @@ export default function TaskDetailsPage() {
         )}
       </div>
 
-      {deleteModel && (
+      {deleteModel && task.can_delete && (
         <Modal size="small"
           onClose={() => {
             if (!loadingDelete) setDeleteModel(false);
@@ -558,7 +571,7 @@ export default function TaskDetailsPage() {
         </Modal>
       )}
 
-      {showUpdateTask && (
+      {showUpdateTask && task.can_update && (
         <CreateTaskModal
           task={task}
           programId={task.program_id}

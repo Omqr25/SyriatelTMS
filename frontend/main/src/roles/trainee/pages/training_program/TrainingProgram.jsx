@@ -49,8 +49,8 @@ export default function TrainingProgram() {
   }
 
   return (
-    <>
-      <section className={styles.page} data-page-scroll="">
+    <section className={styles.page} data-page-scroll="">
+      <TrainingPlanSection historical={trainingProgram.historical}>
         <header className={styles.programHeader}>
           <div className={styles.programIcon}>
             <ClipboardList size={28} />
@@ -79,7 +79,7 @@ export default function TrainingProgram() {
               {tw(value === "mine" ? "myTasks" : "teamTasks")}
             </button>
           ))}
-          <p>{tw("programHint")}</p>
+          <p>{trainingProgram.historical ? tw("milestoneWorkspace:historicalReadOnly") : tw("programHint")}</p>
         </div>
         <section className={styles.phases}>
           <div className={styles.sectionHeader}>
@@ -137,7 +137,18 @@ export default function TrainingProgram() {
             })
           )}
         </section>
-      </section>
-    </>
+      </TrainingPlanSection>
+    </section>
+  );
+}
+
+function TrainingPlanSection({ historical, children }) {
+  const { t } = useTranslation("milestoneWorkspace");
+  if (!historical) return children;
+  return (
+    <details className={styles.phase}>
+      <summary>{t("historicalPrograms")}</summary>
+      <div className={styles.historicalPlan}>{children}</div>
+    </details>
   );
 }

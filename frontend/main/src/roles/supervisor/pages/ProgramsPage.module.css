@@ -201,7 +201,7 @@
   color: var(--ink-900);
   text-decoration: none;
 }
-.memberLink:hover { background: var(--ink-50, light-dark(#f8f9fb, var(--ink-100))); }
+.memberLink:hover, .memberLink[aria-current] { background: var(--ink-50, light-dark(#f8f9fb, var(--ink-100))); }
 .memberLink svg { color: var(--ink-500); flex-shrink: 0; }
 .memberStatus {
   background: var(--ink-100);

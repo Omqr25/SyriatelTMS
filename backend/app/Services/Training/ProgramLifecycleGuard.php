@@ -14,6 +14,12 @@ final class ProgramLifecycleGuard
         return TrainingProgram::sharedLock()->findOrFail($id);
     }
 
+    public function allows(?TrainingProgram $program, Operation $operation): bool
+    {
+        return $program !== null
+            && $this->denial($program, $operation, ProgramWorkspace::requestedId()) === null;
+    }
+
     /**
      * Call after role/ownership authorization. For writes, pass the owning program
      * reloaded under a lock in the same transaction as the write.
