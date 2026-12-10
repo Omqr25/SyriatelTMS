@@ -7,6 +7,7 @@ use App\Enums\TraineeStatus;
 use App\Models\ReevaluationRequest;
 use App\Models\Trainee;
 use App\Models\TrainingProgram;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 
 class EvaluationLifecycle
@@ -20,14 +21,14 @@ class EvaluationLifecycle
 
     public static function historical(?TrainingProgram $program): bool
     {
-        return $program?->end_date !== null
+        return $program !== null
             && ! $program->isDraft()
-            && $program->end_date->toDateString() < self::expirationThreshold();
+            && self::today()->gte(self::closesAt($program));
     }
 
-    public static function expirationThreshold(): string
+    public static function closesAt(TrainingProgram $program): CarbonImmutable
     {
-        return self::today()->subDays(self::GRACE_DAYS)->toDateString();
+        return $program->completionAt()->addDays(self::GRACE_DAYS);
     }
 
     public static function status(ReevaluationRequest $request): EvaluationRequestStatus
@@ -41,7 +42,13 @@ class EvaluationLifecycle
     public static function denial(Trainee $trainee, string $operation): ?string
     {
         $program = $trainee->application?->trainingProgram;
-        if (! $program || ! $program->start_date || ! $program->end_date || $program->end_date->lt($program->start_date)) {
+        if (! $program) {
+            return 'evaluation.invalid_enrollment';
+        }
+        $completion = $program->completionAt();
+        $lastTrainingDay = $completion->subDay();
+        $startDate = $program->start_date->toDateString();
+        if ($lastTrainingDay->toDateString() < $startDate) {
             return 'evaluation.invalid_enrollment';
         }
         if (! $program->isVisible()) {
@@ -52,16 +59,16 @@ class EvaluationLifecycle
         }
 
         $today = self::today();
-        if ($today->lt($program->start_date)) {
+        if ($today->toDateString() < $startDate) {
             return 'evaluation.training_not_started';
         }
-        if ($operation === 'request') {
-            return $program->hasEnded() ? 'evaluation.request_window_closed' : null;
+        if ($operation === 'request' && $today->gte($completion)) {
+            return 'evaluation.request_window_closed';
         }
         if (self::historical($program)) {
             return 'evaluation.evaluation_window_closed';
         }
-        if ($operation === 'initial' && $today->lt($program->end_date->copy()->subDays(self::GRACE_DAYS))) {
+        if ($operation !== 'process' && $today->lt($lastTrainingDay->subDays(self::GRACE_DAYS))) {
             return 'evaluation.evaluation_window_not_open';
         }
 

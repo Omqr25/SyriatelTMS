@@ -125,7 +125,12 @@ class EvaluationService
             $this->inbox->publish(
                 $user, $recipients, 'evaluation_completed', (string) $evaluation->id,
                 'Evaluation Completed', 'A trainee evaluation has been completed.',
-                ['evaluation_id' => $evaluation->id],
+                [
+                    'evaluation_id' => $evaluation->id,
+                    'training_program_id' => $trainee->application->training_program_id,
+                    'record_type' => 'evaluation',
+                    'record_id' => $evaluation->id,
+                ],
             );
 
             return $evaluation->load(self::DETAILS);
@@ -239,7 +244,12 @@ class EvaluationService
             $this->inbox->publish(
                 $user, [$trainee->trainer->user_id], 'reevaluation_request_created', (string) $reevaluation_request->id,
                 'New Reevaluation Request', $user->name . ' has submitted a reevaluation request.',
-                ['reevaluation_request_id' => $reevaluation_request->id],
+                [
+                    'reevaluation_request_id' => $reevaluation_request->id,
+                    'training_program_id' => $trainee->application->training_program_id,
+                    'record_type' => 'reevaluation_request',
+                    'record_id' => $reevaluation_request->id,
+                ],
             );
             return $reevaluation_request->setRelation('evaluation', $evaluation->load(self::DETAILS));
         }, 3);
@@ -276,7 +286,12 @@ class EvaluationService
                 $this->inbox->publish(
                     $user, [$evaluation->trainee->user_id], 'reevaluation_completed', (string) $reevaluation->id,
                     'Reevaluation Completed', 'Your trainer has completed your reevaluation. View your updated result.',
-                    ['evaluation_id' => $evaluation->id],
+                    [
+                        'evaluation_id' => $evaluation->id,
+                        'training_program_id' => $trainee->application->training_program_id,
+                        'record_type' => 'evaluation',
+                        'record_id' => $evaluation->id,
+                    ],
                 );
             }
 

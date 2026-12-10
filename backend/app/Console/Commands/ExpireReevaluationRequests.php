@@ -17,12 +17,16 @@ class ExpireReevaluationRequests extends Command
 
     public function handle(): int
     {
-        TrainingProgram::whereNull('drafted_at')->where('end_date', '<', EvaluationLifecycle::expirationThreshold())
+        $completionCutoff = EvaluationLifecycle::today()->subDays(EvaluationLifecycle::GRACE_DAYS)->toDateString();
+
+        TrainingProgram::visible()
+            ->where(fn ($query) => $query->whereDate('completed_on', '<=', $completionCutoff)
+                ->orWhere(fn ($fallback) => $fallback->whereNull('completed_on')->where('end_date', '<', $completionCutoff)))
             ->whereHas('applications.trainee.reevaluationRequest', fn ($query) => $query->where('status', EvaluationRequestStatus::PENDING))
             ->select('id')->eachById(function (TrainingProgram $candidate) {
                 DB::transaction(function () use ($candidate) {
                     $program = TrainingProgram::lockForUpdate()->find($candidate->id);
-                    if (EvaluationLifecycle::historical($program)) {
+                    if ($program?->isVisible() && EvaluationLifecycle::historical($program)) {
                         ReevaluationRequest::where('status', EvaluationRequestStatus::PENDING)
                             ->whereHas('trainee.application', fn ($query) => $query->where('training_program_id', $program->id))
                             ->toBase()->update(['status' => EvaluationRequestStatus::EXPIRED->value]);
