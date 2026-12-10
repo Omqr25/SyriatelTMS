@@ -49,7 +49,7 @@ function mockAnalytics({ report = {} } = {}) {
       current_page: 1,
       last_page: 1,
     };
-    if (path === "dashboard/hr/overview") return wrap({ statistics, timeline, today: "2026-12-07" });
+    if (path === "dashboard/hr/overview") return wrap({ statistics, timeline, today: "2026-12-07", years: [2026, "2025", 2018] });
     if (path === `${analytics}/options`) return wrap(programs);
     if (path === `${analytics}/supervisors`) return wrap([
       { id: 8, name: "Engineering supervisor", enrolled: 1 },
@@ -65,6 +65,42 @@ function mockAnalytics({ report = {} } = {}) {
   });
 }
 
+it("selects years directly from the calendar and clears the year without changing the phase", async () => {
+  await i18n.changeLanguage("en");
+  mockAnalytics();
+  render(<MemoryRouter initialEntries={["/hr/dashboard?year=2026&phase=in_progress&timeline_page=2"]}><DashboardPage /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Training Register", exact: true });
+
+  const trigger = screen.getByRole("button", { name: "Training start year – 2026" });
+  fireEvent.click(trigger);
+  const calendar = within(screen.getByRole("group", { name: "Training start year" }));
+  expect(calendar.getByRole("button", { name: "2026" }).getAttribute("aria-pressed")).toBe("true");
+  expect(calendar.getByRole("button", { name: "2024" }).disabled).toBe(true);
+  expect(document.querySelector('input[type="date"]')).toBeNull();
+  fireEvent.click(calendar.getByRole("button", { name: "Earlier years" }));
+  expect(calendar.getByText("2010–2019")).toBeTruthy();
+  expect(calendar.getByRole("button", { name: "2018" }).disabled).toBe(false);
+  fireEvent.click(calendar.getByRole("button", { name: "Later years" }));
+  expect(calendar.getByText("2020–2029")).toBeTruthy();
+
+  const year = calendar.getByRole("button", { name: "2025" });
+  year.focus();
+  fireEvent.keyDown(year, { key: "Escape" });
+  expect(screen.queryByRole("group", { name: "Training start year" })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("button", { name: "2025", exact: true }));
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { year: "2025", phase: "in_progress", timeline_page: 1 } })));
+
+  fireEvent.click(screen.getByRole("button", { name: "Training start year – 2025" }));
+  fireEvent.click(screen.getByRole("button", { name: "All years", exact: true }));
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { phase: "in_progress", timeline_page: 1 } })));
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Training start year – All years" }));
+});
+
 it("preserves the portfolio and scopes the unified analytics sections to one program", async () => {
   await i18n.changeLanguage("en");
   mockAnalytics();
@@ -74,12 +110,13 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
     "Portfolio Overview", "Administrative Analytics",
   ]);
   expect(screen.getByRole("heading", { name: "Portfolio Overview" })).toBeTruthy();
-  const programLink = await screen.findByRole("link", { name: "2025 cohort" });
+  const [timelineLink, comparisonLink] = await screen.findAllByRole("link", { name: "2025 cohort", exact: true });
+  expect(timelineLink.getAttribute("href")).toBe(comparisonLink.getAttribute("href"));
   expect(screen.getByRole("heading", { name: "Training Register", exact: true })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Training program register" })).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
 
-  fireEvent.click(programLink);
+  fireEvent.click(timelineLink);
   expect(await screen.findByText("Historical · read-only")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Issue certificates" }).getAttribute("href"))
     .toBe("/hr/certificates?tab=issuance&program=11&training_program_id=11");
@@ -95,6 +132,9 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
   ]);
   fireEvent.click(tabs.getByRole("tab", { name: "Recruitment & Admission" }));
   expect(screen.getByRole("heading", { name: "Application decisions" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Admission activity" })).toBeTruthy();
+  expect(screen.getByText("Scheduled interviews")).toBeTruthy();
+  expect(screen.queryByText("Accepted applications without enrollment")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Training program 2025 cohort" }));
   fireEvent.click(screen.getByRole("option", { name: /2026 cohort/ }));
   expect(await screen.findByRole("heading", { name: "Application decisions" })).toBeTruthy();
@@ -102,16 +142,27 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
   expect(api.get).toHaveBeenLastCalledWith(analytics, expect.objectContaining({ params: { program_id: "12", timeline_page: 1 } }));
 
   fireEvent.click(tabs.getByRole("tab", { name: "Trainee Distribution by Department" }));
-  expect(await screen.findByText("Support supervisor")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Engineering" }));
-  expect(await screen.findByText("Engineering supervisor")).toBeTruthy();
+  const departmentLink = screen.getByRole("button", { name: "Engineering" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(api.get.mock.calls.some(([path]) => path.endsWith("/supervisors"))).toBe(false);
+  departmentLink.focus();
+  fireEvent.click(departmentLink);
+  const dialog = screen.getByRole("dialog", { name: "Trainee Allocation by Supervisor" });
+  expect(await within(dialog).findByText("Engineering supervisor")).toBeTruthy();
   expect(screen.queryByText("Support supervisor")).toBeNull();
-  expect(screen.getByRole("heading", { name: "Trainee Allocation by Supervisor" })).toBeTruthy();
   expect(api.get).toHaveBeenLastCalledWith(`${analytics}/supervisors`, expect.objectContaining({ params: { program_id: "12", department: 7 } }));
+
+  fireEvent.click(within(dialog).getByRole("button", { name: "All departments" }));
+  expect(await within(dialog).findByText("Support supervisor")).toBeTruthy();
+  expect(api.get).toHaveBeenLastCalledWith(`${analytics}/supervisors`, expect.objectContaining({ params: { program_id: "12" } }));
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(document.activeElement).toBe(departmentLink);
 
   fireEvent.click(screen.getByRole("button", { name: "Training program 2026 cohort" }));
   fireEvent.click(screen.getByRole("option", { name: "All training programs" }));
-  expect(await screen.findByText("Support supervisor")).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: "Trainee Allocation by Supervisor" }));
+  expect(await within(screen.getByRole("dialog")).findByText("Support supervisor")).toBeTruthy();
   expect(api.get).toHaveBeenLastCalledWith(`${analytics}/supervisors`, expect.objectContaining({ params: {} }));
 });
 
@@ -122,11 +173,14 @@ it("preserves a legacy department link and renders the mandatory Arabic labels",
 
   const mainTabs = within(screen.getByRole("tablist", { name: "لوحة التحكم" }));
   expect(mainTabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["ملخص البرامج", "التحليل الإداري"]);
-  expect(await screen.findByText("Engineering supervisor")).toBeTruthy();
+  const dialog = await screen.findByRole("dialog", { name: "توزيع المتدربين على المشرفين" });
+  expect(await within(dialog).findByText("Engineering supervisor")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "توزيع المتدربين على الأقسام" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "توزيع المتدربين على المشرفين" })).toBeTruthy();
   expect(api.get).toHaveBeenCalledWith(`${analytics}/supervisors`, expect.objectContaining({ params: { program_id: "12", department: 7 } }));
 
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(screen.getByRole("tab", { name: "حالة البرامج التدريبية" }));
   expect(screen.getByRole("heading", { name: "الجدول الزمني للبرنامج" })).toBeTruthy();
   expect(screen.getByRole("tab", { name: "الاستقطاب والقبول" })).toBeTruthy();
