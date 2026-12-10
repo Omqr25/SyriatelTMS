@@ -40,6 +40,7 @@ button.yearReset { justify-self: start; min-block-size: 44px; color: var(--blue-
 }
 .sectionNav [role="tab"] { padding-inline: 8px; font-size: .95rem; }
 .allocationName { min-inline-size: 10rem; }
+.supervisorDialog { --modal-width: 100%; }
 .supervisorDialog table :is(th, td) { padding-inline: 10px; }
 .supervisorDialog table th { white-space: normal; }
 .supervisorDialog table th:not(:first-child) { min-inline-size: 4.5rem; }

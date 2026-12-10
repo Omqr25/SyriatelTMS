@@ -234,7 +234,7 @@ function TraineeDistribution({ departments, selected, onSelect, program }) {
       onClick={() => onSelect(allDepartmentScope)}>{t("supervisorDistribution")}</Button>}>
       <DepartmentTable rows={departments} onSelect={onSelect} />
     </Panel>
-    {open && <Modal title={t("supervisorDistribution")} size="large" dialogClassName={styles.supervisorDialog}
+    {open && <Modal title={t("supervisorDistribution")} dialogClassName={styles.supervisorDialog}
       onClose={() => onSelect(null)}>
       <div className={styles.stack}>
         <div className={styles.heading}>
