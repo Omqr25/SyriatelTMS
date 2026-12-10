@@ -70,3 +70,14 @@
   .btn { transition: none; }
   .spin { animation: none; }
 }
+
+.backLink {
+  align-self: start;
+  justify-self: start;
+  max-inline-size: 100%;
+  white-space: normal;
+  text-decoration: none;
+  text-align: start;
+}
+
+.backLink svg { flex: none; }

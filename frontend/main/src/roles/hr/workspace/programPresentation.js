@@ -4,6 +4,11 @@ export function programPhase(program) {
     : program.lifecycle_phase ?? program.phase;
 }
 
+export function isRecruitingProgram(program) {
+  return !program.is_draft && !program.archived_at && !program.administratively_archived_at
+    && ["registration_open", "registration_closed", "in_progress"].includes(programPhase(program));
+}
+
 export function isHistoricalProgram(program, phase = programPhase(program)) {
   return Boolean(phase === "completed" || program.administratively_archived_at
     || (program.archived_at && !program.is_draft));

@@ -86,6 +86,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/', [NotificationController::class, 'index']);
             Route::get('myNotifications', [NotificationController::class, 'myNotifications']);
             Route::get('sentByMe', [NotificationController::class, 'index']);
+            Route::get('{id}/destination', [NotificationController::class, 'destination'])->whereNumber('id');
             Route::get('unread-count', [NotificationController::class, 'unreadCount']);
             Route::patch('read-all', [NotificationController::class, 'markAllAsRead']);
             Route::patch('{id}/read', [NotificationController::class, 'markAsRead'])->whereNumber('id');
@@ -196,6 +197,7 @@ Route::prefix('v1')->group(function () {
 
             Route::prefix('hr/current')->group(function () {
                 Route::get('surveys', [HrSurveyController::class, 'index'])->defaults('current', true);
+                Route::get('english-score-imports', [EnglishScoreImportController::class, 'index'])->defaults('current', true);
                 Route::get('applicants', [ApplicationController::class, 'findAll'])->defaults('current', true);
                 Route::get('trainees', [TraineeController::class, 'findAll'])->defaults('current', true);
                 Route::get('announcements', [AnnoncementController::class, 'getSentByMe'])->defaults('current', true);

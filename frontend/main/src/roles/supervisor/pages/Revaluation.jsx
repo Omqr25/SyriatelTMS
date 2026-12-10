@@ -1,6 +1,6 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { ClipboardList, Eye } from "lucide-react";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
 import styles from "./Pages.module.css";
@@ -12,7 +12,7 @@ import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
 import EvaluationResult from "../../../features/evaluation/EvaluationResult";
 import resultStyles from "../../../features/evaluation/Evaluation.module.css";
 import { rejectReevaluationApi } from "../../../Api/SupervisorApi/supervisorApi";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 function reviewable(request) {
   return request?.status === "pending" && !request.historical;
 }
@@ -22,6 +22,8 @@ export default function Revaluation({ requests, refresh }) {
   const formId = useId();
 
   const navigate = useNavigate();
+  const [query, setQuery] = useSearchParams();
+  const requestId = query.get("request");
   const [selected, setSelected] = useState(null);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState("");
@@ -35,6 +37,15 @@ export default function Revaluation({ requests, refresh }) {
     setReason("");
     setError("");
   }
+
+  useEffect(() => {
+    if (!requestId) return;
+    const request = requests.find(({ id }) => String(id) === requestId);
+    if (request) review(request);
+    const next = new URLSearchParams(query);
+    next.delete("request");
+    setQuery(next, { replace: true });
+  }, [requestId, requests, query, setQuery]);
 
   function closeModal() {
     setSelected(null);

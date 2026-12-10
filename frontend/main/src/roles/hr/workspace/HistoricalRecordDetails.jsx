@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import { Archive, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import Badge from "../../../components/ui/Badge";
+import buttonStyles from "../../../components/ui/Button.module.css";
 import Button from "../../../components/ui/Button";
 import Loading from "../../../components/ui/Loading";
 import Modal from "../../../components/ui/Modal";
@@ -16,8 +19,8 @@ import ApplicantDetailsModal from "../components/ApplicantDetailsModal";
 import EvaluationDetailsModal from "../components/EvaluationDetailsModal";
 import styles from "./HistoricalRecords.module.css";
 
-export function RecordFields({ fields }) {
-  return <dl className={styles.fields}>
+export function RecordFields({ fields, className = "" }) {
+  return <dl className={`${styles.fields} ${className}`}>
     {fields.map(([label, value]) => <div key={label}>
       <dt>{label}</dt>
       <dd dir="auto">{value ?? "—"}</dd>
@@ -53,11 +56,22 @@ function SurveyRecord({ row, programId }) {
   </div>;
 }
 
+export function HistoryLink({ to, href, icon: Icon, children }) {
+  const className = `${buttonStyles.btn} ${buttonStyles.secondary} ${buttonStyles.md} ${styles.actionLink}`;
+  const content = <><Icon size={16} aria-hidden="true" /><span>{children}</span></>;
+  return href ? <a href={href} target="_blank" rel="noreferrer" className={className}>{content}</a>
+    : <Link to={to} className={className}>{content}</Link>;
+}
+
 export default function HistoricalRecordDetails({ tab, row, program, path, onClose, openRecord, formatDate, statusLabel }) {
   const { t } = useTranslation("hr");
   const label = (name) => t(`historicalRecords.${name}`);
   const common = (name) => t(`common:label.${name}`);
   const detail = row.details;
+  const status = (kind, value) => <Badge tone={({
+    accepted: "green", issued: "green", completed: "blue", excused: "green", unexcused: "red",
+    rejected: "red", cancelled: "neutral", fired: "red", failed: "red", open: "green", scheduled: "amber",
+  })[value] ?? "neutral"}>{statusLabel(kind, value)}</Badge>;
   if (tab === "applicants") {
     return <ApplicantDetailsModal readOnly applicant={detail.applicant} attachments={detail.attachments}
       attachmentPath={`${path}/applicants/${row.id}/attachments`} onClose={onClose} extraDetails={<>
@@ -76,20 +90,21 @@ export default function HistoricalRecordDetails({ tab, row, program, path, onClo
       onClose={onClose}>
       {!detail.feedback && <InterviewParticipants details={detail.participants} />}
       <RecordFields fields={[
-        [common("status"), statusLabel("interviews", row.status)],
+        [common("status"), status("interviews", row.status)],
         [label("date"), formatDate(row.date, true)],
         [t("interviews.location"), row.location],
         [label("duration"), detail.duration_minutes],
       ]} />
-      {detail.map_url && <a href={detail.map_url} target="_blank" rel="noreferrer">{label("map")}</a>}
+      {detail.map_url && <HistoryLink href={detail.map_url} icon={MapPin}>{label("map")}</HistoryLink>}
     </InterviewFeedbackModal>;
   }
 
-  return <Modal title={row.name || row.trainee_name || row.trainee?.name || label(tab)} size="large" onClose={onClose}>
+  return <Modal title={row.name || row.trainee_name || row.trainee?.name || label(tab)} size={["attendance", "surveys"].includes(tab) ? "large" : "medium"} onClose={onClose}
+      footer={<Button variant="secondary" onClick={onClose}>{t("common:action.close")}</Button>}>
     <div className={styles.detail}>
       {tab === "trainees" && <>
         <RecordFields fields={[
-          [label("traineeId"), row.id], [common("status"), statusLabel("trainees", row.status)],
+          [label("traineeId"), row.id], [common("status"), status("trainees", row.status)],
           [common("email"), detail.email], [common("phoneNumber"), detail.phone_number],
           [common("department"), detail.department], [label("supervisor"), detail.supervisor],
           [label("date"), formatDate(row.date)],
@@ -99,13 +114,13 @@ export default function HistoricalRecordDetails({ tab, row, program, path, onClo
       </>}
       {tab === "absences" && <RecordFields fields={[
         [label("date"), formatDate(row.date)],
-        [label("classification"), statusLabel(tab, row.classification)],
+        [label("classification"), status(tab, row.classification)],
         [common("reason"), row.reason],
       ]} />}
       {tab === "leave" && <RecordFields fields={[
         [label("date"), formatDate(row.start_date)],
         [label("endDate"), formatDate(row.end_date)],
-        [common("status"), statusLabel(tab, row.status)],
+        [common("status"), status(tab, row.status)],
         [common("reason"), row.reason],
       ]} />}
       {tab === "attendance" && <TraineeRecord id={row.id} role="HR" back={onClose} programId={program.id} />}
@@ -120,12 +135,12 @@ export default function HistoricalRecordDetails({ tab, row, program, path, onClo
       {tab === "surveys" && <SurveyRecord row={row} programId={program.id} />}
       {tab === "certificates" && <>
         <RecordFields fields={[
-          [label("number"), row.number], [common("status"), statusLabel("certificates", row.status)],
+          [label("number"), row.number], [common("status"), status("certificates", row.status)],
           [label("date"), formatDate(row.date)], [label("batch"), detail.batch_id],
           [label("attempts"), detail.attempts], [label("failure"), detail.failure],
         ]} />
         {row.status === "issued" && <CertificateFileButtons certificate={{ ...row, program_name: program.name }} />}
-        <Link to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&training_program_id=${program.id}`}>{t("certificates:archive.open")}</Link>
+        <HistoryLink icon={Archive} to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&training_program_id=${program.id}`}>{t("certificates:archive.open")}</HistoryLink>
       </>}
     </div>
   </Modal>;

@@ -1,6 +1,7 @@
 import { BellRing, ChevronRight, Globe2, LockKeyhole, Moon, UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
+import BackLink from '../../components/ui/BackLink';
 import Card from '../../components/ui/Card';
 import { useNotifications } from '../../context/NotificationContext';
 import { useThemePreference } from '../../theme';
@@ -36,6 +37,16 @@ function RowLabel({ icon: Icon, title, subtitle, error }) {
 
 export default function SettingsHubPage() {
   const { t, i18n } = useTranslation(['account', 'hr']);
+  const { pathname, state } = useLocation();
+  const rolePath = pathname.match(/^\/(hr|supervisor|trainee)(?:\/|$)/)?.[0].replace(/\/$/, '') ?? '';
+  const fallback = rolePath ? `${rolePath}/dashboard` : '/';
+  const previous = state?.settingsReturn;
+  const previousPath = typeof previous === 'string' && previous.startsWith('/') && !previous.startsWith('//') && !previous.includes('\\')
+    ? new URL(previous, 'https://internal.invalid') : null;
+  const backTo = previousPath?.origin === 'https://internal.invalid'
+    && previousPath.pathname.startsWith(`${rolePath}/`)
+    && previousPath.pathname.replace(/\/$/, '') !== `${rolePath}/settings`
+    ? previousPath.pathname + previousPath.search + previousPath.hash : fallback;
   const { dark, toggleTheme } = useThemePreference();
   const { pushStatus = 'unavailable', enableBrowserPush, disableBrowserPush } = useNotifications() ?? {};
   const arabic = i18n.resolvedLanguage === 'ar';
@@ -56,6 +67,7 @@ export default function SettingsHubPage() {
 
   return (
     <div className={styles.page} data-page-scroll="">
+      <BackLink to={backTo} replace />
       <Card className={styles.group} padded={false} aria-label={t('settings.account')}>
         <Link className={styles.row} to="../profile">
           <RowLabel icon={UserRound} title={t('profile.title')} subtitle={t('profile.menuDescription')} />

@@ -18,7 +18,7 @@ export async function confirmEnglishScores(id, replaceExisting, locale) {
 }
 
 export async function getEnglishScoreHistory(page, signal) {
-  return (await api.get(path, { params: { page }, signal })).data;
+  return (await api.get("/hr/current/english-score-imports", { params: { page }, signal })).data;
 }
 
 export async function getEnglishScoreRows(id, page, exceptions, signal) {

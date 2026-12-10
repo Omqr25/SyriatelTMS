@@ -13,6 +13,7 @@ import MatchingPositions from "../components/matching/MatchingPositions";
 import { MatchingLocks, MatchingRunDetails, activeRun } from "../components/matching/MatchingResults";
 import useMatchingQuery from "../components/matching/useMatchingQuery";
 import styles from "../components/matching/MatchingPlacements.module.css";
+import { isHistoricalProgram, isRecruitingProgram } from "../workspace/programPresentation";
 
 const pendingOverview = (overview) => Boolean(overview) && (
   Boolean(overview.active_run_id) || overview.runs?.some(activeRun)
@@ -80,7 +81,8 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
   const loadPositions = useCallback((signal) => getMatchingPositions(program.id, signal), [program.id]);
   const pendingPositions = useCallback((positions) => enabled && positions?.some((position) => position.embedding_status === "pending"), [enabled]);
   const positions = useMatchingQuery(loadPositions, pendingPositions);
-  const archived = Boolean(program.archived_at);
+  const archived = isHistoricalProgram(program);
+  const canRecruit = isRecruitingProgram(program);
   const mounted = useRef(false);
   const [generating, setGenerating] = useState(false);
   const [submittedRun, setSubmittedRun] = useState(null);
@@ -153,7 +155,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
           <Card className={styles.section}>
             <div className={styles.sectionHeader}>
               <h2>{t("runs")}</h2>
-              <Button icon={Workflow} loading={generating} disabled={!enabled || !readiness || Boolean(generationBlock) || archived || overview.error} onClick={generate}>
+              <Button icon={Workflow} loading={generating} disabled={!enabled || !readiness || Boolean(generationBlock) || !canRecruit || overview.error} onClick={generate}>
                 {t("generate")}
               </Button>
             </div>
@@ -164,11 +166,11 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
             {run && (
               <MatchingRunDetails
                 key={run} program={program.id} id={run} locks={locks} positions={positions.data ?? []}
-                canLock={enabled && !archived && !active} onLockChange={overview.refresh}
+                canLock={enabled && canRecruit && !active} onLockChange={overview.refresh}
               />
             )}
           </Card>
-          {overview.data && <MatchingLocks program={program.id} locks={locks} canEdit={enabled && !archived && !active} onChange={overview.refresh} />}
+          {overview.data && <MatchingLocks program={program.id} locks={locks} canEdit={enabled && canRecruit && !active} onChange={overview.refresh} />}
         </>
       )}
     </>
@@ -180,13 +182,16 @@ export default function MatchingPlacementsPage() {
   const [params, setParams] = useSearchParams();
   const query = useMatchingQuery(getProgramsApi);
   const programs = query.data?.programs ?? [];
-  const preferredProgram = programs.find((entry) => !entry.archived_at && entry.has_applicants)
-    ?? programs.find((entry) => !entry.archived_at) ?? programs[0];
+  const eligible = programs.filter(isRecruitingProgram);
+  const setupPrograms = programs.filter((entry) => !isHistoricalProgram(entry));
+  const preferredProgram = eligible.find((entry) => entry.has_applicants) ?? eligible[0] ?? setupPrograms[0];
   const context = params.get("training_program_id");
   const requestedProgram = programs.find((entry) => String(entry.id) === (context ?? params.get("program")));
   const program = context ? requestedProgram : requestedProgram ?? preferredProgram;
   const run = requestedProgram && /^[1-9]\d*$/.test(params.get("run") ?? "") ? params.get("run") : null;
-  const section = params.get("section") === "positions" ? "positions" : "runs";
+  const section = params.get("section") === "positions" || (!requestedProgram && !eligible.length) ? "positions" : "runs";
+  const available = section === "positions" ? setupPrograms : eligible;
+  const options = program && !available.includes(program) ? [...available, program] : available;
 
   function updateParams(changes) {
     setParams((previous) => {
@@ -203,19 +208,19 @@ export default function MatchingPlacementsPage() {
     <div className={styles.page}>
       <header className={styles.pageHeader}>
         <p className={styles.muted}>{t("description")}</p>
-        {program && !context && (
+        {program && options.length > 1 ? (
           <Field label={t("program")}>
             <Select value={program.id} onChange={(event) => {
-              updateParams({ program: event.target.value, run: null });
+              updateParams({ program: event.target.value, training_program_id: null, run: null });
             }}>
-              {programs.map((entry) => (
+              {options.map((entry) => (
                 <option key={entry.id} value={entry.id}>
-                  {entry.archived_at ? t("archivedProgram", { name: entry.name }) : entry.name}
+                  {isHistoricalProgram(entry) ? t("archivedProgram", { name: entry.name }) : entry.name}
                 </option>
               ))}
             </Select>
           </Field>
-        )}
+        ) : program && <bdi>{program.name}</bdi>}
       </header>
       {query.loading && <p role="status" className={styles.muted}>{t("loading")}</p>}
       {query.error && <MatchingLoadError retry={query.refresh} />}

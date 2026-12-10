@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { Clock, Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -142,13 +143,16 @@ export default function AnnouncementsPage() {
     getAllAnnouncementsApi, sendAnnouncementsApi,
   );
   const [dialog, setDialog] = useState(null);
+  const [query, setQuery] = useSearchParams();
+  const requested = announcements.find(({ id }) => String(id) === query.get("record"));
+  const activeDialog = dialog ?? (requested ? { type: "details", announcement: requested } : null);
   const [departments, setDepartments] = useState([]);
   const [departmentsError, setDepartmentsError] = useState(false);
   const [programs, setPrograms] = useState([]);
   const [programsError, setProgramsError] = useState(false);
   const trainingPrograms = useMemo(() => programs.filter((program) =>
     programPhase(program) === "in_progress" && !isHistoricalProgram(program)), [programs]);
-  const editing = dialog?.announcement;
+  const editing = activeDialog?.announcement;
   const allTrainees = t("common:audience.allTrainees");
   const dateFormat = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: "short", timeStyle: "short", timeZone: "Asia/Damascus",
@@ -179,7 +183,13 @@ export default function AnnouncementsPage() {
   }
 
   function closeDialog() {
-    if (!loadingCreate) setDialog(null);
+    if (loadingCreate) return;
+    setDialog(null);
+    if (query.has("record")) {
+      const next = new URLSearchParams(query);
+      next.delete("record");
+      setQuery(next, { replace: true });
+    }
   }
 
   function saveAnnouncement(body) {
@@ -261,7 +271,7 @@ export default function AnnouncementsPage() {
           onSave={saveAnnouncement}
         />
       )}
-      {dialog?.type === "details" && (
+      {activeDialog?.type === "details" && (
         <Modal title={editing.title} onClose={closeDialog}>
           <p className={styles.details}>{editing.description}</p>
         </Modal>

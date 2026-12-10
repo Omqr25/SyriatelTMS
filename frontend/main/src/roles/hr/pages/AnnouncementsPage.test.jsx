@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as api from "../../../Api/HrApi/hrApi";
 import { getDepartmentsApi } from "../../../Api/HrApi/departmentsApi";
 import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
+import { MemoryRouter } from "react-router-dom";
 import AnnouncementsPage from "./AnnouncementsPage";
 
 vi.mock("../../../Api/HrApi/hrApi");
@@ -36,7 +37,7 @@ it("publishes to exactly the selected ongoing program when several are available
     { id: 21, name: "Pre-training program", lifecycle_phase: "registration_closed" },
   ] });
   api.sendAnnouncementsApi.mockResolvedValue({ data: { ...announcement, id: 8, training_program_id: 19 } });
-  render(<AnnouncementsPage />);
+  render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: "announcements.send" }));
   const dialog = within(screen.getByRole("dialog"));
   const program = dialog.getByLabelText("workspace.program");
@@ -52,7 +53,7 @@ it("publishes to exactly the selected ongoing program when several are available
 });
 
 it("shows the announcement content in a dismissible dialog", async () => {
-  render(<AnnouncementsPage />);
+  render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
   const trigger = await screen.findByRole("button", { name: "workspace.details" });
   trigger.focus();
   fireEvent.click(trigger);
@@ -67,7 +68,7 @@ it("prefills the announcement and replaces the saved card while preserving publi
   api.updateAnnouncementApi.mockResolvedValue({
     data: { ...announcement, title: "Updated schedule", updated_at: "2026-11-22T11:15:00+03:00" },
   });
-  render(<AnnouncementsPage />);
+  render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
   fireEvent.click(await screen.findByRole("button", { name: "announcements.edit" }));
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByLabelText("announcements.title").value).toBe("Schedule");
@@ -87,7 +88,7 @@ it("prefills the announcement and replaces the saved card while preserving publi
 
 it("requires confirmation for delete and removes the card only after persistence", async () => {
   api.deleteAnnouncementApi.mockResolvedValue({ data: null });
-  render(<AnnouncementsPage />);
+  render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
   const remove = await screen.findByRole("button", { name: "announcements.delete" });
   fireEvent.click(remove);
   fireEvent.click(screen.getByRole("button", { name: "common:action.cancel" }));

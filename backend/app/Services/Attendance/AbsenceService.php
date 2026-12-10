@@ -26,6 +26,7 @@ class AbsenceService
             'date' => ['nullable', 'date_format:Y-m-d'],
             'classification' => ['nullable', Rule::in(['excused', 'unexcused'])],
             'name' => ['nullable', 'string', 'max:255'],
+            ...($current ? ['entry' => ['nullable', 'integer', 'min:1']] : []),
         ], $current);
         if ($legacy && AttendanceAccess::isHr($user)) {
             $filters['date'] ??= today()->toDateString();
@@ -35,6 +36,7 @@ class AbsenceService
         $trainees = AttendanceLists::filterTrainees(AttendanceAccess::trainees($user, $current), $user, $filters);
         $query = Absence::withClassification()->with('trainee.user')
             ->whereIn('absences.trainee_id', $trainees->select('trainees.id'))
+            ->when($filters['entry'] ?? null, fn (Builder $q, $id) => $q->whereKey($id))
             ->when($filters['date'] ?? null, fn (Builder $q, $date) => $q->whereDate('date', $date))
             ->when($filters['classification'] ?? null, fn (Builder $q, $value) => $q->classification($value === 'excused'));
 

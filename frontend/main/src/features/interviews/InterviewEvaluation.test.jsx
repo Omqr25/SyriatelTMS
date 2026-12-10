@@ -41,7 +41,10 @@ it('keeps both recommendations unavailable until the interview starts', async ()
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-01T06:59:59.000Z'));
   getMyInterview.mockResolvedValue({ data: [interview] });
-  await act(async () => { render(<SupervisorInterviews />); });
+  await act(async () => {
+    render(<MemoryRouter initialEntries={[`/supervisor/interviews?record=${interview.id}`]}><SupervisorInterviews /></MemoryRouter>);
+  });
+  expect(document.activeElement.textContent).toBe(interview.application.full_name);
 
   expect(screen.getByText('Evaluation opens at the scheduled start time.')).toBeTruthy();
   expect(screen.queryByRole('button', acceptAction)).toBeNull();
@@ -63,7 +66,7 @@ it('opens the form with a valid typed rating and keeps it available after a save
   getMyInterview.mockResolvedValue({ data: [interview] });
   SetInterviewResult.mockRejectedValueOnce({ response: { data: { errors: { 'feedback.reason': ['Please review the reason.'] } } } });
   SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, application: { ...interview.application, status: 'interviewed' } } });
-  render(<SupervisorInterviews />);
+  render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
 
   fireEvent.click(await screen.findByRole('button', acceptAction));
   const dialog = within(screen.getByRole('dialog'));
@@ -111,7 +114,7 @@ it('opens rejection as a draft and only submits it with the completed evaluation
   vi.setSystemTime(new Date('2026-12-01T07:01:00Z'));
   getMyInterview.mockResolvedValue({ data: [interview] });
   SetInterviewResult.mockResolvedValue({ data: { ...interview, application: { ...interview.application, status: 'interviewed' } } });
-  render(<SupervisorInterviews />);
+  render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
 
   const reject = await screen.findByRole('button', rejectAction);
   fireEvent.click(reject);

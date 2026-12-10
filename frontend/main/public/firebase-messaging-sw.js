@@ -9,7 +9,8 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const path = event.notification.data?.path;
   const surveyPath = typeof path === "string" && /^\/trainee\/surveys\/[1-9]\d*$/.test(path);
-  const url = new URL(inboxPaths.has(path) || surveyPath ? path : "/", self.location.origin).href;
+  const recordPath = typeof path === "string" && /^\/(hr|supervisor|trainee)\/notification\/[1-9]\d*$/.test(path);
+  const url = new URL(inboxPaths.has(path) || surveyPath || recordPath ? path : "/", self.location.origin).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = windows.find((client) => client.url === url);

@@ -1,4 +1,4 @@
-import { useProgramWorkspace } from "../workspace/ProgramWorkspace";
+import { isRecruitingProgram } from "../workspace/programPresentation";
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -182,8 +182,7 @@ function ImportReport({ batch }) {
 function ImportWorkflow({ onClose, onConfirmed }) {
   const { t, i18n } = useTranslation("englishScores");
   const [programs, setPrograms] = useState([]);
-  const context = useProgramWorkspace();
-  const [programId, setProgramId] = useState(() => context ? String(context.id) : "");
+  const [programId, setProgramId] = useState("");
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [report, setReport] = useState(null);
@@ -197,7 +196,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
     const request = new AbortController();
     getProgramsApi(request.signal).then(({ programs: options }) => {
       if (!request.signal.aborted) {
-        setPrograms(options.filter((program) => program.has_applicants));
+        setPrograms(options.filter((program) => program.has_applicants && isRecruitingProgram(program)));
         setProgramError(false);
       }
     }).catch(() => {
@@ -275,7 +274,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
           )}
           <form className={styles.fields} onSubmit={createPreview}>
             <Field label={t("program")}>
-              <Select value={programId} required disabled={!!busy || Boolean(context)} onChange={(event) => {
+              <Select value={programId} required disabled={!!busy} onChange={(event) => {
                 setProgramId(event.target.value);
                 setPreview(null);
               }}>

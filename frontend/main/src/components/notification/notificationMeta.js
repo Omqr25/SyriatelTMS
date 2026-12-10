@@ -103,6 +103,11 @@ function parseValidDate(value) {
  */
 export function destination(notification, role) {
   if (!notification) return undefined;
+  const inbox = { HR: "hr", SUPERVISOR: "supervisor", TRAINEE: "trainee" }[role];
+  const id = positiveId(notification.id);
+  if (inbox && id && notification.destination_path === `/${inbox}/notification/${id}`) {
+    return notification.destination_path;
+  }
 
   if (role === "TRAINEE" && SURVEY_TYPES.includes(notification.type)) {
     return traineeSurveyPath(notification.metadata?.survey_id) ?? traineeSurveysPath;
@@ -120,6 +125,25 @@ export function destination(notification, role) {
     const program = positiveId(notification.metadata?.program_id);
     const run = positiveId(notification.metadata?.run_id);
     if (program && run) return `/hr/placements?program=${program}&run=${run}`;
+  }
+
+  const leave = positiveId(notification.metadata?.vacation_request_id);
+  if (leave && ((role === "SUPERVISOR" && notification.type === "vacation_request_created") ||
+    (role === "TRAINEE" && notification.type === "vacation_request_decided"))) {
+    return `/${inbox}/attendance?tab=leave&request=${leave}`;
+  }
+  const request = positiveId(notification.metadata?.reevaluation_request_id);
+  if (role === "SUPERVISOR" && request && notification.type === "reevaluation_request_created") {
+    return `/supervisor/evaluations?tab=reevaluation&request=${request}`;
+  }
+
+  if (role === "SUPERVISOR" && notification.type === "application_assigned") {
+    const application = positiveId(notification.metadata?.application_id);
+    if (application) return `/supervisor/assigned-requests?record=${application}`;
+  }
+  if (role === "SUPERVISOR" && notification.type === "interview") {
+    const interview = positiveId(notification.metadata?.interview_id);
+    if (interview) return `/supervisor/interviews?record=${interview}`;
   }
 
   const taskId = positiveId(notification.metadata?.task_id);

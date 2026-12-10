@@ -44,10 +44,12 @@ class VacationRequestService
         $filters = AttendanceLists::filters($request, ['name', 'start_date', 'end_date', 'created_at', 'status'], [
             'status' => ['nullable', Rule::in($statuses)],
             'date' => ['nullable', 'date_format:Y-m-d'],
+            ...($current ? ['entry' => ['nullable', 'integer', 'min:1']] : []),
         ], $current);
         $trainees = AttendanceLists::filterTrainees(AttendanceAccess::trainees($user, $current), $user, $filters);
         $query = $this->visible($user)->with(self::RELATIONS)
             ->whereIn('vacation_requests.trainee_id', $trainees->select('trainees.id'))
+            ->when($filters['entry'] ?? null, fn (Builder $q, $id) => $q->whereKey($id))
             ->when($filters['status'] ?? null, fn (Builder $q, $status) => $q->where('status', $status))
             ->when($filters['date'] ?? null, fn (Builder $q, $date) => $q->overlapping($date, $date));
 

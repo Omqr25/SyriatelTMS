@@ -1,8 +1,8 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Eye, X, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { ENGLISH_SCORES_CHANGED } from "../../../Api/HrApi/englishScoreImportsApi";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
 import layout from "../../../components/layout/PageLayout.module.css";
@@ -81,6 +81,20 @@ export default function ApplicantsPage() {
   };
 
   const [modal, setModal] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const requested = params.get("record");
+  const opened = useRef(null);
+  useEffect(() => {
+    if (!/^[1-9]\d*$/.test(requested ?? "")) {
+      opened.current = null;
+      return;
+    }
+    if (opened.current === requested) return;
+    opened.current = requested;
+    loadApplicant(Number(requested)).then((result) => {
+      if (result && opened.current === requested) setModal({ type: "details" });
+    });
+  }, [requested, loadApplicant]);
 
   const openModal = (type) => {
     setModal({ type });
@@ -89,6 +103,11 @@ export default function ApplicantsPage() {
   const closeModal = () => {
     setModal(null);
     clearApplicant();
+    if (params.has("record")) {
+      const next = new URLSearchParams(params);
+      next.delete("record");
+      setParams(next, { replace: true });
+    }
   };
   const sortableHeader = (key, label) => {
     const direction = sort?.key === key ? sort.direction : null;

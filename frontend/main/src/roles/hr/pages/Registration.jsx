@@ -1,5 +1,5 @@
-import { Link, useNavigate } from "react-router-dom";
-import { useId, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Archive, ArchiveRestore, History, CalendarDays, CircleAlert, ClipboardList, Download, Pencil, Plus, School, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
@@ -243,8 +243,33 @@ export default function Registration() {
   const [exportProgram, setExportProgram] = useState(null);
   const [formProgram, setFormProgram] = useState(null);
   const [action, setAction] = useState(null);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState("current");
+  const { search: returnSearch, state } = useLocation();
+  const [params, setParams] = useSearchParams();
+  const scrollRestored = useRef(false);
+  const query = params.get("search") ?? "";
+  const requestedFilter = params.get("filter");
+  const filter = ["all", ...phases].includes(requestedFilter) ? requestedFilter : "current";
+
+  function setParam(key, value) {
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value) next.set(key, value);
+      else next.delete(key);
+      return next;
+    }, { replace: true });
+  }
+  const setQuery = (value) => setParam("search", value);
+  const setFilter = (value) => setParam("filter", value === "current" ? "" : value);
+
+  useEffect(() => {
+    if (loading || error || scrollRestored.current || !Number.isFinite(state?.programsScroll)) return;
+    const frame = requestAnimationFrame(() => {
+      const scroll = document.querySelector("[data-page-scroll-frame]");
+      if (scroll) scroll.scrollTop = state.programsScroll;
+      scrollRestored.current = true;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [loading, error, state]);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const search = useDebouncedValue(query).trim().toLocaleLowerCase();
@@ -326,7 +351,12 @@ export default function Registration() {
               <ProgramActions program={program} actions={[
                 ...(!program.is_draft && isHistoricalProgram(program) ? [{
                   label: t("historicalRecords.title"), icon: History,
-                  run: () => navigate(`/hr/historical-records/${program.id}`),
+                  run: () => navigate(`/hr/historical-records/${program.id}`, {
+                    state: {
+                      programsSearch: returnSearch,
+                      programsScroll: document.querySelector("[data-page-scroll-frame]")?.scrollTop ?? 0,
+                    },
+                  }),
                 }] : []),
                 { label: t("applicantExports.open"), icon: Download, run: () => setExportProgram(program) },
                 ...(canManage ? [

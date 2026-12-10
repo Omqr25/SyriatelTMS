@@ -1,5 +1,6 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
+import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import Table from "../../../components/ui/Table";
 
@@ -15,6 +16,8 @@ import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
 export default function AssignedRequestsPage() {
   const { t } = useTranslation("hr");
 
+  const [query, setQuery] = useSearchParams();
+  const requested = query.get("record");
   const [applicant, setApplicant] = useState([]);
   const [actionLoading, setActionLoading] = useState("");
   const [assigned, setAssigned] = useState([]);
@@ -60,6 +63,18 @@ export default function AssignedRequestsPage() {
   useEffect(() => {
     getMyApplicants();
   }, []);
+
+  useEffect(() => {
+    if (loading || !requested) return;
+    const row = assigned.find(({ id }) => String(id) === requested);
+    if (row) {
+      setApplicant(row);
+      setModal({ type: "details" });
+    }
+    const next = new URLSearchParams(query);
+    next.delete("record");
+    setQuery(next, { replace: true });
+  }, [assigned, loading, query, requested, setQuery]);
 
   const rows = assigned;
 

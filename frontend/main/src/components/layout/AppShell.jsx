@@ -40,7 +40,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
   const { t, i18n } = useTranslation();
   const ClosePanel = i18n.dir() === "rtl" ? ChevronRight : ChevronLeft;
   const { logout } = useAuth();
-  const { pathname, search } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
   const params = new URLSearchParams(search);
   const pageView = JSON.stringify(["tab", "trainee", "program", "archiveProgram", "view", "group"]
     .map((key) => params.get(key)));
@@ -178,6 +178,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
             />
             <NavLink
               to={`${module.basePath}/settings`}
+              state={pathname === `${module.basePath}/settings` ? state : { settingsReturn: pathname + search + hash }}
               className="headerControl"
               aria-label={t('account:settings.title')}
               title={t('account:settings.title')}

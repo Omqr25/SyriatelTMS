@@ -1,7 +1,7 @@
 .container:global(.Toastify__toast-container) {
-  left: 50%;
-  right: auto;
-  transform: translateX(-50%);
+  left: auto;
+  right: max(16px, env(safe-area-inset-right));
+  transform: none;
   inset-block-start: max(16px, env(safe-area-inset-top));
   inline-size: min(24rem, calc(100vw - 32px));
   max-block-size: min(48dvh, 30rem);
@@ -10,6 +10,11 @@
   overscroll-behavior: contain;
   align-items: stretch;
   padding: 4px;
+}
+
+.container:global(.Toastify__toast-container--top-left) {
+  left: max(16px, env(safe-area-inset-left));
+  right: auto;
 }
 
 .toast:global(.Toastify__toast) {
