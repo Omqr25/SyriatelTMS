@@ -13,6 +13,7 @@ import HrTabBar, { useHrTabs } from "../components/HrTabs";
 import ProgramHistory from "../workspace/ProgramHistory";
 import ProgramSelector from "../workspace/ProgramSelector";
 import PortfolioTimeline from "../analytics/PortfolioTimeline";
+import PortfolioYearPicker from "../analytics/PortfolioYearPicker";
 import styles from "../analytics/AnalyticsDashboard.module.css";
 
 const phases = ["upcoming", "registration_open", "registration_closed", "in_progress", "completed"];
@@ -161,10 +162,8 @@ function GeneralOverview() {
   return <div className={styles.stack}>
     <h1 className={styles.title}>{t("hr:workspace.general")}</h1>
     <div className={styles.controls}>
-      <Select aria-label={t("trainingYear")} value={year} onChange={(e) => change({ year: e.target.value, page: null, timeline_page: null })}>
-        <option value="">{t("allYears")}</option>
-        {Array.from(new Set([...(data?.years ?? []), year].filter(Boolean))).map((item) => <option key={item}>{item}</option>)}
-      </Select>
+      <PortfolioYearPicker years={data?.years} value={year}
+        onChange={(nextYear) => change({ year: nextYear, page: null, timeline_page: null })} />
       <Select aria-label={t("common:label.status")} value={lifecycle} onChange={(e) => change({ phase: e.target.value, page: null, timeline_page: null })}>
         <option value="">{t("hr:workspace.allPhases")}</option>
         {phases.map((item) => <option key={item} value={item}>{phase(item)}</option>)}

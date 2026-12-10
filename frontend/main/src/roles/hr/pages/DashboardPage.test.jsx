@@ -49,7 +49,7 @@ function mockAnalytics({ report = {} } = {}) {
       current_page: 1,
       last_page: 1,
     };
-    if (path === "dashboard/hr/overview") return wrap({ statistics, timeline, today: "2026-12-07" });
+    if (path === "dashboard/hr/overview") return wrap({ statistics, timeline, today: "2026-12-07", years: [2026, "2025"] });
     if (path === `${analytics}/options`) return wrap(programs);
     if (path === `${analytics}/supervisors`) return wrap([
       { id: 8, name: "Engineering supervisor", enrolled: 1 },
@@ -64,6 +64,34 @@ function mockAnalytics({ report = {} } = {}) {
     throw new Error(`Unexpected request ${path}`);
   });
 }
+
+it("filters the portfolio through year slots and clears the year without changing the phase", async () => {
+  await i18n.changeLanguage("en");
+  mockAnalytics();
+  render(<MemoryRouter initialEntries={["/hr/dashboard?year=2026&phase=in_progress&timeline_page=2"]}><DashboardPage /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Training Register", exact: true });
+
+  const trigger = screen.getByRole("button", { name: "Training start year – 2026" });
+  fireEvent.click(trigger);
+  const calendar = within(screen.getByRole("group", { name: "Training start year" }));
+  const current = calendar.getByRole("button", { name: "2026" });
+  expect(current.getAttribute("aria-pressed")).toBe("true");
+  current.focus();
+  fireEvent.keyDown(current, { key: "Escape" });
+  expect(screen.queryByRole("group", { name: "Training start year" })).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("button", { name: "2025" }));
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { year: "2025", phase: "in_progress", timeline_page: 1 } })));
+
+  fireEvent.click(screen.getByRole("button", { name: "Training start year – 2025" }));
+  fireEvent.click(screen.getByRole("button", { name: "All years", exact: true }));
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { phase: "in_progress", timeline_page: 1 } })));
+  expect(screen.getByRole("button", { name: "Training start year – All years" })).toBeTruthy();
+});
 
 it("preserves the portfolio and scopes the unified analytics sections to one program", async () => {
   await i18n.changeLanguage("en");
