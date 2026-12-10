@@ -15,6 +15,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import Card from "../../../components/ui/Card";
+import BackLink from "../../../components/ui/BackLink";
 import Button from "../../../components/ui/Button";
 import Modal from "../../../components/ui/Modal";
 import Loading from "../../../components/ui/Loading";
@@ -273,7 +274,7 @@ export default function TaskDetailsPage() {
             <AlertCircle size={32} />
             <h2>{t("task.notFound.title")}</h2>
             <p>{t("task.notFound.description")}</p>
-            <Button onClick={() => navigate(returnTo)}>{t("task.back")}</Button>
+            <BackLink to={returnTo}>{t("task.back")}</BackLink>
           </div>
         </Card>
       </div>
@@ -283,7 +284,7 @@ export default function TaskDetailsPage() {
   return (
     <>
       <div className={styles.page} data-page-scroll="">
-        <div><Button variant="secondary" size="sm" onClick={() => navigate(returnTo)}>{t("task.back")}</Button></div>
+        <div><BackLink to={returnTo}>{t("task.back")}</BackLink></div>
         <header className={styles.pageHeader}>
           <div className={styles.headingContent}>
             <h1 className={styles.title}>{task.name || t("task.untitled")}</h1>

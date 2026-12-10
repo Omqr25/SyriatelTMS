@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import BackLink from "../../components/ui/BackLink";
 import { Link, useParams } from "react-router-dom";
 import layout from "../../components/layout/PageLayout.module.css";
 import Badge from "../../components/ui/Badge";
@@ -218,7 +219,7 @@ function SurveyForm({ id }) {
 
   return (
     <div className={layout.stack} data-page-scroll="">
-      <Link className={styles.link} to={traineeSurveysPath}>{t("back")}</Link>
+      <div><BackLink to={traineeSurveysPath}>{t("back")}</BackLink></div>
       {loading && !survey && <Loading />}
       {loadError && (
         <Card className={styles.message} role="alert">

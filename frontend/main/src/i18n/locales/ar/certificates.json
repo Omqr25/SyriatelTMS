@@ -24,6 +24,8 @@
     "create": "إنشاء قالب",
     "edit": "تعديل القالب",
     "preview": "معاينة القالب",
+    "previewCard": "معاينة {{name}}",
+    "cardActions": "إجراءات {{name}}",
     "duplicate": "تكرار",
     "copy": "نسخة",
     "archive": "أرشفة",

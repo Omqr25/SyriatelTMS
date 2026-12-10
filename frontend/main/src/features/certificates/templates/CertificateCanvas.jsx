@@ -7,7 +7,7 @@ function clamp(value, minimum, maximum) {
   return Math.min(Math.max(value, minimum), maximum);
 }
 
-export default function CertificateCanvas({ page, boxes, selected, select, move, background, assets, sample, zoom, editable, t }) {
+export default function CertificateCanvas({ page, boxes, selected, select, move, background, assets, sample, zoom, editable, thumbnail = false, t }) {
   const svg = useRef(null);
   const interaction = useRef(null);
   const [position, setPosition] = useState(null);
@@ -51,10 +51,12 @@ export default function CertificateCanvas({ page, boxes, selected, select, move,
     if (!cancel && current?.patch) move(current.index, current.patch);
   }
 
-  return <div className={styles.canvasRegion} dir="ltr">
-    <svg ref={svg} aria-label={t('canvas')} lang="en" data-testid="certificate-canvas"
+  const Region = thumbnail ? 'span' : 'div';
+  return <Region className={thumbnail ? styles.thumbnailCanvas : styles.canvasRegion} dir="ltr">
+    <svg ref={svg} aria-label={t('canvas')} lang="en" data-testid={thumbnail ? undefined : "certificate-canvas"}
       className={styles.canvas} viewBox={`0 0 ${page.width * scale} ${page.height * scale}`}
       style={{ width: `${zoom}%` }}>
+      {thumbnail && <rect width="100%" height="100%" fill="white" />}
       {background && <image href={background} width={page.width * scale} height={page.height * scale} preserveAspectRatio="none" />}
       {boxes.map((box, index) => {
         const active = position?.index === index ? { ...box, ...position.patch } : box;
@@ -81,8 +83,8 @@ export default function CertificateCanvas({ page, boxes, selected, select, move,
         </g>;
       })}
     </svg>
-    {placed.some(box => !box.fits) && <p role="alert" dir="auto" className={styles.warning}>
+    {!thumbnail && placed.some(box => !box.fits) && <p role="alert" dir="auto" className={styles.warning}>
       {t('overflow', { boxes: placed.flatMap((box, index) => box.fits ? [] : [index + 1]).join(', ') })}
     </p>}
-  </div>;
+  </Region>;
 }

@@ -24,7 +24,8 @@ vi.mock("react-i18next", () => ({
 afterEach(cleanup);
 
 it("defaults to the current plan and opens historical milestones without write actions", async () => {
-  const current = { id: 1, title: "Current plan", historical: false, can_update: true, can_delete: true };
+  const current = { id: 1, title: "Current plan", historical: false, can_update: true, can_delete: true, phases: [{ id: 8, name: "Empty milestone", tasks: [] }] };
+  const second = { id: 9, title: "Another current plan", historical: false };
   const past = {
     id: 2, title: "Past plan", historical: true, can_update: false, can_delete: false, can_assign_tasks: false,
     phases: [{
@@ -33,8 +34,8 @@ it("defaults to the current plan and opens historical milestones without write a
       tasks: [{ id: 4, name: "Archived task", status: "completed", trainee: { id: 5, name: "Leen" } }],
     }],
   };
-  getMyProgramApi.mockResolvedValue({ data: [past, current], can_create: false });
-  getProgramApi.mockImplementation(async id => ({ data: Number(id) === current.id ? current : past }));
+  getMyProgramApi.mockResolvedValue({ data: [past, current, second], can_create: false });
+  getProgramApi.mockImplementation(async id => ({ data: [current, past, second].find(item => item.id === Number(id)) }));
 
   render(
     <MemoryRouter initialEntries={["/supervisor/programs"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -47,6 +48,11 @@ it("defaults to the current plan and opens historical milestones without write a
 
   await screen.findByRole("heading", { name: current.title });
   expect(screen.getByRole("button", { name: "editProgram" })).toBeTruthy();
+  await screen.findByRole("heading", { name: second.title });
+  expect(screen.getByRole("progressbar", { name: "Empty milestone" }).value).toBe(0);
+  expect(screen.getByRole("combobox").value).toBe("1");
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "9" } });
+  expect(screen.getByRole("combobox").value).toBe("9");
   const summary = screen.getByText("historicalPrograms");
   const disclosure = summary.closest("details");
   expect(disclosure.open).toBe(false);
@@ -54,8 +60,9 @@ it("defaults to the current plan and opens historical milestones without write a
   fireEvent.click(within(disclosure).getByRole("link", { name: past.title }));
 
   await within(disclosure).findByRole("heading", { name: past.title });
-  expect(screen.queryByRole("button", { name: "editProgram" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "deleteProgram" })).toBeNull();
+  expect(within(disclosure).queryByRole("button", { name: "editProgram" })).toBeNull();
+  expect(within(disclosure).queryByRole("button", { name: "deleteProgram" })).toBeNull();
+  expect(within(disclosure).getByRole("progressbar", { name: "Past milestone" }).value).toBe(100);
   fireEvent.click(screen.getByRole("link", { name: /Past milestone.*1 of 1 assignments complete/ }));
 
   fireEvent.click(await screen.findByRole("link", { name: /Leen/ }));

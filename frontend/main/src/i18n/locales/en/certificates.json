@@ -24,6 +24,8 @@
     "create": "Create template",
     "edit": "Edit template",
     "preview": "Preview template",
+    "previewCard": "Preview {{name}}",
+    "cardActions": "Actions for {{name}}",
     "duplicate": "Duplicate",
     "copy": "Copy",
     "archive": "Archive",

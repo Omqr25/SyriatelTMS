@@ -39,9 +39,48 @@
 .card h3 { margin: 0; }
 .check { display: inline-flex; gap: 8px; align-items: center; color: var(--ink-700); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: var(--page-stack-gap, 16px); }
-.card { border: 1px solid var(--ink-200); background: var(--surface); border-radius: 12px; padding: 16px; display: grid; gap: 16px; }
-.cardHeading { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
-.cardIcon { flex: 0 0 auto; color: var(--ink-700); background: var(--ink-100); border-radius: 10px; padding: 9px; display: grid; }
+.card { display: grid; align-content: start; gap: 12px; min-inline-size: 0; }
+.cardHeading {
+  position: relative;
+  min-block-size: 36px;
+  padding-inline-end: 40px;
+  overflow-wrap: anywhere;
+}
+.cardHeading > :last-child { inset-block-start: 0; inset-inline-end: 0; }
+.thumbnail {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 4 / 3;
+  min-inline-size: 0;
+  overflow: hidden;
+  padding: 8px;
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-md);
+  background: var(--ink-100);
+  color: var(--ink-700);
+  cursor: pointer;
+}
+.thumbnailContent, .thumbnailCanvas { display: grid; place-items: center; min-block-size: 0; }
+.thumbnailContent { position: absolute; inset: 8px; }
+.thumbnailCanvas { inline-size: 100%; block-size: 100%; }
+.thumbnailCanvas .canvas { block-size: 100%; min-block-size: 0; background: transparent; border: 0; }
+.thumbnailEye {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  opacity: 0;
+  border: 1px solid var(--ink-200);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink-700);
+}
+.thumbnail:not(:disabled):hover .thumbnailEye, .thumbnail:focus-visible .thumbnailEye { opacity: 1; }
+.thumbnail:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
 .muted, .pageDimensions { color: var(--ink-500); margin: 0; font-size: .9rem; }
 .pageDimensions { margin-block-start: 8px; text-align: center; }
 .warning { color: var(--red-700); background: var(--red-50); padding: 8px 12px; border-radius: 8px; margin: 0; }

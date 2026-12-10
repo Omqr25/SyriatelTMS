@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ChevronDown, ClipboardList, Layers3, Plus, UserRound, UsersRound } from "lucide-react";
+import BackLink from "../../../components/ui/BackLink";
+import { ArrowRight, ChevronDown, ClipboardList, Layers3, Plus, UserRound, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import TabBar from "../../../components/ui/TabBar";
 import Button from "../../../components/ui/Button";
@@ -84,7 +85,7 @@ function Workspace({ programId, milestoneId }) {
   return (
     <div className={`${styles.page} ${styles.workspace}`} data-page-scroll="">
       <nav className={styles.breadcrumbs} aria-label={t("breadcrumbLabel")}>
-        <Link to={programsPath}><ArrowLeft size={16} className={styles.directional} aria-hidden="true" />{t("programs")}</Link>
+        <BackLink to={programsPath}>{t("programs")}</BackLink>
         {program.data && <span>{program.data.title}</span>}
       </nav>
 
@@ -127,8 +128,8 @@ function Workspace({ programId, milestoneId }) {
               <Button variant="secondary" onClick={() => changeView("trainees")}>{t("trainees")}</Button>
             </div>
           ) : traineeId ? (
-            <section>
-              <Link className={styles.backLink} to={pathname}><ArrowLeft size={16} className={styles.directional} aria-hidden="true" />{t("allTrainees")}</Link>
+            <section className={styles.rosterDetail}>
+              <div><BackLink to={pathname}>{t("allTrainees")}</BackLink></div>
               {activePerson ? (
                 <>
                   <div className={styles.sectionHeader}>
