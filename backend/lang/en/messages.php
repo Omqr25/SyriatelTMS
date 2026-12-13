@@ -7,7 +7,7 @@ return [
     'success'=>'Your request was successful',
     'user_not_found'=>'User not found',
     "error" => [
-        "server_error" => "Oops! It seems like our server encountered an unexpected error. We're sorry for the inconvenience this may have caused you. Our team has been notified and is working diligently to fix it. In the meantime, you can try refreshing the page or coming back later. Thank you for your patience and understanding",
+        "server_error" => "An unexpected error occurred. Please try again later.",
         "not_found" => "404 Lost in the Digital Wilderness 🌲🔍 Oops! The path you're seeking seems to have vanished into the digital ether. Perhaps it's time to retrace your steps or explore a new route? If you need guidance, our digital rangers are here to help you navigate back to civilization. 🗺️",
         "activation_code_not_found" => "⚠️ Activation Failed! ⚠️
 The activation code you provided for the course is not found. Please double-check the code and try again. If you continue to experience issues, please contact support for assistance.",
