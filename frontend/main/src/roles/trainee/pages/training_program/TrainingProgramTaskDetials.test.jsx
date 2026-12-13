@@ -62,6 +62,16 @@ describe('trainee task workspace', () => {
     expect(screen.queryByLabelText('choose')).toBeNull();
   });
 
+  it('excludes GIF from new evidence selections', async () => {
+    task = { ...task, status: 'in progress', can_start: false, can_submit: true };
+    show();
+    const input = await screen.findByLabelText('choose');
+    expect(input.accept).toBe('.pdf,.jpg,.jpeg,.png,.webp');
+    fireEvent.change(input, { target: { files: [new File(['GIF89a'], 'animation.gif', { type: 'image/gif' })] } });
+    expect(await screen.findByText('invalidFile')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'submit' }).disabled).toBe(true);
+  });
+
   it('keeps team tasks read only and hides private evidence', async () => {
     task = { ...task, is_mine: false, can_start: false, evidences: [{ id: 9, feedback: { feedback: 'Private feedback' } }] };
     show();

@@ -31,7 +31,6 @@ use App\Models\User;
 use App\Models\VacationRequest;
 use App\Services\Training\TrainingProgramService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
@@ -362,7 +361,7 @@ class TrainingProgramManagementTest extends TestCase
         $archivedAt = $program->archived_at;
         $this->travelTo(Carbon::parse('2030-01-12'));
         Storage::fake('private');
-        $file = fn () => UploadedFile::fake()->create('document.pdf', 1, 'application/pdf');
+        $file = fn () => \Tests\Support\PdfUpload::make('document.pdf');
         $application = [
             'training_program_id' => $program->id,
             'full_name' => 'Test Applicant',

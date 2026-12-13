@@ -119,6 +119,8 @@ const ar = {
     comments: "ملاحظات أو معلومات إضافية",
     chooseFile: "اختر ملفاً",
     noFile: "لم يتم اختيار ملف",
+    fileLimit: "5 ميغابايت · الحد الأقصى لصفحات PDF: {{pages}}",
+    imagePdfHint: "PDF أو JPEG أو PNG · حتى 20 ميغابكسل و10,000 بكسل لكل ضلع",
     pdfHint: "PDF فقط",
     submit: "إرسال طلب التقديم",
     submitting: "جارٍ الإرسال...",

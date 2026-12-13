@@ -12,6 +12,8 @@ class Settings(BaseSettings):
 
     # Phase 3: hardened CV ingestion.
     CV_MAX_FILE_SIZE_BYTES: int = Field(default=10 * 1024 * 1024, gt=0)
+    CV_MAX_PDF_PAGES: int = Field(default=10, gt=0)
+    CV_CONVERSION_TIMEOUT_SECONDS: float = Field(default=30.0, gt=0)
     CV_MIN_EXTRACTED_TEXT_CHARS: int = Field(default=80, ge=0)
     CV_MAX_DOCX_UNCOMPRESSED_BYTES: int = Field(default=50 * 1024 * 1024, gt=0)
     CV_MAX_DOCX_MEMBERS: int = Field(default=1_000, gt=0)

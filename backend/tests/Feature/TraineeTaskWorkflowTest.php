@@ -36,7 +36,45 @@ class TraineeTaskWorkflowTest extends TestCase
         $user->roles()->attach(Role::firstOrCreate(['role' => $role])); return $user;
     }
     private function url(string $suffix = ''): string { return '/api/v1/task/tasks/'.$this->task->id.$suffix; }
-    private function upload() { return $this->postJson($this->url('/evidence'), ['evidence' => UploadedFile::fake()->create('work.pdf', 10, 'application/pdf')]); }
+    private function upload() { return $this->postJson($this->url('/evidence'), ['evidence' => \Tests\Support\PdfUpload::make('work.pdf')]); }
+
+    public function test_gif_content_cannot_be_uploaded_but_historical_gif_remains_downloadable(): void
+    {
+        $this->task->update(['status' => TaskStatus::IN_PROGRESS]);
+        ob_start();
+        imagegif(imagecreatetruecolor(2, 2));
+        $bytes = ob_get_clean();
+        $source = UploadedFile::fake()->createWithContent('legacy.gif', $bytes);
+        foreach (['new.gif', 'renamed.png'] as $name) {
+            $upload = new UploadedFile($source->getRealPath(), $name, 'image/png', null, true);
+            $this->postJson($this->url('/evidence'), ['evidence' => $upload])
+                ->assertUnprocessable()->assertJsonValidationErrors('evidence');
+        }
+        $this->assertDatabaseCount('evidences', 0);
+        $this->assertSame([], Storage::disk('private')->allFiles());
+
+        $path = "evidences/{$this->task->id}/legacy.gif";
+        Storage::disk('private')->put($path, $bytes);
+        $id = $this->task->evidences()->create(['evidence' => $path])->id;
+        $this->actingAs($this->trainer->user, 'api');
+        $url = "/api/v1/task/$id/download";
+        $this->get($url)->assertOk()->assertDownload('evidence.gif');
+        $result = $this->getJson("$url?format=json")->assertOk()
+            ->assertJsonPath('mime_type', 'image/gif')->assertJsonPath('filename', 'evidence.gif');
+        $this->assertSame($bytes, base64_decode($result->json('content'), true));
+    }
+
+    public function test_record_authorization_runs_before_structural_validation(): void
+    {
+        $this->task->update(['status' => TaskStatus::IN_PROGRESS]);
+        config(['upload_validation.qpdf' => base_path('missing-qpdf')]);
+        $this->actingAs($this->user('TRAINEE'), 'api');
+        $this->upload()->assertForbidden();
+        $this->actingAs($this->trainee->user, 'api');
+        $this->upload()->assertUnprocessable()->assertJsonPath('errors.evidence.0', __('uploads.unavailable'));
+        $this->assertDatabaseCount('evidences', 0);
+        $this->assertSame([], Storage::disk('private')->allFiles());
+    }
 
     public function test_full_revision_cycle_preserves_history_and_notifies_supervisor(): void
     {
@@ -68,9 +106,9 @@ class TraineeTaskWorkflowTest extends TestCase
     public function test_mixed_evidence_submits_as_one_review_and_downloads_each_file(): void
     {
         $this->postJson($this->url('/start'))->assertOk();
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR8sAAAAASUVORK5CYII=');
+        $png = UploadedFile::fake()->image('screenshot.png', 2, 2)->get();
         $file = fn () => UploadedFile::fake()->createWithContent('screenshot.png', $png);
-        $pdf = fn () => UploadedFile::fake()->create('report.pdf', 10, 'application/pdf');
+        $pdf = fn () => \Tests\Support\PdfUpload::make('report.pdf');
         $url = $this->url('/evidence');
 
         $this->postJson($url, ['evidences' => [$pdf(), $file(), $file(), $file()]])->assertUnprocessable();
@@ -85,7 +123,8 @@ class TraineeTaskWorkflowTest extends TestCase
 
         $this->actingAs($this->trainer->user, 'api');
         $download = '/api/v1/task/'.$id.'/download';
-        $this->get($download)->assertOk();
+        $this->get($download)->assertOk()->assertDownload('report.pdf');
+        $this->getJson($download.'?format=json')->assertOk()->assertJsonPath('filename', 'report.pdf');
         $this->get($download.'/1')->assertOk()->assertHeader('Content-Type', 'image/png');
         // App downloads get byte-identical data without an HTTP attachment response.
         $response = $this->getJson($download.'/1?format=json', ['Origin' => 'http://localhost:5173'])

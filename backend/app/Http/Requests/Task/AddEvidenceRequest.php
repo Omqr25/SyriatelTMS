@@ -22,7 +22,7 @@ class AddEvidenceRequest extends FormRequest
      */
     public function rules(): array
     {
-        $fileRules = ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp,gif'];
+        $fileRules = ['file', 'max:10240', 'mimetypes:application/pdf,image/jpeg,image/png,image/webp'];
 
         return [
             // Retain compatibility with clients that still send a single file.

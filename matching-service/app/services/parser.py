@@ -117,7 +117,7 @@ def validate_and_hash_cv(
         )
 
     if detected_type == "pdf":
-        _reject_encrypted_pdf(content)
+        _validate_pdf(content)
     else:
         _validate_docx_container(
             content,
@@ -134,7 +134,7 @@ def validate_and_hash_cv(
     )
 
 
-def _reject_encrypted_pdf(content: bytes) -> None:
+def _validate_pdf(content: bytes) -> None:
     try:
         import pymupdf
 
@@ -144,6 +144,8 @@ def _reject_encrypted_pdf(content: bytes) -> None:
                     "Password-protected or encrypted PDF files are not accepted.",
                     status_code=422,
                 )
+            if not 1 <= document.page_count <= settings.CV_MAX_PDF_PAGES:
+                raise CVValidationError(f"PDF CVs must contain 1 to {settings.CV_MAX_PDF_PAGES} pages.")
     except CVValidationError:
         raise
     except Exception as exc:

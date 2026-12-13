@@ -11,5 +11,5 @@ export async function downloadTaskEvidence(taskId, evidenceId, file) {
   const { data } = await api.get(file.index === 0 ? path : `${path}/${file.index}`, {
     params: { format: "json" },
   });
-  downloadEncodedFile(data, `task-${taskId}-evidence-${evidenceId}`, file.name);
+  downloadEncodedFile(data, `task-${taskId}-evidence-${evidenceId}`, data.filename);
 }

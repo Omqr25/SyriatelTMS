@@ -495,19 +495,19 @@ export default function Application() {
             <FileField
               name="academicQualification"
               label={t("form.qualification")}
-              hint="5 MB"
+              hint={t("form.fileLimit", { pages: 5 })}
               file={files.academicQualification}
               onChange={handleFileChange}
               error={
                 touched.academicQualification && errors.academicQualification
               }
               required
-              type=".pdf"
+              type=".pdf,.jpg,.jpeg,.png"
             />
             <FileField
               name="cv"
               label={t("form.cv")}
-              hint="5 MB"
+              hint={t("form.fileLimit", { pages: 10 })}
               file={files.cv}
               onChange={handleFileChange}
               error={touched.cv && errors.cv}
@@ -517,22 +517,22 @@ export default function Application() {
             <FileField
               name="nationalID"
               label={t("form.nationalId")}
-              hint="5 MB"
+              hint={t("form.fileLimit", { pages: 2 })}
               file={files.nationalID}
               onChange={handleFileChange}
               error={touched.nationalID && errors.nationalID}
               required
-              type=".pdf"
+              type=".pdf,.jpg,.jpeg,.png"
             />
             <FileField
               name="personalPhoto"
               label={t("form.photo")}
-              hint="5 MB"
+              hint={t("form.fileLimit", { pages: 1 })}
               file={files.personalPhoto}
               onChange={handleFileChange}
               error={touched.personalPhoto && errors.personalPhoto}
               required
-              type=".pdf"
+              type=".pdf,.jpg,.jpeg,.png"
             />
           </div>
 
@@ -738,8 +738,8 @@ function FileField({
           {file
             ? `${Math.round(file.size / 1024)} KB`
             : type === ".pdf"
-              ? `${t("form.pdfHint")} · max ${hint}`
-              : `${t("form.imgOrPdf")} · max ${hint}`}
+              ? `${t("form.pdfHint")} · ${hint}`
+              : `${t("form.imagePdfHint")} · ${hint}`}
         </small>
         <input
           type="file"

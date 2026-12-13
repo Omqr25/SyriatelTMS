@@ -22,7 +22,9 @@ use App\Models\Task;
 use App\Models\Trainee;
 use App\Models\User;
 use App\Services\Notification\InboxPublisher;
+use App\Services\File\EvidenceFilename;
 use App\Services\File\FileStorageService;
+use App\Services\File\UploadValidator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -273,6 +275,13 @@ class TaskService
 
     public function addEvidence(int $task_id, User $user, array $data)
     {
+        Gate::forUser($user->fresh())->authorize('submit', Task::findOrFail($task_id));
+        $uploads = [];
+        foreach ($data['evidences'] ?? [] as $index => $file) {
+            $uploads["evidences.$index"] = $file;
+        }
+        app(UploadValidator::class)->validate($uploads ?: ['evidence' => $data['evidence']]);
+
         $paths = [];
         try {
             return DB::transaction(function () use ($task_id, $user, $data, &$paths) {
@@ -321,6 +330,8 @@ class TaskService
         abort_unless($path && Storage::disk('private')->exists($path), 404, 'Evidence file not found.');
         /** @var \Illuminate\Filesystem\FilesystemAdapter $disk */
         $disk = Storage::disk('private');
+        $mime = $disk->mimeType($path) ?: 'application/octet-stream';
+        $filename = EvidenceFilename::forDownload($file['name'] ?? null, $mime);
         // The app saves a browser blob from JSON. Serving an attachment to XHR
         // can hand the response to a download manager before the app sees it.
         if ($asJson) {
@@ -329,10 +340,11 @@ class TaskService
 
             $response = response()->json([
                 'content' => base64_encode($bytes),
-                'mime_type' => $disk->mimeType($path) ?: 'application/octet-stream',
+                'mime_type' => $mime,
+                'filename' => $filename,
             ], 200, ['Cache-Control' => 'private, no-store']);
         } else {
-            $response = $disk->download($path);
+            $response = $disk->download($path, $filename);
         }
         app(SecurityAudit::class)->access('download', 'evidence', $evidence->id,
             $evidence->task->milestone?->program?->training_program_id, ['artifact_part' => $fileIndex]);

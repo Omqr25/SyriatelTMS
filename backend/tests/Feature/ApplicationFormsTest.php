@@ -88,7 +88,7 @@ class ApplicationFormsTest extends TestCase
 
     private function fixedFields(TrainingProgram $program): array
     {
-        $pdf = fn () => UploadedFile::fake()->create('document.pdf', 1, 'application/pdf');
+        $pdf = fn () => \Tests\Support\PdfUpload::make('document.pdf');
 
         return [
             'training_program_id' => $program->id,
@@ -541,6 +541,20 @@ class ApplicationFormsTest extends TestCase
         $this->assertDatabaseCount('application_answers', 2);
         $this->assertDatabaseCount('answer_options', 1);
         $this->assertCount(4, Storage::disk('private')->allFiles('applications'));
+    }
+
+    public function test_photo_limit_is_localized_and_no_files_are_staged_on_rejection(): void
+    {
+        $program = $this->program(0);
+        $this->withHeader('Accept-Language', 'ar')->submit($program, [
+            'personal_photo' => \Tests\Support\PdfUpload::make(pages: 2),
+        ])->assertUnprocessable()->assertJsonPath('errors.personal_photo.0', __('uploads.pages', ['limit' => 1], 'ar'));
+        $this->assertDatabaseCount('applications', 0);
+        $this->assertSame([], Storage::disk('private')->allFiles('applications'));
+        $this->submit($program, [
+            'personal_photo' => UploadedFile::fake()->image('photo.jpg'),
+            'national_id' => UploadedFile::fake()->image('id.png'),
+        ])->assertCreated();
     }
 
     public function test_failed_upload_removes_previously_staged_files(): void

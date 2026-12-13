@@ -6,6 +6,7 @@ WORKDIR /var/www/html
 RUN apt-get update && apt-get install -y \
     git \
     curl \
+    qpdf \
     libpng-dev \
     libjpeg62-turbo-dev \
     libwebp-dev \
