@@ -37,6 +37,7 @@ class DismissedTraineeSessionTest extends TestCase
         $application = Application::factory()->create([
             'training_program_id' => TrainingProgram::factory()->create(['application_start_date' => today()->subDays(20), 'application_end_date' => today()->subDays(5), 'start_date' => today()->subDay(), 'end_date' => today()->addMonth()])->id,
             'cv' => 'application/cv.pdf',
+            'status' => 'active',
         ]);
         Storage::disk('private')->put($application->cv, 'CV contents');
         $trainee = Trainee::factory()->create([
@@ -88,7 +89,7 @@ class DismissedTraineeSessionTest extends TestCase
             'token' => $resetToken,
             'password' => 'new-password-123',
             'password_confirmation' => 'new-password-123',
-        ])->assertStatus(400);
+        ])->assertUnprocessable();
 
         // Restoring account status must never restore a revoked token.
         $user->fresh()->update(['status' => UserStatus::ACTIVE]);

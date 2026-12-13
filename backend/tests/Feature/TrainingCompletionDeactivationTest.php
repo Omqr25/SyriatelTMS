@@ -42,10 +42,6 @@ final class TrainingCompletionDeactivationTest extends TestCase
 
     private const LOGIN = '/api/v1/auth/login';
 
-    private const ENDED = 'Your training program has ended, and your account is no longer active.';
-
-    private const ENDED_AR = 'انتهى برنامجك التدريبي، ولم يعد حسابك نشطاً.';
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -82,8 +78,8 @@ final class TrainingCompletionDeactivationTest extends TestCase
                 'new_password_confirmation' => 'not-allowed-2026',
             ])->assertUnauthorized();
         }
-        $this->login($user)->assertUnauthorized()->assertJsonPath('message', self::ENDED)->assertJsonMissingPath('data.token');
-        $this->login($user, locale: 'ar')->assertUnauthorized()->assertJsonPath('message', self::ENDED_AR);
+        $this->login($user)->assertUnauthorized()->assertJsonPath('message', __('auth.failed', locale: 'en'))->assertJsonMissingPath('data.token');
+        $this->login($user, locale: 'ar')->assertUnauthorized()->assertJsonPath('message', __('auth.failed', locale: 'ar'));
         $this->assertRecoveryDenied($user, $resetToken);
         $this->assertSame(0, $user->fresh()->session_version);
     }
@@ -125,7 +121,7 @@ final class TrainingCompletionDeactivationTest extends TestCase
         foreach ([$desktop, $mobile] as $token) {
             $this->bearer($token)->getJson(self::SESSION)->assertUnauthorized();
         }
-        $this->login($user)->assertUnauthorized()->assertJsonPath('message', self::ENDED);
+        $this->login($user)->assertUnauthorized()->assertJsonPath('message', __('auth.failed', locale: 'en'));
         $this->assertRecoveryDenied($user, $resetToken);
         foreach ([$ongoing->user, $hr, $supervisor] as $unaffected) {
             $this->assertSame(UserStatus::ACTIVE, $unaffected->fresh()->status);
@@ -163,7 +159,7 @@ final class TrainingCompletionDeactivationTest extends TestCase
         $this->artisan('training-programs:update-status')->assertSuccessful();
         $this->assertCompleted($trainee);
         $this->assertSame(1, $trainee->user->fresh()->session_version);
-        $this->login($trainee->user)->assertUnauthorized()->assertJsonPath('message', self::ENDED);
+        $this->login($trainee->user)->assertUnauthorized()->assertJsonPath('message', __('auth.failed', locale: 'en'));
     }
 
     public function test_scheduler_recovers_missed_jobs_and_repairs_legacy_completed_accounts(): void
@@ -376,11 +372,11 @@ final class TrainingCompletionDeactivationTest extends TestCase
 
     private function assertRecoveryDenied(User $user, string $resetToken): void
     {
-        $this->flushHeaders()->postJson('/api/v1/auth/forgotPassword', ['email' => $user->email])->assertBadRequest();
+        $this->flushHeaders()->postJson('/api/v1/auth/forgotPassword', ['email' => $user->email])->assertOk()->assertJsonPath('message', __('auth.passwordResetLinkSent'));
         $this->postJson('/api/v1/auth/reset-password', [
             'email' => $user->email, 'token' => $resetToken, 'password' => 'forbidden-reset-2030',
             'password_confirmation' => 'forbidden-reset-2030',
-        ])->assertBadRequest();
+        ])->assertUnprocessable();
         $this->assertSame($user->password, $user->fresh()->password);
     }
 }

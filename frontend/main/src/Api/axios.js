@@ -1,10 +1,10 @@
 import axios from "axios";
-import { apiBaseUrl } from "./apiBaseUrl";
+import { apiBaseUrl } from "../../../apiBaseUrl.mjs";
 
 export const ACCESS_TOKEN_KEY = "syriatel-tms:access-token";
 
 const api = axios.create({
-  baseURL: apiBaseUrl(import.meta.env.VITE_API_URL),
+  baseURL: apiBaseUrl(import.meta.env.VITE_API_URL, import.meta.env.PROD, window.location.protocol),
   timeout: 30000,
 });
 

@@ -1,3 +1,4 @@
+import { apiBase } from "../apiBase";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -224,7 +225,7 @@ export default function Application() {
     formData.append("national_id_number", form.nationalId);
 
     try {
-      await axios.post(`${import.meta.env.VITE_API_URL}/application`, formData, {
+      await axios.post(`${apiBase}/application`, formData, {
         headers: { "Accept-Language": i18n.resolvedLanguage },
       });
       setLoading(false);
@@ -265,7 +266,7 @@ export default function Application() {
   const checkFormAvailability = async () => {
     try {
       const response = await axios.get(
-        `${import.meta.env.VITE_API_URL}/training_program/openProgram`,
+        `${apiBase}/training_program/openProgram`,
         { params: { include: "application_form" } },
       );
       const program = response.data.data;

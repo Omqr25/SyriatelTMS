@@ -10,51 +10,36 @@ use App\Exceptions\ErrorException;
 use App\Exceptions\TrainingProgramEnded;
 use App\Helpers\ApiCode;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Mail\AccountCreatedMail;
 use App\Models\User;
 use App\Policies\SurveyPolicy;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use RuntimeException;
 
 class AuthService
 {
-    /**
-     * Create a new class instance.
-     */
-    public function __construct()
-    {
-        //
-    }
-
     public function login(LoginRequest $request): ?array
     {
 
         $user = User::where('email', $request->email)->first();
-//        dd([
-//            'email' => $user?->email,
-//            'password_hash' => $user?->password,
-//            'matches' => Hash::check($request->password, $user?->password),
-//        ]);
-
-        if (!$user) {
-            throw new ErrorException(__('auth.userNotFound'),ApiCode::NOT_FOUND);
+        $failure = __('auth.failed', locale: $request->getPreferredLanguage(['en', 'ar']));
+        if (! $user) {
+            // Pay the password hashing cost for unknown accounts too.
+            Hash::make($request->password);
         }
-
-        if (!Hash::check($request->password, $user->password)) {
-            throw new ErrorException(__('auth.password'),ApiCode::UNAUTHORIZED);
+        if (! $user || ! Hash::check($request->password, $user->password)) {
+            throw new ErrorException($failure, ApiCode::UNAUTHORIZED);
         }
 
         $surveyOnly = $user->hasCompletedTraining();
-        if ($surveyOnly && ! $this->canAccessExitSurvey($user)) {
-            throw new TrainingProgramEnded;
-        }
-
-        if (! $surveyOnly && $user->status !== UserStatus::ACTIVE) {
-            throw new ErrorException(__('auth.userNotActive'),ApiCode::UNAUTHORIZED);
+        if ($surveyOnly ? ! $this->canAccessExitSurvey($user) : $user->status !== UserStatus::ACTIVE) {
+            throw new ErrorException($failure, ApiCode::UNAUTHORIZED);
         }
 
         $roles = $user->roles()
@@ -122,29 +107,33 @@ class AuthService
         $user->deviceTokens()->delete();
     }
 
-    public function sendResetPasswordLink(string $email): void
+    public function sendResetPasswordLink(string $email, ?int $activationUserId = null): void
     {
-        $status = DB::transaction(function () use ($email) {
-            // Serialize reset-token issuance with password changes and resets for this account.
-            if (! $this->lockActiveRecoveryAccount($email)) {
-                return Password::INVALID_USER;
+        PasswordLink::ensureDeliveryConfigured();
+        DB::transaction(function () use ($email, $activationUserId) {
+            $account = $this->lockActiveRecoveryAccount($email);
+            if (! $account || ($activationUserId !== null
+                && ($account->id !== $activationUserId || ! $account->must_change_password))) {
+                return;
             }
 
-            return Password::sendResetLink([
-                'email' => $email,
+            // Activation and recovery share a single expiring token per account.
+            Password::sendResetLink([
+                'email' => $account->email,
                 'status' => UserStatus::ACTIVE->value,
-            ], static function (User $user, string $token): void {
-                DB::afterCommit(static function () use ($user, $token): void {
-                    $user->sendPasswordResetNotification($token);
+            ], static function (User $user, string $token) use ($activationUserId): void {
+                DB::afterCommit(static function () use ($user, $token, $activationUserId): void {
+                    if ($activationUserId !== null) {
+                        Mail::to($user->email)->send(
+                            new AccountCreatedMail($user->name, PasswordLink::url($user, $token, true))
+                        );
+                    } else {
+                        $user->sendPasswordResetNotification($token);
+                    }
                     event(new PasswordResetLinkSent($user));
                 });
             });
         }, 3);
-
-        if ($status !== Password::RESET_LINK_SENT)
-        {
-            throw new ErrorException(__($status), ApiCode::BAD_REQUEST);
-        }
     }
 
     public function resetPassword(array $data): array
@@ -152,20 +141,17 @@ class AuthService
         return DB::transaction(function () use ($data) {
             // Hold the same lock as a signed-in password change before validating the reset token.
             $user = $this->lockActiveRecoveryAccount($data['email']);
-            if (! $user) {
-                throw new ErrorException(__(Password::INVALID_USER), ApiCode::BAD_REQUEST);
-            }
-
+            // Run the broker's timebox even for ineligible users. A null primary key cannot match.
             $status = Password::reset(
-                $data + ['status' => UserStatus::ACTIVE->value],
-                fn (User $account, string $password) => $this->replacePasswordAndRevokeSessions($user, $password),
+                ['id' => $user?->id, 'status' => UserStatus::ACTIVE->value] + $data,
+                fn (User $account, string $password) => $this->replacePasswordAndRevokeSessions($account, $password),
             );
 
             if ($status !== Password::PASSWORD_RESET) {
-                throw new ErrorException(__($status), ApiCode::BAD_REQUEST);
+                throw new ErrorException(__('passwords.token'), 422);
             }
 
-            return ['user_id' => $user->id, 'session_version' => (int) $user->session_version];
+            return ['user_id' => $user->id, 'session_version' => (int) $user->refresh()->session_version];
         }, 3);
     }
 

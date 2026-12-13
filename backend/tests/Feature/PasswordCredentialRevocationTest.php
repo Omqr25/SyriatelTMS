@@ -70,7 +70,7 @@ class PasswordCredentialRevocationTest extends TestCase
 
         $this->assertTokensRevoked($tokens);
         $this->get($download)->assertUnauthorized();
-        $this->postJson(self::RESET, $this->resetBody($user, $resetToken))->assertStatus(400);
+        $this->postJson(self::RESET, $this->resetBody($user, $resetToken))->assertUnprocessable();
 
         $this->bearer($otherToken)->getJson(self::ACCOUNT)->assertOk();
         $this->assertTrue(Password::tokenExists($otherUser, $otherResetToken));
@@ -192,7 +192,7 @@ class PasswordCredentialRevocationTest extends TestCase
         $originalHash = $user->password;
         $user->forceFill(['must_change_password' => true])->save();
 
-        $this->flushHeaders()->postJson(self::RESET, $this->resetBody($user, 'invalid-reset-token'))->assertStatus(400);
+        $this->flushHeaders()->postJson(self::RESET, $this->resetBody($user, 'invalid-reset-token'))->assertUnprocessable();
         $this->assertSame($originalHash, $user->fresh()->password);
         $this->assertSame(0, $user->fresh()->session_version);
         $this->assertTrue($user->fresh()->must_change_password);
@@ -205,7 +205,7 @@ class PasswordCredentialRevocationTest extends TestCase
         $this->assertFalse($user->fresh()->must_change_password);
         $this->assertSame(0, $user->deviceTokens()->count());
         $this->assertFalse(Password::tokenExists($user, $resetToken));
-        $this->postJson(self::RESET, $this->resetBody($user, $resetToken))->assertStatus(400);
+        $this->postJson(self::RESET, $this->resetBody($user, $resetToken))->assertUnprocessable();
         $this->assertTokensRevoked($tokens);
         $this->assertOnlyNewPasswordCanAuthenticate($user);
     }

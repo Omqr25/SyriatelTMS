@@ -6,14 +6,12 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Jobs\SendAccountCreatedEmailJob;
-use App\Mail\AccountCreatedMail;
+use App\Services\Auth\PasswordLink;
 use App\Models\Role;
 use App\Models\Trainer;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
 class TrainerService
@@ -30,12 +28,12 @@ class TrainerService
 
         return DB::transaction(function () use ($data) {
 
-            $password = Str::random(8);
+            PasswordLink::ensureDeliveryConfigured();
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'phone_number' => $data['phone_number'],
-                'password' => $password,
+                'password' => Str::random(64),
                 'must_change_password' => true,
                 'status' => UserStatus::ACTIVE,
             ]);
@@ -49,7 +47,7 @@ class TrainerService
                 'department_id' => $data['department_id'],
             ]);
 
-            SendAccountCreatedEmailJob::dispatch($user, $password, UserRole::TRAINER->value)->afterCommit();
+            SendAccountCreatedEmailJob::dispatch($user)->afterCommit();
             return $trainer->load(['user', 'department']);
 
 

@@ -42,7 +42,7 @@ class PasswordResetTest extends TestCase
         $user = User::factory()->create();
         $this->postJson('/api/v1/auth/forgotPassword', ['email' => $user->email])->assertOk();
         $this->postJson('/api/v1/auth/forgotPassword', ['email' => $user->email])
-            ->assertStatus(400)->assertJsonPath('message', __('passwords.throttled'));
+            ->assertOk()->assertJsonPath('message', __('auth.passwordResetLinkSent'));
         Notification::assertSentToTimes($user, ResetPassword::class, 1);
     }
 
@@ -65,7 +65,7 @@ class PasswordResetTest extends TestCase
             ->assertJsonPath('message', __('auth.passwordResetSuccessfully'));
         $this->assertTrue(Hash::check($body['password'], $user->fresh()->password));
         $this->assertFalse(Hash::check('12345678', $user->fresh()->password));
-        $this->postJson('/api/v1/auth/reset-password', $body)->assertStatus(400);
+        $this->postJson('/api/v1/auth/reset-password', $body)->assertUnprocessable();
 
         config(['jwt.secret' => str_repeat('test-secret-', 8)]);
         $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => $body['password']])
@@ -80,12 +80,12 @@ class PasswordResetTest extends TestCase
         $other = User::factory()->create();
         $original = $user->password;
         $body = $this->resetBody($user);
-        $this->postJson('/api/v1/auth/reset-password', [...$body, 'token' => 'invalid'])->assertStatus(400);
-        $this->postJson('/api/v1/auth/reset-password', [...$body, 'email' => $other->email])->assertStatus(400);
+        $this->postJson('/api/v1/auth/reset-password', [...$body, 'token' => 'invalid'])->assertUnprocessable();
+        $this->postJson('/api/v1/auth/reset-password', [...$body, 'email' => $other->email])->assertUnprocessable();
         DB::table('password_reset_tokens')->where('email', $user->email)->update([
             'created_at' => now()->subMinutes(config('auth.passwords.users.expire') + 1),
         ]);
-        $this->postJson('/api/v1/auth/reset-password', $body)->assertStatus(400)
+        $this->postJson('/api/v1/auth/reset-password', $body)->assertUnprocessable()
             ->assertJsonPath('message', __('passwords.token'));
         $this->assertSame($original, $user->fresh()->password);
     }
@@ -106,10 +106,10 @@ class PasswordResetTest extends TestCase
     public function test_link_request_validates_email(): void
     {
         Notification::fake();
-        foreach (['invalid', 'missing@example.test'] as $email) {
-            $this->postJson('/api/v1/auth/forgotPassword', ['email' => $email])
-                ->assertUnprocessable()->assertJsonValidationErrors('email');
-        }
+        $this->postJson('/api/v1/auth/forgotPassword', ['email' => 'invalid'])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->postJson('/api/v1/auth/forgotPassword', ['email' => 'missing@example.test'])
+            ->assertOk()->assertJsonPath('message', __('auth.passwordResetLinkSent'));
         Notification::assertNothingSent();
     }
 

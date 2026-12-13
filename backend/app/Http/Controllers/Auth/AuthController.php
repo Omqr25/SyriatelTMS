@@ -10,7 +10,9 @@ use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Http\Resources\User\UserResource;
+use App\Jobs\SendRecoveryLink;
 use App\Services\Auth\AuthService;
+use App\Services\Auth\PasswordLink;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -49,7 +51,12 @@ class AuthController extends Controller
 
     public function forgotPassword(ForgotPasswordRequest $request)
     {
-        $this->authService->sendResetPasswordLink($request->validated()['email']);
+        PasswordLink::ensureDeliveryConfigured();
+        // Queue every syntactically valid request before looking up the account.
+        $job = SendRecoveryLink::dispatch($request->validated()['email']);
+        if (config('queue.default') === 'sync') {
+            $job->afterResponse();
+        }
         return $this->success(message: __('auth.passwordResetLinkSent'));
     }
 

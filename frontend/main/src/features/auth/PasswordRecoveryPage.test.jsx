@@ -18,7 +18,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function showRecovery(userId = 42) {
+function showRecovery(userId = 42, activation = false) {
   const exp = Math.floor(Date.now() / 1000) + 600;
   const token = `header.${btoa(JSON.stringify({ sub: userId, exp, roles: ['HR'], session_version: 2 }))}.signature`;
   localStorage.setItem(ACCESS_TOKEN_KEY, token);
@@ -29,7 +29,7 @@ function showRecovery(userId = 42) {
     return <h1>{user ? 'Active session' : 'Sign in'}</h1>;
   }
 
-  render(<AuthProvider><MemoryRouter initialEntries={['/reset-password?token=reset-fixture&email=person%40example.test']}
+  render(<AuthProvider><MemoryRouter initialEntries={['/reset-password?token=reset-fixture&email=person%40example.test' + (activation ? '&activate=1' : '')]}
     future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
     <Routes>
       <Route path="/reset-password" element={<PasswordRecoveryPage reset />} />
@@ -77,4 +77,20 @@ it('keeps the active session and the reset form when the reset fails', async () 
   expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
   expect(sessionStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
   expect(revokeBrowserRegistration).not.toHaveBeenCalled();
+});
+
+it('offers account activation without consuming the link on page load', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({ data: { data: { user_id: 42, session_version: 3 } } });
+  showRecovery(42, true);
+  expect(screen.getByRole('heading', { name: 'recovery.activateTitle' })).toBeTruthy();
+  expect(post).not.toHaveBeenCalled();
+  for (const label of ['recovery.newPassword', 'recovery.confirmPassword']) {
+    fireEvent.change(screen.getByLabelText(label), { target: { value: 'chosen-password' } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'recovery.activateSubmit' }));
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
+  expect(post).toHaveBeenCalledWith('auth/reset-password', {
+    email: 'person@example.test', token: 'reset-fixture',
+    password: 'chosen-password', password_confirmation: 'chosen-password',
+  });
 });

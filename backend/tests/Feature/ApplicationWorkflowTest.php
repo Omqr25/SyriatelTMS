@@ -162,7 +162,6 @@ class ApplicationWorkflowTest extends TestCase
         $application
             ->assigns()
             ->create(['trainer_id' => $trainer->id, 'status' => 'assigned']);
-        Queue::fake();
         $this->getJson(
             "/api/v1/application/activateTrainee/{$application->id}",
         )->assertOk();
@@ -171,6 +170,11 @@ class ApplicationWorkflowTest extends TestCase
         )->assertStatus(400);
         $trainee = $application->trainee()->firstOrFail();
         $this->assertTrue($trainee->user->must_change_password);
+        Mail::assertSent(\App\Mail\AccountCreatedMail::class, function ($mail) use ($trainee) {
+            parse_str(parse_url($mail->activationUrl, PHP_URL_QUERY), $params);
+            return $mail->hasTo($trainee->user->email) && $params['activate'] === '1'
+                && \Illuminate\Support\Facades\Password::tokenExists($trainee->user, $params['token']);
+        });
         $this->assertSame(1, $application->trainee()->count());
         $this->getJson(
             "/api/v1/application/acceptOrRejectApplicant/{$application->id}/rejected",

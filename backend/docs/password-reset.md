@@ -1,39 +1,20 @@
-# Password reset for the main frontend
+# Account activation and password recovery
 
-The login page links to `/forgot-password`. That page posts an email to
-`POST /api/v1/auth/forgotPassword`. Laravel emails a single-use token; the
-`/reset-password?token=...&email=...` page posts `email`, `token`, `password`, and
-`password_confirmation` to `POST /api/v1/auth/reset-password`.
+HR creates a supervisor or activates an accepted trainee through the existing workflows. The server sets an unshared random password and queues an invitation after commit. The worker creates a one-use link. Opening it displays a form. Submitting a valid password and matching confirmation consumes the token, clears the mandatory password change flag, revokes previous sessions and device registrations, and returns the user to sign-in. Existing temporary-password users can still change their password.
 
-## Deployment configuration
+Activation and recovery share Laravel's password broker. There is one current token per email, a 60-minute lifetime and a 60-second interval between issues. A newer link invalidates the older one. If an invitation expires, use **Forgot your password** on the login page. The activation query flag changes the form wording only.
 
-- Set backend `FRONTEND_URL` to the main frontend's base URL (for example,
-  `https://main.example.com`, or `http://localhost:5173` locally). It must point
-  to the main app, not the guest frontend. Clear/rebuild Laravel's config cache
-  after changing it. Without this setting, links retain the existing backend
-  Blade reset form as a fallback.
-- Keep backend `APP_URL` set to the backend URL.
-- Configure a working backend mail transport and sender (`MAIL_MAILER` and the
-  corresponding SMTP or Resend settings). The default `log` mailer writes links
-  to the application log instead of delivering email.
-- Set main frontend `VITE_API_URL` to the backend API base ending in `/api/v1`.
-- Configure the frontend host to serve `index.html` for direct visits to
-  `/forgot-password` and `/reset-password`, as for the existing React routes.
+## Deployment
 
-Passwords require at least eight characters and matching confirmation. Tokens
-expire after 60 minutes and are deleted after a successful reset. Laravel's
-password broker limits repeat link requests for an account to once per minute.
-Successful resets return the user to the login flow; they do not log in automatically.
+- Serve the API and both portals over HTTPS. Reject plaintext traffic at the edge before it can carry credentials. The backend also rejects insecure API and reset-page requests outside local, development and testing environments.
+- Set `APP_URL` to the backend HTTPS origin and `FRONTEND_URL` to the main portal HTTPS base URL. Omit `FRONTEND_URL` to use the backend reset form in production. Local development defaults to `http://localhost:5173`. Neither URL should contain credentials, a query or a fragment.
+- If TLS terminates at a reverse proxy, set `TRUSTED_PROXY_IPS` to the comma-separated IPs or CIDRs of those proxies only. The proxy must overwrite the forwarded protocol header. Direct clients must not be able to impersonate a trusted proxy.
+- Build each frontend from a checkout containing the shared `frontend/apiBaseUrl.mjs`. Set `VITE_API_URL` to an HTTPS endpoint ending in `/api/v1` or use the same-origin default `/api/v1`. Serve the main SPA on direct visits to `/forgot-password` and `/reset-password`. Exclude recovery query strings from access logs and analytics.
+- Configure a working mail transport and sender. The production link flow refuses the log transport, including a failover chain containing it. Use a running default queue worker with the same application key, URL and mail configuration as the API. Rebuild the Laravel configuration cache and restart workers together so old workers cannot send temporary passwords. Existing queued or failed jobs may still contain old passwords. Review these under your retention policy before rollout.
 
-## Verification
+## API and verification
 
-Run `php artisan test --filter=PasswordResetTest` from `backend` with the project's
-PHP dependencies and SQLite extension installed. The tests use an in-memory
-database and fake notifications; no email is sent. They cover frontend email
-URLs, link-request throttling, password hashing, token expiry, wrong-account and
-invalid tokens, token reuse, and request validation.
-
-Run `npm ci` and `npm run build` in `frontend/main`. For a deployment smoke test,
-request a reset using a test account, open the delivered email link, submit a new
-password, then log in using it. Confirm that the previous password and reused
-link fail. Real email delivery depends on the deployed mail configuration.
+- Failed sign-ins return the same localized 401. Existing exit-survey access remains limited to eligible users.
+- `POST /api/v1/auth/forgotPassword` accepts a valid email with the same 200 response regardless of membership or throttling. The worker checks eligibility before sending. Malformed addresses return 422.
+- `POST /api/v1/auth/reset-password` accepts email, token, password and password_confirmation. Invalid, expired, consumed or wrong-account tokens return the same 422. Passwords must match and contain at least eight characters.
+- Run `php artisan test --filter 'A2AccountTest|PasswordResetTest|PasswordCredentialRevocationTest|ApplicationWorkflowTest'` in backend. The tests use isolated data and do not send external email. Run `npm test && npm run build` in frontend/main and `npm run build` in frontend/guest. Verify delivery through the deployed queue and mail provider using a dedicated test account.

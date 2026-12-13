@@ -1,9 +1,9 @@
+import { apiBase } from "../apiBase";
 import { useEffect, useRef, useState } from "react";
 import { Expand, Images, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import styles from "./Gallery.module.css";
 
-const apiBase = (import.meta.env.VITE_API_URL || "").replace(/\/+$/, "");
 
 function imageUrl(photo) {
   return apiBase + "/gallery/" + photo.id + "/image?v=" + encodeURIComponent(photo.image_version);
