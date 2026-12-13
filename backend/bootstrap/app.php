@@ -1,6 +1,7 @@
 <?php
 
 use App\Helpers\ApiCode;
+use App\Http\Middleware\SanitizeServerErrors;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -8,8 +9,11 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
@@ -20,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->prepend(SanitizeServerErrors::class);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : route('login'));
 
         // Preserve the exact password entered in settings and the spacing in certificate text.
@@ -34,12 +39,25 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Also cover exceptions rendered before the HTTP middleware can run.
+        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) =>
+            SanitizeServerErrors::sanitize($request, $response));
+
+        $exceptions->report(function (Throwable $e) {
+            Log::error('Unexpected application exception.', [
+                'type' => $e::class,
+                'file' => $e->getFile(),
+                'line' => $e->getLine(),
+            ]);
+
+        })->stop();
+
         $exceptions->render(function (AuthenticationException $e) {
             return response()->json(['message' => __('auth.unauthenticated')], 401);
         });
 
         $exceptions->render(function (HttpExceptionInterface $e) {
-            return response()->json(['message' => $e->getMessage()], $e->getStatusCode());
+            return response()->json(['message' => $e->getMessage()], $e->getStatusCode(), $e->getHeaders());
         });
 
         $exceptions->render(function (ValidationException $e) {
@@ -79,8 +97,12 @@ return Application::configure(basePath: dirname(__DIR__))
         });
 
         $exceptions->render(function (Exception $e) {
+            if ($e instanceof HttpResponseException) {
+                return null;
+            }
+
             return response()->json([
-                'message' => $e->getMessage()
+                'message' => __('messages.error.server_error'),
             ], ApiCode::INTERNAL_SERVER_ERROR);
 
         });
