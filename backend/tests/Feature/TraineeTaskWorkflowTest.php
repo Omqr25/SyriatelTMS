@@ -36,7 +36,7 @@ class TraineeTaskWorkflowTest extends TestCase
         $user->roles()->attach(Role::firstOrCreate(['role' => $role])); return $user;
     }
     private function url(string $suffix = ''): string { return '/api/v1/task/tasks/'.$this->task->id.$suffix; }
-    private function upload() { return $this->postJson($this->url('/evidence'), ['evidence' => UploadedFile::fake()->create('work.pdf', 10, 'application/pdf')]); }
+    private function upload() { return $this->postJson($this->url('/evidence'), ['evidence' => \Tests\Support\PdfUpload::make('work.pdf')]); }
 
     public function test_full_revision_cycle_preserves_history_and_notifies_supervisor(): void
     {
@@ -68,9 +68,9 @@ class TraineeTaskWorkflowTest extends TestCase
     public function test_mixed_evidence_submits_as_one_review_and_downloads_each_file(): void
     {
         $this->postJson($this->url('/start'))->assertOk();
-        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR8sAAAAASUVORK5CYII=');
+        $png = UploadedFile::fake()->image('screenshot.png', 2, 2)->get();
         $file = fn () => UploadedFile::fake()->createWithContent('screenshot.png', $png);
-        $pdf = fn () => UploadedFile::fake()->create('report.pdf', 10, 'application/pdf');
+        $pdf = fn () => \Tests\Support\PdfUpload::make('report.pdf');
         $url = $this->url('/evidence');
 
         $this->postJson($url, ['evidences' => [$pdf(), $file(), $file(), $file()]])->assertUnprocessable();
@@ -85,7 +85,8 @@ class TraineeTaskWorkflowTest extends TestCase
 
         $this->actingAs($this->trainer->user, 'api');
         $download = '/api/v1/task/'.$id.'/download';
-        $this->get($download)->assertOk();
+        $this->get($download)->assertOk()->assertDownload('report.pdf');
+        $this->getJson($download.'?format=json')->assertOk()->assertJsonPath('filename', 'report.pdf');
         $this->get($download.'/1')->assertOk()->assertHeader('Content-Type', 'image/png');
         // App downloads get byte-identical data without an HTTP attachment response.
         $response = $this->getJson($download.'/1?format=json', ['Origin' => 'http://localhost:5173'])

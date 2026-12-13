@@ -6,6 +6,7 @@ use App\Enums\City;
 use App\Enums\FieldOfStudy;
 use App\Enums\HowHeard;
 use App\Enums\YearOfStudy;
+use App\Services\File\UploadValidator;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -126,5 +127,10 @@ class StoreApplicationRequest extends FormRequest
 //            'national_id_number' => ['required', 'integer', 'digits:11', 'unique:applications,national_id_number'],
             'national_id_number' => ['required', 'numeric', 'regex:/^[0-9]{11}$/', 'unique:applications,national_id_number'],
         ];
+    }
+
+    protected function passedValidation(): void
+    {
+        app(UploadValidator::class)->validate($this->only(['cv', 'national_id', 'academic_qualification', 'personal_photo']));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Task;
 
+use App\Services\File\UploadValidator;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -37,5 +38,14 @@ class AddEvidenceRequest extends FormRequest
             'evidence.uploaded' => __('task.evidence_upload_failed'),
             'evidences.*.uploaded' => __('task.evidence_upload_failed'),
         ];
+    }
+
+    protected function passedValidation(): void
+    {
+        $files = [];
+        foreach ($this->file('evidences', []) as $index => $file) {
+            $files["evidences.$index"] = $file;
+        }
+        app(UploadValidator::class)->validate($files ?: ['evidence' => $this->file('evidence')]);
     }
 }

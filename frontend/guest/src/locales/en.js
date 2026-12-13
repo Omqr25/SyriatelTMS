@@ -116,6 +116,8 @@ const en = {
     comments: "Additional Comments or Information",
     chooseFile: "Choose File",
     noFile: "No file chosen",
+    fileLimit: "5 MB · PDF page limit: {{pages}}",
+    imagePdfHint: "PDF, JPEG or PNG · up to 20 MP, 10,000 px per side",
     pdfHint: "PDF only",
     img: "Image only",
     imgOrPdf: "Image or PDF only",

@@ -31,7 +31,7 @@
   "revisionHint": "Review the feedback, then upload revised evidence. Earlier submissions will be kept.",
   "submitHint": "Upload your evidence to send the task to your supervisor for review.",
   "choose": "Choose evidence files",
-  "fileHint": "Add up to 3 PDF, JPEG, PNG, WebP or GIF files, together or one at a time. Maximum 10 MB each.",
+  "fileHint": "Add up to 3 PDF, JPEG, PNG, WebP or GIF files, together or one at a time. Maximum 10 MB each. PDF limit: 30 pages. Images: 20 MP, 10,000 px per side.",
   "invalidFile": "Choose a supported PDF or image file no larger than 10 MB.",
   "submit": "Submit for review",
   "resubmit": "Resubmit corrected evidence",

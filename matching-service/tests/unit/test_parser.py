@@ -236,3 +236,24 @@ def test_pii_scrubber_does_not_destroy_common_technology_names():
     assert "alice.github.io" not in scrubbed
     assert "myportfolio.io" not in scrubbed
     assert "socket.io/users/alice" not in scrubbed
+
+def test_bounded_cv_conversion(monkeypatch):
+    from app.core.config import settings
+    from app.services.cv_process import convert_cv
+    from app.services.parser import CVParsingError
+
+    with pymupdf.open() as pdf:
+        for _ in range(10):
+            pdf.new_page()
+        validate_and_hash_cv(pdf.tobytes(), "cv.pdf")
+        pdf.new_page()
+        with pytest.raises(CVValidationError, match="10 pages"):
+            convert_cv(pdf.tobytes(), "cv.pdf")
+
+    content = make_docx()
+    assert "Python" in convert_cv(content, "cv.docx").markdown
+    assert convert_cv(make_pdf(), "cv.pdf").file_type == "pdf"
+    monkeypatch.setattr(settings, "CV_CONVERSION_TIMEOUT_SECONDS", 0.001)
+    with pytest.raises(CVParsingError) as failure:
+        convert_cv(content, "cv.docx")
+    assert failure.value.cv_hash == hashlib.sha256(content).hexdigest()

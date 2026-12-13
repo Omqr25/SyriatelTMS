@@ -9,11 +9,11 @@ from app.core.security import verify_api_key
 from app.schemas.candidate import CandidateIngestResponse, CandidateMetadata
 from app.services.embedder import build_candidate_vectors
 from app.services.extractor import extract_structured_cv
+from app.services.cv_process import convert_cv as parse_cv
 from app.services.parser import (
     CVParsingError,
     CVValidationError,
     count_non_pii_text_characters,
-    parse_cv,
     scrub_pii,
 )
 

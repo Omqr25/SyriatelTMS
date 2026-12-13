@@ -41,6 +41,7 @@ Artisan::command('applicant-exports:reconcile', function (\App\Services\Training
 })->purpose('Reconcile interrupted applicant exports and enqueue bounded work');
 Schedule::command('applicant-exports:reconcile')->everyMinute()->withoutOverlapping(5);
 
+Schedule::call([\App\Services\Training\EnglishScoreWorkbook::class, 'cleanScratch'])->hourly();
 Schedule::command('model:prune', ['--model' => [\App\Models\EnglishScoreImport::class]])->daily();
 Schedule::command('notifications:deliver')->everyMinute()->withoutOverlapping(10)->runInBackground();
 Artisan::command('surveys:lifecycle', function (SurveyLifecycle $lifecycle) {

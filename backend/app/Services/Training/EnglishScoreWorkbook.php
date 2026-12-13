@@ -2,7 +2,11 @@
 
 namespace App\Services\Training;
 
+use App\Services\Certificate\CertificatePhpProcess;
+use DomainException;
 use ErrorException;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -13,6 +17,8 @@ use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
+use Symfony\Component\Process\Exception\ExceptionInterface;
+use Symfony\Component\Process\Exception\ProcessTimedOutException;
 use XMLReader;
 use ZipArchive;
 
@@ -23,6 +29,52 @@ class EnglishScoreWorkbook
     private const MAX_COLUMNS = 20;
 
     public function read(string $path): array
+    {
+        $directory = storage_path('app/private/score-validation/'.Str::uuid());
+        File::makeDirectory($directory, 0700, true);
+        $output = $directory.'/result.json';
+        try {
+            $process = CertificatePhpProcess::make('read-scores.php', [$path, $output], $directory, 20, 256);
+            if (! $process || $process->disableOutput()->run() !== 0 || ! is_file($output)) {
+                throw ValidationException::withMessages(['file' => __('uploads.unavailable')]);
+            }
+            if (filesize($output) > self::MAX_EXPANDED_BYTES) {
+                throw ValidationException::withMessages(['file' => __('english_scores.sheet_limits')]);
+            }
+            $result = json_decode(file_get_contents($output), true);
+            if (! is_array($result['rows'] ?? null)) {
+                $key = $result['error'] ?? null;
+                if (! in_array($key, ['single_sheet', 'sheet_limits', 'headers', 'empty_sheet', 'unsupported_content'], true)) {
+                    $key = 'invalid_workbook';
+                }
+                throw ValidationException::withMessages(['file' => __("english_scores.$key")]);
+            }
+
+            return $result['rows'];
+        } catch (ProcessTimedOutException) {
+            throw ValidationException::withMessages(['file' => __('uploads.timeout')]);
+        } catch (ExceptionInterface) {
+            throw ValidationException::withMessages(['file' => __('uploads.unavailable')]);
+        } finally {
+            File::deleteDirectory($directory);
+        }
+    }
+
+    public static function cleanScratch(): void
+    {
+        $root = storage_path('app/private/score-validation');
+        if (! is_dir($root) || is_link($root)) {
+            return;
+        }
+        foreach (new \FilesystemIterator($root) as $dir) {
+            if (! $dir->isLink() && $dir->isDir() && Str::isUuid($dir->getFilename())
+                && $dir->getMTime() < time() - 7200) {
+                File::deleteDirectory($dir->getPathname());
+            }
+        }
+    }
+
+    public function parse(string $path): array
     {
         $this->validateArchive($path);
         $reader = new Xlsx;
@@ -175,7 +227,7 @@ class EnglishScoreWorkbook
     private function validateArchive(string $path): void
     {
         $zip = new ZipArchive;
-        if ($zip->open($path, ZipArchive::RDONLY) !== true) {
+        if ($zip->open($path, ZipArchive::RDONLY | ZipArchive::CHECKCONS) !== true) {
             $this->invalid('invalid_workbook');
         }
 
@@ -185,11 +237,18 @@ class EnglishScoreWorkbook
             }
 
             $expanded = 0;
+            $seen = [];
             for ($index = 0; $index < $zip->numFiles; $index++) {
                 $entry = $zip->statIndex($index);
                 if ($entry === false) {
                     $this->invalid('invalid_workbook');
                 }
+                $name = strtolower($entry['name']);
+                if (isset($seen[$name]) || ($entry['encryption_method'] ?? 0) !== 0
+                    || str_contains($name, '\\') || preg_match('~^/|//|:|(?:^|/)\.{1,2}(?:/|$)|[\x00-\x1f]~', $name)) {
+                    $this->invalid('invalid_workbook');
+                }
+                $seen[$name] = true;
                 $expanded += $entry['size'];
                 if ($expanded > self::MAX_EXPANDED_BYTES) {
                     $this->invalid('sheet_limits');
@@ -197,12 +256,24 @@ class EnglishScoreWorkbook
                 if (preg_match('~(?:^|/)(drawings|externallinks|embeddings|media|activex|vbaproject\.bin)(?:/|$)~i', $entry['name'])) {
                     $this->invalid('unsupported_content');
                 }
-                if (str_ends_with(strtolower($entry['name']), '.rels')) {
-                    $relationships = $zip->getFromIndex($index);
-                    if ($relationships === false || $relationships === '') {
+                if (str_ends_with($name, '/') && $entry['size'] === 0) {
+                    continue;
+                }
+                $stream = $zip->getStreamIndex($index);
+                if (! $stream) {
+                    $this->invalid('invalid_workbook');
+                }
+                try {
+                    $bytes = stream_get_contents($stream, $entry['size'] + 1);
+                    if ($bytes === false || strlen($bytes) !== $entry['size'] || crc32($bytes) !== $entry['crc']) {
                         $this->invalid('invalid_workbook');
                     }
-                    $this->validateRelationships($relationships);
+                    if (str_ends_with($name, '.rels')) {
+                        $this->validateRelationships($bytes);
+                    }
+                    unset($bytes);
+                } finally {
+                    fclose($stream);
                 }
             }
         } finally {
@@ -236,6 +307,6 @@ class EnglishScoreWorkbook
 
     private function invalid(string $key): never
     {
-        throw ValidationException::withMessages(['file' => [__("english_scores.$key")]]);
+        throw new DomainException($key);
     }
 }

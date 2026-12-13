@@ -9,7 +9,6 @@ use App\Services\Matching\MatchingServiceException;
 use App\Services\MatchingServiceClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -45,7 +44,7 @@ class MatchingCvIngestionTest extends TestCase
             'start_date' => today()->addDays(2),
             'end_date' => today()->addDays(20),
         ]);
-        $pdf = static fn () => UploadedFile::fake()->create('document.pdf', 1, 'application/pdf');
+        $pdf = static fn () => \Tests\Support\PdfUpload::make('document.pdf');
 
         $this->post('/api/v1/application', [
             'training_program_id' => $program->id,
