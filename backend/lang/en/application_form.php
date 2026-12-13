@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'birth_date_invalid' => 'Enter a valid date of birth.',
+    'birth_date_too_old' => 'Enter a date of birth within the last :max years.',
+    'birth_date_too_recent' => 'Applicants must be older than :min years.',
     'meaningful' => 'Enter a value other than whitespace.',
     'options_choice_only' => 'Only choice questions can have options.',
     'bounds_number_only' => 'Only number questions can have a minimum or maximum.',

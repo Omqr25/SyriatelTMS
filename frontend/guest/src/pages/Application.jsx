@@ -50,6 +50,24 @@ const attachmentFields = {
   personal_photo: "personalPhoto",
 };
 
+const MINIMUM_AGE = 20;
+const MAXIMUM_AGE = 120;
+const damascusDate = new Intl.DateTimeFormat("en", {
+  year: "numeric", month: "numeric", day: "numeric", timeZone: "Asia/Damascus",
+});
+
+function birthDateBounds() {
+  const parts = Object.fromEntries(damascusDate.formatToParts().map(({ type, value }) => [type, Number(value)]));
+  const { year, month, day } = parts;
+  const oldestYear = year - MAXIMUM_AGE;
+  const lastDay = new Date(Date.UTC(oldestYear, month, 0)).getUTCDate();
+  const isoDate = (time) => new Date(time).toISOString().slice(0, 10);
+  return {
+    min: isoDate(Date.UTC(oldestYear, month - 1, Math.min(day, lastDay))),
+    max: isoDate(Date.UTC(year - MINIMUM_AGE, month - 1, day - 1)),
+  };
+}
+
 export default function Application() {
   const { t, i18n } = useTranslation();
 
@@ -68,6 +86,7 @@ export default function Application() {
 
   const BackArrow = i18n.dir() === "rtl" ? ArrowRight : ArrowLeft;
   const SubmitArrow = i18n.dir() === "rtl" ? ArrowLeft : ArrowRight;
+  const birthDates = birthDateBounds();
 
   const validateField = (name, value) => {
     switch (name) {
@@ -89,6 +108,11 @@ export default function Application() {
           ? t("form.errors.invalidGpa")
           : "";
       case "DateOfBirth":
+        if (!value) return t("form.errors.required");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return t("form.errors.invalidBirthDate");
+        if (value < birthDates.min) return t("form.errors.birthDateTooOld", { max: MAXIMUM_AGE });
+        if (value > birthDates.max) return t("form.errors.birthDateTooRecent", { min: MINIMUM_AGE });
+        return "";
       case "City":
       case "address":
       case "UniversityName":
@@ -215,14 +239,16 @@ export default function Application() {
       }
       const dynamicErrors = questionErrors(response?.errors ?? {}, extra.entries);
       setAnswerErrors(dynamicErrors);
-      const attachmentErrors = {};
+      const fieldErrors = {};
       for (const [apiField, messages] of Object.entries(response?.errors ?? {})) {
         if (Object.hasOwn(attachmentFields, apiField) && messages[0]) {
-          attachmentErrors[attachmentFields[apiField]] = messages[0];
+          fieldErrors[attachmentFields[apiField]] = messages[0];
         }
       }
-      if (Object.keys(attachmentErrors).length > 0) {
-        setErrors((previous) => ({ ...previous, ...attachmentErrors }));
+      const birthDateError = response?.errors?.birth_date?.[0];
+      if (birthDateError) fieldErrors.DateOfBirth = birthDateError;
+      if (Object.keys(fieldErrors).length > 0) {
+        setErrors((previous) => ({ ...previous, ...fieldErrors }));
         toast.error(t("form.errors.submitFailed"));
       } else if (Object.keys(dynamicErrors).length > 0) {
         toast.error(t("form.errors.fixErrors"));
@@ -346,6 +372,8 @@ export default function Application() {
               name="DateOfBirth"
               label={t("form.dob")}
               type="date"
+              min={birthDates.min}
+              max={birthDates.max}
               value={form.DateOfBirth}
               onChange={handleChange}
               onBlur={() => handleBlur("DateOfBirth")}
@@ -606,6 +634,8 @@ function TextField({
   required = false,
   error,
   maxLength,
+  min,
+  max,
 }) {
   return (
     <div className={styles.field}>
@@ -623,11 +653,15 @@ function TextField({
           onBlur={onBlur}
           placeholder={placeholder}
           maxLength={maxLength}
+          min={min}
+          max={max}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${name}-error` : undefined}
           className={error ? styles.inputError : ""}
         />
       </div>
       {error && (
-        <span className={styles.errorText}>
+        <span id={`${name}-error`} className={styles.errorText}>
           <AlertCircle size={14} /> {error}
         </span>
       )}
