@@ -1,8 +1,16 @@
-# B2.3 planning checkpoint (SEC-017)
+# B2.3 implementation checkpoint (SEC-017)
 
-Approval pending. Baseline is sync commit `a729870` on `fix/security-audit-events`, draft PR #155. It merges `origin/main` at `d7b00a58bdfdc762cd016fae1da13c6dd36b4082` without conflicts and retains B2.1 and B2.2 through `2a38a03`. Incoming PRs #157 and #158 adjust the Railway API URL module imports for the authenticated and guest frontends. The API URL, AuthContext, password recovery, and Settings Vitest files passed all 27 tests. The synchronization changed only frontend files.
+Batch 1 implemented against planning commit `7b51aed`. Baseline is sync commit `a729870` on `fix/security-audit-events`, draft PR #155. It merges `origin/main` at `d7b00a58bdfdc762cd016fae1da13c6dd36b4082` without conflicts and retains B2.1 and B2.2 through `2a38a03`. Incoming PRs #157 and #158 adjust the Railway API URL module imports for the authenticated and guest frontends. The API URL, AuthContext, password recovery, and Settings Vitest files passed all 27 tests. The synchronization changed only frontend files.
 
-## Minimum proposed scope
+## Batch 1 completed
+
+- TrainerService records supervisor creation, profile changes, transfers and deletion against the account ID. The department helper delegates to the same locked update. An edit that changes both profile and department records both actions in one transaction. Unchanged fields produce no events.
+- ApplicationService records assignment, screening, interview scheduling, rescheduling, cancellation and result submission, final admission decisions and enrollment activation. A business rejection is a successful decision with its own fixed action. Scheduling events use the saved interview ID and revision. Unchanged schedules return before auditing.
+- SecurityAudit::mutation requires an authenticated actor and active transaction. It uses the role required by the route, B2.1 identifiers and allowlisted numeric metadata. A failed insert rolls back the operation before mail or inbox publication and uses the existing B1 localized 503. No schema change.
+- Focused verification passed on PHP 8.5.13 and isolated SQLite, 48 tests with 774 assertions. SecurityAuditDecisionsTest injects insert failures, verifies Arabic errors, retries, role attribution, no-op protection and history after deletion. Existing assignment uniqueness rejects the same supervisor/application pair after screening rejection (observed SQLite 500). The attempted change rolls back without a success event. Separate follow-up for the client error response.
+- MySQL concurrency and Windows Laragon remain unverified. Evaluation, attendance and leave await batch 2 approval. Certificate decisions remain separate.
+
+## Original scope analysis
 
 Paths below are relative to `backend/`. Place the required success event after the authorized state change inside the existing database transaction and before commit. Respect existing locks and idempotent returns. For any after-commit notification or job, leave delivery after commit so an audit rollback prevents dispatch.
 
@@ -27,10 +35,8 @@ Reuse `app/Services/Audit/AuditWriter.php`, the scoped request context and requi
 
 Required success writes fail closed with the existing localized B1 503 and safe internal diagnostic. Authorization denials remain best-effort through B2.2. Validation, conflicts, no-ops and retries do not produce success events. Keep a single producer at the domain transition. Do not add controller or queue observers for the same operation. Coordinate provisioning and activation semantics with Developer A. Keep proxy trust and device identity with Developer C. Reuse existing error surfaces, check submit state and preserve entered values after rollback.
 
-## Approval and focused tests
+## Remaining decisions and tests
 
-1. Approve an initial batch for supervisor account/department, applicant decisions and activation. Then add evaluation, attendance and leave in a second batch. Approve the certificate reservation event separately because publication is asynchronous. Include interview schedule/reschedule/cancel only if administrative scheduling changes are required.
+1. Confirm the second batch for evaluation, attendance and leave. Approve the certificate reservation event separately because publication is asynchronous.
 2. Decide whether existing program, dismissal and certificate records satisfy review/reporting requirements. If worker publication needs an audit event, use the locked `CertificateLifecycle::transition()` only for first successful publication, classify the worker as system and explicitly approve retry/artifact cleanup behavior on a failed audit write. The file already exists at publish time. `app/Services/Certificate/CertificateLifecycle.php:92`, `:115`.
 3. Test named actors, effective roles, program scope, exact action metadata and absence of sensitive values. Inject an audit-only insert failure on each transaction family. Assert unchanged state, criteria, account roles, device tokens and outbox, no post-commit delivery and a localized 503. Recheck authorization, stale/repeated decisions, idempotent reservation retries, concurrent decisions and preservation of historical IDs after deletion. Use isolated SQLite plus targeted MySQL locking tests and a Laragon smoke check if implementation is approved.
-
-**Conditional GO** for the scoped batches after approval. No B2.3 code or migration was added.

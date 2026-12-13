@@ -349,6 +349,8 @@ class ApplicationService
                 'trainer_id' => $trainer_id,
                 'status' => ApplicationStatus::ASSIGNED,
             ]);
+            app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'application_assigned', 'application',
+                $application->id, $application->training_program_id, ['supervisor_id' => $trainer_id]);
             $this->inbox->publish(
                 auth('api')->user(), [$assignment->trainer->user_id], 'application_assigned', (string) $assignment->id,
                 'New application assignment', 'The training team assigned you an application to review.',
@@ -389,6 +391,9 @@ class ApplicationService
                         : ApplicationStatus::PENDING,
             ]);
 
+            app(SecurityAudit::class)->mutation(UserRole::TRAINER,
+                $type === ApplicationStatus::ACCEPTED ? 'screening_accepted' : 'screening_rejected',
+                'application', $application->id, $application->training_program_id);
             return $application;
         });
     }
@@ -439,6 +444,7 @@ class ApplicationService
                 'status' => ApplicationStatus::FOR_INTERVIEW,
             ]);
 
+            $this->auditInterview($application, $interview, 'interview_scheduled', UserRole::TRAINING_TEAM);
             $this->queueInterviewEmails($application, $interview);
             $trainer = $supervisor->user;
 
@@ -509,6 +515,7 @@ class ApplicationService
                 'schedule_version' => $interview->scheduleVersion() + 1,
             ]);
 
+            $this->auditInterview($application, $interview, 'interview_rescheduled', UserRole::TRAINING_TEAM);
             $this->queueInterviewEmails($application, $interview, rescheduled: true);
             $this->inbox->publish(
                 auth('api')->user(), [$supervisor->user_id], 'interview', $interview->id.':'.$interview->scheduleVersion(),
@@ -542,6 +549,7 @@ class ApplicationService
 
             $interview->update(['cancelled_at' => now(), 'schedule_version' => $version + 1]);
             $application->update(['status' => ApplicationStatus::QUALIFIED]);
+            $this->auditInterview($application, $interview, 'interview_cancelled', UserRole::TRAINING_TEAM);
             $this->queueInterviewEmails($application, $interview, cancelled: true);
             $this->inbox->publish(
                 auth('api')->user(), [$supervisor->user_id], 'interview', $interview->id.':'.$interview->scheduleVersion(),
@@ -550,6 +558,15 @@ class ApplicationService
                 ['interview_id' => $interview->id, 'application_id' => $applicationId],
             );
         }, 3);
+    }
+
+    private function auditInterview(Application $application, Interview $interview, string $action, UserRole $role): void
+    {
+        app(SecurityAudit::class)->mutation($role, $action, 'interview', $interview->id, $application->training_program_id, [
+            'application_id' => $application->id,
+            'supervisor_id' => $interview->trainer_id,
+            'revision' => $interview->scheduleVersion(),
+        ]);
     }
 
     private function ensureInterviewSlotIsFree(int $trainerId, Carbon $start, Carbon $end, ?int $exceptId = null): void
@@ -642,6 +659,7 @@ class ApplicationService
                 'status' => ApplicationStatus::INTERVIEWED,
             ]);
 
+            $this->auditInterview($application, $interview, 'interview_result', UserRole::TRAINER);
             $hr = User::where('status', UserStatus::ACTIVE)
                 ->whereHas('roles', fn ($query) => $query->where('role', UserRole::TRAINING_TEAM))->pluck('id');
             if ($hr->isNotEmpty()) {
@@ -695,6 +713,9 @@ class ApplicationService
                         : ApplicationStatus::REJECTED,
             ]);
             $application->fresh();
+            app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM,
+                $type === ApplicationStatus::ACCEPTED ? 'admission_accepted' : 'admission_rejected',
+                'application', $application->id, $application->training_program_id);
             $decisionMail = new ApplicationDecisionMail($application);
             $decisionMail->afterCommit();
             Mail::to($application->email)->queue($decisionMail);
@@ -750,6 +771,8 @@ class ApplicationService
                 'status' => TraineeStatus::ACTIVE,
             ]);
             $application->update(['status' => ApplicationStatus::ACTIVE]);
+            app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'enrollment_activated', 'application',
+                $application->id, $application->training_program_id, ['account_id' => $user->id, 'supervisor_id' => $trainer->id]);
             SendAccountCreatedEmailJob::dispatch($user)->afterCommit();
 
             return $application->fresh()->load(self::RESOURCE_RELATIONS);

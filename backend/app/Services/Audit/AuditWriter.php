@@ -11,6 +11,9 @@ final class AuditWriter
 {
     private const ACTIONS = [
         'login', 'logout', 'password_change', 'password_recovery', 'password_reset', 'activation_link', 'account_activation',
+        'supervisor_created', 'supervisor_updated', 'supervisor_transferred', 'supervisor_deleted',
+        'application_assigned', 'screening_accepted', 'screening_rejected', 'admission_accepted', 'admission_rejected',
+        'interview_scheduled', 'interview_rescheduled', 'interview_cancelled', 'interview_result', 'enrollment_activated',
         'authorize', 'view', 'download', 'create', 'update', 'delete', 'decide', 'assign',
     ];
 
@@ -83,6 +86,13 @@ final class AuditWriter
         foreach (['http_status', 'revision', 'previous_revision', 'artifact_id', 'artifact_part', 'affected_count'] as $key) {
             $value = $metadata[$key] ?? null;
             if (is_int($value) && $value >= 0 && ($key !== 'http_status' || ($value >= 100 && $value <= 599))) {
+                $safe[$key] = $value;
+            }
+        }
+
+        foreach (['department_id', 'previous_department_id', 'supervisor_id', 'application_id', 'account_id'] as $key) {
+            $value = $metadata[$key] ?? null;
+            if (is_int($value) && $value > 0) {
                 $safe[$key] = $value;
             }
         }

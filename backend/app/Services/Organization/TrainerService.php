@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Jobs\SendAccountCreatedEmailJob;
+use App\Services\Audit\SecurityAudit;
 use App\Services\Auth\PasswordLink;
 use App\Models\Role;
 use App\Models\Trainer;
@@ -45,6 +46,7 @@ class TrainerService
                 'department_id' => $data['department_id'],
             ]);
 
+            $this->audit($trainer, 'supervisor_created');
             SendAccountCreatedEmailJob::dispatch($user)->afterCommit();
             return $trainer->load(['user', 'department']);
 
@@ -73,19 +75,32 @@ class TrainerService
     public function update(int $trainer_id, array $data)
     {
 
-        $trainer=$this->find($trainer_id);
-        return DB::transaction(function () use ($trainer, $data) {
+        return DB::transaction(function () use ($trainer_id, $data) {
+            $trainer = Trainer::lockForUpdate()->find($trainer_id);
+            if (! $trainer) {
+                throw new ErrorException(__('trainer.not_found'));
+            }
+            $previous = $trainer->department_id;
 
-            $trainer->user->update([
-                'name' => $data['name'] ?? $trainer->user->name,
-                'email' => $data['email'] ?? $trainer->user->email,
-                'phone_number' => $data['phone_number'] ?? $trainer->user->phone_number,
-            ]);
+            if (isset($data['name']) || isset($data['email']) || isset($data['phone_number'])) {
+                $trainer->user->update([
+                    'name' => $data['name'] ?? $trainer->user->name,
+                    'email' => $data['email'] ?? $trainer->user->email,
+                    'phone_number' => $data['phone_number'] ?? $trainer->user->phone_number,
+                ]);
+            }
 
             if (isset($data['department_id'])) {
                 $trainer->update([
                     'department_id' => $data['department_id'],
                 ]);
+            }
+
+            if ($trainer->wasChanged('department_id')) {
+                $this->audit($trainer, 'supervisor_transferred', $previous);
+            }
+            if ($trainer->user->wasChanged(['name', 'email', 'phone_number'])) {
+                $this->audit($trainer, 'supervisor_updated');
             }
 
             return $trainer->load(['user', 'department']);
@@ -96,12 +111,23 @@ class TrainerService
     {
         DB::transaction(function () use ($trainer) {
 
+            $trainer = Trainer::lockForUpdate()->findOrFail($trainer->id);
             $user = $trainer->user;
 
             $trainer->delete();
 
             $user->delete();
+            $this->audit($trainer, 'supervisor_deleted');
         });
+    }
+
+    private function audit(Trainer $trainer, string $action, ?int $previous = null): void
+    {
+        app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, $action, 'account', $trainer->user_id, metadata: [
+            'supervisor_id' => $trainer->id,
+            'department_id' => (int) $trainer->department_id,
+            'previous_department_id' => $previous,
+        ]);
     }
 
     public function assignDepartment(
@@ -110,13 +136,6 @@ class TrainerService
     ): trainer
     {
 
-        $trainer->update([
-            'department_id' => $departmentId,
-        ]);
-
-        return $trainer->load([
-            'user',
-            'department',
-        ]);
+        return $this->update($trainer->id, ['department_id' => $departmentId]);
     }
 }

@@ -4,6 +4,7 @@ namespace App\Services\Audit;
 
 use App\Enums\UserRole;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Throwable;
@@ -23,6 +24,17 @@ final class SecurityAudit
         $this->write($action, 'success', $type, $id, auth('api')->user(), $program, $metadata);
     }
 
+    public function mutation(
+        UserRole $role, string $action, string $type, int $id, ?int $program = null, array $metadata = [],
+    ): void {
+        $actor = auth('api')->user();
+        if (! $actor || DB::transactionLevel() === 0) {
+            throw new \LogicException('An audited decision requires an actor and a transaction.');
+        }
+
+        $this->write($action, 'success', $type, $id, $actor, $program, $metadata, $role);
+    }
+
     public function denied(?User $actor, int $status, string $type, int|string|null $id, ?int $program): void
     {
         $this->write('authorize', 'denied', $type, $id, $actor, $program, metadata: ['http_status' => $status]);
@@ -33,7 +45,7 @@ final class SecurityAudit
         ?int $program = null, array $metadata = [], ?UserRole $role = null, bool $system = false,
     ): void {
         try {
-            if ($actor?->relationLoaded('roles') && $actor->roles->count() === 1) {
+            if ($role === null && $actor?->relationLoaded('roles') && $actor->roles->count() === 1) {
                 $role = $actor->roles->first()->role;
             }
             $this->writer->record($action, $outcome, $type, $id, $actor?->id, $role, $program, $metadata, $system);
