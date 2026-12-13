@@ -18,7 +18,8 @@ trait CorrelatesAuditRequests
     {
         return [
             function ($job, callable $next) {
-                $requestId = $this->auditRequestId ?? (string) Str::uuid();
+                // Jobs queued before deployment already have a stable Laravel payload UUID.
+                $requestId = $this->auditRequestId ?? $job->job?->uuid() ?? (string) Str::uuid();
 
                 return app(AuditRequestContext::class)->run($requestId, null, fn () => $next($job));
             },

@@ -72,7 +72,10 @@ class MatchingAllocationTest extends TestCase
 
         config(['services.matching.api_key' => null]);
         $this->getJson($url)->assertOk()->assertJsonPath('data.enabled', false);
-        $this->postJson($url)->assertServiceUnavailable()->assertJsonPath('data.reason', 'matching_disabled');
+        $this->postJson($url)->assertServiceUnavailable()->assertExactJson([
+            'message' => __('messages.error.server_error'),
+            'data' => null,
+        ]);
         config(['services.matching.api_key' => 'matching-test-key-123']);
 
         $id = $this->postJson($url)->assertAccepted()
