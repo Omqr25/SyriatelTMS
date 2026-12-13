@@ -1,16 +1,6 @@
 <h2>Welcome to Syriatel Training Management System</h2>
-
 <p>Hello {{ $name }},</p>
-
-<p>Your account has been created.</p>
-
-<p><strong>Role:</strong> {{ $role }}</p>
-
-<p><strong>Email:</strong> {{ $email }}</p>
-
-<p><strong>Temporary Password:</strong> {{ $password }}</p>
-
-<p>Please log in and change your password after your first login.</p>
-
-<p>Regards,<br>
-    Syriatel Training Management System</p>
+<p><a href="{{ $activationUrl }}">Activate your account and choose your password</a></p>
+<p>This link can be used once and expires in {{ config('auth.passwords.users.expire') }} minutes.
+If it expires, select Forgot your password on the login page to request a new link.</p>
+<p>If you did not expect this account, you can ignore this email.</p>

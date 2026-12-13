@@ -18,6 +18,7 @@ export default function PasswordRecoveryPage({ reset = false }) {
   const [params] = useSearchParams();
   const token = params.get("token") || "";
   const email = params.get("email") || "";
+  const activation = reset && params.get("activate") === "1";
   const invalidLink = reset && (!token || !email);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -42,7 +43,7 @@ export default function PasswordRecoveryPage({ reset = false }) {
           password_confirmation: fields.get("password_confirmation"),
         });
         if (data) invalidateAccountSessions(data.user_id, data.session_version);
-        toast.success(t("recovery.resetSuccess"));
+        toast.success(t(activation ? "recovery.activateSuccess" : "recovery.resetSuccess"));
         navigate("/login", { replace: true });
       } else {
         await requestPasswordReset(fields.get("email").trim());
@@ -69,8 +70,8 @@ export default function PasswordRecoveryPage({ reset = false }) {
         <div className={styles.lang}><LanguageSwitcher /></div>
         <div className={styles.card}>
           <Logo height={64} className={styles.logo} />
-          <h2>{t(reset ? "recovery.resetTitle" : "recovery.forgotTitle")}</h2>
-          <p className={styles.subtitle}>{t(reset ? "recovery.resetDescription" : "recovery.forgotDescription")}</p>
+          <h2>{t(activation ? "recovery.activateTitle" : reset ? "recovery.resetTitle" : "recovery.forgotTitle")}</h2>
+          <p className={styles.subtitle}>{t(activation ? "recovery.activateDescription" : reset ? "recovery.resetDescription" : "recovery.forgotDescription")}</p>
           {success ? (
             <p className={styles.notice} role="status">
               {t("recovery.emailSent")}
@@ -98,7 +99,7 @@ export default function PasswordRecoveryPage({ reset = false }) {
               )}
               {error && <p className={styles.error} role="alert">{error}</p>}
               <Button type="submit" size="lg" fullWidth loading={loading}>
-                {t(reset ? "recovery.resetSubmit" : "recovery.sendLink")}
+                {t(activation ? "recovery.activateSubmit" : reset ? "recovery.resetSubmit" : "recovery.sendLink")}
               </Button>
             </form>
           )}

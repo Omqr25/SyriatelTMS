@@ -23,7 +23,7 @@ return [
     'trainingProgramEnded' => 'Your training program has ended, and your account is no longer active.',
     'newPassword'=>'New Password Set Successfully',
     'passwordChangeRequired' => 'Change your temporary password to continue.',
-    'passwordResetLinkSent'=>'Password Reset Link Sent to the provided email address',
+    'passwordResetLinkSent' => 'If the account is eligible, you will receive a link by email.',
     'passwordResetSuccessfully' => 'Your password has been reset successfully.',
     'unauthenticated'=>'Unauthenticated',
     'unauthorized'=>'Unauthorized',

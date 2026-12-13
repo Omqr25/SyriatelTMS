@@ -2,6 +2,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta name="referrer" content="no-referrer">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reset Password - Syriatel TMS</title>
@@ -52,7 +53,7 @@
 </head>
 <body>
 <div class="card">
-    <h2>Reset Your Password</h2>
+    <h2>{{ request()->boolean('activate') ? 'Activate Your Account' : 'Reset Your Password' }}</h2>
 
     <form id="resetForm">
         <label for="email">Email</label>
@@ -81,7 +82,7 @@
             required
         >
 
-        <button type="submit">Reset Password</button>
+        <button type="submit">{{ request()->boolean('activate') ? 'Activate Account' : 'Reset Password' }}</button>
         <p id="message" role="status"></p>
     </form>
 </div>

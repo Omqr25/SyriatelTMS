@@ -21,6 +21,7 @@ class TraineeProfileTest extends TestCase
     {
         config(['jwt.secret' => str_repeat('test-secret-', 8)]);
 
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-10-01'));
         $traineeUser = User::factory()->create(['name' => 'Lina Saleh']);
         $traineeUser->roles()->attach(Role::firstOrCreate(['role' => 'TRAINEE']));
         $supervisor = User::factory()->create(['name' => 'Rana Khalil']);
@@ -33,7 +34,7 @@ class TraineeProfileTest extends TestCase
             'start_date' => '2026-09-15',
             'end_date' => '2026-12-15',
         ]);
-        $application = Application::factory()->create(['training_program_id' => $program->id]);
+        $application = Application::factory()->create(['training_program_id' => $program->id, 'status' => 'active']);
         Trainee::factory()->create([
             'user_id' => $traineeUser->id,
             'trainer_id' => $trainer->id,

@@ -19,9 +19,7 @@ class AccountCreatedMail extends Mailable
      */
     public function __construct(
         public string $name,
-        public string $email,
-        public string $password,
-        public string $role,
+        public string $activationUrl,
     ) {}
 
     /**
@@ -30,7 +28,7 @@ class AccountCreatedMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your Syriatel TMS Account',
+            subject: 'Activate your Syriatel TMS account',
         );
     }
 

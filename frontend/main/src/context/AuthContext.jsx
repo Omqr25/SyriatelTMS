@@ -188,6 +188,22 @@ export function AuthProvider({ children }) {
   }, [clearSession]);
 
 
+  useEffect(() => {
+    if (!token) return;
+    let nextReport = 0;
+    const reportActivity = (event) => {
+      if (!event.isTrusted || document.hidden || Date.now() < nextReport) return;
+      if (localStorage.getItem(STORAGE_KEY) !== token) return;
+      nextReport = Date.now() + 30_000;
+      // The shared 401 interceptor clears expired sessions. Never retry on a timer.
+      void api.post("auth/activity", null, { headers: { Authorization: `Bearer ${token}` } })
+        .catch(() => {});
+    };
+    const events = ["pointerdown", "keydown", "wheel", "touchstart"];
+    events.forEach((name) => window.addEventListener(name, reportActivity, { passive: true }));
+    return () => events.forEach((name) => window.removeEventListener(name, reportActivity));
+  }, [token]);
+
   const value = useMemo(
     () => ({
       token,

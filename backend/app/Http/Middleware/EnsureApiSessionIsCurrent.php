@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Exceptions\TrainingProgramEnded;
 use Closure;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,7 +26,7 @@ class EnsureApiSessionIsCurrent
         $surveyOnly = $payload?->get('survey_only') === true;
         $completed = $user->hasCompletedTraining();
         if (($surveyOnly || $completed)
-            && ! ($surveyOnly && $request->routeIs('trainee.surveys.*', 'auth.logout'))) {
+            && ! ($surveyOnly && $request->routeIs('trainee.surveys.*', 'auth.logout', 'auth.activity'))) {
             throw new TrainingProgramEnded;
         }
 
@@ -41,8 +42,22 @@ class EnsureApiSessionIsCurrent
             throw new AuthenticationException(guards: ['api']);
         }
 
-        if ($user->must_change_password && ! $request->routeIs('auth.change-password', 'auth.logout')) {
+        if ($user->must_change_password && ! $request->routeIs('auth.change-password', 'auth.logout', 'auth.activity')) {
             throw new ErrorException(__('auth.passwordChangeRequired'), 403, ['reason' => 'password_change_required']);
+        }
+
+        if ($payload && ! $request->routeIs('auth.logout')) {
+            // Only explicit activity extends a session. Polls never move the deadline.
+            $key = 'api-activity:'.$payload->get('jti');
+            $lifetime = (int) config('session.lifetime') * 60;
+            $last = Cache::get($key, $payload->get('iat'));
+            $now = now()->timestamp;
+            if ($now - $last >= $lifetime) {
+                throw new AuthenticationException(guards: ['api']);
+            }
+            if ($request->routeIs('auth.activity')) {
+                Cache::put($key, $now, $lifetime);
+            }
         }
 
         return $next($request);

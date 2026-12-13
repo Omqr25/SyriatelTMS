@@ -47,9 +47,9 @@ Route::prefix('v1')->group(function () {
     Route::get('gallery/{photo}/image', [GalleryController::class, 'image'])->whereNumber('photo');
 
     Route::prefix('auth')->group(function () {
-        Route::post('login', [AuthController::class, 'login']);
-        Route::post('forgotPassword', [AuthController::class, 'forgotPassword']);
-        Route::post('reset-password', [AuthController::class, 'resetPassword']);
+        Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth-public');
+        Route::post('forgotPassword', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-public');
+        Route::post('reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-public');
     });
 
     Route::prefix('training_program')->group(function () {
@@ -69,6 +69,7 @@ Route::prefix('v1')->group(function () {
 
 
         Route::prefix('auth')->group(function () {
+            Route::post('activity', [AuthController::class, 'activity'])->name('auth.activity');
             Route::get('logout', [AuthController::class, 'logout'])->name('auth.logout');
             Route::post('changePassword', [AuthController::class, 'changePassword'])->name('auth.change-password');
         });

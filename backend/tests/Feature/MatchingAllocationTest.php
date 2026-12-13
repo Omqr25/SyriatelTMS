@@ -72,7 +72,16 @@ class MatchingAllocationTest extends TestCase
 
         config(['services.matching.api_key' => null]);
         $this->getJson($url)->assertOk()->assertJsonPath('data.enabled', false);
-        $this->postJson($url)->assertServiceUnavailable()->assertJsonPath('data.reason', 'matching_disabled');
+        try {
+            app(\App\Services\Matching\AllocationRuns::class)->queue($program, $actor->id);
+            $this->fail('Disabled matching accepted an allocation.');
+        } catch (\App\Services\Matching\AllocationProblem $error) {
+            $this->assertSame('matching_disabled', $error->reason);
+            $this->assertSame(503, $error->status);
+        }
+        $this->postJson($url)->assertServiceUnavailable()
+            ->assertJsonPath('data', null)->assertDontSee('matching_disabled');
+        $this->assertDatabaseCount('allocation_runs', 0);
         config(['services.matching.api_key' => 'matching-test-key-123']);
 
         $id = $this->postJson($url)->assertAccepted()

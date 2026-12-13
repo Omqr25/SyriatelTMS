@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { firebaseConfig } from './src/firebase/config.js';
-import { apiBaseUrl } from './src/Api/apiBaseUrl.js';
+import { apiBaseUrl } from '../apiBaseUrl.mjs';
 
 function firebaseWorkerAssets() {
   const require = createRequire(import.meta.url);
@@ -36,7 +36,7 @@ function firebaseWorkerAssets() {
   };
 }
 
-export default defineConfig(({ mode }) => {
-  apiBaseUrl(loadEnv(mode, process.cwd()).VITE_API_URL);
+export default defineConfig(({ mode, command }) => {
+  apiBaseUrl(loadEnv(mode, process.cwd()).VITE_API_URL, command === 'build' || mode === 'production');
   return { plugins: [react(), firebaseWorkerAssets()] };
 });

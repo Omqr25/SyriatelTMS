@@ -41,6 +41,7 @@ class User extends Authenticatable implements JWTSubject
     protected $hidden = [
         'password',
         'remember_token',
+        'consumed_activation_digest',
         'training_program_admin',
         'session_version',
         'training_completion_program_id',

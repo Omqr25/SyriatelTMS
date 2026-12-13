@@ -12,8 +12,13 @@ use App\Observers\PositionObserver;
 use App\Policies\EvaluationPolicy;
 use App\Policies\InterviewPolicy;
 use App\Policies\TaskPolicy;
+use App\Services\Auth\PasswordLink;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
 use Illuminate\Foundation\Console\ServeCommand as LaravelServeCommand;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -34,16 +39,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        RateLimiter::for('auth-public', static function (Request $request) {
+            $action = $request->route()->getActionMethod();
+            $limit = match ($action) {
+                'login' => 30,
+                'forgotPassword' => 12,
+                default => 15,
+            };
+            return Limit::perMinute($limit)->by($action.'|'.$request->ip());
+        });
+
         Mail::extend('gmail-api', fn (array $config) => new GmailApiTransport($config));
 
-        URL::forceRootUrl(config('app.url'));
-        ResetPassword::createUrlUsing(function ($user, string $token) {
-            $baseUrl = config('app.frontend_url') ?: config('app.url');
+        if ($proxies = config('app.trusted_proxy_ips')) {
+            TrustProxies::at($proxies);
+            TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_PROTO);
+        }
 
-            return rtrim($baseUrl, '/') . '/reset-password'
-                . '?token=' . urlencode($token)
-                . '&email=' . urlencode($user->email);
-        });
+        URL::forceRootUrl(config('app.url'));
+        if (! app()->environment('local', 'development', 'testing')) {
+            URL::forceScheme('https');
+        }
+        ResetPassword::createUrlUsing([PasswordLink::class, 'url']);
         Gate::policy(ReevaluationRequest::class, EvaluationPolicy::class);
         Gate::policy(Milestone::class, TaskPolicy::class);
         Position::observe(PositionObserver::class);
