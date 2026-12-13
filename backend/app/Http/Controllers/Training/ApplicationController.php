@@ -98,6 +98,8 @@ class ApplicationController extends Controller
         abort_if($current && ! $interview->application()
             ->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id'))->exists(), 404);
         abort_if($interview->evaluation === null, 404, __('interview.feedback_pending'));
+        app(SecurityAudit::class)->access('view', 'interview', $interview->id,
+            $interview->application?->training_program_id);
 
         return $this->success([
             'evaluation' => $interview->evaluation,

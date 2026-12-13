@@ -148,7 +148,13 @@ class EvaluationService
     {
         return DB::transaction(function () use ($trainee_id) {
             Gate::forUser(auth('api')->user())->authorize('viewAny', [Evaluation::class, $trainee_id]);
-            return Evaluation::with(self::DETAILS)->where('trainee_id', $trainee_id)->get();
+            $evaluations = Evaluation::with(self::DETAILS)->where('trainee_id', $trainee_id)->get();
+            foreach ($evaluations as $evaluation) {
+                app(SecurityAudit::class)->access('view', 'evaluation', $evaluation->id,
+                    $evaluation->trainee?->application?->training_program_id);
+            }
+
+            return $evaluations;
         });
     }
 

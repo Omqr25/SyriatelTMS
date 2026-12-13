@@ -45,9 +45,9 @@ class NotificationController extends Controller
     public function destination(Request $request, int $id, NotificationDestination $destination): JsonResponse
     {
         $user = $request->user();
-        $notification = $user->notified()->where('notification_id', $id)
+        $notification = AccessDenial::scopedLookup('notification', fn () => $user->notified()->where('notification_id', $id)
             ->whereHas('notification', fn ($query) => $query->where('type', '<>', \App\Models\Notification::ANNOUNCEMENT_SYNC))
-            ->firstOrFail()->notification;
+            ->firstOrFail())->notification;
         $role = $user->roles->first()?->role;
         AccessDenial::unless($role, 403);
 

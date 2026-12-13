@@ -94,7 +94,8 @@ class HistoricalRecordsTest extends TestCase
         $this->getJson($path.'/certificates/'.$certificate->id.'/file/download?format=json')->assertOk()
             ->assertJsonPath('content', base64_encode('%PDF-test'));
         $this->getJson($this->path($other->application->training_program_id).'/certificates/'.$certificate->id.'/file/preview')->assertNotFound();
-        $this->assertDatabaseCount('security_audit_events', 6);
+        $this->assertSame(6, \Illuminate\Support\Facades\DB::table('security_audit_events')->where('outcome', 'success')->count());
+        $this->assertSame(4, \Illuminate\Support\Facades\DB::table('security_audit_events')->where('action', 'scoped_lookup')->count());
         $this->assertDatabaseHas('security_audit_events', [
             'action' => 'download', 'resource_type' => 'certificate', 'resource_id' => $certificate->id,
             'actor_id' => $hr->id, 'program_id' => $program->id,

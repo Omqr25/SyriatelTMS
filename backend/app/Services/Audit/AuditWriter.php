@@ -15,9 +15,9 @@ final class AuditWriter
         'application_assigned', 'screening_accepted', 'screening_rejected', 'admission_accepted', 'admission_rejected',
         'interview_scheduled', 'interview_rescheduled', 'interview_cancelled', 'interview_result', 'enrollment_activated',
         'evaluation_submitted', 'reevaluation_accepted', 'reevaluation_rejected',
-        'absence_created', 'absence_updated', 'absence_deleted', 'leave_approved', 'leave_rejected',
+        'absence_created', 'absence_updated', 'absence_deleted', 'leave_approved', 'leave_rejected', 'leave_cancelled',
         'certificate_batch_reserved',
-        'authorize', 'view', 'download', 'create', 'update', 'delete', 'decide', 'assign',
+        'authorize', 'scoped_lookup', 'view', 'download', 'create', 'update', 'delete', 'decide', 'assign',
     ];
 
     private const RESOURCES = [
@@ -25,7 +25,7 @@ final class AuditWriter
         'training_program', 'absence', 'leave_request', 'evaluation', 'reevaluation_request',
         'trainee', 'supervisor', 'interview', 'task', 'attendance_record',
         'certificate_batch', 'certificate_package', 'english_score_import', 'evidence', 'application_answers', 'api_route',
-        'export_report', 'export_manifest',
+        'export_report', 'export_manifest', 'survey', 'notification', 'historical_record',
     ];
 
     public function __construct(private AuditRequestContext $context) {}

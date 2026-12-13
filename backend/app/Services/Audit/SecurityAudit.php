@@ -40,6 +40,11 @@ final class SecurityAudit
         $this->write('authorize', 'denied', $type, $id, $actor, $program, metadata: ['http_status' => $status]);
     }
 
+    public function scopedMiss(?User $actor, string $type): void
+    {
+        $this->write('scoped_lookup', 'failure', $type, null, $actor, metadata: ['http_status' => 404]);
+    }
+
     private function write(
         string $action, string $outcome, string $type, int|string|null $id, ?User $actor,
         ?int $program = null, array $metadata = [], ?UserRole $role = null, bool $system = false,

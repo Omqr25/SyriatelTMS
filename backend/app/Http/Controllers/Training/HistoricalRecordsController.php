@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Audit\AccessDenial;
 use App\Services\Audit\SecurityAudit;
 use App\Enums\ApplicationAttachmentTypes;
 use App\Enums\VacationRequestStatus;
@@ -111,7 +112,7 @@ final class HistoricalRecordsController extends Controller
     public function show(Request $request, TrainingProgram $program, string $kind, int $record): JsonResponse
     {
         $this->ensureHistorical($program);
-        $row = $this->records($program, $kind)->findOrFail($record);
+        $row = AccessDenial::scopedLookup('historical_record', fn () => $this->records($program, $kind)->findOrFail($record));
 
         $details = match ($kind) {
             'applicants' => $this->application($request, $row),
@@ -157,7 +158,7 @@ final class HistoricalRecordsController extends Controller
     public function attachment(Request $request, TrainingProgram $program, int $record, ApplicationAttachmentTypes $type, ApplicationService $applications): Response
     {
         $this->ensureHistorical($program);
-        $program->applications()->findOrFail($record);
+        AccessDenial::scopedLookup('attachment', fn () => $program->applications()->findOrFail($record));
 
         return $applications->downloadApplicationAttachment($record, $type, $request->query('format') === 'json');
     }
@@ -165,7 +166,7 @@ final class HistoricalRecordsController extends Controller
     public function certificateFile(Request $request, TrainingProgram $program, int $record, string $action, CertificateController $files): Response
     {
         $this->ensureHistorical($program);
-        $certificate = $program->certificates()->issued()->findOrFail($record);
+        $certificate = AccessDenial::scopedLookup('certificate', fn () => $program->certificates()->issued()->findOrFail($record));
 
         return $action === 'download' ? $files->download($request, $certificate) : $files->preview($request, $certificate);
     }

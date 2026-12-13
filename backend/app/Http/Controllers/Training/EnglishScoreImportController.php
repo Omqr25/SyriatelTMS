@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Audit\AccessDenial;
 use App\Services\Audit\SecurityAudit;
 use App\Services\Training\ProgramWorkspace;
 use App\Services\Training\CurrentProgramRecords;
@@ -90,12 +91,12 @@ class EnglishScoreImportController extends Controller
     private function visibleBatch(Request $request, int $id, ?int $historicalProgramId): EnglishScoreImport
     {
         if ($historicalProgramId !== null) {
-            return EnglishScoreImport::where('training_program_id', $historicalProgramId)
-                ->whereNotNull('confirmed_at')->findOrFail($id);
+            return AccessDenial::scopedLookup('english_score_import', fn () => EnglishScoreImport::where('training_program_id', $historicalProgramId)
+                ->whereNotNull('confirmed_at')->findOrFail($id));
         }
 
-        return EnglishScoreImport::where(fn ($query) => $query->whereNotNull('confirmed_at')
+        return AccessDenial::scopedLookup('english_score_import', fn () => EnglishScoreImport::where(fn ($query) => $query->whereNotNull('confirmed_at')
             ->orWhere(fn ($draft) => $draft->where('created_by', $request->user()->id)->where('expires_at', '>', now())))
-            ->findOrFail($id);
+            ->findOrFail($id));
     }
 }

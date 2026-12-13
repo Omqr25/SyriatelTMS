@@ -129,6 +129,8 @@ class VacationRequestService
             $leave->update(['status' => VacationRequestStatus::CANCELLED]);
 
             if ($expected === VacationRequestStatus::ACCEPTED) {
+                app(SecurityAudit::class)->mutation(UserRole::TRAINER, 'leave_cancelled',
+                    'leave_request', $leave->id, $leave->trainee->application->training_program_id);
                 $this->notifyDecision($leave, 'Vacation Request Cancelled', 'Your trainer has cancelled your approved vacation request.');
             }
 
@@ -172,7 +174,10 @@ class VacationRequestService
     private function findForActor(int $requestId): VacationRequest
     {
         $actor = auth('api')->user();
-        $leave = $this->visible($actor)->findOrFail($requestId);
+        $query = $this->visible($actor);
+        $leave = AttendanceAccess::isHr($actor)
+            ? AccessDenial::scopedLookup('leave_request', fn () => $query->findOrFail($requestId))
+            : $query->findOrFail($requestId);
         Gate::forUser($actor)->authorize('view', $leave);
 
         return $leave;

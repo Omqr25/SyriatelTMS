@@ -377,6 +377,21 @@ class EvaluationLifecycleTest extends TestCase
         $this->actingAs($this->supervisor, 'api')->postJson("/api/v1/evaluation/trainee/{$this->trainee->id}", $this->payload())->assertForbidden();
     }
 
+    public function test_privileged_evaluation_detail_requires_an_audit_but_self_service_does_not(): void
+    {
+        $this->travelTo(Carbon::parse('2030-01-20'));
+        $evaluation = $this->saveLegacy();
+        $url = "/api/v1/evaluation/trainee/{$this->trainee->id}";
+        $this->assertAuditRollback(fn () => $this->getJson($url));
+        $this->getJson($url)->assertOk();
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'view', 'resource_type' => 'evaluation', 'resource_id' => $evaluation->id,
+            'actor_id' => $this->supervisor->id, 'program_id' => $this->program->id,
+        ]);
+        $this->actingAs($this->trainee->user, 'api')->getJson('/api/v1/evaluation/me')->assertOk();
+        $this->assertDatabaseCount('security_audit_events', 1);
+    }
+
     private function request(Evaluation $evaluation, string $status = 'pending'): ReevaluationRequest
     {
         return ReevaluationRequest::create([

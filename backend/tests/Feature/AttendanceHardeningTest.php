@@ -376,6 +376,51 @@ class AttendanceHardeningTest extends TestCase
         Absence::factory()->create($attributes);
     }
 
+    public function test_privileged_attendance_and_leave_detail_audits_and_scoped_misses(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        $other = $this->attendanceTrainee();
+        $leave = $this->attendanceLeave($trainee, ['status' => 'accepted']);
+        $outside = $this->attendanceLeave($other);
+        $supervisor = $trainee->trainer->user;
+        $hr = $this->attendanceUser(UserRole::TRAINING_TEAM);
+        $this->actingAs($supervisor, 'api')->getJson('/api/v1/vacation_request/find/'.$outside->id)->assertForbidden();
+        foreach ([
+            [$supervisor, 'attendance_record', '/api/v1/attendance/trainees/', $trainee->id, $other->id],
+            [$hr, 'leave_request', '/api/v1/vacation_request/find/', $leave->id, $outside->id],
+        ] as [$actor, $type, $path, $visible, $foreign]) {
+            $this->actingAs($actor, 'api');
+            $this->assertAuditRollback(fn () => $this->getJson($path.$visible));
+            $this->getJson($path.$visible)->assertOk();
+            $this->assertDatabaseHas('security_audit_events', [
+                'action' => 'view', 'resource_type' => $type, 'resource_id' => $visible, 'actor_id' => $actor->id,
+            ]);
+            $body = $this->getJson($path.$foreign)->assertNotFound()->json();
+            $this->getJson($path.'999999')->assertNotFound();
+            $misses = DB::table('security_audit_events')->where('resource_type', $type)
+                ->where('action', 'scoped_lookup')->get();
+            $this->assertCount(2, $misses);
+            foreach ($misses as $event) {
+                $this->assertSame('failure', $event->outcome);
+                $this->assertNull($event->resource_id);
+                $this->assertSame($actor->id, $event->actor_id);
+                $this->assertNotNull($event->request_id);
+                $this->assertSame(['http_status' => 404], json_decode($event->metadata, true));
+            }
+            $armed = true;
+            DB::connection()->beforeExecuting(function (string $sql) use (&$armed) {
+                if ($armed && str_starts_with($sql, 'insert into') && str_contains($sql, 'security_audit_events')) {
+                    $armed = false;
+                    throw new \RuntimeException('private audit diagnostic');
+                }
+            });
+            $this->getJson($path.$foreign)->assertNotFound()->assertExactJson($body);
+            $this->assertFalse($armed);
+        }
+        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/vacation_request/find/'.$leave->id)->assertOk();
+        $this->assertSame(2, DB::table('security_audit_events')->where('action', 'view')->count());
+    }
+
     public function test_absence_history_is_atomic_and_unchanged_edits_are_skipped(): void
     {
         $trainee = $this->attendanceTrainee();

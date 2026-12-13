@@ -2,6 +2,7 @@
 
 namespace App\Services\Audit;
 
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use App\Exceptions\TrainingProgramEnded;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
@@ -26,6 +27,20 @@ final class AccessDenial
         abort($status);
     }
 
+    /** @template T
+     * @param callable(): T $lookup
+     * @return T
+     */
+    public static function scopedLookup(string $type, callable $lookup): mixed
+    {
+        try {
+            return $lookup();
+        } catch (ModelNotFoundException $error) {
+            request()->attributes->set('audit.scoped_miss', $type);
+            throw $error;
+        }
+    }
+
     public static function record(Request $request, Response $response, Throwable $error): void
     {
         $route = $request->route();
@@ -34,6 +49,14 @@ final class AccessDenial
             || ! in_array($status, [401, 403, 404], true) || $request->attributes->get('audit.recorded')) {
             return;
         }
+        $scopedMiss = $request->attributes->get('audit.scoped_miss');
+        if ($status === 404 && is_string($scopedMiss)) {
+            $request->attributes->set('audit.recorded', true);
+            app(SecurityAudit::class)->scopedMiss($request->attributes->get('audit.actor'), $scopedMiss);
+
+            return;
+        }
+
         // Laravel wraps Gate exceptions before finalizing the response.
         if (! ($error instanceof AuthenticationException || $error instanceof TrainingProgramEnded
             || $error instanceof AuthorizationException || $error->getPrevious() instanceof AuthorizationException
