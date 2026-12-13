@@ -47,7 +47,6 @@ export default function DashboardPage() {
     } = DashboardHooks();
     useEffect(() => {
         fetchDashboard();
-    console.log(`===========${loadingData}`)
 
     }, []);
     if (loadingData) return <div data-page-scroll=""><Loading /></div>;

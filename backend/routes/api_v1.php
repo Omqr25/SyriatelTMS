@@ -478,8 +478,9 @@ Route::prefix('v1')->group(function () {
     });
     Route::prefix('applicant-export-downloads/{snapshot}/{artifact}')
         ->where(['snapshot' => '[0-9A-HJKMNP-TV-Z]{26}', 'artifact' => '[0-9]+'])
+        ->middleware([\App\Http\Middleware\UseApplicantExportToken::class, 'auth:api', EnsureApiSessionIsCurrent::class, 'role:HR'])
         ->controller(\App\Http\Controllers\Training\ApplicantExportDownloadController::class)->group(function () {
-            Route::post('ticket', 'ticket')->middleware('throttle:30,1');
+            Route::post('ticket', 'ticket');
             Route::get('download', 'download')->name('applicant-exports.download');
         });
 

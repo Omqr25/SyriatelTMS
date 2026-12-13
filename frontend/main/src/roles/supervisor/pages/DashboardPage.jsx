@@ -11,6 +11,7 @@ import styles from "./DashboardPage.module.css";
 
 import { useEffect, useState } from "react";
 
+import { toast } from "react-toastify";
 import Loading from "../../../components/ui/Loading";
 import { getDashboardDataSupervisorApi } from "../../../Api/SupervisorApi/supervisorApi";
 export default function DashboardPage() {
@@ -23,10 +24,9 @@ export default function DashboardPage() {
     setLoading(true);
     try {
       const data = await getDashboardDataSupervisorApi();
-      // console.log(data);
       setData(data.data);
-    } catch (error) {
-      console.log(error);
+    } catch {
+      toast.error(t("common:toast.error"));
     } finally {
       setLoading(false);
     }

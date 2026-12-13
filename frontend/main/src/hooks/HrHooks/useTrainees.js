@@ -80,9 +80,6 @@ export default function useTrainees() {
         }
       } catch (error) {
         if (id !== requestId.current) return null;
-        const message =
-          error.response?.data?.message || error.message || "error";
-        console.error("Error fetching trainees:", message);
         setError(error);
         throw error;
       } finally {
@@ -113,7 +110,6 @@ export default function useTrainees() {
         return data;
       } catch (error) {
         if (id !== requestId.current) return null;
-        console.error("Failed to search trainees:", error);
         setError(error);
         return null;
       } finally {
@@ -124,20 +120,9 @@ export default function useTrainees() {
   );
 
   const fireTrainee = useCallback(async (id, reason) => {
-    // setLoadingCreate(true)
-    try {
-      const data = await fireTraineeApi(id, reason);
-      console.log("csu:", data);
-      await getTrainees(true);
-
-      return data;
-    } catch (error) {
-      const message = error.response?.data?.message || error.message || "error";
-      console.error("Error fetching programs:", message);
-      throw error;
-    } finally {
-      // setLoadingCreate(false)
-    }
+    const data = await fireTraineeApi(id, reason);
+    await getTrainees(true);
+    return data;
   }, [getTrainees]);
 
   const applySnapshot = useCallback(async (newFilters) => {

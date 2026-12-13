@@ -2,9 +2,6 @@
 
 namespace App\Http\Controllers\Training;
 
-use App\Enums\UserRole;
-use App\Enums\UserStatus;
-use App\Exceptions\TrainingProgramEnded;
 use App\Http\Controllers\Controller;
 use App\Services\Training\ApplicantExport\ExportFiles;
 use App\Services\Training\ApplicantExport\ExportStore;
@@ -14,7 +11,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
-use PHPOpenSourceSaver\JWTAuth\Exceptions\JWTException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Cookie;
 use Throwable;
@@ -23,13 +19,8 @@ class ApplicantExportDownloadController extends Controller
 {
     public function ticket(Request $request, string $snapshot, int $artifact)
     {
-        // Native form POST permits cross-origin deployments without broad credentialed CORS.
-        // Only an authenticated, approved frontend may issue the browser's scoped credential.
-        $origin = $request->headers->get('Origin');
-        abort_unless($origin && in_array($origin, [$request->getSchemeAndHttpHost(), ...config('applicant_exports.origins')], true), 403);
-        $token = $request->input('access_token');
-        if (! is_string($token) || strlen($token) > 8192) abort(401);
-        $user = $this->authenticate($token);
+        $user = $request->user('api');
+        $token = (string) auth('api')->getToken();
         $this->artifact($snapshot, $artifact);
         $expires = min(now()->addMinutes(config('applicant_exports.ticket_minutes'))->timestamp, (int) auth('api')->payload()->get('exp'));
         abort_if($expires <= now()->timestamp, 401);
@@ -45,15 +36,7 @@ class ApplicantExportDownloadController extends Controller
 
     public function download(Request $request, string $snapshot, int $artifact, ExportFiles $files)
     {
-        abort_unless($request->hasValidRelativeSignature(), 403);
-        $encrypted = $request->cookies->get('tms_export');
-        abort_unless(is_string($encrypted) && $encrypted !== '', 401);
-        try {
-            $token = Crypt::decryptString($encrypted);
-        } catch (\Illuminate\Contracts\Encryption\DecryptException) {
-            abort(401);
-        }
-        $user = $this->authenticate($token);
+        $user = $request->user('api');
         abort_unless((string) $user->id === $request->query('user'), 403);
         $this->artifact($snapshot, $artifact);
         $lock = $files->lock($snapshot);
@@ -118,27 +101,6 @@ class ApplicantExportDownloadController extends Controller
             if (is_resource($lock)) fclose($lock);
             throw $exception;
         }
-    }
-
-    private function authenticate(string $token)
-    {
-        $guard = auth('api');
-        try {
-            $guard->forgetUser();
-            $guard->setToken($token);
-            $user = $guard->user();
-            $version = $user ? ($guard->payload()->get('session_version') ?? 0) : null;
-        } catch (JWTException) {
-            abort(401);
-        }
-        if ($user?->hasCompletedTraining()) {
-            throw new TrainingProgramEnded;
-        }
-        abort_unless($user && $user->status === UserStatus::ACTIVE && $version === (int) $user->session_version, 401);
-        abort_if($user->must_change_password, 403, __('auth.passwordChangeRequired'));
-        abort_unless($user->roles()->where('role', UserRole::TRAINING_TEAM)->exists(), 403);
-
-        return $user;
     }
 
     private function artifact(string $snapshot, int $id): object

@@ -40,7 +40,6 @@ export default function evaluationHooks() {
                 return;
             }
             toast.error(getErrorMessage(error))
-            console.error("Failed to fetch evaluation:", error);
         } finally {
             setLoadingAction(false);
         }
@@ -59,7 +58,6 @@ export default function evaluationHooks() {
             toast.success(t("requestSent"));
         } catch (error) {
             toast.error(getErrorMessage(error))
-            console.error("Failed to send re-evaluation request:", error);
         } finally {
             setReEvaluationState(false)
         }

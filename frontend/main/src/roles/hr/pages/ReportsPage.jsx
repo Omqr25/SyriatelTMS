@@ -339,8 +339,7 @@ export default function ReportsPage() {
     try {
       await downloadReportPdf(report, t, language);
       toast.success(t("reports.downloadSuccess"));
-    } catch (err) {
-      console.error("Failed to export report:", err);
+    } catch {
       toast.error(t("reports.downloadError"));
     } finally {
       exportingPdf.current = false;
