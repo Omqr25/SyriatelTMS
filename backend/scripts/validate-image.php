@@ -16,42 +16,6 @@ function decodeFrame(string $bytes, int $width, int $height): void
     }
 }
 
-// GD only reads the first GIF frame. Validate each image block against the same palette.
-function validateGif(string $data, int $width, int $height): void
-{
-    $palette = static fn (int $flags) => ($flags & 128) ? 3 << (1 + ($flags & 7)) : 0;
-    $offset = 13 + $palette(ord($data[10]));
-    $header = substr($data, 0, $offset);
-    $frames = 0;
-    while ($offset < strlen($data)) {
-        $start = $offset;
-        $block = $data[$offset++];
-        if ($block === ';' && $frames && $offset === strlen($data)) {
-            return;
-        }
-        if ($block === '!') {
-            $offset++;
-        } elseif ($block === ',') {
-            $frame = unpack('vx/vy/vw/vh/Cflags', $data, $offset);
-            if ($frame['x'] + $frame['w'] > $width || $frame['y'] + $frame['h'] > $height) {
-                exit(2);
-            }
-            $offset += 10 + $palette($frame['flags']);
-        } else {
-            exit(2);
-        }
-        do {
-            $size = ord($data[$offset++]);
-            $offset += $size;
-        } while ($size);
-        if ($block === ',') {
-            decodeFrame($header.substr($data, $start, $offset - $start).';', $frame['w'], $frame['h']);
-            $frames++;
-        }
-    }
-    exit(2);
-}
-
 // Animated WebP is a series of ANMF chunks. GD needs each frame in a static RIFF container.
 function validateWebp(string $data, int $width, int $height): void
 {
@@ -106,7 +70,6 @@ try {
         exit(2);
     }
     match ($argv[2]) {
-        'image/gif' => validateGif($data, $size[0], $size[1]),
         'image/webp' => validateWebp($data, $size[0], $size[1]),
         'image/jpeg', 'image/png' => decodeFrame($data, $size[0], $size[1]),
         default => exit(2),

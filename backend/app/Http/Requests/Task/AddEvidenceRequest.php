@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests\Task;
 
-use App\Services\File\UploadValidator;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -23,7 +22,7 @@ class AddEvidenceRequest extends FormRequest
      */
     public function rules(): array
     {
-        $fileRules = ['file', 'max:10240', 'mimes:pdf,jpg,jpeg,png,webp,gif'];
+        $fileRules = ['file', 'max:10240', 'mimetypes:application/pdf,image/jpeg,image/png,image/webp'];
 
         return [
             // Retain compatibility with clients that still send a single file.
@@ -38,14 +37,5 @@ class AddEvidenceRequest extends FormRequest
             'evidence.uploaded' => __('task.evidence_upload_failed'),
             'evidences.*.uploaded' => __('task.evidence_upload_failed'),
         ];
-    }
-
-    protected function passedValidation(): void
-    {
-        $files = [];
-        foreach ($this->file('evidences', []) as $index => $file) {
-            $files["evidences.$index"] = $file;
-        }
-        app(UploadValidator::class)->validate($files ?: ['evidence' => $this->file('evidence')]);
     }
 }

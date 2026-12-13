@@ -345,7 +345,7 @@ export default function TaskDetailsPage() {
                   <input
                     aria-label={t("choose")}
                     type="file"
-                    accept=".pdf,.jpg,.jpeg,.png,.webp,.gif"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp"
                     multiple
                     disabled={busy}
                     onChange={(event) => {
@@ -357,7 +357,7 @@ export default function TaskDetailsPage() {
                       }
                       if (selected.some(file =>
                         file.size > 10 * 1024 * 1024 ||
-                        !/\.(pdf|jpe?g|png|webp|gif)$/i.test(file.name),
+                        !/\.(pdf|jpe?g|png|webp)$/i.test(file.name),
                       )) {
                         setError(t("invalidFile"));
                         return;

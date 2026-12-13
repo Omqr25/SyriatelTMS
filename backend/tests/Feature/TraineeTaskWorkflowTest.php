@@ -38,6 +38,44 @@ class TraineeTaskWorkflowTest extends TestCase
     private function url(string $suffix = ''): string { return '/api/v1/task/tasks/'.$this->task->id.$suffix; }
     private function upload() { return $this->postJson($this->url('/evidence'), ['evidence' => \Tests\Support\PdfUpload::make('work.pdf')]); }
 
+    public function test_gif_content_cannot_be_uploaded_but_historical_gif_remains_downloadable(): void
+    {
+        $this->task->update(['status' => TaskStatus::IN_PROGRESS]);
+        ob_start();
+        imagegif(imagecreatetruecolor(2, 2));
+        $bytes = ob_get_clean();
+        $source = UploadedFile::fake()->createWithContent('legacy.gif', $bytes);
+        foreach (['new.gif', 'renamed.png'] as $name) {
+            $upload = new UploadedFile($source->getRealPath(), $name, 'image/png', null, true);
+            $this->postJson($this->url('/evidence'), ['evidence' => $upload])
+                ->assertUnprocessable()->assertJsonValidationErrors('evidence');
+        }
+        $this->assertDatabaseCount('evidences', 0);
+        $this->assertSame([], Storage::disk('private')->allFiles());
+
+        $path = "evidences/{$this->task->id}/legacy.gif";
+        Storage::disk('private')->put($path, $bytes);
+        $id = $this->task->evidences()->create(['evidence' => $path])->id;
+        $this->actingAs($this->trainer->user, 'api');
+        $url = "/api/v1/task/$id/download";
+        $this->get($url)->assertOk()->assertDownload('evidence.gif');
+        $result = $this->getJson("$url?format=json")->assertOk()
+            ->assertJsonPath('mime_type', 'image/gif')->assertJsonPath('filename', 'evidence.gif');
+        $this->assertSame($bytes, base64_decode($result->json('content'), true));
+    }
+
+    public function test_record_authorization_runs_before_structural_validation(): void
+    {
+        $this->task->update(['status' => TaskStatus::IN_PROGRESS]);
+        config(['upload_validation.qpdf' => base_path('missing-qpdf')]);
+        $this->actingAs($this->user('TRAINEE'), 'api');
+        $this->upload()->assertForbidden();
+        $this->actingAs($this->trainee->user, 'api');
+        $this->upload()->assertUnprocessable()->assertJsonPath('errors.evidence.0', __('uploads.unavailable'));
+        $this->assertDatabaseCount('evidences', 0);
+        $this->assertSame([], Storage::disk('private')->allFiles());
+    }
+
     public function test_full_revision_cycle_preserves_history_and_notifies_supervisor(): void
     {
         $this->getJson($this->url())->assertOk()->assertJsonPath('data.task.can_start', true);

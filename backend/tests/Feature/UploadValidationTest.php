@@ -64,13 +64,12 @@ final class UploadValidationTest extends TestCase
     {
         config(['upload_validation.qpdf' => base_path('missing-qpdf')]);
         $this->reject('cv', PdfUpload::make(), __('uploads.unavailable'));
-        foreach (['png', 'jpg', 'gif', 'webp'] as $extension) {
+        foreach (['png', 'jpg', 'webp'] as $extension) {
             $image = imagecreatetruecolor(5, 5);
             ob_start();
             match ($extension) {
                 'jpg' => imagejpeg($image),
                 'png' => imagepng($image),
-                'gif' => imagegif($image),
                 'webp' => imagewebp($image),
             };
             $bytes = ob_get_clean();

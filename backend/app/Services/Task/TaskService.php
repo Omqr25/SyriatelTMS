@@ -24,6 +24,7 @@ use App\Models\User;
 use App\Services\Notification\InboxPublisher;
 use App\Services\File\EvidenceFilename;
 use App\Services\File\FileStorageService;
+use App\Services\File\UploadValidator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -274,6 +275,13 @@ class TaskService
 
     public function addEvidence(int $task_id, User $user, array $data)
     {
+        Gate::forUser($user->fresh())->authorize('submit', Task::findOrFail($task_id));
+        $uploads = [];
+        foreach ($data['evidences'] ?? [] as $index => $file) {
+            $uploads["evidences.$index"] = $file;
+        }
+        app(UploadValidator::class)->validate($uploads ?: ['evidence' => $data['evidence']]);
+
         $paths = [];
         try {
             return DB::transaction(function () use ($task_id, $user, $data, &$paths) {
