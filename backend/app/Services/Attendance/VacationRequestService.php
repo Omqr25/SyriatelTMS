@@ -2,6 +2,8 @@
 
 namespace App\Services\Attendance;
 
+use App\Enums\UserRole;
+use App\Services\Audit\SecurityAudit;
 use App\Services\Audit\AccessDenial;
 use App\Enums\VacationRequestStatus;
 use App\Models\Trainee;
@@ -158,6 +160,9 @@ class VacationRequestService
                 $this->ensureNoOverlap($leave->trainee, $start, $end, $leave->id);
             }
             $leave->update(['status' => $status]);
+            app(SecurityAudit::class)->mutation(UserRole::TRAINER,
+                $status === VacationRequestStatus::ACCEPTED ? 'leave_approved' : 'leave_rejected',
+                'leave_request', $leave->id, $leave->trainee->application->training_program_id);
             $this->notifyDecision($leave, $title, $body);
 
             return $leave;

@@ -25,9 +25,9 @@ final class SecurityAudit
     }
 
     public function mutation(
-        UserRole $role, string $action, string $type, int $id, ?int $program = null, array $metadata = [],
+        UserRole $role, string $action, string $type, int $id, ?int $program = null, array $metadata = [], ?User $actor = null,
     ): void {
-        $actor = auth('api')->user();
+        $actor ??= auth('api')->user();
         if (! $actor || DB::transactionLevel() === 0) {
             throw new \LogicException('An audited decision requires an actor and a transaction.');
         }

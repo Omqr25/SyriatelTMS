@@ -6,12 +6,15 @@ use App\Enums\UserRole;
 use App\Models\{Application, Department, Evaluation, Notification, ReevaluationRequest, Role, Trainee, Trainer, TrainingProgram, User};
 use App\Services\Evaluation\EvaluationCatalog;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\UsesIsolatedForwardMigrations;
+use Tests\Support\FailsAuditInsert;
 use Tests\TestCase;
 
 class EvaluationLifecycleTest extends TestCase
 {
+    use FailsAuditInsert;
     use UsesIsolatedForwardMigrations;
 
     private User $supervisor;
@@ -380,5 +383,34 @@ class EvaluationLifecycleTest extends TestCase
             'trainer_id' => $this->trainer->id, 'evaluation_id' => $evaluation->id,
             'trainee_id' => $evaluation->trainee_id, 'reason' => 'Please review this evaluation.', 'status' => $status,
         ]);
+    }
+
+    #[\PHPUnit\Framework\Attributes\TestWith(['accepted'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['rejected'])]
+    public function test_audit_and_evaluation_decisions_commit_together(string $decision): void
+    {
+        $this->travelTo(Carbon::parse('2030-01-20'));
+        $submit = fn () => $this->postJson("/api/v1/evaluation/trainee/{$this->trainee->id}", $this->payload());
+        $this->assertAuditRollback($submit);
+        $this->assertDatabaseEmpty('evaluations');
+        $this->assertDatabaseEmpty('notifications');
+        $submit()->assertOk();
+        $evaluation = Evaluation::sole();
+        $original = $evaluation->criteria()->orderBy('id')->get()->toArray();
+        $pending = $this->request($evaluation);
+        $data = ['decision' => $decision] + ($decision === 'accepted' ? $this->payload(5) : ['decision_note' => 'Private note']);
+        $decide = fn () => $this->patchJson("/api/v1/evaluation/reevaluation_requests/{$pending->id}/decision", $data);
+        $this->assertAuditRollback($decide);
+        $this->assertSame('pending', $pending->fresh()->status->value);
+        $this->assertNull($pending->fresh()->decision_actor_id);
+        $this->assertSame($evaluation->score, $evaluation->fresh()->score);
+        $this->assertSame($original, $evaluation->criteria()->orderBy('id')->get()->toArray());
+        $decide()->assertOk();
+        $decide()->assertForbidden();
+        $this->assertSame($decision === 'rejected', $original === $evaluation->criteria()->orderBy('id')->get()->toArray());
+        $events = DB::table('security_audit_events')->where('actor_id', $this->supervisor->id)
+            ->where('program_id', $this->program->id)->where('outcome', 'success')->get();
+        $this->assertEqualsCanonicalizing(['evaluation_submitted', 'reevaluation_'.$decision], $events->pluck('action')->all());
+        $this->assertStringNotContainsString('Private note', $events->toJson());
     }
 }

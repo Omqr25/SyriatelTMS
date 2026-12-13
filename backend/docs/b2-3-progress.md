@@ -8,7 +8,16 @@ Batch 1 implemented against planning commit `7b51aed`. Baseline is sync commit `
 - ApplicationService records assignment, screening, interview scheduling, rescheduling, cancellation and result submission, final admission decisions and enrollment activation. A business rejection is a successful decision with its own fixed action. Scheduling events use the saved interview ID and revision. Unchanged schedules return before auditing.
 - SecurityAudit::mutation requires an authenticated actor and active transaction. It uses the role required by the route, B2.1 identifiers and allowlisted numeric metadata. A failed insert rolls back the operation before mail or inbox publication and uses the existing B1 localized 503. No schema change.
 - Focused verification passed on PHP 8.5.13 and isolated SQLite, 48 tests with 774 assertions. SecurityAuditDecisionsTest injects insert failures, verifies Arabic errors, retries, role attribution, no-op protection and history after deletion. Existing assignment uniqueness rejects the same supervisor/application pair after screening rejection (observed SQLite 500). The attempted change rolls back without a success event. Separate follow-up for the client error response.
-- MySQL concurrency and Windows Laragon remain unverified. Evaluation, attendance and leave await batch 2 approval. Certificate decisions remain separate.
+- MySQL concurrency and Windows Laragon remain unverified.
+
+## Batch 2 completed
+
+Based on `de698a9`. All producers use the existing transaction and B1 localized 503 on required audit failure. SecurityAudit accepts the verified actor passed to a domain service, including direct HR reservation calls. Existing request-based calls still resolve the API user.
+
+- EvaluationService records the initial evaluation after criteria persistence. Each resolved request records one accepted or rejected event with the evaluation ID. Acceptance includes criteria replacement in the transaction. Rejection preserves previous results.
+- AbsenceService records creation, actual reason changes and soft deletion. VacationRequestService records approval or rejection before notification. Events omit ratings, reasons, notes and personal content.
+- CertificateReservations records one HR event per new batch after the reservation loop using the integer batch ID and affected count. Both replay paths reuse the existing reservation. Certificate override history stays in certificate_events. Worker publication is outside scope.
+- Verification on PHP 8.5.13 and isolated SQLite passed 45 focused tests with 688 assertions. Injected audit failures exercised rollback of decisions, prior evaluation criteria, absence and leave state, batch records, certificate numbers, queue rows and override history. Repeated decisions and request-key replay were checked. The 79-certificate test passed again with explicit single-event and count assertions (36 assertions). No new migration is required.
 
 ## Original scope analysis
 
@@ -35,8 +44,6 @@ Reuse `app/Services/Audit/AuditWriter.php`, the scoped request context and requi
 
 Required success writes fail closed with the existing localized B1 503 and safe internal diagnostic. Authorization denials remain best-effort through B2.2. Validation, conflicts, no-ops and retries do not produce success events. Keep a single producer at the domain transition. Do not add controller or queue observers for the same operation. Coordinate provisioning and activation semantics with Developer A. Keep proxy trust and device identity with Developer C. Reuse existing error surfaces, check submit state and preserve entered values after rollback.
 
-## Remaining decisions and tests
+## Remaining verification
 
-1. Confirm the second batch for evaluation, attendance and leave. Approve the certificate reservation event separately because publication is asynchronous.
-2. Decide whether existing program, dismissal and certificate records satisfy review/reporting requirements. If worker publication needs an audit event, use the locked `CertificateLifecycle::transition()` only for first successful publication, classify the worker as system and explicitly approve retry/artifact cleanup behavior on a failed audit write. The file already exists at publish time. `app/Services/Certificate/CertificateLifecycle.php:92`, `:115`.
-3. Test named actors, effective roles, program scope, exact action metadata and absence of sensitive values. Inject an audit-only insert failure on each transaction family. Assert unchanged state, criteria, account roles, device tokens and outbox, no post-commit delivery and a localized 503. Recheck authorization, stale/repeated decisions, idempotent reservation retries, concurrent decisions and preservation of historical IDs after deletion. Use isolated SQLite plus targeted MySQL locking tests and a Laragon smoke check if implementation is approved.
+MySQL concurrent writes and Windows Laragon smoke checks remain unverified. Keep the existing program, dismissal and certificate domain histories as evidence. Security can assess consolidated reporting separately.

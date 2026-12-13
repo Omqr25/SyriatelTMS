@@ -16,10 +16,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AttendanceFixtures;
 use Tests\Support\IsolatedTestDatabase;
+use Tests\Support\FailsAuditInsert;
 use Tests\TestCase;
 
 class AttendanceHardeningTest extends TestCase
 {
+    use FailsAuditInsert;
     use AttendanceFixtures, RefreshDatabase;
 
     protected function setUp(): void
@@ -225,10 +227,17 @@ class AttendanceHardeningTest extends TestCase
             $event = "vacation_request_decided:{$leave->id}:{$status}";
             $this->assertDatabaseMissing('notifications', ['event_key' => $event]);
 
+            $this->assertAuditRollback(fn () => $this->patchJson($url, ['status' => $status]));
+            $this->assertSame('pending', $leave->fresh()->status->value);
+            $this->assertDatabaseMissing('notifications', ['event_key' => $event]);
             $this->patchJson($url, ['status' => $status])->assertOk()
                 ->assertJsonPath('data.status', $status)->assertJsonPath('data.can_decide', false);
             $this->patchJson($url, ['status' => $status === 'accepted' ? 'rejected' : 'accepted'])->assertForbidden();
 
+            $audit = DB::table('security_audit_events')->where('resource_type', 'leave_request')
+                ->where('resource_id', $leave->id)->where('outcome', 'success')->sole();
+            $this->assertSame('leave_'.strtolower($label), $audit->action);
+            $this->assertSame($trainee->trainer->user_id, $audit->actor_id);
             $notification = Notification::where('event_key', $event)->sole();
             $this->assertSame("Vacation Request {$label}", $notification->title);
             $this->assertSame($status, $notification->metadata['status']);
@@ -365,5 +374,30 @@ class AttendanceHardeningTest extends TestCase
         $this->assertDatabaseHas('absences', $attributes + ['reason' => 'Second historical duplicate', 'is_canonical' => null]);
         $this->expectException(UniqueConstraintViolationException::class);
         Absence::factory()->create($attributes);
+    }
+
+    public function test_absence_history_is_atomic_and_unchanged_edits_are_skipped(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        $this->actingAs($trainee->trainer->user, 'api');
+        $create = fn () => $this->postJson("/api/v1/absence/recordAbsence/{$trainee->id}", ['reason' => 'Private reason']);
+        $this->assertAuditRollback($create);
+        $this->assertDatabaseEmpty('absences');
+        $create()->assertOk();
+        $absence = Absence::sole();
+        $url = '/api/v1/absence/'.$absence->id;
+        $edit = fn () => $this->patchJson($url, ['reason' => 'Updated reason']);
+        $this->assertAuditRollback($edit);
+        $this->assertSame('Private reason', $absence->fresh()->reason);
+        $edit()->assertOk();
+        $edit()->assertOk();
+        $delete = fn () => $this->deleteJson($url);
+        $this->assertAuditRollback($delete);
+        $this->assertFalse($absence->fresh()->trashed());
+        $delete()->assertOk();
+        $this->assertSoftDeleted($absence);
+        $events = DB::table('security_audit_events')->where('resource_type', 'absence')->where('resource_id', $absence->id)->get();
+        $this->assertEqualsCanonicalizing(['absence_created', 'absence_updated', 'absence_deleted'], $events->pluck('action')->all());
+        $this->assertStringNotContainsString('reason', $events->toJson());
     }
 }

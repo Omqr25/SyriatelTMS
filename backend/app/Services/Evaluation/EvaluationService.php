@@ -3,6 +3,7 @@
 namespace App\Services\Evaluation;
 
 
+use App\Services\Audit\SecurityAudit;
 use App\Services\Training\ProgramWorkspace;
 use App\Services\Training\CurrentProgramRecords;
 use App\Enums\EvaluationRequestStatus;
@@ -124,6 +125,8 @@ class EvaluationService
                 'evaluation_profile' => $this->profile($user, $trainee),
             ]);
             $evaluation->criteria()->createMany($submission['criteria']);
+            app(SecurityAudit::class)->mutation(UserRole::TRAINER, 'evaluation_submitted', 'evaluation',
+                $evaluation->id, $trainee->application->training_program_id, actor: $user);
             $recipients = User::whereHas('roles', fn ($query) => $query->where('role', UserRole::TRAINING_TEAM->value))
                 ->pluck('id')->push($evaluation->trainee->user_id)->unique();
             $this->inbox->publish(
@@ -286,12 +289,19 @@ class EvaluationService
                 'decision_note' => $data['decision_note'] ?? null,
                 'decision_actor_id' => $user->id,
             ]);
-            if ($data['decision'] === EvaluationRequestStatus::ACCEPTED->value) {
+            $accepted = $data['decision'] === EvaluationRequestStatus::ACCEPTED->value;
+            if ($accepted) {
                 $submission = $this->catalog->result($data);
                 $evaluation->update($submission['result']);
                 $evaluation->criteria()->delete();
                 $evaluation->criteria()->createMany($submission['criteria']);
+            }
 
+            app(SecurityAudit::class)->mutation(UserRole::TRAINER,
+                $accepted ? 'reevaluation_accepted' : 'reevaluation_rejected', 'reevaluation_request',
+                $reevaluation->id, $trainee->application->training_program_id, ['evaluation_id' => $evaluation->id], $user);
+
+            if ($accepted) {
                 $this->inbox->publish(
                     $user, [$evaluation->trainee->user_id], 'reevaluation_completed', (string) $reevaluation->id,
                     'Reevaluation Completed', 'Your trainer has completed your reevaluation. View your updated result.',

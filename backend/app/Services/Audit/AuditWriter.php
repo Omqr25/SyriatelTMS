@@ -14,6 +14,9 @@ final class AuditWriter
         'supervisor_created', 'supervisor_updated', 'supervisor_transferred', 'supervisor_deleted',
         'application_assigned', 'screening_accepted', 'screening_rejected', 'admission_accepted', 'admission_rejected',
         'interview_scheduled', 'interview_rescheduled', 'interview_cancelled', 'interview_result', 'enrollment_activated',
+        'evaluation_submitted', 'reevaluation_accepted', 'reevaluation_rejected',
+        'absence_created', 'absence_updated', 'absence_deleted', 'leave_approved', 'leave_rejected',
+        'certificate_batch_reserved',
         'authorize', 'view', 'download', 'create', 'update', 'delete', 'decide', 'assign',
     ];
 
@@ -21,7 +24,7 @@ final class AuditWriter
         'account', 'application', 'attachment', 'certificate', 'applicant_export',
         'training_program', 'absence', 'leave_request', 'evaluation', 'reevaluation_request',
         'trainee', 'supervisor', 'interview', 'task', 'attendance_record',
-        'certificate_package', 'english_score_import', 'evidence', 'application_answers', 'api_route',
+        'certificate_batch', 'certificate_package', 'english_score_import', 'evidence', 'application_answers', 'api_route',
         'export_report', 'export_manifest',
     ];
 
@@ -90,7 +93,7 @@ final class AuditWriter
             }
         }
 
-        foreach (['department_id', 'previous_department_id', 'supervisor_id', 'application_id', 'account_id'] as $key) {
+        foreach (['department_id', 'previous_department_id', 'supervisor_id', 'application_id', 'account_id', 'evaluation_id'] as $key) {
             $value = $metadata[$key] ?? null;
             if (is_int($value) && $value > 0) {
                 $safe[$key] = $value;
