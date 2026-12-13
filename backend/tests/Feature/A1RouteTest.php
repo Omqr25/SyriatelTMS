@@ -24,6 +24,7 @@ final class A1RouteTest extends TestCase
             'GET|HEAD absence/findAll' => 'Attendance\\AbsenceController@findAll',
             'GET|HEAD vacation_request/find/{request_id}' => 'Attendance\\VacationRequestController@find',
             'POST auth/changePassword' => 'Auth\\AuthController@changePassword',
+            'POST auth/activity' => 'Auth\AuthController@activity',
             'GET|HEAD auth/logout' => 'Auth\\AuthController@logout',
             'GET|HEAD notification' => 'Notification\\NotificationController@index',
             'GET|HEAD notification/sentByMe' => 'Notification\\NotificationController@index',

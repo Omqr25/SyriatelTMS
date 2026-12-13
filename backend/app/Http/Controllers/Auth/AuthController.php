@@ -25,6 +25,11 @@ class AuthController extends Controller
         $result=$this->authService->login($request);
         return $this->success(['user'=>UserResource::make($result['user']), 'token'=>$result['token']],__('messages.login_success'));
     }
+    public function activity(): JsonResponse
+    {
+        return $this->success()->header('Cache-Control', 'private, no-store');
+    }
+
     public function logout(){
         $this->authService->logout();
         return $this->success(null, __('messages.logout'))->header('Cache-Control', 'private, no-store');

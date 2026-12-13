@@ -132,3 +132,20 @@ it("keeps sign-out local and warns when server revocation cannot be confirmed", 
   expect(screen.getByText("signed out")).toBeTruthy();
   expect(request).toHaveBeenCalledTimes(1);
 });
+
+it("does not refresh idle sessions on polling, visibility changes or synthetic input", () => {
+  localStorage.setItem(ACCESS_TOKEN_KEY, session(42));
+  const post = vi.spyOn(api, "post");
+  vi.useFakeTimers();
+  try {
+    showSession();
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.pointerDown(window);
+    vi.advanceTimersByTime(120_000);
+    expect(post).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});

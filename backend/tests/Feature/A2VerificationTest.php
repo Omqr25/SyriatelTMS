@@ -144,4 +144,52 @@ final class A2VerificationTest extends TestCase
         }
         $this->assertCount(1, Mail::mailer()->getSymfonyTransport()->messages());
     }
+
+    public function test_public_auth_budgets_are_independent_and_return_retry_after(): void
+    {
+        foreach (['login' => 30, 'forgotPassword' => 12, 'reset-password' => 15] as $path => $limit) {
+            $url = '/api/v1/auth/'.$path;
+            for ($i = 0; $i < $limit; $i++) {
+                $this->postJson($url, [])->assertUnprocessable();
+            }
+            $this->postJson($url, [])->assertStatus(429)->assertHeader('Retry-After');
+        }
+        $this->travel(61)->seconds();
+        $this->postJson('/api/v1/auth/login', [])->assertUnprocessable();
+    }
+
+    public function test_activity_extends_only_its_own_live_session(): void
+    {
+        $url = '/api/v1/auth/activity';
+        $this->postJson($url)->assertUnauthorized();
+        $user = User::factory()->create();
+        $active = $this->login($user);
+        $idle = $this->login($user);
+        $this->travel(config('session.lifetime') - 1)->minutes();
+        $this->postJson($url, [], ['Authorization' => 'Bearer '.$active])->assertOk();
+        $this->travel(2)->minutes();
+        $this->getAs($active, '/api/v1/notification/unread-count')->assertOk();
+        $this->getAs($idle, '/api/v1/notification/unread-count')->assertUnauthorized();
+        $this->postJson($url, [], ['Authorization' => 'Bearer '.$idle])->assertUnauthorized();
+        $this->travel(config('session.lifetime'))->minutes();
+        $this->getAs($active, '/api/v1/notification/unread-count')->assertUnauthorized();
+    }
+
+    public function test_idle_and_background_polling_at_the_session_lifetime(): void
+    {
+        // Probe the configured session lifetime. The API uses a separate JWT guard.
+        $idle = $this->login(User::factory()->create());
+        $polling = $this->login(User::factory()->create());
+        $url = '/api/v1/notification/unread-count';
+        $lifetime = config('session.lifetime');
+        for ($elapsed = 0; $elapsed < $lifetime; $elapsed += 5) {
+            $this->getAs($polling, $url)->assertOk();
+            $this->travel(min(5, $lifetime - $elapsed))->minutes();
+        }
+        $this->travel(1)->seconds();
+        $this->assertSame([401, 401], [
+            $this->getAs($idle, $url)->status(),
+            $this->getAs($polling, $url)->status(),
+        ], "After $lifetime minutes plus one second, idle and polling respectively");
+    }
 }
