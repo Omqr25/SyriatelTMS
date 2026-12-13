@@ -55,7 +55,7 @@ class ApplicationWorkflowTest extends TestCase
 
     public function test_acceptance_requires_an_interview_and_queues_the_decision(): void
     {
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create([
+        $application = Application::factory()->forProgram($this->registrationClosedProgram())->create([
             'status' => 'qualified',
         ]);
         $this->getJson(
@@ -81,7 +81,7 @@ class ApplicationWorkflowTest extends TestCase
         foreach (
             ['pending', 'assigned', 'qualified', 'for interview', 'interviewed'] as $status
         ) {
-            $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create([
+            $application = Application::factory()->forProgram($this->registrationClosedProgram())->create([
                 'status' => $status,
             ]);
             $this->getJson(
@@ -102,7 +102,7 @@ class ApplicationWorkflowTest extends TestCase
     {
         $service = app(ApplicationService::class);
         foreach (ApplicationStatus::cases() as $status) {
-            $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create([
+            $application = Application::factory()->forProgram($this->registrationClosedProgram())->create([
                 'status' => $status,
             ]);
             if ($status !== ApplicationStatus::PENDING) {
@@ -139,7 +139,7 @@ class ApplicationWorkflowTest extends TestCase
 
     public function test_queued_acceptance_stays_accepted_after_activation(): void
     {
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create(['status' => 'accepted']);
+        $application = Application::factory()->forProgram($this->registrationClosedProgram())->create(['status' => 'accepted']);
         $mail = new ApplicationDecisionMail($application);
         $application->update(['status' => 'active']);
         $restored = unserialize(serialize($mail));
@@ -162,7 +162,6 @@ class ApplicationWorkflowTest extends TestCase
         $application
             ->assigns()
             ->create(['trainer_id' => $trainer->id, 'status' => 'assigned']);
-        Queue::fake();
         $this->getJson(
             "/api/v1/application/activateTrainee/{$application->id}",
         )->assertOk();
@@ -171,6 +170,11 @@ class ApplicationWorkflowTest extends TestCase
         )->assertStatus(400);
         $trainee = $application->trainee()->firstOrFail();
         $this->assertTrue($trainee->user->must_change_password);
+        Mail::assertSent(\App\Mail\AccountCreatedMail::class, function ($mail) use ($trainee) {
+            parse_str(parse_url($mail->activationUrl, PHP_URL_QUERY), $params);
+            return $mail->hasTo($trainee->user->email) && $params['activate'] === '1'
+                && \Illuminate\Support\Facades\Password::tokenExists($trainee->user, $params['token']);
+        });
         $this->assertSame(1, $application->trainee()->count());
         $this->getJson(
             "/api/v1/application/acceptOrRejectApplicant/{$application->id}/rejected",
@@ -213,7 +217,7 @@ class ApplicationWorkflowTest extends TestCase
         $otherSupervisor = User::factory()->create();
         $otherSupervisor->roles()->attach($supervisorRole);
 
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())
+        $application = Application::factory()->forProgram($this->registrationClosedProgram())
             ->create(['status' => ApplicationStatus::PENDING]);
         $assign = "/api/v1/application/{$application->id}/assign/{$trainer->id}";
         $this->getJson($assign)->assertOk();
@@ -239,7 +243,7 @@ class ApplicationWorkflowTest extends TestCase
             'department_id' => $department->id,
             'user_id' => User::factory()->create()->id,
         ]);
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create(['status' => 'pending']);
+        $application = Application::factory()->forProgram($this->registrationClosedProgram())->create(['status' => 'pending']);
         $programId = $application->training_program_id;
         $this->getJson("/api/v1/application/{$application->id}/assign/{$trainer->id}")->assertOk();
         $this->assertSame(ApplicationStatus::ASSIGNED, $application->fresh()->status);

@@ -23,5 +23,5 @@ return [
     'trainingProgramEnded' => 'انتهى برنامجك التدريبي، ولم يعد حسابك نشطاً.',
     'passwordChangeRequired' => 'غيّر كلمة المرور المؤقتة للمتابعة.',
     'passwordResetSuccessfully' => 'تم إعادة تعيين كلمة المرور بنجاح.',
-    'passwordResetLinkSent' => 'تم إرسال رابط إعادة تعيين كلمة المرور إلى بريدك الإلكتروني.',
+    'passwordResetLinkSent' => 'إذا كان الحساب مؤهلاً، فسيصلك رابط عبر البريد الإلكتروني.',
 ];

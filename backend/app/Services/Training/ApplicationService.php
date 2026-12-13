@@ -13,6 +13,7 @@ use App\Exceptions\ErrorException;
 use App\Helpers\ApiCode;
 use App\Jobs\IngestApplicationCvJob;
 use App\Jobs\SendAccountCreatedEmailJob;
+use App\Services\Auth\PasswordLink;
 use App\Jobs\SendInterviewEmailJob;
 use App\Mail\ApplicationDecisionMail;
 use App\Models\Application;
@@ -723,13 +724,11 @@ class ApplicationService
                 );
             }
 
-            $password = Str::password(8);
-
+            PasswordLink::ensureDeliveryConfigured();
             $user = User::create([
                 'name' => $application->full_name,
                 'email' => $application->email,
                 'phone_number' => $application->phone_number,
-                'password' => $password,
                 'must_change_password' => true,
                 'status' => UserStatus::ACTIVE,
             ]);
@@ -747,11 +746,7 @@ class ApplicationService
                 'status' => TraineeStatus::ACTIVE,
             ]);
             $application->update(['status' => ApplicationStatus::ACTIVE]);
-            SendAccountCreatedEmailJob::dispatch(
-                user: $user,
-                password: $password,
-                role: 'Trainee',
-            )->afterCommit();
+            SendAccountCreatedEmailJob::dispatch($user)->afterCommit();
 
             return $application->fresh()->load(self::RESOURCE_RELATIONS);
         }, 3);

@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { toast } from "react-toastify";
 import api, { ACCESS_TOKEN_KEY } from "../Api/axios";
-import { apiBaseUrl } from "../Api/apiBaseUrl";
+import { apiBaseUrl } from "../../../apiBaseUrl.mjs";
 import { revokeBrowserRegistration } from "../firebase/registration";
 import { AuthProvider, useAuth } from "./AuthContext";
 
@@ -131,4 +131,21 @@ it("keeps sign-out local and warns when server revocation cannot be confirmed", 
   await waitFor(() => expect(toast.warning).toHaveBeenCalled());
   expect(screen.getByText("signed out")).toBeTruthy();
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("does not refresh idle sessions on polling, visibility changes or synthetic input", () => {
+  localStorage.setItem(ACCESS_TOKEN_KEY, session(42));
+  const post = vi.spyOn(api, "post");
+  vi.useFakeTimers();
+  try {
+    showSession();
+    window.dispatchEvent(new Event("focus"));
+    document.dispatchEvent(new Event("visibilitychange"));
+    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.pointerDown(window);
+    vi.advanceTimersByTime(120_000);
+    expect(post).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
