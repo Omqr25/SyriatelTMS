@@ -2,6 +2,7 @@
 
 namespace App\Services\Attendance;
 
+use App\Services\Audit\AccessDenial;
 use App\Enums\TraineeStatus;
 use App\Enums\VacationRequestStatus;
 use App\Models\Trainee;
@@ -140,9 +141,9 @@ class AttendanceLists
 
     public function record(User $user, int $id, bool $current = false): Trainee
     {
-        return self::withCounts(AttendanceAccess::trainees($user, $current))
+        return AccessDenial::scopedLookup('attendance_record', fn () => self::withCounts(AttendanceAccess::trainees($user, $current))
             ->with(['user:id,name,email', 'trainer.user:id,name', 'department:id,name', 'application.trainingProgram:id,name'])
-            ->findOrFail($id);
+            ->findOrFail($id));
     }
 
     public static function counts(Trainee $trainee): array

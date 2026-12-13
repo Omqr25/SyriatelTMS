@@ -21,6 +21,7 @@ class EnsureUserHasRole
         $user = $request->user();
 
         if (!$user) {
+            $request->attributes->set('audit.denial', true);
             throw new ErrorException(__('auth.unauthenticated'),ApiCode::UNAUTHORIZED);
         }
 
@@ -28,6 +29,7 @@ class EnsureUserHasRole
             fn ($role) => in_array($role->role->value, $roles, true)
         );
         if (!$hasRole) {
+            $request->attributes->set('audit.denial', true);
             throw new ErrorException(__('auth.unauthorized'),ApiCode::FORBIDDEN);
         }
 

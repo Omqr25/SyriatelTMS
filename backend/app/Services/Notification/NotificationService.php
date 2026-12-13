@@ -2,6 +2,7 @@
 
 namespace App\Services\Notification;
 
+use App\Services\Audit\AccessDenial;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -70,9 +71,9 @@ class NotificationService
 
     public function markAsRead(User $user, int $notificationId): void
     {
-        $recipient = $user->notified()->where('notification_id', $notificationId)
+        $recipient = AccessDenial::scopedLookup('notification', fn () => $user->notified()->where('notification_id', $notificationId)
             ->whereHas('notification', fn ($query) => $query->visibleInInbox())
-            ->firstOrFail();
+            ->firstOrFail());
         $user->notified()->whereKey($recipient->id)->whereNull('read_at')
             ->update(['read_at' => now(), 'read' => true]);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Survey;
 
+use App\Services\Audit\SecurityAudit;
 use App\Services\Training\ProgramWorkspace;
 use App\Enums\SurveyStatus;
 use App\Http\Controllers\Controller;
@@ -201,11 +202,14 @@ class HrSurveyController extends Controller
             'department_id' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        return response()->json($this->analytics->responses(
+        $page = $this->analytics->responses(
             $survey,
             (int) ($data['per_page'] ?? 25),
             isset($data['department_id']) ? (int) $data['department_id'] : null,
-        ));
+        );
+        app(SecurityAudit::class)->access('view', 'survey', $survey->id, $survey->training_program_id);
+
+        return response()->json($page);
     }
 
     public function export(Request $request, Survey $survey): Response
@@ -216,11 +220,14 @@ class HrSurveyController extends Controller
             'department_id' => ['sometimes', 'integer', 'min:1'],
         ]);
 
-        return $this->analytics->export(
+        $response = $this->analytics->export(
             $survey,
             $data['format'] ?? 'xlsx',
             isset($data['department_id']) ? (int) $data['department_id'] : null,
         );
+        app(SecurityAudit::class)->access('download', 'survey', $survey->id, $survey->training_program_id);
+
+        return $response;
     }
 
     private function definition(Survey $survey, int $status = 200): JsonResponse

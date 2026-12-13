@@ -12,10 +12,12 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AttendanceFixtures;
+use Tests\Support\FailsAuditInsert;
 use Tests\TestCase;
 
 class AbsenceLeaveManagementTest extends TestCase
 {
+    use FailsAuditInsert;
     use AttendanceFixtures, RefreshDatabase;
 
     protected function setUp(): void
@@ -100,14 +102,22 @@ class AbsenceLeaveManagementTest extends TestCase
 
         // Existing data can contain overlapping approved leaves from before V1.
         $this->attendanceLeave($trainee, ['status' => 'accepted', 'start_date' => '2026-11-25', 'end_date' => '2026-11-25']);
-        $this->actingAs($trainee->trainer->user, 'api')
-            ->patchJson("/api/v1/vacation_request/{$leave}/cancel-approved")->assertOk()
+        $this->actingAs($trainee->trainer->user, 'api');
+        $cancel = fn () => $this->patchJson("/api/v1/vacation_request/{$leave}/cancel-approved");
+        $this->assertAuditRollback($cancel);
+        $this->assertDatabaseHas('vacation_requests', ['id' => $leave, 'status' => 'accepted']);
+        $this->assertDatabaseMissing('notifications', ['event_key' => "vacation_request_decided:{$leave}:cancelled"]);
+        $cancel()->assertOk()
             ->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.can_cancel', false);
         $this->patchJson("/api/v1/vacation_request/{$leave}/cancel-approved")->assertForbidden();
         $this->assertDatabaseHas('vacation_requests', ['id' => $leave, 'status' => 'cancelled']);
         $event = Notification::where('event_key', "vacation_request_decided:{$leave}:cancelled")->sole();
         $this->assertSame($trainee->user_id, $event->notified()->sole()->notified_id);
         $this->assertSame('cancelled', $event->metadata['status']);
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'leave_cancelled', 'resource_type' => 'leave_request', 'resource_id' => $leave,
+            'actor_id' => $trainee->trainer->user_id, 'metadata' => '{}',
+        ]);
 
         $this->actingAs($trainee->user, 'api')->getJson('/api/v1/attendance/absences')->assertOk()
             ->assertJsonPath('data.0.classification', 'unexcused')->assertJsonPath('data.1.classification', 'excused')

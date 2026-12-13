@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { toast } from 'react-toastify';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import api, { ACCESS_TOKEN_KEY } from '../../Api/axios';
@@ -7,7 +8,7 @@ import { revokeBrowserRegistration } from '../../firebase/registration';
 import PasswordRecoveryPage from './PasswordRecoveryPage';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }));
-vi.mock('react-toastify', () => ({ toast: { success: vi.fn() } }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock('../../firebase/registration', () => ({ revokeBrowserRegistration: vi.fn() }));
 
 afterEach(() => {
@@ -115,4 +116,18 @@ it('keeps the activation email read-only and blocks mismatched passwords locally
   fireEvent.click(screen.getByRole('button', { name: 'recovery.activateSubmit' }));
   expect(screen.getByRole('alert').textContent).toBe('recovery.passwordMismatch');
   expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(session);
+});
+
+it('shows one safe 503 notification and preserves the session and password form', async () => {
+  const token = showRecovery();
+  vi.spyOn(api, 'post').mockRejectedValue({ response: { status: 503, data: { message: 'internal' } } });
+  submitReset();
+
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('recovery.resetFailed'));
+  expect(toast.error).toHaveBeenCalledTimes(1);
+  expect(toast.success).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getAllByDisplayValue('updated-fixture-password')).toHaveLength(2);
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
+  expect(revokeBrowserRegistration).not.toHaveBeenCalled();
 });

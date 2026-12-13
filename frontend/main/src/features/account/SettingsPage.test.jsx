@@ -8,7 +8,7 @@ import { revokeBrowserRegistration } from '../../firebase/registration';
 import SettingsPage from './SettingsPage';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }));
-vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
+vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock('../../firebase/registration', () => ({
   revokeBrowserRegistration: vi.fn().mockResolvedValue(true),
 }));
@@ -127,4 +127,18 @@ it('clears a replacement token issued for the same account before the password c
   expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy();
   expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
   expect(revokeBrowserRegistration).toHaveBeenCalledWith(replacement, { serverRevoked: true });
+});
+
+it('shows one safe 503 notification and preserves the session and password form', async () => {
+  const token = showSettings('HR');
+  vi.spyOn(api, 'post').mockRejectedValue({ response: { status: 503, data: { message: 'internal' } } });
+  submitPassword();
+
+  await waitFor(() => expect(toast.error).toHaveBeenCalledWith('settings.failure'));
+  expect(toast.error).toHaveBeenCalledTimes(1);
+  expect(toast.success).not.toHaveBeenCalled();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.getAllByDisplayValue('updated-fixture-password')).toHaveLength(2);
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
+  expect(revokeBrowserRegistration).not.toHaveBeenCalled();
 });

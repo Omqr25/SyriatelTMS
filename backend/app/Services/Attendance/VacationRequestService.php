@@ -2,6 +2,9 @@
 
 namespace App\Services\Attendance;
 
+use App\Enums\UserRole;
+use App\Services\Audit\SecurityAudit;
+use App\Services\Audit\AccessDenial;
 use App\Enums\VacationRequestStatus;
 use App\Models\Trainee;
 use App\Models\TrainingProgram;
@@ -23,14 +26,14 @@ class VacationRequestService
 
     public function listForTrainee(Request $request)
     {
-        abort_unless(AttendanceAccess::traineeId($request->user('api')), 403);
+        AccessDenial::unless(AttendanceAccess::traineeId($request->user('api')), 403);
 
         return $this->list($request);
     }
 
     public function listForTrainer(Request $request)
     {
-        abort_unless(AttendanceAccess::supervisorId($request->user('api')), 403);
+        AccessDenial::unless(AttendanceAccess::supervisorId($request->user('api')), 403);
 
         return $this->list($request);
     }
@@ -126,6 +129,8 @@ class VacationRequestService
             $leave->update(['status' => VacationRequestStatus::CANCELLED]);
 
             if ($expected === VacationRequestStatus::ACCEPTED) {
+                app(SecurityAudit::class)->mutation(UserRole::TRAINER, 'leave_cancelled',
+                    'leave_request', $leave->id, $leave->trainee->application->training_program_id);
                 $this->notifyDecision($leave, 'Vacation Request Cancelled', 'Your trainer has cancelled your approved vacation request.');
             }
 
@@ -157,6 +162,9 @@ class VacationRequestService
                 $this->ensureNoOverlap($leave->trainee, $start, $end, $leave->id);
             }
             $leave->update(['status' => $status]);
+            app(SecurityAudit::class)->mutation(UserRole::TRAINER,
+                $status === VacationRequestStatus::ACCEPTED ? 'leave_approved' : 'leave_rejected',
+                'leave_request', $leave->id, $leave->trainee->application->training_program_id);
             $this->notifyDecision($leave, $title, $body);
 
             return $leave;
@@ -166,7 +174,10 @@ class VacationRequestService
     private function findForActor(int $requestId): VacationRequest
     {
         $actor = auth('api')->user();
-        $leave = $this->visible($actor)->findOrFail($requestId);
+        $query = $this->visible($actor);
+        $leave = AttendanceAccess::isHr($actor)
+            ? AccessDenial::scopedLookup('leave_request', fn () => $query->findOrFail($requestId))
+            : $query->findOrFail($requestId);
         Gate::forUser($actor)->authorize('view', $leave);
 
         return $leave;

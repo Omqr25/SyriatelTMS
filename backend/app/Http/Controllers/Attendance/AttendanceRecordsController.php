@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Attendance;
 
+use App\Services\Audit\SecurityAudit;
+use App\Services\Audit\AccessDenial;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Attendance\TraineeAttendanceResource;
@@ -24,7 +26,7 @@ class AttendanceRecordsController extends Controller
 
     public function summary(Request $request, bool $current = false)
     {
-        abort_unless(AttendanceAccess::isHr($request->user('api')), 403);
+        AccessDenial::unless(AttendanceAccess::isHr($request->user('api')), 403);
 
         return $this->successWithPagination(TraineeAttendanceResource::collection($this->lists->summary($request, $current)));
     }
@@ -33,6 +35,8 @@ class AttendanceRecordsController extends Controller
     {
         $this->authorizeStaff($request);
         $record = $this->lists->record($request->user('api'), $trainee, $current);
+
+        app(SecurityAudit::class)->access('view', 'attendance_record', $record->id, $record->application?->training_program_id);
 
         return $this->success(TraineeAttendanceResource::make($record));
     }
@@ -47,6 +51,6 @@ class AttendanceRecordsController extends Controller
     private function authorizeStaff(Request $request): void
     {
         $user = $request->user('api');
-        abort_unless(AttendanceAccess::isHr($user) || AttendanceAccess::supervisorId($user), 403);
+        AccessDenial::unless(AttendanceAccess::isHr($user) || AttendanceAccess::supervisorId($user), 403);
     }
 }

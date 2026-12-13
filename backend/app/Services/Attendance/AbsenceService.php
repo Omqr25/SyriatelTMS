@@ -2,6 +2,9 @@
 
 namespace App\Services\Attendance;
 
+use App\Enums\UserRole;
+use App\Services\Audit\SecurityAudit;
+use App\Services\Audit\AccessDenial;
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Exceptions\ErrorException;
@@ -46,7 +49,7 @@ class AbsenceService
     public function eligibleTrainees(User $user)
     {
         $trainerId = AttendanceAccess::supervisorId($user);
-        abort_unless($trainerId, 403);
+        AccessDenial::unless($trainerId, 403);
 
         $today = today();
         if (! $this->isWorkingDay($today)) {
@@ -93,12 +96,16 @@ class AbsenceService
                     throw new ErrorException(__('absence.already_exist'), ApiCode::BAD_REQUEST);
                 }
 
-                return Absence::create([
+                $absence = Absence::create([
                     'trainee_id' => $traineeId,
                     'trainer_id' => $user->trainer->id,
                     'date' => $today,
                     'reason' => $reason,
                 ])->setRelation('trainee', $trainee);
+                app(SecurityAudit::class)->mutation(UserRole::TRAINER, 'absence_created', 'absence',
+                    $absence->id, $program->id, actor: $user);
+
+                return $absence;
             }, 3);
         } catch (UniqueConstraintViolationException) {
             throw new ErrorException(__('absence.already_exist'), ApiCode::BAD_REQUEST);
@@ -144,7 +151,14 @@ class AbsenceService
 
             AttendanceEnrollment::ensureProgramOpen($trainee);
 
-            return $change($record);
+            $result = $change($record);
+            if ($record->trashed() || $record->wasChanged('reason')) {
+                app(SecurityAudit::class)->mutation(UserRole::TRAINER,
+                    $record->trashed() ? 'absence_deleted' : 'absence_updated', 'absence',
+                    $record->id, $trainee->application->training_program_id, actor: $user);
+            }
+
+            return $result;
         }, 3);
     }
 }

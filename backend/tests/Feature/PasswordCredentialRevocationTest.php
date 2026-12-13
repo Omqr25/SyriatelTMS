@@ -62,6 +62,9 @@ class PasswordCredentialRevocationTest extends TestCase
         $this->get($download)->assertNotFound(); // Authentication succeeds before the artifact lookup.
 
         $this->bearer($tokens[0])->postJson(self::CHANGE, $this->changeBody())->assertOk();
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'password_change', 'outcome' => 'success', 'actor_id' => $user->id,
+        ]);
 
         $this->assertSame(1, $user->fresh()->session_version);
         $this->assertTrue(Hash::check(self::NEW_PASSWORD, $user->fresh()->password));
@@ -129,6 +132,9 @@ class PasswordCredentialRevocationTest extends TestCase
         $this->get($this->signedDownload($user))->assertForbidden();
 
         $this->bearer($signedOut)->getJson('/api/v1/auth/logout')->assertOk();
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'logout', 'outcome' => 'success', 'actor_id' => $user->id,
+        ]);
         $this->bearer($signedOut)->postJson(self::CHANGE, $this->changeBody())->assertUnauthorized();
         $this->bearer($desktop)->postJson(self::CHANGE, $this->changeBody())->assertOk();
 
@@ -200,6 +206,9 @@ class PasswordCredentialRevocationTest extends TestCase
         $this->assertSame(2, $user->deviceTokens()->count());
 
         $this->postJson(self::RESET, $this->resetBody($user, $resetToken))->assertOk();
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'password_reset', 'outcome' => 'success', 'actor_id' => $user->id,
+        ]);
 
         $this->assertSame(1, $user->fresh()->session_version);
         $this->assertFalse($user->fresh()->must_change_password);

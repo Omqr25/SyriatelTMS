@@ -2,7 +2,8 @@
 
 use App\Helpers\ApiCode;
 use App\Http\Middleware\SanitizeServerErrors;
-use Illuminate\Auth\Access\AuthorizationException;
+use App\Http\Middleware\SetAuditRequestContext;
+use App\Services\Audit\AccessDenial;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
@@ -24,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->prepend(SanitizeServerErrors::class);
+        $middleware->prepend([SetAuditRequestContext::class, SanitizeServerErrors::class]);
         $middleware->api(prepend: [\App\Http\Middleware\RequireSecureTransport::class]);
         $middleware->prependToPriorityList(
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
@@ -45,8 +46,11 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Also cover exceptions rendered before the HTTP middleware can run.
-        $exceptions->respond(fn (Response $response, Throwable $e, Request $request) =>
-            SanitizeServerErrors::sanitize($request, $response));
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request) {
+            AccessDenial::record($request, $response, $e);
+
+            return SanitizeServerErrors::sanitize($request, $response);
+        });
 
         $exceptions->report(function (Throwable $e) {
             Log::error('Unexpected application exception.', [

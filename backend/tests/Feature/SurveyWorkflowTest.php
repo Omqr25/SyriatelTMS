@@ -17,10 +17,12 @@ use App\Models\TrainingProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
+use Tests\Support\FailsAuditInsert;
 use Tests\TestCase;
 
 class SurveyWorkflowTest extends TestCase
 {
+    use FailsAuditInsert;
     use RefreshDatabase;
 
     private const HR = '/api/v1/hr/surveys';
@@ -98,7 +100,17 @@ class SurveyWorkflowTest extends TestCase
             ->assertOk()->assertJsonPath('data.submitted', 1)->assertJsonPath('data.response_rate', 50);
         $this->getJson(self::HR.'/history?scope=same&training_program_id='.$program->id)
             ->assertOk()->assertJsonPath('data.0.id', $draft['id']);
+        $this->assertDatabaseMissing('security_audit_events', ['resource_type' => 'survey']);
+        $this->assertAuditRollback(fn () => $this->getJson($hrUrl.'/responses'));
+        $this->assertAuditRollback(fn () => $this->getJson($hrUrl.'/export?format=xlsx'));
+        $this->getJson($hrUrl.'/responses')->assertOk()->assertJsonPath('data.0.trainee_id', null);
         $this->get($hrUrl.'/export?format=xlsx')->assertOk()->assertDownload();
+        foreach (['view', 'download'] as $action) {
+            $this->assertDatabaseHas('security_audit_events', [
+                'action' => $action, 'resource_type' => 'survey', 'resource_id' => $draft['id'],
+                'actor_id' => $hr->id, 'program_id' => $program->id, 'metadata' => '{}',
+            ]);
+        }
 
         $otherContext = ['X-Training-Program' => (string) $otherProgram->id];
         $this->getJson($hrUrl, $otherContext)->assertConflict();

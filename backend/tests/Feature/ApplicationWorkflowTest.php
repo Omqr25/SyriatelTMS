@@ -207,6 +207,28 @@ class ApplicationWorkflowTest extends TestCase
         ]);
     }
 
+    public function test_previous_assignment_returns_a_localized_conflict_without_side_effects(): void
+    {
+        Queue::fake();
+        $trainer = Trainer::factory()->forUser(User::factory()->create())
+            ->forDepartment(Department::factory()->create())->create();
+        $application = Application::factory()->forProgram($this->registrationClosedProgram())->create(['status' => 'pending']);
+        $prior = $application->assigns()->create(['trainer_id' => $trainer->id, 'status' => 'assigned']);
+        $url = "/api/v1/application/{$application->id}/assign/{$trainer->id}";
+
+        foreach (['ar', 'en'] as $locale) {
+            $this->getJson($url, ['Accept-Language' => $locale])->assertConflict()->assertExactJson([
+                'message' => __('application.duplicate_assignment', [], $locale), 'data' => null,
+            ]);
+        }
+        $this->assertNotSame(__('application.duplicate_assignment', [], 'en'), __('application.duplicate_assignment', [], 'ar'));
+        $this->assertSame(ApplicationStatus::PENDING, $application->fresh()->status);
+        $this->assertSame($prior->id, $application->assigns()->sole()->id);
+        $this->assertDatabaseEmpty('security_audit_events');
+        $this->assertDatabaseEmpty('notifications');
+        Queue::assertNothingPushed();
+    }
+
     public function test_assignment_notifies_only_the_selected_supervisor_once(): void
     {
         Queue::fake();

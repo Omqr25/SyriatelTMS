@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Audit\SecurityAudit;
 use App\Http\Controllers\Controller;
 use App\Models\TrainingProgram;
 use App\Services\Training\ApplicantExport\ExportFiles;
@@ -96,6 +97,7 @@ class ApplicantExportController extends Controller
             abort_unless(in_array($export->capture_state, ['ready', 'failed', 'cancelled'], true), 409, __('applicant_exports.report_pending'));
             $locale = $request->getPreferredLanguage(['en', 'ar']) ?? 'en';
             $workbook = $report->build($export, $locale);
+            app(SecurityAudit::class)->access('download', 'export_report', $export->id, $program->id);
             return response()->streamDownload(function () use ($lock, $workbook) {
                 try {
                     (new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($workbook))->save('php://output');
@@ -122,6 +124,13 @@ class ApplicantExportController extends Controller
         abort_unless($export->capture_state === 'ready', 409);
         $mappingComplete = $export->applicant_count === 0 || ExportStore::tasks()->where('export_id', $snapshot)
             ->where('kind', 'plan')->where('state', 'ready')->exists();
+
+        try {
+            app(SecurityAudit::class)->access('download', 'export_manifest', $export->id, $program->id);
+        } catch (\Throwable $exception) {
+            fclose($lock);
+            throw $exception;
+        }
 
         Log::info('Applicant export manifest download', ['snapshot_id' => $snapshot, 'user_id' => $request->user()->id]);
 

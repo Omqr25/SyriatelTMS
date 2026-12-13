@@ -7,6 +7,7 @@ return[
     'not_found'=> 'application not found.',
     'invalidStatusForInterviewQualified'=> 'Application is not qualified  , can not schedule interview for it.',
     'invalidStatusForInterview'=>' Application has unhandled interview , can not schedule interview for it',
+    'duplicate_assignment' => 'This supervisor was previously assigned to this application. Please select another supervisor.',
     'assign_error'=> 'Application status can not be changed to Assigned.',
     'assign_application'=> 'Application assigned to a trainer to review.',
     'interviewNotFound'=>'Interview not found.',

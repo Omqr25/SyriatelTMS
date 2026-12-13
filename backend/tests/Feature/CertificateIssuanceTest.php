@@ -24,10 +24,12 @@ use Illuminate\Support\Str;
 use LogicException;
 use Tests\Support\CertificateFixtures;
 use Tests\Support\UsesIsolatedForwardMigrations;
+use Tests\Support\FailsAuditInsert;
 use Tests\TestCase;
 
 final class CertificateIssuanceTest extends TestCase
 {
+    use FailsAuditInsert;
     use CertificateFixtures, UsesIsolatedForwardMigrations;
 
     protected function setUp(): void
@@ -74,6 +76,9 @@ final class CertificateIssuanceTest extends TestCase
         $this->postJson($path.'/confirm', $this->confirmation($version, [$first->id]))->assertUnprocessable();
         $this->assertDatabaseCount('certificate_jobs', 79);
         $this->assertDatabaseCount('certificate_batches', 1);
+        $audit = DB::table('security_audit_events')->where('action', 'certificate_batch_reserved')->sole();
+        $this->assertSame((string) $batch, $audit->resource_id);
+        $this->assertSame(['affected_count' => 79], json_decode($audit->metadata, true));
 
         // A new request with no local UI state reconstructs the batch and counts from the database.
         $this->getJson($path.'/roster')->assertOk()->assertJsonPath('data.counts.queued', 79)
@@ -394,5 +399,28 @@ final class CertificateIssuanceTest extends TestCase
         ])->assertCreated()->json('data.version_id');
 
         return [CertificateTemplateVersion::findOrFail($id), $config];
+    }
+
+    public function test_override_reservation_rolls_back_and_replay_audits_once(): void
+    {
+        $hr = $this->member('HR');
+        $program = $this->program();
+        $trainee = $this->trainee($program, ['status' => 'fired']);
+        $payload = $this->confirmation($this->version($hr), [$trainee->id]) + ['override_reason' => 'Private exception'];
+        $this->actingAs($hr, 'api');
+        $reserve = fn () => $this->postJson($this->path($program).'/confirm', $payload);
+        $this->assertAuditRollback($reserve);
+        foreach (['certificate_batches', 'certificates', 'certificate_jobs', 'certificate_events', 'certificate_number_sequences'] as $table) {
+            $this->assertDatabaseEmpty($table);
+        }
+        $id = $reserve()->assertAccepted()->json('data.id');
+        $reserve()->assertAccepted()->assertJsonPath('data.id', $id);
+        $this->assertDatabaseCount('certificate_events', 1);
+        $this->assertDatabaseCount('certificate_jobs', 1);
+        $event = DB::table('security_audit_events')->where('action', 'certificate_batch_reserved')->sole();
+        $this->assertSame((string) $id, $event->resource_id);
+        $this->assertSame($program->id, $event->program_id);
+        $this->assertSame($hr->id, $event->actor_id);
+        $this->assertSame(['affected_count' => 1], json_decode($event->metadata, true));
     }
 }

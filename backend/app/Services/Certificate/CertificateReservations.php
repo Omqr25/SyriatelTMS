@@ -2,6 +2,8 @@
 
 namespace App\Services\Certificate;
 
+use App\Enums\UserRole;
+use App\Services\Audit\SecurityAudit;
 use App\Enums\CertificateEventAction;
 use App\Enums\CertificateState;
 use App\Models\Certificate;
@@ -103,6 +105,9 @@ final class CertificateReservations
                         ]);
                     }
                 }
+
+                app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'certificate_batch_reserved',
+                    'certificate_batch', $batch->id, $program->id, ['affected_count' => count($ids)], $actor);
 
                 return $batch;
             }, 3);

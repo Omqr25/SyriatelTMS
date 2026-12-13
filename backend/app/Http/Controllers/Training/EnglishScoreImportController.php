@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Audit\AccessDenial;
+use App\Services\Audit\SecurityAudit;
 use App\Services\Training\ProgramWorkspace;
 use App\Services\Training\CurrentProgramRecords;
 use App\Helpers\ApiResponse;
@@ -64,6 +66,8 @@ class EnglishScoreImportController extends Controller
             ->when($request->boolean('exceptions'), fn ($query) => $query->whereIn('status', EnglishScoreImportService::EXCEPTIONS))
             ->orderBy('row_number')->paginate(25);
 
+        app(SecurityAudit::class)->access('view', 'english_score_import', $batch->id, $batch->training_program_id);
+
         return $this->successWithPagination(EnglishScoreImportRowResource::collection($rows));
     }
 
@@ -72,6 +76,7 @@ class EnglishScoreImportController extends Controller
         $batch = $this->visibleBatch($request, $id, $historicalProgramId);
         $rows = $batch->rows()->whereIn('status', EnglishScoreImportService::EXCEPTIONS)->orderBy('row_number');
         $locale = app()->getLocale();
+        app(SecurityAudit::class)->access('download', 'english_score_import', $batch->id, $batch->training_program_id);
 
         return response()->streamDownload(
             fn () => $workbook->writeExceptions($rows->cursor(), 'php://output', $locale),
@@ -86,12 +91,12 @@ class EnglishScoreImportController extends Controller
     private function visibleBatch(Request $request, int $id, ?int $historicalProgramId): EnglishScoreImport
     {
         if ($historicalProgramId !== null) {
-            return EnglishScoreImport::where('training_program_id', $historicalProgramId)
-                ->whereNotNull('confirmed_at')->findOrFail($id);
+            return AccessDenial::scopedLookup('english_score_import', fn () => EnglishScoreImport::where('training_program_id', $historicalProgramId)
+                ->whereNotNull('confirmed_at')->findOrFail($id));
         }
 
-        return EnglishScoreImport::where(fn ($query) => $query->whereNotNull('confirmed_at')
+        return AccessDenial::scopedLookup('english_score_import', fn () => EnglishScoreImport::where(fn ($query) => $query->whereNotNull('confirmed_at')
             ->orWhere(fn ($draft) => $draft->where('created_by', $request->user()->id)->where('expires_at', '>', now())))
-            ->findOrFail($id);
+            ->findOrFail($id));
     }
 }

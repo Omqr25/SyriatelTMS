@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Audit\SecurityAudit;
+use App\Services\Audit\AccessDenial;
 use App\Http\Controllers\Controller;
 use App\Services\Training\ApplicantExport\ExportFiles;
 use App\Services\Training\ApplicantExport\ExportStore;
@@ -37,7 +39,7 @@ class ApplicantExportDownloadController extends Controller
     public function download(Request $request, string $snapshot, int $artifact, ExportFiles $files)
     {
         $user = $request->user('api');
-        abort_unless((string) $user->id === $request->query('user'), 403);
+        AccessDenial::unless((string) $user->id === $request->query('user'), 403);
         $this->artifact($snapshot, $artifact);
         $lock = $files->lock($snapshot);
         abort_unless($lock, 404);
@@ -52,6 +54,8 @@ class ApplicantExportDownloadController extends Controller
                 'X-Content-Type-Options' => 'nosniff',
                 'Content-Type' => $extension === 'zip' ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             ];
+            app(SecurityAudit::class)->access('download', 'applicant_export', $task->export_id,
+                $task->program_id, ['artifact_id' => $task->id, 'artifact_part' => $task->part]);
             Log::info('Applicant export download authorized', [
                 'snapshot_id' => $snapshot, 'artifact_id' => $artifact, 'user_id' => $user->id,
                 'range' => $request->headers->has('Range'),
@@ -105,7 +109,9 @@ class ApplicantExportDownloadController extends Controller
 
     private function artifact(string $snapshot, int $id): object
     {
-        $task = ExportStore::tasks()->where('export_id', $snapshot)->where('id', $id)->where('state', 'ready')
+        $task = ExportStore::tasks()->addSelect(['applicant_export_tasks.*',
+            'program_id' => ExportStore::exports()->select('program_id')->whereColumn('id', 'applicant_export_tasks.export_id'),
+        ])->where('export_id', $snapshot)->where('id', $id)->where('state', 'ready')
             ->whereIn('kind', ['excel', 'zip'])->whereNotNull('file')
             ->where(fn ($query) => $query->whereNull('artifact_expires_at')->orWhere('artifact_expires_at', '>', now()))
             ->whereExists(fn ($query) => $query->selectRaw('1')->from('applicant_exports')

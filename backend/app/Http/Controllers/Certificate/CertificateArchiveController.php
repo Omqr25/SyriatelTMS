@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Certificate;
 
+use App\Services\Audit\SecurityAudit;
+use App\Services\Audit\AccessDenial;
 use App\Http\Controllers\Controller;
 use App\Models\CertificatePackage;
 use App\Models\TrainingProgram;
@@ -63,6 +65,8 @@ final class CertificateArchiveController extends Controller
         $artifact = $packages->directory($package->id, $package->attempt).'/artifact.'.$package->format;
         abort_unless(is_file($artifact) && ! is_link($artifact), 404);
 
+        app(SecurityAudit::class)->access('download', 'certificate_package', $package->id, $program->id);
+
         return response()->download($artifact, 'certificates-program-'.$program->id.'.'.$package->format, [
             'Content-Type' => $package->format === 'zip' ? 'application/zip' : 'application/pdf',
             'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
@@ -71,7 +75,7 @@ final class CertificateArchiveController extends Controller
 
     private function checkOwner(Request $request, TrainingProgram $program, CertificatePackage $package): void
     {
-        abort_unless($package->training_program_id === $program->id && $package->requested_by === $request->user()->id, 404);
+        AccessDenial::unless($package->training_program_id === $program->id && $package->requested_by === $request->user()->id, 404);
     }
 
     private function metadata(CertificatePackage $package): array

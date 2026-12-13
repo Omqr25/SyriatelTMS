@@ -50,6 +50,10 @@ export default function PasswordRecoveryPage({ reset = false }) {
         setSuccess(true);
       }
     } catch (err) {
+      if (reset && err.response?.status === 503) {
+        toast.error(t("recovery.resetFailed"));
+        return;
+      }
       const data = err.response?.data;
       const validationErrors = data?.errors ? Object.values(data.errors).flat().join(" ") : "";
       setError(validationErrors || data?.message || t("recovery.requestFailed"));

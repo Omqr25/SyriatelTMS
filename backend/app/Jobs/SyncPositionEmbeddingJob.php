@@ -13,7 +13,7 @@ use Throwable;
 
 class SyncPositionEmbeddingJob implements ShouldQueue
 {
-    use Queueable;
+    use CorrelatesAuditRequests, Queueable;
 
     public int $tries = 3;
 
@@ -25,6 +25,7 @@ class SyncPositionEmbeddingJob implements ShouldQueue
 
     public function __construct(public int $positionId, public string $revision)
     {
+        $this->captureAuditRequest();
         $this->onConnection('matching')->onQueue('matching')->afterCommit();
     }
 

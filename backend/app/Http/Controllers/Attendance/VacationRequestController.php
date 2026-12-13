@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Attendance;
 
+use App\Services\Audit\SecurityAudit;
+use App\Services\Audit\AccessDenial;
 use App\Enums\VacationRequestStatus;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -46,7 +48,7 @@ class VacationRequestController extends Controller
 
     public function approved(Request $request, bool $current = false)
     {
-        abort_unless(AttendanceAccess::isHr($request->user('api')), 403);
+        AccessDenial::unless(AttendanceAccess::isHr($request->user('api')), 403);
 
         return $this->successWithPagination(VacationRequestResource::collection($this->vacationRequestService->list($request, $current)));
     }
@@ -60,6 +62,12 @@ class VacationRequestController extends Controller
     public function find(int $request_id)
     {
         $vacationRequest = $this->vacationRequestService->find($request_id);
+        $actor = auth('api')->user();
+        if (AttendanceAccess::isHr($actor) || AttendanceAccess::supervisorId($actor)) {
+            app(SecurityAudit::class)->access('view', 'leave_request', $vacationRequest->id,
+                $vacationRequest->trainee?->application?->training_program_id);
+        }
+
         return $this->success(
             new VacationRequestResource($vacationRequest),
             'Vacation request retrieved successfully.'

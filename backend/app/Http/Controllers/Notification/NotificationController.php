@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Notification;
 
+use App\Services\Audit\AccessDenial;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\Notification\NotificationResource;
@@ -44,11 +45,11 @@ class NotificationController extends Controller
     public function destination(Request $request, int $id, NotificationDestination $destination): JsonResponse
     {
         $user = $request->user();
-        $notification = $user->notified()->where('notification_id', $id)
+        $notification = AccessDenial::scopedLookup('notification', fn () => $user->notified()->where('notification_id', $id)
             ->whereHas('notification', fn ($query) => $query->where('type', '<>', \App\Models\Notification::ANNOUNCEMENT_SYNC))
-            ->firstOrFail()->notification;
+            ->firstOrFail())->notification;
         $role = $user->roles->first()?->role;
-        abort_unless($role, 403);
+        AccessDenial::unless($role, 403);
 
         return $this->success(['path' => $destination->resolve($notification, $role)]);
     }

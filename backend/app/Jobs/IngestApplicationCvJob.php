@@ -17,7 +17,7 @@ use League\Flysystem\FilesystemException;
 
 class IngestApplicationCvJob implements ShouldQueue
 {
-    use Queueable;
+    use CorrelatesAuditRequests, Queueable;
 
     private const MAX_CV_BYTES = 10 * 1024 * 1024;
 
@@ -29,6 +29,7 @@ class IngestApplicationCvJob implements ShouldQueue
 
     public function __construct(public int $applicationId, public bool $force = false)
     {
+        $this->captureAuditRequest();
         $this->onConnection('matching')->onQueue('matching')->afterCommit();
     }
 

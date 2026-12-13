@@ -19,10 +19,12 @@ use Illuminate\Support\Facades\Queue;
 use Mockery;
 use RuntimeException;
 use Tests\Support\UsesIsolatedForwardMigrations;
+use Tests\Support\FailsAuditInsert;
 use Tests\TestCase;
 
 class InterviewSchedulingTest extends TestCase
 {
+    use FailsAuditInsert;
     // Business assertions need isolation without rolling back the retained certificate archive.
     use UsesIsolatedForwardMigrations;
 
@@ -454,6 +456,7 @@ class InterviewSchedulingTest extends TestCase
         $originalName = $application->full_name;
         $application->update(['full_name' => 'Corrected name']);
         $this->actingAs($hr, 'api');
+        $this->assertAuditRollback(fn () => $this->getJson($read));
         $response = $this->getJson($read)->assertOk()
             ->assertJsonPath('data.evaluation', '0.00')
             ->assertJsonPath('data.feedback.interviewer_name', $trainer->user->name)
@@ -466,6 +469,9 @@ class InterviewSchedulingTest extends TestCase
             ->assertJsonPath('data.feedback.hosting_entities', [])
             ->assertJsonPath('data.interview_note', null);
         $this->assertTrue($response->baseResponse->headers->hasCacheControlDirective('no-store'));
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'view', 'resource_type' => 'interview', 'resource_id' => $interview->id, 'actor_id' => $hr->id,
+        ]);
         $this->getJson('/api/v1/application/interviewApplications')->assertOk()->assertJsonPath('data.0.interview_id', $interview->id);
         $this->getJson("/api/v1/application/acceptOrRejectApplicant/{$application->id}/accepted")->assertOk();
         $this->assertSame('accepted', $application->fresh()->status->value);

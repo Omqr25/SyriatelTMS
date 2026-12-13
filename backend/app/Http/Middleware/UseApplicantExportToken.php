@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Audit\AccessDenial;
 use Closure;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
@@ -18,19 +19,19 @@ final class UseApplicantExportToken
         if ($request->isMethod('POST')) {
             return app(ThrottleRequests::class)->handle($request, function (Request $request) use ($next) {
                 $origin = $request->headers->get('Origin');
-                abort_unless($origin && in_array($origin, [$request->getSchemeAndHttpHost(), ...config('applicant_exports.origins')], true), 403);
+                AccessDenial::unless($origin && in_array($origin, [$request->getSchemeAndHttpHost(), ...config('applicant_exports.origins')], true), 403);
 
                 return $this->withToken($request, $next, $request->post('access_token'));
             }, 30, 1, 'export-ticket:');
         }
 
-        abort_unless($request->hasValidRelativeSignature(), 403);
+        AccessDenial::unless($request->hasValidRelativeSignature(), 403);
         $cookie = $request->cookies->get('tms_export');
-        abort_unless(is_string($cookie) && $cookie !== '', 401);
+        AccessDenial::unless(is_string($cookie) && $cookie !== '', 401);
         try {
             $token = Crypt::decryptString($cookie);
         } catch (DecryptException) {
-            abort(401);
+            AccessDenial::reject(401);
         }
 
         return $this->withToken($request, $next, $token);
@@ -38,13 +39,13 @@ final class UseApplicantExportToken
 
     private function withToken(Request $request, Closure $next, mixed $token): Response
     {
-        abort_unless(is_string($token) && $token !== '' && strlen($token) <= 8192, 401);
+        AccessDenial::unless(is_string($token) && $token !== '' && strlen($token) <= 8192, 401);
         $guard = auth('api');
         $guard->forgetUser();
         try {
             $guard->setToken($token);
         } catch (JWTException) {
-            abort(401);
+            AccessDenial::reject(401);
         }
 
         return $next($request);

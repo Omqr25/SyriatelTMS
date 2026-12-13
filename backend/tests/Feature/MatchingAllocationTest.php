@@ -80,7 +80,7 @@ class MatchingAllocationTest extends TestCase
             $this->assertSame(503, $error->status);
         }
         $this->postJson($url)->assertServiceUnavailable()
-            ->assertJsonPath('data', null)->assertDontSee('matching_disabled');
+            ->assertExactJson(['message' => __('messages.error.server_error'), 'data' => null]);
         $this->assertDatabaseCount('allocation_runs', 0);
         config(['services.matching.api_key' => 'matching-test-key-123']);
 

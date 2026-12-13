@@ -349,7 +349,25 @@ class ApplicantExportTest extends TestCase
         $cookie = $first->getCookie('tms_export', false);
         $this->assertTrue($cookie->isHttpOnly());
         $this->withUnencryptedCookie('tms_export', $cookie->getValue());
+        $offline = true;
+        DB::connection()->beforeExecuting(function (string $sql) use (&$offline) {
+            if ($offline && str_starts_with($sql, 'insert into') && str_contains($sql, 'security_audit_events')) {
+                throw new \RuntimeException('private-diagnostic');
+            }
+        });
+        config(['applicant_exports.accel_prefix' => '/internal']);
+        $this->get($link)->assertStatus(503)->assertHeaderMissing('Content-Disposition')->assertHeaderMissing('X-Accel-Redirect');
+        $this->get($link, ['Range' => 'bytes=0-15'])->assertStatus(503)->assertHeaderMissing('Content-Range');
+        $lock = app(ExportFiles::class)->lock($id, true);
+        $this->assertIsResource($lock);
+        fclose($lock);
+        $offline = false;
+        config(['applicant_exports.accel_prefix' => null]);
         $baseline = $this->get($link)->assertOk();
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'download', 'resource_type' => 'applicant_export', 'resource_id' => $id,
+            'actor_id' => $hr->id, 'program_id' => $this->program->id,
+        ]);
         $etag = $baseline->headers->get('ETag');
         $prefix = $this->get($link, ['Range' => 'bytes=0-15', 'If-Range' => $etag])
             ->assertStatus(206)->assertHeader('Content-Range', "bytes 0-15/$part->bytes")
@@ -478,6 +496,19 @@ class ApplicantExportTest extends TestCase
         $this->applicant(fields: ['full_name' => '=1+2']);
         $id = $this->start('capture');
         $this->process($id, 'capture');
+        $offline = true;
+        DB::connection()->beforeExecuting(function (string $sql) use (&$offline) {
+            if ($offline && str_starts_with($sql, 'insert into') && str_contains($sql, 'security_audit_events')) {
+                throw new \RuntimeException('private-diagnostic');
+            }
+        });
+        foreach (['report', 'manifest'] as $kind) {
+            $this->get($this->endpoint()."/$id/$kind")->assertStatus(503)->assertHeaderMissing('Content-Disposition');
+            $lock = app(ExportFiles::class)->lock($id, true);
+            $this->assertIsResource($lock);
+            fclose($lock);
+        }
+        $offline = false;
         $report = $this->get($this->endpoint()."/$id/report", ['Accept-Language' => 'ar'])->assertOk();
         $path = $this->root.'/report.xlsx';
         File::put($path, $report->streamedContent());

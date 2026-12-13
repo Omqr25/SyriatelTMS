@@ -59,7 +59,10 @@ export default function usePasswordSettings() {
         new_password_confirmation: form.confirmPassword,
       }, token);
     } catch (error) {
-      if (error.response?.data?.errors?.current_password) {
+      if (error.response?.status === 503) {
+        setStatus('idle');
+        toast.error(t('settings.failure'));
+      } else if (error.response?.data?.errors?.current_password) {
         setErrors({ currentPassword: 'settings.validation.currentIncorrect' });
         setStatus('idle');
       } else {

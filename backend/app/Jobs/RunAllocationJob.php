@@ -21,7 +21,7 @@ use Throwable;
 
 class RunAllocationJob implements ShouldQueue
 {
-    use Queueable;
+    use CorrelatesAuditRequests, Queueable;
 
     public int $timeout;
 
@@ -33,6 +33,7 @@ class RunAllocationJob implements ShouldQueue
 
     public function __construct(public int $runId, private string $locale = 'en')
     {
+        $this->captureAuditRequest();
         $this->onConnection('matching')->onQueue('matching');
         $this->timeout = config('services.matching.run_timeout', 1800);
     }

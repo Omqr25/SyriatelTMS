@@ -16,10 +16,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AttendanceFixtures;
 use Tests\Support\IsolatedTestDatabase;
+use Tests\Support\FailsAuditInsert;
 use Tests\TestCase;
 
 class AttendanceHardeningTest extends TestCase
 {
+    use FailsAuditInsert;
     use AttendanceFixtures, RefreshDatabase;
 
     protected function setUp(): void
@@ -225,10 +227,17 @@ class AttendanceHardeningTest extends TestCase
             $event = "vacation_request_decided:{$leave->id}:{$status}";
             $this->assertDatabaseMissing('notifications', ['event_key' => $event]);
 
+            $this->assertAuditRollback(fn () => $this->patchJson($url, ['status' => $status]));
+            $this->assertSame('pending', $leave->fresh()->status->value);
+            $this->assertDatabaseMissing('notifications', ['event_key' => $event]);
             $this->patchJson($url, ['status' => $status])->assertOk()
                 ->assertJsonPath('data.status', $status)->assertJsonPath('data.can_decide', false);
             $this->patchJson($url, ['status' => $status === 'accepted' ? 'rejected' : 'accepted'])->assertForbidden();
 
+            $audit = DB::table('security_audit_events')->where('resource_type', 'leave_request')
+                ->where('resource_id', $leave->id)->where('outcome', 'success')->sole();
+            $this->assertSame('leave_'.strtolower($label), $audit->action);
+            $this->assertSame($trainee->trainer->user_id, $audit->actor_id);
             $notification = Notification::where('event_key', $event)->sole();
             $this->assertSame("Vacation Request {$label}", $notification->title);
             $this->assertSame($status, $notification->metadata['status']);
@@ -365,5 +374,75 @@ class AttendanceHardeningTest extends TestCase
         $this->assertDatabaseHas('absences', $attributes + ['reason' => 'Second historical duplicate', 'is_canonical' => null]);
         $this->expectException(UniqueConstraintViolationException::class);
         Absence::factory()->create($attributes);
+    }
+
+    public function test_privileged_attendance_and_leave_detail_audits_and_scoped_misses(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        $other = $this->attendanceTrainee();
+        $leave = $this->attendanceLeave($trainee, ['status' => 'accepted']);
+        $outside = $this->attendanceLeave($other);
+        $supervisor = $trainee->trainer->user;
+        $hr = $this->attendanceUser(UserRole::TRAINING_TEAM);
+        $this->actingAs($supervisor, 'api')->getJson('/api/v1/vacation_request/find/'.$outside->id)->assertForbidden();
+        foreach ([
+            [$supervisor, 'attendance_record', '/api/v1/attendance/trainees/', $trainee->id, $other->id],
+            [$hr, 'leave_request', '/api/v1/vacation_request/find/', $leave->id, $outside->id],
+        ] as [$actor, $type, $path, $visible, $foreign]) {
+            $this->actingAs($actor, 'api');
+            $this->assertAuditRollback(fn () => $this->getJson($path.$visible));
+            $this->getJson($path.$visible)->assertOk();
+            $this->assertDatabaseHas('security_audit_events', [
+                'action' => 'view', 'resource_type' => $type, 'resource_id' => $visible, 'actor_id' => $actor->id,
+            ]);
+            $body = $this->getJson($path.$foreign)->assertNotFound()->json();
+            $this->getJson($path.'999999')->assertNotFound();
+            $misses = DB::table('security_audit_events')->where('resource_type', $type)
+                ->where('action', 'scoped_lookup')->get();
+            $this->assertCount(2, $misses);
+            foreach ($misses as $event) {
+                $this->assertSame('failure', $event->outcome);
+                $this->assertNull($event->resource_id);
+                $this->assertSame($actor->id, $event->actor_id);
+                $this->assertNotNull($event->request_id);
+                $this->assertSame(['http_status' => 404], json_decode($event->metadata, true));
+            }
+            $armed = true;
+            DB::connection()->beforeExecuting(function (string $sql) use (&$armed) {
+                if ($armed && str_starts_with($sql, 'insert into') && str_contains($sql, 'security_audit_events')) {
+                    $armed = false;
+                    throw new \RuntimeException('private audit diagnostic');
+                }
+            });
+            $this->getJson($path.$foreign)->assertNotFound()->assertExactJson($body);
+            $this->assertFalse($armed);
+        }
+        $this->actingAs($trainee->user, 'api')->getJson('/api/v1/vacation_request/find/'.$leave->id)->assertOk();
+        $this->assertSame(2, DB::table('security_audit_events')->where('action', 'view')->count());
+    }
+
+    public function test_absence_history_is_atomic_and_unchanged_edits_are_skipped(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        $this->actingAs($trainee->trainer->user, 'api');
+        $create = fn () => $this->postJson("/api/v1/absence/recordAbsence/{$trainee->id}", ['reason' => 'Private reason']);
+        $this->assertAuditRollback($create);
+        $this->assertDatabaseEmpty('absences');
+        $create()->assertOk();
+        $absence = Absence::sole();
+        $url = '/api/v1/absence/'.$absence->id;
+        $edit = fn () => $this->patchJson($url, ['reason' => 'Updated reason']);
+        $this->assertAuditRollback($edit);
+        $this->assertSame('Private reason', $absence->fresh()->reason);
+        $edit()->assertOk();
+        $edit()->assertOk();
+        $delete = fn () => $this->deleteJson($url);
+        $this->assertAuditRollback($delete);
+        $this->assertFalse($absence->fresh()->trashed());
+        $delete()->assertOk();
+        $this->assertSoftDeleted($absence);
+        $events = DB::table('security_audit_events')->where('resource_type', 'absence')->where('resource_id', $absence->id)->get();
+        $this->assertEqualsCanonicalizing(['absence_created', 'absence_updated', 'absence_deleted'], $events->pluck('action')->all());
+        $this->assertStringNotContainsString('reason', $events->toJson());
     }
 }
