@@ -51,10 +51,9 @@ export default function AssignedRequestsPage() {
     }
     try {
       const data = await getMyAssignApi();
-      console.log(data);
       setAssigned(data.data);
-    } catch (error) {
-      console.log(error);
+    } catch {
+      toast.error(t("common:toast.error"));
     } finally {
       setLoading(false);
     }
@@ -80,11 +79,7 @@ export default function AssignedRequestsPage() {
 
   const handleViewDetails = async (a) => {
     setActionLoading(a.id);
-    // console.log(id)
-
-    // const data =await getApplicant (id);
     setApplicant(a);
-    // console.log(data)
     setActionLoading(null);
     if (!a) {
       return;

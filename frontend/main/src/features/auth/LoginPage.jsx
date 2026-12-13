@@ -55,7 +55,6 @@ export default function LoginPage() {
        * التوجيه حسب الدور
        */
       const module = roleRegistry[user.roles[0]];
-      console.log("Navigated to module:", module);
       if (!module) {
         throw new Error("هذا الدور غير مدعوم حاليًا");
       }
@@ -121,7 +120,6 @@ export default function LoginPage() {
                 type="email"
                 name="email"
                 required
-                defaultValue="training_team@syriatel.test"
               />
             </Field>
             <Field label={c("label.password")}>
@@ -129,7 +127,6 @@ export default function LoginPage() {
                 type="password"
                 name="password"
                 required
-                defaultValue="12345678"
               />
             </Field>
             <Button type="submit" size="lg" fullWidth loading={loading}>

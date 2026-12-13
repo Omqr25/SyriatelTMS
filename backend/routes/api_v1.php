@@ -463,6 +463,7 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('application')->group(function () {
             Route::get('{application_id}/attachments/{type}', [ApplicationController::class, 'downloadAttachment'])
+                ->middleware('role:HR,SUPERVISOR,TRAINEE')
                 ->name('applications.attachments.download')->whereNumber('application_id');
             Route::middleware('role:HR,SUPERVISOR')->group(function () {
                 Route::get('{application_id}', [ApplicationController::class, 'find'])->whereNumber('application_id');
@@ -477,8 +478,9 @@ Route::prefix('v1')->group(function () {
     });
     Route::prefix('applicant-export-downloads/{snapshot}/{artifact}')
         ->where(['snapshot' => '[0-9A-HJKMNP-TV-Z]{26}', 'artifact' => '[0-9]+'])
+        ->middleware([\App\Http\Middleware\UseApplicantExportToken::class, 'auth:api', EnsureApiSessionIsCurrent::class, 'role:HR'])
         ->controller(\App\Http\Controllers\Training\ApplicantExportDownloadController::class)->group(function () {
-            Route::post('ticket', 'ticket')->middleware('throttle:30,1');
+            Route::post('ticket', 'ticket');
             Route::get('download', 'download')->name('applicant-exports.download');
         });
 

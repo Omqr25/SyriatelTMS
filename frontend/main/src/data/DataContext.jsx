@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState } from 'react';
 import { APPLICANT_STATUS, INTERVIEW_STATUS } from '../constants';
 import {
   initialAnnouncements,
-  initialApplicants,
   initialAttendance,
   initialDepartments,
   initialInterviews,
@@ -26,12 +25,12 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function DataProvider({ children }) {
   const [applicants, setApplicants] = useState([]);
-  const [departments, setDepartments] = useState(initialDepartments);
-  const [supervisors, setSupervisors] = useState(initialSupervisors);
-  const [interviews, setInterviews] = useState(initialInterviews);
-  const [trainees, setTrainees] = useState(initialTrainees);
-  const [attendance] = useState(initialAttendance);
-  const [announcements, setAnnouncements] = useState(initialAnnouncements);
+  const [departments, setDepartments] = useState(import.meta.env.DEV ? initialDepartments : []);
+  const [supervisors, setSupervisors] = useState(import.meta.env.DEV ? initialSupervisors : []);
+  const [interviews, setInterviews] = useState(import.meta.env.DEV ? initialInterviews : []);
+  const [trainees, setTrainees] = useState(import.meta.env.DEV ? initialTrainees : []);
+  const [attendance] = useState(import.meta.env.DEV ? initialAttendance : []);
+  const [announcements, setAnnouncements] = useState(import.meta.env.DEV ? initialAnnouncements : []);
 
   // ---------- Loading ----------
   const [applicantsLoading, setApplicantsLoading] = useState(false);
@@ -50,8 +49,6 @@ export function DataProvider({ children }) {
       const data = await getApplicants();
 
       setApplicants(data.applicants ?? []);
-    } catch (error) {
-      console.error("Failed to load applicants:", error);
     } finally {
       setApplicantsLoading(false);
     }

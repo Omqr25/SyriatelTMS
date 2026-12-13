@@ -2,13 +2,11 @@ import api from "../axios";
 
 export const getDashboardDataApi = async () => {
   const response = await api.get("dashboard/hr");
-  console.log(response.data)
   return response.data;
 };
 
 export const getAllEvaluationApi = async () => {
   const response = await api.get("hr/current/evaluations");
-  console.log(response.data)
   return response.data;
 };
 

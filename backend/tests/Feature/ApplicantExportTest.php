@@ -289,6 +289,40 @@ class ApplicantExportTest extends TestCase
         $this->assertNull($task->file);
     }
 
+    public function test_export_ticket_and_cookie_recheck_current_hr_role_and_session(): void
+    {
+        $hr = $this->user();
+        $this->applicant();
+        $token = $this->postJson('/api/v1/auth/login', [
+            'email' => $hr->email, 'password' => '12345678',
+        ])->assertOk()->json('data.token');
+        $this->withToken($token);
+        $id = $this->start('excel');
+        $this->process($id, 'capture');
+        $part = $this->process($id, 'excel');
+        $url = "/api/v1/applicant-export-downloads/$id/$part->id/ticket";
+        $issue = fn ($credential) => $this->post($url, ['access_token' => $credential], ['Origin' => 'http://localhost']);
+
+        // A valid Authorization header cannot substitute for the form field or scoped cookie.
+        $issue('invalid')->assertUnauthorized();
+        $ticket = $issue($token)->assertStatus(303);
+        $link = $ticket->headers->get('Location');
+        $this->get($link)->assertUnauthorized();
+        $this->withUnencryptedCookie('tms_export', 'invalid')->get($link)->assertUnauthorized();
+        $this->withUnencryptedCookie('tms_export', $ticket->getCookie('tms_export', false)->getValue());
+        $this->get($link)->assertOk();
+        $this->get($link.'&extra=1')->assertForbidden();
+
+        $roles = $hr->roles()->allRelatedIds();
+        $hr->roles()->detach();
+        $issue($token)->assertForbidden();
+        $this->get($link)->assertForbidden();
+        $hr->roles()->sync($roles);
+        $hr->increment('session_version');
+        $issue($token)->assertUnauthorized();
+        $this->get($link)->assertUnauthorized();
+    }
+
     public function test_range_download_requires_current_hr_and_renewal_preserves_the_artifact(): void
     {
         $hr = $this->user();

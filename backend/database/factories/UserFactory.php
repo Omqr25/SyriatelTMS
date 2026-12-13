@@ -31,7 +31,7 @@ class UserFactory extends Factory
         return [
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
-            'password' => Hash::make('12345678'),
+            'password' => Hash::make(app()->environment('testing') ? '12345678' : Str::random(40)),
             'status' => UserStatus::ACTIVE,
             'phone_number' => fake()->phoneNumber(),
         ];

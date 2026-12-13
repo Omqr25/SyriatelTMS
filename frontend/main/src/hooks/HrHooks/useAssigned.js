@@ -16,12 +16,10 @@ export default function useAssign() {
       setError(null);
 
       const data = await getAllAssignApi();
-      console.log(data);
       setAssigned(data.data || []);
 
       return data;
     } catch (error) {
-      console.error("Failed to search applicants:", error);
       setError(error);
       return [];
     } finally {

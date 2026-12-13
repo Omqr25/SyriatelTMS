@@ -51,7 +51,6 @@ export default function TraineesPage() {
   const handleSubmit = async (e, forceClose) => {
      e.preventDefault();
     setLoadingFire(true);
-    console.log("tr", trainee);
     try {
       await fireTrainee(trainee.id, reason);
       toast.success(t("trainees.dismissed"));
@@ -60,7 +59,6 @@ export default function TraineesPage() {
     } catch (error) {
       const message =
         error.response?.data?.message || error.message || t("trainees.dismissFailed");
-      console.log(message);
       toast.error(Array.isArray(message) ? message.join("، ") : message);
     } finally {
       setLoadingFire(false);
