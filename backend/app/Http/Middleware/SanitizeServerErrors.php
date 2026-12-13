@@ -9,6 +9,14 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SanitizeServerErrors
 {
+    private const SAFE_HEADERS = [
+        'retry-after', 'www-authenticate', 'allow',
+        'x-ratelimit-limit', 'x-ratelimit-remaining', 'x-ratelimit-reset', 'ratelimit', 'ratelimit-policy',
+        'vary', 'access-control-allow-origin', 'access-control-allow-credentials', 'access-control-expose-headers',
+        'content-security-policy', 'content-security-policy-report-only', 'strict-transport-security',
+        'x-frame-options', 'x-content-type-options', 'referrer-policy', 'permissions-policy',
+    ];
+
     public function handle(Request $request, Closure $next): Response
     {
         return self::sanitize($request, $next($request));
@@ -25,10 +33,8 @@ class SanitizeServerErrors
         $message = __('messages.error.server_error', [], $locale);
         $type = strtolower(trim(explode(';', $response->headers->get('Content-Type', 'text/html'), 2)[0]));
 
-        $headers = $response->headers->all();
-        foreach (['content-length', 'content-encoding', 'content-range', 'content-disposition', 'etag'] as $header) {
-            unset($headers[$header]);
-        }
+        $headers = array_intersect_key($response->headers->all(), array_flip(self::SAFE_HEADERS));
+        $headers['cache-control'] = 'no-store, private';
 
         if ($response instanceof JsonResponse || $type === 'application/json' || str_ends_with($type, '+json')) {
             $body = json_decode((string) $response->getContent(), true);

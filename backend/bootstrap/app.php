@@ -6,7 +6,6 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\QueryException;
-use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -45,18 +44,13 @@ return Application::configure(basePath: dirname(__DIR__))
             SanitizeServerErrors::sanitize($request, $response));
 
         $exceptions->report(function (Throwable $e) {
-            if (! app()->resolved(Kernel::class)) {
-                return;
-            }
-
-            Log::error('Unexpected HTTP exception.', [
+            Log::error('Unexpected application exception.', [
                 'type' => $e::class,
                 'file' => $e->getFile(),
                 'line' => $e->getLine(),
             ]);
 
-            return false;
-        });
+        })->stop();
 
         $exceptions->render(function (AuthenticationException $e) {
             return response()->json(['message' => __('auth.unauthenticated')], 401);

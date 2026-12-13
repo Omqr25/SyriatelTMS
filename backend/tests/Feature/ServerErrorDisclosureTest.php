@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Exceptions\ErrorException;
 use Error;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Log;
@@ -65,7 +66,7 @@ class ServerErrorDisclosureTest extends TestCase
     public function test_debug_mode_keeps_the_public_response_generic_and_reports_only_safe_context(): void
     {
         config(['app.debug' => true]);
-        Log::shouldReceive('error')->once()->with('Unexpected HTTP exception.', \Mockery::on(
+        Log::shouldReceive('error')->once()->with('Unexpected application exception.', \Mockery::on(
             fn (array $context) => array_keys($context) === ['type', 'file', 'line']
                 && $context['type'] === Error::class
                 && $context['file'] === __FILE__,
@@ -75,6 +76,53 @@ class ServerErrorDisclosureTest extends TestCase
         $this->getJson('/api/test/server-failure', ['Accept-Language' => 'en'])
             ->assertStatus(500)
             ->assertExactJson(['message' => __('messages.error.server_error', [], 'en')]);
+    }
+
+    public function test_default_reporting_is_also_sanitized_without_an_http_kernel(): void
+    {
+        $this->assertFalse($this->app->resolved(Kernel::class));
+        $exception = new RuntimeException(self::MARKER);
+        Log::shouldReceive('error')->once()->with('Unexpected application exception.', [
+            'type' => RuntimeException::class,
+            'file' => $exception->getFile(),
+            'line' => $exception->getLine(),
+        ]);
+
+        report($exception);
+    }
+
+    public function test_replaced_error_body_drops_unsafe_headers_and_keeps_response_controls(): void
+    {
+        config(['cors.allowed_origins' => ['https://example.test', 'https://other.example.test']]);
+        Route::get('/api/test/server-failure', fn () => response()->json(['message' => self::MARKER], 503, [
+            'Retry-After' => '60',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Length' => '1234',
+            'Content-Encoding' => 'gzip',
+            'Content-Digest' => 'sha-256=:AAAA:',
+            'Content-Disposition' => 'attachment',
+            'Last-Modified' => 'Wed, 01 Jan 2025 00:00:00 GMT',
+            'ETag' => '"original"',
+            'Cache-Control' => 'public, max-age=600',
+            'X-Accel-Redirect' => '/private/original',
+            'X-Debug-Details' => self::MARKER,
+        ]));
+
+        $this->getJson('/api/test/server-failure', ['Origin' => 'https://example.test'])->assertStatus(503)
+            ->assertHeader('Retry-After', '60')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Access-Control-Allow-Origin', 'https://example.test')
+            ->assertHeader('Vary', 'Origin')
+            ->assertHeader('Content-Type', 'application/json')
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertHeaderMissing('Content-Length')
+            ->assertHeaderMissing('Content-Encoding')
+            ->assertHeaderMissing('Content-Digest')
+            ->assertHeaderMissing('Content-Disposition')
+            ->assertHeaderMissing('Last-Modified')
+            ->assertHeaderMissing('ETag')
+            ->assertHeaderMissing('X-Accel-Redirect')
+            ->assertHeaderMissing('X-Debug-Details');
     }
 
     public function test_explicit_html_server_errors_keep_their_media_type_and_status(): void
