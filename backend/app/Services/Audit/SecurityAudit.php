@@ -50,7 +50,15 @@ final class SecurityAudit
         ?int $program = null, array $metadata = [], ?UserRole $role = null, bool $system = false,
     ): void {
         try {
-            if ($role === null && $actor?->relationLoaded('roles') && $actor->roles->count() === 1) {
+            if ($action === 'logout' && $actor) {
+                try {
+                    $roles = $actor->roles()->useWritePdo()->limit(2)->get();
+                    $role = $roles->count() === 1 ? $roles->first()->role : null;
+                } catch (Throwable) {
+                    // Still record the revocation without guessing from cached roles.
+                    $role = null;
+                }
+            } elseif ($role === null && $actor?->relationLoaded('roles') && $actor->roles->count() === 1) {
                 $role = $actor->roles->first()->role;
             }
             $this->writer->record($action, $outcome, $type, $id, $actor?->id, $role, $program, $metadata, $system);
