@@ -2,6 +2,7 @@
 
 use App\Helpers\ApiCode;
 use App\Http\Middleware\SanitizeServerErrors;
+use App\Http\Middleware\SetAuditRequestContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -24,7 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->prepend(SanitizeServerErrors::class);
+        $middleware->prepend([SetAuditRequestContext::class, SanitizeServerErrors::class]);
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : route('login'));
 
         // Preserve the exact password entered in settings and the spacing in certificate text.

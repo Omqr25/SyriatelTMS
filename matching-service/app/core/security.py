@@ -16,24 +16,19 @@ def _unauthorized_error() -> HTTPException:
     )
 
 
-async def verify_api_key(api_key: str | None = Security(api_key_header)) -> str:
-    """Validate the X-API-Key header using constant-time UTF-8 byte comparison."""
+def has_valid_api_key(api_key: str | None) -> bool:
     expected = settings.INTERNAL_API_KEY
-    if (
-        not isinstance(expected, str)
-        or not expected
-        or not expected.strip()
-        or not isinstance(api_key, str)
-        or not api_key
-    ):
-        raise _unauthorized_error()
+    if not isinstance(expected, str) or not expected.strip() or not isinstance(api_key, str) or not api_key:
+        return False
 
     try:
-        api_key_bytes = api_key.encode("utf-8")
-        expected_bytes = expected.encode("utf-8")
-    except UnicodeEncodeError as exc:
-        raise _unauthorized_error() from exc
+        return hmac.compare_digest(api_key.encode("utf-8"), expected.encode("utf-8"))
+    except UnicodeEncodeError:
+        return False
 
-    if not hmac.compare_digest(api_key_bytes, expected_bytes):
+
+async def verify_api_key(api_key: str | None = Security(api_key_header)) -> str:
+    """Validate the X-API-Key header using constant-time UTF-8 byte comparison."""
+    if api_key is None or not has_valid_api_key(api_key):
         raise _unauthorized_error()
     return api_key

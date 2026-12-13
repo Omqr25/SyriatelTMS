@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Services\Audit\AuditRequestContext;
 use App\Services\Matching\MatchingServiceException;
 use Exception;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
 
 class MatchingServiceClient
 {
@@ -76,7 +78,10 @@ class MatchingServiceClient
         }
 
         $request = Http::baseUrl(rtrim(config('services.matching.url'), '/'))
-            ->withHeaders(['X-API-Key' => config('services.matching.api_key')])
+            ->withHeaders([
+                'X-API-Key' => config('services.matching.api_key'),
+                'X-Request-ID' => app(AuditRequestContext::class)->requestId ?? (string) Str::uuid(),
+            ])
             ->acceptJson()
             ->withoutRedirecting()
             ->connectTimeout(5)

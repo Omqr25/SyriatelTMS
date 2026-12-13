@@ -1,15 +1,14 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
 import logging
-import time
-import uuid
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from starlette.concurrency import run_in_threadpool
 
 from app.api.v1 import allocations, candidates, health, positions
 from app.core.config import settings
-from app.core.logging import request_id_ctx, setup_logging
+from app.core.logging import setup_logging
+from app.core.request_context import request_id_middleware
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -95,21 +94,7 @@ app = FastAPI(
 )
 
 
-@app.middleware("http")
-async def request_id_middleware(request: Request, call_next):
-    req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
-    token = request_id_ctx.set(req_id)
-    start = time.perf_counter()
-    try:
-        response = await call_next(request)
-    finally:
-        duration_ms = round((time.perf_counter() - start) * 1000, 2)
-        logger.info("%s %s (%.2fms)", request.method, request.url.path, duration_ms)
-        request_id_ctx.reset(token)
-
-    response.headers["X-Request-ID"] = req_id
-    return response
-
+app.middleware("http")(request_id_middleware)
 
 app.include_router(health.router)
 app.include_router(positions.router)
