@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Audit\SecurityAudit;
 use App\Enums\ApplicationAttachmentTypes;
 use App\Enums\ApplicationStatus;
 use App\Exceptions\ErrorException;
@@ -55,6 +56,7 @@ class ApplicationController extends Controller
     {
         $application = $this->applicationService->find($application_id);
         $this->authorize('view', $application);
+        app(SecurityAudit::class)->access('view', 'application', $application->id, $application->training_program_id);
         return $this->success(ApplicationResource::make($application));
     }
 
@@ -63,6 +65,7 @@ class ApplicationController extends Controller
         $application = Application::findOrFail($application_id);
         $this->authorize('view', $application);
         $application->load('answers.question', 'answers.options');
+        app(SecurityAudit::class)->access('view', 'application_answers', $application->id, $application->training_program_id);
 
         return $this->success([
             'application_form_id' => $application->application_form_id,

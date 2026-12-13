@@ -21,6 +21,7 @@ class EnsureApiSessionIsCurrent
             throw new AuthenticationException(guards: ['api']);
         }
 
+        $request->attributes->set('audit.actor', $user);
         $guard = Auth::guard('api');
         $payload = $guard->getToken() ? $guard->payload() : null;
         $surveyOnly = $payload?->get('survey_only') === true;
@@ -43,6 +44,7 @@ class EnsureApiSessionIsCurrent
         }
 
         if ($user->must_change_password && ! $request->routeIs('auth.change-password', 'auth.logout', 'auth.activity')) {
+            $request->attributes->set('audit.denial', true);
             throw new ErrorException(__('auth.passwordChangeRequired'), 403, ['reason' => 'password_change_required']);
         }
 

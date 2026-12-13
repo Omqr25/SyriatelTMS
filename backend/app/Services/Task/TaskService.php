@@ -2,6 +2,7 @@
 
 namespace App\Services\Task;
 
+use App\Services\Audit\SecurityAudit;
 use App\Enums\TrainingProgramOperation;
 use App\Services\Training\ProgramLifecycleGuard;
 use App\Models\TrainingProgram;
@@ -326,13 +327,17 @@ class TaskService
             $bytes = $disk->get($path);
             abort_if($bytes === null || $bytes === '', 404, 'Evidence file not found.');
 
-            return response()->json([
+            $response = response()->json([
                 'content' => base64_encode($bytes),
                 'mime_type' => $disk->mimeType($path) ?: 'application/octet-stream',
             ], 200, ['Cache-Control' => 'private, no-store']);
+        } else {
+            $response = $disk->download($path);
         }
+        app(SecurityAudit::class)->access('download', 'evidence', $evidence->id,
+            $evidence->task->milestone?->program?->training_program_id, ['artifact_part' => $fileIndex]);
 
-        return $disk->download($path);
+        return $response;
     }
 
     public function startTask(int $task_id)

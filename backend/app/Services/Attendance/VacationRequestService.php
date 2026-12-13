@@ -2,6 +2,7 @@
 
 namespace App\Services\Attendance;
 
+use App\Services\Audit\AccessDenial;
 use App\Enums\VacationRequestStatus;
 use App\Models\Trainee;
 use App\Models\TrainingProgram;
@@ -23,14 +24,14 @@ class VacationRequestService
 
     public function listForTrainee(Request $request)
     {
-        abort_unless(AttendanceAccess::traineeId($request->user('api')), 403);
+        AccessDenial::unless(AttendanceAccess::traineeId($request->user('api')), 403);
 
         return $this->list($request);
     }
 
     public function listForTrainer(Request $request)
     {
-        abort_unless(AttendanceAccess::supervisorId($request->user('api')), 403);
+        AccessDenial::unless(AttendanceAccess::supervisorId($request->user('api')), 403);
 
         return $this->list($request);
     }

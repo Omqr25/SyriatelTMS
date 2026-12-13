@@ -102,6 +102,7 @@ class EvaluationService
         if ($fresh->status !== UserStatus::ACTIVE
             || (int) $fresh->session_version !== (int) $user->session_version
             || ! $fresh->roles()->where('role', $role)->sharedLock()->first()) {
+            request()->attributes->set('audit.denial', true);
             throw new ErrorException(__('evaluation.unauthorized_view'), 403);
         }
         return $fresh;
@@ -179,7 +180,12 @@ class EvaluationService
 
     private function trainerId(User $user): int
     {
-        return $user->trainer?->id ?? throw new ErrorException(__('evaluation.unauthorized_create'), 403);
+        if (! $user->trainer) {
+            request()->attributes->set('audit.denial', true);
+            throw new ErrorException(__('evaluation.unauthorized_create'), 403);
+        }
+
+        return $user->trainer->id;
     }
 
     public function findRequest(int $request_id)

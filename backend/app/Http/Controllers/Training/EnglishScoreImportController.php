@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Audit\SecurityAudit;
 use App\Services\Training\ProgramWorkspace;
 use App\Services\Training\CurrentProgramRecords;
 use App\Helpers\ApiResponse;
@@ -64,6 +65,8 @@ class EnglishScoreImportController extends Controller
             ->when($request->boolean('exceptions'), fn ($query) => $query->whereIn('status', EnglishScoreImportService::EXCEPTIONS))
             ->orderBy('row_number')->paginate(25);
 
+        app(SecurityAudit::class)->access('view', 'english_score_import', $batch->id, $batch->training_program_id);
+
         return $this->successWithPagination(EnglishScoreImportRowResource::collection($rows));
     }
 
@@ -72,6 +75,7 @@ class EnglishScoreImportController extends Controller
         $batch = $this->visibleBatch($request, $id, $historicalProgramId);
         $rows = $batch->rows()->whereIn('status', EnglishScoreImportService::EXCEPTIONS)->orderBy('row_number');
         $locale = app()->getLocale();
+        app(SecurityAudit::class)->access('download', 'english_score_import', $batch->id, $batch->training_program_id);
 
         return response()->streamDownload(
             fn () => $workbook->writeExceptions($rows->cursor(), 'php://output', $locale),

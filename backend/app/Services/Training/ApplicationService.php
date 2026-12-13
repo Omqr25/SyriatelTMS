@@ -2,6 +2,7 @@
 
 namespace App\Services\Training;
 
+use App\Services\Audit\SecurityAudit;
 use App\Enums\ApplicationAttachmentTypes;
 use App\Enums\ApplicationStatus;
 use App\Enums\TrainingProgramOperation;
@@ -318,11 +319,14 @@ class ApplicationService
 
         Gate::forUser(auth('api')->user())->authorize('downloadAttachment', $application);
 
-        return $this->fileStorageService->downloadApplicationAttachment(
+        $response = $this->fileStorageService->downloadApplicationAttachment(
             $application,
             $type,
             $asJson,
         );
+        app(SecurityAudit::class)->access('download', 'attachment', $application->id, $application->training_program_id);
+
+        return $response;
     }
 
     public function assignApplication(int $application_id, int $trainer_id)

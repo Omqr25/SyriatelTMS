@@ -9,9 +9,12 @@ use Illuminate\Foundation\Queue\Queueable;
 
 final class SendRecoveryLink implements ShouldQueue, ShouldBeEncrypted
 {
-    use Queueable;
+    use Queueable, CorrelatesAuditRequests;
 
-    public function __construct(private string $email) {}
+    public function __construct(private string $email)
+    {
+        $this->captureAuditRequest();
+    }
 
     public function handle(AuthService $auth): void
     {

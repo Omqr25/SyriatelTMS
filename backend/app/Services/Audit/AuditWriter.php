@@ -10,7 +10,7 @@ use InvalidArgumentException;
 final class AuditWriter
 {
     private const ACTIONS = [
-        'login', 'logout', 'password_change', 'password_recovery', 'password_reset',
+        'login', 'logout', 'password_change', 'password_recovery', 'password_reset', 'activation_link', 'account_activation',
         'authorize', 'view', 'download', 'create', 'update', 'delete', 'decide', 'assign',
     ];
 
@@ -18,6 +18,8 @@ final class AuditWriter
         'account', 'application', 'attachment', 'certificate', 'applicant_export',
         'training_program', 'absence', 'leave_request', 'evaluation', 'reevaluation_request',
         'trainee', 'supervisor', 'interview', 'task', 'attendance_record',
+        'certificate_package', 'english_score_import', 'evidence', 'application_answers', 'api_route',
+        'export_report', 'export_manifest',
     ];
 
     public function __construct(private AuditRequestContext $context) {}
@@ -45,7 +47,7 @@ final class AuditWriter
         }
 
         $id = (string) Str::ulid();
-        DB::table('security_audit_events')->insert([
+        $stored = DB::table('security_audit_events')->insert([
             'id' => $id,
             'action' => $action,
             'outcome' => $outcome,
@@ -61,19 +63,24 @@ final class AuditWriter
             'metadata' => json_encode((object) $this->safeMetadata($metadata), JSON_THROW_ON_ERROR),
         ]);
 
+        if (! $stored) {
+            throw new \RuntimeException('Security audit insert failed.');
+        }
+
         return $id;
     }
 
     private function validResourceId(string $type, int|string|null $id): bool
     {
         return $id === null || (is_int($id) && $id > 0)
-            || ($type === 'applicant_export' && is_string($id) && Str::isUlid($id));
+            || ($type === 'certificate_package' && is_string($id) && Str::isUuid($id))
+            || (in_array($type, ['applicant_export', 'export_report', 'export_manifest'], true) && is_string($id) && Str::isUlid($id));
     }
 
     private function safeMetadata(array $metadata): array
     {
         $safe = [];
-        foreach (['http_status', 'revision', 'previous_revision', 'artifact_part', 'affected_count'] as $key) {
+        foreach (['http_status', 'revision', 'previous_revision', 'artifact_id', 'artifact_part', 'affected_count'] as $key) {
             $value = $metadata[$key] ?? null;
             if (is_int($value) && $value >= 0 && ($key !== 'http_status' || ($value >= 100 && $value <= 599))) {
                 $safe[$key] = $value;

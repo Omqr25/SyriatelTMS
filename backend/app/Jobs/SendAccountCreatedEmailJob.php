@@ -9,9 +9,12 @@ use Illuminate\Foundation\Queue\Queueable;
 
 class SendAccountCreatedEmailJob implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, CorrelatesAuditRequests;
 
-    public function __construct(public User $user) {}
+    public function __construct(public User $user)
+    {
+        $this->captureAuditRequest();
+    }
 
     public function handle(AuthService $auth): void
     {

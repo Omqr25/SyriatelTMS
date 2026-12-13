@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Attendance;
 
+use App\Services\Audit\AccessDenial;
 use App\Enums\VacationRequestStatus;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
@@ -46,7 +47,7 @@ class VacationRequestController extends Controller
 
     public function approved(Request $request, bool $current = false)
     {
-        abort_unless(AttendanceAccess::isHr($request->user('api')), 403);
+        AccessDenial::unless(AttendanceAccess::isHr($request->user('api')), 403);
 
         return $this->successWithPagination(VacationRequestResource::collection($this->vacationRequestService->list($request, $current)));
     }

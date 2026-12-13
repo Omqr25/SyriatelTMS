@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Certificate;
 
+use App\Services\Audit\SecurityAudit;
 use App\Http\Controllers\Controller;
 use App\Models\Certificate;
 use App\Services\Certificate\CertificateFilename;
@@ -53,17 +54,21 @@ class CertificateController extends Controller
             $bytes = $disk->get($certificate->path);
             abort_if($bytes === null || $bytes === '', 404, __('certificates.file_missing'));
 
-            return response()->json([
+            $response = response()->json([
                 'content' => base64_encode($bytes),
                 'mime_type' => 'application/pdf',
                 'filename' => $filename,
             ], 200, ['Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff']);
+        } else {
+            $response = $download
+                ? $disk->download($certificate->path, $filename, $headers + [
+                    'Access-Control-Expose-Headers' => 'Content-Disposition',
+                ])
+                : $disk->response($certificate->path, $filename, $headers, 'inline');
         }
-        return $download
-            ? $disk->download($certificate->path, $filename, $headers + [
-                'Access-Control-Expose-Headers' => 'Content-Disposition',
-            ])
-            : $disk->response($certificate->path, $filename, $headers, 'inline');
+        app(SecurityAudit::class)->access($download ? 'download' : 'view', 'certificate', $certificate->id, $certificate->training_program_id);
+
+        return $response;
     }
 
     public function preview(Request $request, Certificate $certificate)

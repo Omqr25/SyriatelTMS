@@ -2,6 +2,7 @@
 
 namespace App\Services\Attendance;
 
+use App\Services\Audit\AccessDenial;
 use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Exceptions\ErrorException;
@@ -46,7 +47,7 @@ class AbsenceService
     public function eligibleTrainees(User $user)
     {
         $trainerId = AttendanceAccess::supervisorId($user);
-        abort_unless($trainerId, 403);
+        AccessDenial::unless($trainerId, 403);
 
         $today = today();
         if (! $this->isWorkingDay($today)) {

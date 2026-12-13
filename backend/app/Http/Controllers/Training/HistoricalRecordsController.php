@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\Audit\SecurityAudit;
 use App\Enums\ApplicationAttachmentTypes;
 use App\Enums\VacationRequestStatus;
 use App\Http\Controllers\Certificate\CertificateController;
@@ -140,6 +141,15 @@ final class HistoricalRecordsController extends Controller
             ],
             default => [],
         };
+
+        $type = match ($kind) {
+            'applicants' => 'application', 'trainees' => 'trainee', 'attendance' => 'attendance_record',
+            'interviews' => 'interview', 'evaluations' => 'evaluation', 'absences' => 'absence',
+            'leave' => 'leave_request', default => null,
+        };
+        if ($type !== null) {
+            app(SecurityAudit::class)->access('view', $type, $row->id, $program->id);
+        }
 
         return $this->response(['data' => $this->summary($request, $kind, $row) + ['details' => $details]]);
     }

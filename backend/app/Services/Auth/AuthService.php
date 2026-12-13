@@ -12,6 +12,7 @@ use App\Helpers\ApiCode;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Mail\AccountCreatedMail;
 use App\Models\User;
+use App\Services\Audit\SecurityAudit;
 use App\Policies\SurveyPolicy;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
@@ -34,11 +35,13 @@ class AuthService
             Hash::make($request->password);
         }
         if ($user?->password === null || ! Hash::check($request->password, $user->password)) {
+            app(SecurityAudit::class)->account('login', null, 'failure');
             throw new ErrorException($failure, ApiCode::UNAUTHORIZED);
         }
 
         $surveyOnly = $user->hasCompletedTraining();
         if ($surveyOnly ? ! $this->canAccessExitSurvey($user) : $user->status !== UserStatus::ACTIVE) {
+            app(SecurityAudit::class)->account('login', null, 'failure');
             throw new ErrorException($failure, ApiCode::UNAUTHORIZED);
         }
 
@@ -50,6 +53,8 @@ class AuthService
             'roles' => $roles,
             ...($surveyOnly ? ['survey_only' => true] : []),
         ])->fromUser($user);
+
+        app(SecurityAudit::class)->account('login', $user, role: count($roles) === 1 ? $roles[0] : null);
 
         return [
             'token' => $token,
@@ -73,7 +78,9 @@ class AuthService
     }
 
     public function logout(){
+        $user = auth('api')->user();
         JWTAuth::invalidate(JWTAuth::getToken());
+        app(SecurityAudit::class)->account('logout', $user);
     }
 
     public function changePassword(array $data): void
@@ -93,6 +100,7 @@ class AuthService
 
             $this->replacePasswordAndRevokeSessions($user, $data['new_password']);
             Password::deleteToken($user);
+            app(SecurityAudit::class)->account('password_change', $user);
         }, 3);
     }
 
@@ -122,6 +130,7 @@ class AuthService
                 'email' => $account->email,
                 'status' => UserStatus::ACTIVE->value,
             ], static function (User $user, string $token) use ($activationUserId): void {
+                app(SecurityAudit::class)->account($activationUserId === null ? 'password_recovery' : 'activation_link', $user);
                 DB::afterCommit(static function () use ($user, $token, $activationUserId): void {
                     if ($activationUserId !== null) {
                         Mail::to($user->email)->send(
@@ -141,6 +150,7 @@ class AuthService
         return DB::transaction(function () use ($data) {
             // Hold the same lock as a signed-in password change before validating the reset token.
             $user = $this->lockActiveRecoveryAccount($data['email']);
+            $activation = $user?->password === null;
             $digest = hash('sha256', $data['token']);
             // Run the broker's timebox even for ineligible users. A null primary key cannot match.
             $status = Password::reset(
@@ -158,6 +168,8 @@ class AuthService
                 $replayed = hash_equals((string) $user?->consumed_activation_digest, $digest);
                 throw new ErrorException(__('passwords.token'), $replayed ? 410 : 422);
             }
+
+            app(SecurityAudit::class)->account($activation ? 'account_activation' : 'password_reset', $user);
 
             return ['user_id' => $user->id, 'session_version' => (int) $user->refresh()->session_version];
         }, 3);

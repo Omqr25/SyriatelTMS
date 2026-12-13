@@ -94,6 +94,22 @@ class HistoricalRecordsTest extends TestCase
         $this->getJson($path.'/certificates/'.$certificate->id.'/file/download?format=json')->assertOk()
             ->assertJsonPath('content', base64_encode('%PDF-test'));
         $this->getJson($this->path($other->application->training_program_id).'/certificates/'.$certificate->id.'/file/preview')->assertNotFound();
+        $this->assertDatabaseCount('security_audit_events', 6);
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'download', 'resource_type' => 'certificate', 'resource_id' => $certificate->id,
+            'actor_id' => $hr->id, 'program_id' => $program->id,
+        ]);
+        \Illuminate\Support\Facades\DB::connection()->beforeExecuting(function (string $sql) {
+            if (str_starts_with($sql, 'insert into') && str_contains($sql, 'security_audit_events')) {
+                throw new \RuntimeException('private-diagnostic');
+            }
+        });
+        $this->getJson($path.'/applicants')->assertOk();
+        foreach (['/applicants/'.$applicant->id, '/applicants/'.$applicant->id.'/attachments/cv?format=json',
+            '/certificates/'.$certificate->id.'/file/download'] as $suffix) {
+            $this->getJson($path.$suffix)->assertStatus(503)->assertHeaderMissing('Content-Disposition')
+                ->assertExactJson(['message' => __('messages.error.server_error')]);
+        }
     }
 
     public function test_historical_attendance_only_returns_accepted_leave(): void

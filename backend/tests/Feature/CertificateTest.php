@@ -107,6 +107,11 @@ class CertificateTest extends TestCase
         foreach (['preview', 'download'] as $action) {
             $this->getJson('/api/v1/certificates/' . $id . '/' . $action)->assertForbidden();
         }
+        $this->assertDatabaseCount('security_audit_events', 2);
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'authorize', 'outcome' => 'denied', 'actor_id' => $other->user->id,
+            'resource_type' => 'certificate', 'resource_id' => $id,
+        ]);
         $this->getJson('/api/v1/certificates/issuance/options')->assertForbidden();
         $this->postJson('/api/v1/certificates/trainees/' . $other->id)->assertForbidden();
     }

@@ -214,6 +214,11 @@ final class CertificatePackagesTest extends TestCase
         $this->postJson($path.'/'.$id.'/retry')->assertNotFound();
         $this->getJson($path.'/'.$id.'/download')->assertNotFound();
 
+        $this->assertSame(2, DB::table('security_audit_events')->where([
+            'actor_id' => $colleague->id, 'resource_type' => 'certificate_package',
+            'resource_id' => $id, 'outcome' => 'denied',
+        ])->count());
+
         $this->actingAs($hr, 'api');
         $disk = Storage::disk('local');
         $original = $disk->get($b->path);
