@@ -24,7 +24,9 @@ class EnsureUserHasRole
             throw new ErrorException(__('auth.unauthenticated'),ApiCode::UNAUTHORIZED);
         }
 
-        $hasRole = $user->roles()->whereIn('role', $roles)->exists();
+        $hasRole = $user->load('roles')->roles->contains(
+            fn ($role) => in_array($role->role->value, $roles, true)
+        );
         if (!$hasRole) {
             throw new ErrorException(__('auth.unauthorized'),ApiCode::FORBIDDEN);
         }

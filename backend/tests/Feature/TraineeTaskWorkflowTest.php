@@ -109,18 +109,54 @@ class TraineeTaskWorkflowTest extends TestCase
         $this->get($download)->assertOk();
     }
 
-    public function test_team_visibility_does_not_allow_mutations_or_private_feedback(): void
+    public function test_revoked_roles_cannot_use_retained_profiles_on_shared_task_routes(): void
+    {
+        $this->task->update(['status' => TaskStatus::IN_PROGRESS]);
+        $id = $this->upload()->assertOk()->json('data.id');
+        $urls = [$this->url(), '/api/v1/task/'.$this->task->milestone_id.'/tasks', "/api/v1/task/$id/download"];
+
+        foreach ([$this->trainee->user, $this->trainer->user] as $user) {
+            $this->actingAs($user, 'api');
+            foreach ($urls as $url) {
+                $this->getJson($url)->assertOk();
+            }
+            $remaining = $user->id === $this->trainer->user_id ? 'TRAINEE' : 'SUPERVISOR';
+            $user->roles()->sync([Role::where('role', $remaining)->firstOrFail()->id]);
+            foreach ($urls as $url) {
+                $this->getJson($url)->assertForbidden();
+            }
+        }
+    }
+
+    public function test_attachment_requires_current_trainee_role_even_with_a_retained_profile(): void
+    {
+        $application = $this->trainee->application;
+        $application->update(['cv' => 'application/cv.pdf']);
+        Storage::disk('private')->put($application->cv, 'CV');
+        $url = "/api/v1/application/{$application->id}/attachments/cv";
+        $this->get($url)->assertOk();
+        $this->trainee->user->roles()->sync([Role::where('role', 'SUPERVISOR')->firstOrFail()->id]);
+        $this->getJson($url)->assertForbidden();
+        $this->getJson($url.'?format=json')->assertForbidden();
+        $this->actingAs($this->user('HR'), 'api')->get($url)->assertOk();
+    }
+
+    public function test_peers_cannot_access_another_trainees_tasks(): void
     {
         $this->task->update(['status' => TaskStatus::IN_PROGRESS]); $id=$this->upload()->assertOk()->json('data.id');
         $peer = Trainee::factory()->create(['user_id' => $this->user('TRAINEE')->id, 'trainer_id' => $this->trainer->id,
             'department_id' => $this->trainee->department_id, 'application_id' => Application::factory()->create([
                 'training_program_id' => $this->trainee->application->training_program_id, 'status' => 'active',
             ])->id]);
-        $this->actingAs($peer->user, 'api')->getJson($this->url())->assertOk()->assertJsonMissingPath('data.task.evidences')->assertJsonPath('data.task.can_submit', false);
+        $this->actingAs($peer->user, 'api')->getJson($this->url())->assertForbidden();
         $this->postJson($this->url('/start'))->assertForbidden(); $this->upload()->assertForbidden();
         $this->getJson('/api/v1/task/'.$id.'/download')->assertForbidden();
         $this->getJson('/api/v1/task/'.$id.'/download?format=json')->assertForbidden();
-        $this->getJson('/api/v1/myProgram')->assertOk()->assertJsonPath('data.phases.0.tasks.0.id', $this->task->id);
+        $this->getJson('/api/v1/myProgram')->assertOk()->assertJsonCount(0, 'data.phases.0.tasks');
+        $this->getJson('/api/v1/task/'.$this->task->milestone_id.'/tasks')->assertOk()->assertJsonCount(0, 'data');
+
+        $this->task->update(['trainee_id' => $peer->id]);
+        $this->getJson($this->url())->assertOk();
         $otherDepartment = Department::factory()->create();
         $otherTrainer = Trainer::factory()->create(['user_id' => $this->user('SUPERVISOR')->id, 'department_id' => $otherDepartment->id]);
         foreach (['trainer_id' => $otherTrainer->id, 'department_id' => $otherDepartment->id] as $field => $otherId) {
@@ -174,7 +210,7 @@ class TraineeTaskWorkflowTest extends TestCase
         $this->get('/api/v1/task/'.$id.'/download')->assertOk();
     }
 
-    public function test_subtasks_are_saved_by_supervisor_and_visible_read_only_to_team(): void
+    public function test_subtasks_are_saved_by_supervisor_and_visible_read_only_to_assignee(): void
     {
         $this->actingAs($this->trainer->user, 'api');
         $payload = ['name'=>'API exercise', 'priority'=>2, 'description'=>'Build an endpoint', 'deadline'=>now()->addDay()->toIso8601String(),

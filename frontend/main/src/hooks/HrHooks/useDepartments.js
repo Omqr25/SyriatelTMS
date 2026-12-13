@@ -16,14 +16,8 @@ export default function useDepartments() {
     try {
         const data= await  getDepartmentsApi();
         setDepartments(data.data)
-        // console.log("su:", supervisors)
      
-    } catch (error) {
-      const message =
-        error.response?.data?.message || error.message || "error";
-      console.error("Error fetching programs:", message);
-      throw error;
-    }finally{
+    } finally {
        if (silent) {
           setRefreshing(false);
         } else {
@@ -37,16 +31,10 @@ export default function useDepartments() {
     try {
         const data= await  createDepartmentsApi(formData);
         // setDepartments(data.data)
-        // console.log("de:", data )
         await   getDepartments(true)
         return data
      
-    } catch (error) {
-      const message =
-        error.response?.data?.message || error.message || "error";
-      console.error("Error fetching programs:", message);
-      throw error;
-    }finally{
+    } finally {
       setLoadingCreate(false)
     }
   }, []);

@@ -21,6 +21,16 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+async function submitLogin() {
+  const button = await screen.findByRole('button', { name: 'Log in' });
+  for (const [name, value] of [['email', 'user@example.test'], ['password', 'temporary-fixture-password']]) {
+    const field = button.form.elements.namedItem(name);
+    expect(field.value).toBe('');
+    fireEvent.change(field, { target: { value } });
+  }
+  fireEvent.click(button);
+}
+
 function restrictedToken(role) {
   const exp = Math.floor(Date.now() / 1000) + 600;
   return `header.${btoa(JSON.stringify({ sub: 42, exp, roles: [role], must_change_password: true, session_version: 2 }))}.signature`;
@@ -62,7 +72,7 @@ it('opens password settings right after login with a temporary password', async 
     .mockResolvedValueOnce({ data: {} });
   open('/login');
 
-  fireEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  await submitLogin();
 
   expect(await screen.findByRole('heading', { name: 'Change password' })).toBeTruthy();
   expect(screen.getByLabelText('Current path').textContent).toBe('/supervisor/settings/password');
@@ -106,7 +116,7 @@ it('returns a trainee to the requested survey after sign-in', async () => {
   } } });
   open('/trainee/surveys/12');
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Log in' }));
+  await submitLogin();
   expect(await screen.findByRole('heading', { name: 'Exit survey' })).toBeTruthy();
   expect(screen.getByLabelText('Current path').textContent).toBe('/trainee/surveys/12');
   expect(get.mock.calls.map(([path]) => path)).toEqual(['trainee/surveys/12']);

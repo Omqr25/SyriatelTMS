@@ -40,12 +40,14 @@ class TaskService
     public function findAll(int $milestone_id)
     {
         $milestone = $this->findMilestone($milestone_id)->load('program.trainingProgram');
-        $gate = Gate::forUser(auth('api')->user());
+        $user = auth('api')->user();
+        $gate = Gate::forUser($user);
         $gate->authorize('viewMilestone', $milestone);
 
         return $milestone->tasks()->chaperone()
             ->when($gate->denies('view', $milestone->program),
-                fn ($query) => $query->where('status', '!=', TaskStatus::DRAFT->value))
+                fn ($query) => $query->where('trainee_id', $user->trainee->id)
+                    ->where('status', '!=', TaskStatus::DRAFT->value))
             ->with('trainee.user.roles', 'trainee.department', 'attachments')
             ->orderByDesc('created_at')
             ->get();

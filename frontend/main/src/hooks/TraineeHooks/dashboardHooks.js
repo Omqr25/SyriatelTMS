@@ -19,8 +19,7 @@ export default function DashboardHooks() {
                 { label: "completed_tasks_count", value: dashboardData['completed_tasks_count'], icon: CalendarCheck },
                 { label: "assigned_tasks_count", value: dashboardData['assigned_tasks_count'], icon: AlertCircle }
             ])
-        } catch (err) {
-            console.error("Failed to fetch dashboard:", err);
+        } catch {
             setError(true);
         } finally {
             setLoadingData(false);

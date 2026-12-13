@@ -33,7 +33,6 @@ export default function useAssigned() {
         setLoadingAction("");
         return data;
       } catch (error) {
-        console.log(error);
         setError(error);
         setLoadingAction("");
       }
@@ -63,7 +62,6 @@ export default function useAssigned() {
       const data = await getMyProgramApi();
       setMyPrograms(data.data);
     } catch (error) {
-      console.log(error);
       setError(error);
       throw error;
     } finally {
@@ -80,7 +78,6 @@ export default function useAssigned() {
       const data = await getProgramApi(id);
       setProgram(data.data);
     } catch (error) {
-      console.log(error);
       setError(error);
     } finally {
       setLoadingAction("");
@@ -91,11 +88,9 @@ export default function useAssigned() {
     setLoadingAction(id);
     try {
       const data = await deleteProgramApi(id);
-      console.log("delete", data);
       await getMyPrograms(true);
       return data.message;
     } catch (error) {
-      console.log(error);
       setError(error);
       throw error;
     } finally {
@@ -110,9 +105,7 @@ export default function useAssigned() {
     try {
       const data = await getTaskApi(taskId);
       setTask({ ...data.data.task, can_update: data.data.can_update });
-      console.log(`indied the api => ${data.data}`)
     } catch (error) {
-      console.log(error);
       setError(error);
     } finally {
       setLoading(false);
@@ -127,7 +120,6 @@ export default function useAssigned() {
       const data = await getReevaluationRequestsApi(locale);
       setReevaluationRequests(data.data);
     } catch (error) {
-      console.log(error);
       setError(error);
     } finally {
       setLoading(false);

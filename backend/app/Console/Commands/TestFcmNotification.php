@@ -3,8 +3,6 @@
 namespace App\Console\Commands;
 
 use App\Models\User;
-use Illuminate\Console\Attributes\Description;
-use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 use Kreait\Firebase\Contract\Messaging;
@@ -21,8 +19,13 @@ class TestFcmNotification extends Command
 
     protected $description = 'Send a test Firebase push notification';
 
-    public function handle(Messaging $messaging): int
+    public function handle(): int
     {
+        if (! app()->environment('local', 'development', 'testing')) {
+            $this->error('Test notifications are disabled outside development and testing.');
+            return self::FAILURE;
+        }
+
         $user = User::find($this->argument('userId'));
 
         if (!$user) {
@@ -47,7 +50,7 @@ class TestFcmNotification extends Command
                     )
                 );
 
-            $messaging->send($message);
+            app(Messaging::class)->send($message);
 
             $this->info('Firebase accepted the notification.');
             return self::SUCCESS;

@@ -35,17 +35,21 @@ class DatabaseSeeder extends Seeder
             |--------------------------------------------------------------------------
             */
 
-            $trainingTeamRole = Role::create([
+            $trainingTeamRole = Role::firstOrCreate([
                 'role' => UserRoleEnum::TRAINING_TEAM->value,
             ]);
 
-            $trainerRole = Role::create([
+            $trainerRole = Role::firstOrCreate([
                 'role' => UserRoleEnum::TRAINER->value,
             ]);
 
-            $traineeRole = Role::create([
+            $traineeRole = Role::firstOrCreate([
                 'role' => UserRoleEnum::TRAINEE->value,
             ]);
+
+            if (! app()->environment('local', 'development', 'testing')) {
+                return;
+            }
 
             /*
             |--------------------------------------------------------------------------

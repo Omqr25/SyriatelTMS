@@ -107,7 +107,6 @@ export const createEvaluationApi = async (id, body, locale) => {
 
 export const getDashboardDataSupervisorApi = async () => {
   const response = await api.get("dashboard/trainer");
-  // console.log(response.data)
   return response.data;
 };
 
