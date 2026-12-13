@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Queue\WorkerOptions;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -33,6 +34,42 @@ final class SecurityAuditAccessTest extends TestCase
                 throw new RuntimeException('private-diagnostic');
             }
         });
+    }
+
+    public static function logoutRoles(): array
+    {
+        return [
+            'current role' => [['SUPERVISOR'], 'SUPERVISOR'],
+            'removed' => [[], null],
+            'ambiguous' => [['HR', 'TRAINEE'], null],
+            'lookup failed' => [['HR'], null, true],
+        ];
+    }
+
+    #[DataProvider('logoutRoles')]
+    public function test_logout_uses_current_sole_role_and_revokes_even_if_lookup_fails(
+        array $roles, ?string $expected, bool $failLookup = false,
+    ): void {
+        $this->user->load('roles');
+        $token = Auth::guard('api')->login($this->user);
+        $this->user->roles()->sync(array_map(fn ($role) => Role::firstOrCreate(['role' => $role])->id, $roles));
+        $attempted = false;
+        DB::connection()->beforeExecuting(function ($sql) use ($failLookup, &$attempted) {
+            if ($failLookup && str_contains($sql, 'user_roles')) {
+                $attempted = true;
+                throw new RuntimeException('private-lookup');
+            }
+        });
+
+        $this->withToken($token)->getJson('/api/v1/auth/logout')->assertOk();
+        $this->assertSame($failLookup, $attempted);
+        $this->assertDatabaseCount('security_audit_events', 1);
+        $this->assertDatabaseHas('security_audit_events', [
+            'action' => 'logout', 'actor_id' => $this->user->id, 'actor_role' => $expected,
+        ]);
+        Auth::guard('api')->unsetToken();
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson('/api/v1/hr/profile')->assertUnauthorized();
     }
 
     public function test_login_and_logout_handle_storage_failures_without_leaks(): void

@@ -45,6 +45,10 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::table('training_program_audits')->useWritePdo()->exists()) {
+            throw new RuntimeException('Cannot roll back a populated training_program_audits table.');
+        }
+
         Schema::dropIfExists('training_program_audits');
         Schema::dropIfExists('training_program_calendar');
         Schema::table('training_programs', function (Blueprint $table) {

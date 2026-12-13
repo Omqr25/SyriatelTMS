@@ -18,7 +18,7 @@ Laravel issues a UUIDv4 per HTTP request and ignores inbound request IDs and for
 
 The Laravel matching client forwards the request ID. The matching service retains only canonical UUIDv4 IDs received with a valid matching API key. It generates an independent ID otherwise. The existing private matching boundary and managed API key are prerequisites. Laravel's three matching jobs carry only the ID and restore the previous context on success or exception. Jobs started outside HTTP get their own ID. Jobs queued before deployment use their Laravel payload UUID so retries remain correlated. No requester IP or identity is propagated through the job.
 
-Developer A owns authentication and authorization behavior and should wire B2.2 hooks after agreeing on audit-sink failure behavior and event semantics. Developer C owns production proxy evidence, addressing and matching ingress. Audit retention, reader authorization, deployment-level append-only grants, and external collection will be addressed with Security and infrastructure in B3.
+Developer A owns authentication and authorization behavior and should wire B2.2 hooks after agreeing on audit-sink failure behavior and event semantics. Developer C owns production proxy evidence, addressing and matching ingress. Database grants depend on C3. Infrastructure owns technical log protection, retention, backup, retrieval and collection.
 
 ## Approved access and cancellation follow-up
 
@@ -28,4 +28,10 @@ Saved evaluation details, individual staff attendance and leave details, intervi
 
 Cancellation of already-approved leave records `leave_cancelled/success` inside the locked mutation transaction before notification. A required write failure rolls back the cancellation. Pending self-service cancellations retain their existing behavior.
 
-Failed-job exception storage and its retention and access controls are deferred to B3. This follow-up does not alter the queue failure provider.
+## B3 deployment and rollback
+
+- No new migration is required. Each affected migration refuses rollback before its first DDL statement when its own history table (training_program_audits or failed_jobs) contains rows. This does not guard other migrations in a batch, concurrent writers, direct SQL or database resets.
+- Use a schema-compatible code-only rollback. Pause dispatch, drain or stop workers, deploy a compatible build against the unchanged database, refresh configuration caches as appropriate and restart workers. Never run schema rollback or clear history to downgrade. A pre-B3 build loses these guards and can store raw exceptions again. Keep workers stopped until a redaction-compatible build is available.
+- Restart long-lived workers on upgrade. With the standard database-uuids failure driver, new exception fields contain only JOB_FAILED, JOB_TIMEOUT or JOB_ATTEMPTS_EXHAUSTED. Other drivers, existing records and retry payloads are unchanged. Restrict access because legacy exceptions and payloads may contain sensitive data. Normal retry and removal semantics still apply.
+- Logout invalidates the token before best-effort auditing. Record the sole current database role or null for missing, ambiguous or unavailable role information.
+- English-score preview pruning is unchanged pending owner classification. SEC-022 grants remain with C3, SEC-029 export awaits supervisor approval, and SEC-023 and SEC-025 through SEC-028 require infrastructure evidence.

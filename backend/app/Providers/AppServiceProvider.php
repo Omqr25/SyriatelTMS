@@ -12,12 +12,14 @@ use App\Observers\PositionObserver;
 use App\Policies\EvaluationPolicy;
 use App\Policies\InterviewPolicy;
 use App\Policies\TaskPolicy;
+use App\Queue\SafeFailedJobProvider;
 use App\Services\Auth\PasswordLink;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Console\ServeCommand as LaravelServeCommand;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Queue\Failed\DatabaseUuidFailedJobProvider;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
@@ -32,6 +34,15 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->extend(LaravelServeCommand::class, fn () => new ServeCommand);
+        $this->app->extend('queue.failer', static function ($provider, $app) {
+            if ($provider::class !== DatabaseUuidFailedJobProvider::class) {
+                return $provider;
+            }
+
+            $config = $app['config']['queue.failed'];
+
+            return new SafeFailedJobProvider($app['db'], $config['database'], $config['table']);
+        });
     }
 
     /**
