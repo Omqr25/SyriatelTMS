@@ -94,3 +94,25 @@ it('offers account activation without consuming the link on page load', async ()
     password: 'chosen-password', password_confirmation: 'chosen-password',
   });
 });
+
+it.each(['token=only-token', 'email=person%40example.test'])(
+  'blocks an incomplete activation link with %s before submission',
+  (query) => {
+    render(<AuthProvider><MemoryRouter initialEntries={['/reset-password?activate=1&' + query]}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <PasswordRecoveryPage reset />
+    </MemoryRouter></AuthProvider>);
+    expect(screen.getByRole('alert').textContent).toBe('recovery.invalidLink');
+    expect(screen.queryByRole('button', { name: 'recovery.activateSubmit' })).toBeNull();
+  },
+);
+
+it('keeps the activation email read-only and blocks mismatched passwords locally', () => {
+  const session = showRecovery(42, true);
+  expect(screen.getByDisplayValue('person@example.test').readOnly).toBe(true);
+  fireEvent.change(screen.getByLabelText('recovery.newPassword'), { target: { value: 'chosen-password' } });
+  fireEvent.change(screen.getByLabelText('recovery.confirmPassword'), { target: { value: 'different-password' } });
+  fireEvent.click(screen.getByRole('button', { name: 'recovery.activateSubmit' }));
+  expect(screen.getByRole('alert').textContent).toBe('recovery.passwordMismatch');
+  expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(session);
+});

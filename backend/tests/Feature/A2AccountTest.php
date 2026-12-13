@@ -41,6 +41,7 @@ final class A2AccountTest extends TestCase
 
         $user = User::where('email', $email)->sole();
         $this->assertTrue($user->must_change_password);
+        $this->assertNull($user->password);
         $job = new SendAccountCreatedEmailJob($user);
         $this->assertStringNotContainsString('password', serialize($job));
         $mail = Mail::mailer()->getSymfonyTransport()->messages()->sole()->getOriginalMessage();
@@ -60,7 +61,7 @@ final class A2AccountTest extends TestCase
         $this->postJson(self::RESET, $body)->assertOk()->assertJsonPath('data.session_version', 1);
         $this->assertFalse($user->fresh()->must_change_password);
         $this->assertTrue(Hash::check($password, $user->fresh()->password));
-        $this->postJson(self::RESET, $body)->assertUnprocessable();
+        $this->postJson(self::RESET, $body)->assertStatus(410);
         $this->postJson(self::LOGIN, ['email' => $email, 'password' => $password])->assertOk();
         $this->travel(2)->minutes();
         dispatch_sync($job);

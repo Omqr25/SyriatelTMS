@@ -12,7 +12,6 @@ use App\Models\Trainer;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class TrainerService
 {
@@ -33,7 +32,6 @@ class TrainerService
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'phone_number' => $data['phone_number'],
-                'password' => Str::random(64),
                 'must_change_password' => true,
                 'status' => UserStatus::ACTIVE,
             ]);

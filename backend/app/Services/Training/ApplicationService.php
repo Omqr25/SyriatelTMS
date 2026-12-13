@@ -729,7 +729,6 @@ class ApplicationService
                 'name' => $application->full_name,
                 'email' => $application->email,
                 'phone_number' => $application->phone_number,
-                'password' => Str::random(64),
                 'must_change_password' => true,
                 'status' => UserStatus::ACTIVE,
             ]);

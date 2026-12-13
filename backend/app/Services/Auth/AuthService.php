@@ -29,11 +29,11 @@ class AuthService
 
         $user = User::where('email', $request->email)->first();
         $failure = __('auth.failed', locale: $request->getPreferredLanguage(['en', 'ar']));
-        if (! $user) {
+        if ($user?->password === null) {
             // Pay the password hashing cost for unknown accounts too.
             Hash::make($request->password);
         }
-        if (! $user || ! Hash::check($request->password, $user->password)) {
+        if ($user?->password === null || ! Hash::check($request->password, $user->password)) {
             throw new ErrorException($failure, ApiCode::UNAUTHORIZED);
         }
 
@@ -87,7 +87,7 @@ class AuthService
             if ($user->hasCompletedTraining()) {
                 throw new TrainingProgramEnded;
             }
-            if (! Hash::check($data['current_password'], $user->password)) {
+            if ($user->password === null || ! Hash::check($data['current_password'], $user->password)) {
                 throw new ErrorException(__('auth.password'), ApiCode::BAD_REQUEST);
             }
 
@@ -141,14 +141,22 @@ class AuthService
         return DB::transaction(function () use ($data) {
             // Hold the same lock as a signed-in password change before validating the reset token.
             $user = $this->lockActiveRecoveryAccount($data['email']);
+            $digest = hash('sha256', $data['token']);
             // Run the broker's timebox even for ineligible users. A null primary key cannot match.
             $status = Password::reset(
                 ['id' => $user?->id, 'status' => UserStatus::ACTIVE->value] + $data,
-                fn (User $account, string $password) => $this->replacePasswordAndRevokeSessions($account, $password),
+                function (User $account, string $password) use ($digest) {
+                    if ($account->password === null) {
+                        // Keep only a non-redeemable receipt for the first password setup.
+                        $account->consumed_activation_digest = $digest;
+                    }
+                    $this->replacePasswordAndRevokeSessions($account, $password);
+                },
             );
 
             if ($status !== Password::PASSWORD_RESET) {
-                throw new ErrorException(__('passwords.token'), 422);
+                $replayed = hash_equals((string) $user?->consumed_activation_digest, $digest);
+                throw new ErrorException(__('passwords.token'), $replayed ? 410 : 422);
             }
 
             return ['user_id' => $user->id, 'session_version' => (int) $user->refresh()->session_version];

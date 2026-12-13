@@ -1,10 +1,12 @@
 # Account activation and password recovery
 
-HR creates a supervisor or activates an accepted trainee through the existing workflows. The server sets an unshared random password and queues an invitation after commit. The worker creates a one-use link. Opening it displays a form. Submitting a valid password and matching confirmation consumes the token, clears the mandatory password change flag, revokes previous sessions and device registrations, and returns the user to sign-in. Existing temporary-password users can still change their password.
+HR creates a supervisor or activates an accepted trainee through the existing workflows. The server leaves the password NULL and queues an invitation after commit. The worker creates a one-use link. Opening it displays a form. Submitting a valid password and matching confirmation consumes the token, clears the mandatory password change flag, revokes previous sessions and device registrations, and returns the user to sign-in. Existing temporary-password users can still change their password.
 
 Activation and recovery share Laravel's password broker. There is one current token per email, a 60-minute lifetime and a 60-second interval between issues. A newer link invalidates the older one. If an invitation expires, use **Forgot your password** on the login page. The activation query flag changes the form wording only.
 
 ## Deployment
+
+- Run `php artisan migrate --force` before deploying the new provisioning code. Rollback refuses to restore the NOT NULL constraint while invitations still lack a chosen password.
 
 - Serve the API and both portals over HTTPS. Reject plaintext traffic at the edge before it can carry credentials. The backend also rejects insecure API and reset-page requests outside local, development and testing environments.
 - Set `APP_URL` to the backend HTTPS origin and `FRONTEND_URL` to the main portal HTTPS base URL. Omit `FRONTEND_URL` to use the backend reset form in production. Local development defaults to `http://localhost:5173`. Neither URL should contain credentials, a query or a fragment.
@@ -16,5 +18,5 @@ Activation and recovery share Laravel's password broker. There is one current to
 
 - Failed sign-ins return the same localized 401. Existing exit-survey access remains limited to eligible users.
 - `POST /api/v1/auth/forgotPassword` accepts a valid email with the same 200 response regardless of membership or throttling. The worker checks eligibility before sending. Malformed addresses return 422.
-- `POST /api/v1/auth/reset-password` accepts email, token, password and password_confirmation. Invalid, expired, consumed or wrong-account tokens return the same 422. Passwords must match and contain at least eight characters.
+- `POST /api/v1/auth/reset-password` accepts email, token, password and password_confirmation. A consumed first-password link returns 410. Only its SHA-256 digest is retained on the account. Invalid, expired, wrong-account and reused ordinary recovery tokens return 422. Passwords must match and contain at least eight characters.
 - Run `php artisan test --filter 'A2AccountTest|PasswordResetTest|PasswordCredentialRevocationTest|ApplicationWorkflowTest'` in backend. The tests use isolated data and do not send external email. Run `npm test && npm run build` in frontend/main and `npm run build` in frontend/guest. Verify delivery through the deployed queue and mail provider using a dedicated test account.
