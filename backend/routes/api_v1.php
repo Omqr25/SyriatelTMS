@@ -463,6 +463,7 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('application')->group(function () {
             Route::get('{application_id}/attachments/{type}', [ApplicationController::class, 'downloadAttachment'])
+                ->middleware('role:HR,SUPERVISOR,TRAINEE')
                 ->name('applications.attachments.download')->whereNumber('application_id');
             Route::middleware('role:HR,SUPERVISOR')->group(function () {
                 Route::get('{application_id}', [ApplicationController::class, 'find'])->whereNumber('application_id');

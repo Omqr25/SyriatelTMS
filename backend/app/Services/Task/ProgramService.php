@@ -63,7 +63,7 @@ class ProgramService
         if (!$program) {
             throw new ErrorException(__('program.no_program_for_you'), ApiCode::NOT_FOUND);
         }
-        return $this->loadDetails($program, includeDrafts: false);
+        return $this->loadDetails($program, $trainee->id);
     }
 
     public function store(User $user, array $data)
@@ -195,13 +195,14 @@ class ProgramService
             ?? $this->trainingProgramService->openProgram();
     }
 
-    private function loadDetails(Program $program, bool $includeDrafts = true): Program
+    private function loadDetails(Program $program, ?int $traineeId = null): Program
     {
         return $program->load([
             'trainingProgram',
             'milestones' => fn ($milestones) => $milestones->chaperone(),
             'milestones.tasks' => fn ($tasks) => $tasks->chaperone()
-                ->when(! $includeDrafts, fn ($query) => $query->where('status', '!=', TaskStatus::DRAFT->value))
+                ->when($traineeId !== null, fn ($query) => $query->where('trainee_id', $traineeId)
+                    ->where('status', '!=', TaskStatus::DRAFT->value))
                 ->with('trainee.user.roles', 'trainee.department', 'attachments'),
         ]);
     }

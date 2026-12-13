@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\TaskStatus;
+use App\Enums\UserRole;
 use App\Models\Milestone;
 use App\Models\Task;
 use App\Models\User;
@@ -14,7 +15,7 @@ class TaskPolicy
     public function viewMilestone(User $user, Milestone $milestone): Response
     {
         $program = $milestone->program;
-        return ($user->trainer && (int) $program->trainer_id === (int) $user->trainer->id)
+        return $user->can('view', $program)
             || $this->inTeam($user, $milestone)
             ? Response::allow() : Response::deny(__('task.unauthorized_view'));
     }
@@ -23,17 +24,23 @@ class TaskPolicy
     {
         $trainee = $user->trainee;
         $program = $milestone->program;
-        return $trainee && $trainee->status === \App\Enums\TraineeStatus::ACTIVE
+        return $trainee && $user->roles->containsStrict('role', UserRole::TRAINEE)
+            && $trainee->status === \App\Enums\TraineeStatus::ACTIVE
             && $user->status === \App\Enums\UserStatus::ACTIVE
             && (int) $trainee->department_id === (int) $program->department_id
             && (int) $trainee->trainer_id === (int) $program->trainer_id
             && (int) $trainee->application?->training_program_id === (int) $program->training_program_id;
     }
 
-    public function workOn(User $user, Task $task): bool
+    private function assignedTo(User $user, Task $task): bool
     {
         return $this->inTeam($user, $task->milestone)
-            && (int) $task->trainee_id === (int) $user->trainee->id
+            && (int) $task->trainee_id === (int) $user->trainee->id;
+    }
+
+    public function workOn(User $user, Task $task): bool
+    {
+        return $this->assignedTo($user, $task)
             && (! $task->deadline || $task->deadline->isFuture());
     }
 
@@ -62,7 +69,7 @@ class TaskPolicy
     public function manageEvidence(User $user, Task $task): Response
     {
         return $this->ownsTask($user, $task)
-            || ($this->inTeam($user, $task->milestone) && (int) $task->trainee_id === (int) $user->trainee->id)
+            || $this->assignedTo($user, $task)
             ? Response::allow() : Response::deny(__('task.unauthorized_manage_evidence'));
     }
 
@@ -86,13 +93,8 @@ class TaskPolicy
 
     private function ownsTask(User $user, Task $task): bool
     {
-        $trainer = $user->trainer;
-        if (!$trainer) {
-            return false;
-        }
-
         $program = $task->milestone?->program;
-        return $program !== null && $program->trainer_id === $trainer?->id;
+        return $program !== null && $user->can('view', $program);
     }
 
 
@@ -114,7 +116,7 @@ class TaskPolicy
             return Response::allow();
         }
 
-        return $task->status !== TaskStatus::DRAFT && $this->inTeam($user, $task->milestone)
+        return $task->status !== TaskStatus::DRAFT && $this->assignedTo($user, $task)
             ? Response::allow() : Response::deny(__('task.unauthorized_view'));
     }
 
@@ -149,7 +151,7 @@ class TaskPolicy
 
     public function updateStatus(User $user, Task $task): Response
     {
-        if (!$this->ownsTask($user, $task) && $task->trainee_id !== $user->trainee?->id) {
+        if (!$this->ownsTask($user, $task) && !$this->assignedTo($user, $task)) {
             return Response::deny(
                 __('task.unauthorized_update')
             );

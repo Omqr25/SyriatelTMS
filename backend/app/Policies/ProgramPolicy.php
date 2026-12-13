@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\UserRole;
 use App\Models\Program;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -10,7 +11,8 @@ class ProgramPolicy
 {
     private function owns(User $user, Program $program): bool
     {
-        return $user->trainer !== null
+        return $user->roles->containsStrict('role', UserRole::TRAINER)
+            && $user->trainer !== null
             && (int) $program->trainer_id === (int) $user->trainer->id;
     }
     /**
@@ -34,7 +36,8 @@ class ProgramPolicy
      */
     public function create(User $user): bool
     {
-        return $user->trainer !== null;
+        return $user->roles->containsStrict('role', UserRole::TRAINER)
+            && $user->trainer !== null;
     }
 
     /**

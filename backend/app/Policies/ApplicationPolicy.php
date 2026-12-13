@@ -41,7 +41,8 @@ class ApplicationPolicy
 
     public function downloadAttachment(User $user, Application $application): bool
     {
-        return $user->trainee?->application_id === $application->id
+        return ($user->roles->containsStrict('role', UserRole::TRAINEE)
+                && $user->trainee?->application_id === $application->id)
             || $this->view($user, $application);
     }
 

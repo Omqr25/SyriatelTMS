@@ -2,14 +2,12 @@ import Button from "../../../../components/ui/Button";
 import { useTranslation } from "react-i18next";
 import { ClipboardList, CalendarDays } from "lucide-react";
 import styles from "./TrainingProgram.module.css";
-import { useState } from "react";
 import Loading from "../../../../components/ui/Loading";
 import TrainingProgramTaskCard from "./TrainingProgramTaskCard";
 import TrainingProgramHooks from "../../../../hooks/TraineeHooks/trainingProgramHooks";
 export default function TrainingProgram() {
   const { t } = useTranslation("common");
   const { t: tw } = useTranslation("taskWorkspace");
-  const [scope, setScope] = useState("mine");
 
   const {
     loadingAction,
@@ -68,17 +66,8 @@ export default function TrainingProgram() {
             )}
           </div>
         </header>
-        <div className={styles.filters} aria-label={tw("taskScope")}>
-          {["mine", "team"].map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={scope === value}
-              onClick={() => setScope(value)}
-            >
-              {tw(value === "mine" ? "myTasks" : "teamTasks")}
-            </button>
-          ))}
+        <div className={styles.filters}>
+          <strong>{tw("myTasks")}</strong>
           <p>{trainingProgram.historical ? tw("milestoneWorkspace:historicalReadOnly") : tw("programHint")}</p>
         </div>
         <section className={styles.phases}>
@@ -90,9 +79,7 @@ export default function TrainingProgram() {
             <div className={styles.empty}>{t("program.noPhases")}</div>
           ) : (
             trainingProgramPhases.map((phase, index) => {
-              const tasks = (phase.tasks || []).filter(
-                (task) => scope === "team" || task.is_mine,
-              );
+              const tasks = (phase.tasks || []).filter((task) => task.is_mine);
               const completed = tasks.filter(
                 (task) => task.status === "completed",
               ).length;

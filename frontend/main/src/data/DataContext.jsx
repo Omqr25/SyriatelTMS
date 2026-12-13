@@ -50,8 +50,8 @@ export function DataProvider({ children }) {
       const data = await getApplicants();
 
       setApplicants(data.applicants ?? []);
-    } catch (error) {
-      console.error("Failed to load applicants:", error);
+    } catch {
+      console.error("Failed to load applicants.");
     } finally {
       setApplicantsLoading(false);
     }
