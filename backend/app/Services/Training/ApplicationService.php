@@ -341,6 +341,11 @@ class ApplicationService
                 );
             }
 
+            // A rejected application returns to pending and retains its prior assignments.
+            if ($application->assigns()->where('trainer_id', $trainer_id)->exists()) {
+                throw new ErrorException(__('application.duplicate_assignment'), 409);
+            }
+
             $application->update([
                 'status' => ApplicationStatus::ASSIGNED,
             ]);

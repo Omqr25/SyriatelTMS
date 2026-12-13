@@ -153,7 +153,7 @@ final class SecurityAuditDecisionsTest extends TestCase
         $reject()->assertOk();
         $this->assertSame('pending', $other->fresh()->status->value);
         $this->actingAs($this->hr, 'api');
-        $this->assertFalse($this->getJson("$base/$other->id/assign/$trainer->id")->isSuccessful());
+        $this->getJson("$base/$other->id/assign/$trainer->id")->assertConflict();
         $this->assertSame('pending', $other->fresh()->status->value);
         $decline = fn () => $this->getJson("$base/acceptOrRejectApplicant/$other->id/rejected");
         $this->unavailable($decline);
