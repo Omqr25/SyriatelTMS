@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { toast } from "react-toastify";
 import api, { ACCESS_TOKEN_KEY } from "../Api/axios";
-import { apiBaseUrl } from "../../../apiBaseUrl.mjs";
+import { apiBaseUrl } from "../../apiBaseUrl.mjs";
 import { revokeBrowserRegistration } from "../firebase/registration";
 import { AuthProvider, useAuth } from "./AuthContext";
 

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { apiBaseUrl } from '../../../apiBaseUrl.mjs';
+import { apiBaseUrl } from '../../apiBaseUrl.mjs';
 
 it('requires HTTPS in production for both the portal and API', () => {
   for (const value of ['http://api.example.test/api/v1', 'http://localhost/api/v1', '//example.test/api/v1', '/x/..//example.test/api/v1', 'https://user:pass@example.test/api/v1']) {

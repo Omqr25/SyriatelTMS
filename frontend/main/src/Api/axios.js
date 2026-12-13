@@ -1,5 +1,5 @@
 import axios from "axios";
-import { apiBaseUrl } from "../../../apiBaseUrl.mjs";
+import { apiBaseUrl } from "../../apiBaseUrl.mjs";
 
 export const ACCESS_TOKEN_KEY = "syriatel-tms:access-token";
 
