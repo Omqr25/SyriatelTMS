@@ -1,3 +1,4 @@
+import Pagination from "../../../components/ui/Pagination";
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Archive, Copy, Eye, Plus, SquarePen } from 'lucide-react';
@@ -44,7 +45,11 @@ export default function CertificateTemplatesTab({ guard }) {
     const controller = new AbortController();
     setLoading(true);
     listCertificateTemplates({ search: query.trim(), archived: archived ? 1 : 0, page }, controller.signal)
-      .then(data => { if (!controller.signal.aborted) setResult(data); })
+      .then(data => {
+        if (controller.signal.aborted) return;
+        if (page > data.last_page) setPage(data.last_page);
+        else setResult(data);
+      })
       .catch(async err => {
         if (controller.signal.aborted) return;
         const message = await templateError(err, t('requestFailed'));
@@ -114,11 +119,7 @@ export default function CertificateTemplatesTab({ guard }) {
       </Card>)}
       {!result?.data?.length && <p className={styles.muted}>{t('empty')}</p>}
     </div>}
-    {result?.last_page > 1 && <div className={styles.actions}>
-      <Button size="sm" variant="soft" disabled={page <= 1 || loading} onClick={() => setPage(page - 1)}>{t('previous')}</Button>
-      <span>{page} / {result.last_page}</span>
-      <Button size="sm" variant="soft" disabled={page >= result.last_page || loading} onClick={() => setPage(page + 1)}>{t('next')}</Button>
-    </div>}
+    <Pagination currentPage={page} totalPages={result?.last_page} onPageChange={setPage} disabled={loading} />
     {dialog && (
       <GuardedFormModal
         title={t(dialog.type)}

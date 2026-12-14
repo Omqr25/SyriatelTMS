@@ -17,7 +17,7 @@ vi.mock("../../../Api/SupervisorApi/supervisorApi", () => ({
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
     t: (key, values) => key === "progressText" ? `${values.completed} of ${values.total} assignments complete` : key,
-    i18n: { language: "en" },
+    i18n: { language: "en", dir: () => "ltr" },
   }),
 }));
 
@@ -71,4 +71,18 @@ it("defaults to the current plan and opens historical milestones without write a
   expect(screen.queryByRole("button", { name: "newDraft" })).toBeNull();
   expect(screen.queryByRole("button", { name: "assignTask" })).toBeNull();
   expect(getTaskCandidatesApi).not.toHaveBeenCalled();
+});
+
+it("opens the page containing a linked program and keeps all selector options", async () => {
+  const data = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Plan ${i + 1}`, phases: [] }));
+  getMyProgramApi.mockResolvedValue({ data });
+  getProgramApi.mockImplementation(async id => ({ data: data[id - 1] }));
+  render(<MemoryRouter initialEntries={["/supervisor/programs?program=5"]}><ProgramsPage /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Plan 5" });
+  expect(screen.getAllByRole("option")).toHaveLength(5);
+  expect(screen.queryByRole("heading", { name: "Plan 1" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "pagination.previous" }));
+  await screen.findByRole("heading", { name: "Plan 4" });
+  expect(screen.getByRole("combobox").value).toBe("1");
+  expect(screen.queryByRole("heading", { name: "Plan 5" })).toBeNull();
 });

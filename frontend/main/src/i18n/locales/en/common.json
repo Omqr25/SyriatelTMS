@@ -147,6 +147,8 @@
   },
   "toast": { "error": "Something went wrong. Please try again." },
   "pagination": {
+    "label": "Pagination",
+    "position": "Page {{page}} of {{total}}",
     "previous": "Previous page",
     "next": "Next page"
   },

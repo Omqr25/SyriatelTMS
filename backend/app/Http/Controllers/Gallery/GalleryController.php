@@ -18,7 +18,7 @@ class GalleryController extends Controller
 
     public function index()
     {
-        return GalleryPhoto::latest('id')->paginate(12)->through($this->metadata(...));
+        return GalleryPhoto::latest('id')->paginate(config('card_pages.gallery'))->through($this->metadata(...));
     }
 
     public function image(GalleryPhoto $photo)

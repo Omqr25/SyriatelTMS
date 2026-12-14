@@ -1,3 +1,4 @@
+import { cardPage, cardPageSizes } from "../../hooks/useCardPage";
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -45,6 +46,7 @@ export default function CertificateArchiveTab() {
 }
 
 function ArchivePrograms({ open }) {
+  const [params, setParams] = useSearchParams();
   const { t } = useTranslation('certificates');
   const [programs, setPrograms] = useState(null);
   const [error, setError] = useState('');
@@ -62,14 +64,23 @@ function ArchivePrograms({ open }) {
   if (error) return <p role="alert">{error} <Button variant="soft" onClick={() => setReload(value => value + 1)}>{t('retry')}</Button></p>;
   if (!programs) return <Loading />;
   if (programs.length === 0) return <p>{t('empty')}</p>;
-  return <div className={styles.archiveCards}>
-    {programs.map(program => <Card as="article" className={styles.archiveCard} key={program.id}>
-      <h2>{program.name}</h2>
-      <p><bdi>{program.start_date}</bdi> – <bdi>{program.end_date}</bdi></p>
-      <p>{t('archive.issuedCount', { count: program.issued_count })}</p>
-      <div><Button onClick={() => open(program.id)}>{t('archive.open')}</Button></div>
-    </Card>)}
-  </div>;
+  const cards = cardPage(programs, cardPageSizes.archivePrograms, params.get("archivePage"), page => {
+    const next = new URLSearchParams(params);
+    if (page === 1) next.delete("archivePage");
+    else next.set("archivePage", page);
+    setParams(next, { replace: true });
+  });
+  return <>
+    <div className={styles.archiveCards}>
+      {cards.items.map(program => <Card as="article" className={styles.archiveCard} key={program.id}>
+        <h2>{program.name}</h2>
+        <p><bdi>{program.start_date}</bdi> – <bdi>{program.end_date}</bdi></p>
+        <p>{t('archive.issuedCount', { count: program.issued_count })}</p>
+        <div><Button onClick={() => open(program.id)}>{t('archive.open')}</Button></div>
+      </Card>)}
+    </div>
+    <Pagination {...cards.pagination} />
+  </>;
 }
 
 function ArchiveProgram({ program }) {

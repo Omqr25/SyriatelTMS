@@ -1,3 +1,5 @@
+import Pagination from "../../../../components/ui/Pagination";
+import useCardPage, { cardPageSizes } from "../../../../hooks/useCardPage";
 import layout from "../../../../components/layout/PageLayout.module.css";
 import { useCallback } from "react";
 import { Clock } from "lucide-react";
@@ -41,11 +43,12 @@ export default function AnnouncementsPage() {
   }, [refresh]);
   const { announcements, loading } = useAnnouncements(loadAnnouncements, undefined, announcementRevision);
 
+  const cards = useCardPage(announcements, cardPageSizes.announcements);
   return (
     <div className={layout.stack} data-page-scroll="">
       {loading ? <Loading /> : <>
         <section className={styles.list} aria-label={t("announcements.listTitle")}>
-          {announcements.map((a) => (
+          {cards.items.map((a) => (
             <Card key={a.id}>
               <div className={styles.top}>
                 <h4>{a.title}</h4>
@@ -70,6 +73,7 @@ export default function AnnouncementsPage() {
             </Card>
           ))}
         </section>
+        <Pagination {...cards.pagination} />
       </>}
     </div>
   );
