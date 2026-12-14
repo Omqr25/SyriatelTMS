@@ -22,14 +22,12 @@
   border-radius: var(--radius-sm);
   box-shadow: var(--shadow-md);
 }
-.yearPopover p { margin: 4px; font-size: .85rem; }
 .yearHeading, .yearNavigation { display: flex; align-items: center; justify-content: space-between; }
 .yearHeading { padding-inline-start: 5px; font-size: .85rem; }
 .yearNavigation button { min-inline-size: 36px; min-block-size: 36px; padding: 4px; }
 .yearSlots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
 .yearSlots button { min-block-size: 44px; padding-inline: 3px; }
-.yearSlots button:disabled { color: var(--ink-500); opacity: .65; }
-.yearSlots button[aria-pressed="true"]:not(:disabled) { background: var(--blue-700); color: var(--surface); }
+.yearSlots button[aria-pressed="true"] { background: var(--blue-700); color: var(--surface); }
 button.yearReset { justify-self: start; min-block-size: 44px; color: var(--blue-700); }
 .sectionNav { min-inline-size: 0; }
 .sectionNav [role="tablist"] { margin-block: 0; }
