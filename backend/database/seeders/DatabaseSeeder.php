@@ -68,106 +68,106 @@ class DatabaseSeeder extends Seeder
                 'assigned_at' => now(),
             ]);
 
-            /*
-            |--------------------------------------------------------------------------
-            | 3. Departments
-            |--------------------------------------------------------------------------
-            */
+            // /*
+            // |--------------------------------------------------------------------------
+            // | 3. Departments
+            // |--------------------------------------------------------------------------
+            // */
 
-            $departments = Department::factory()
-                ->count(3)
-                ->create();
+            // $departments = Department::factory()
+            //     ->count(3)
+            //     ->create();
 
-            $softwareDepartment = $departments->first();
+            // $softwareDepartment = $departments->first();
 
-            /*
-            |--------------------------------------------------------------------------
-            | 4. Training Program
-            |--------------------------------------------------------------------------
-            */
+            // /*
+            // |--------------------------------------------------------------------------
+            // | 4. Training Program
+            // |--------------------------------------------------------------------------
+            // */
 
-            $trainingProgram = TrainingProgram::factory()->create([
-                'name' => 'Syriatel Software Engineering Internship',
-            ]);
+            // $trainingProgram = TrainingProgram::factory()->create([
+            //     'name' => 'Syriatel Software Engineering Internship',
+            // ]);
 
-            /*
-            |--------------------------------------------------------------------------
-            | 5. Trainers
-            |--------------------------------------------------------------------------
-            */
+            // /*
+            // |--------------------------------------------------------------------------
+            // | 5. Trainers
+            // |--------------------------------------------------------------------------
+            // */
 
-            $trainerUsers = User::factory()
-                ->count(3)
-                ->create();
+            // $trainerUsers = User::factory()
+            //     ->count(3)
+            //     ->create();
 
-            $trainers = collect();
+            // $trainers = collect();
 
-            foreach ($trainerUsers as $trainerUser) {
+            // foreach ($trainerUsers as $trainerUser) {
 
-                // Assign trainer role
-                PivotUserRole::factory()->create([
-                    'user_id' => $trainerUser->id,
-                    'role_id' => $trainerRole->id,
-                    'assigned_at' => now(),
-                ]);
+            //     // Assign trainer role
+            //     PivotUserRole::factory()->create([
+            //         'user_id' => $trainerUser->id,
+            //         'role_id' => $trainerRole->id,
+            //         'assigned_at' => now(),
+            //     ]);
 
-                // Create trainer profile
-                $trainer = Trainer::factory()->create([
-                    'user_id' => $trainerUser->id,
-                    'department_id' => $softwareDepartment->id,
-                ]);
+            //     // Create trainer profile
+            //     $trainer = Trainer::factory()->create([
+            //         'user_id' => $trainerUser->id,
+            //         'department_id' => $softwareDepartment->id,
+            //     ]);
 
-                $trainers->push($trainer);
-            }
+            //     $trainers->push($trainer);
+            // }
 
-            /*
-            |--------------------------------------------------------------------------
-            | 6. Applications
-            |--------------------------------------------------------------------------
-            */
+            // /*
+            // |--------------------------------------------------------------------------
+            // | 6. Applications
+            // |--------------------------------------------------------------------------
+            // */
 
-            $applications = Application::factory()
-                ->count(3)
-                ->accepted()
-                ->forProgram($trainingProgram)
-                ->create();
+            // $applications = Application::factory()
+            //     ->count(3)
+            //     ->accepted()
+            //     ->forProgram($trainingProgram)
+            //     ->create();
 
-            /*
-            |--------------------------------------------------------------------------
-            | 7. Trainees & Application Assignments
-            |--------------------------------------------------------------------------
-            */
+            // /*
+            // |--------------------------------------------------------------------------
+            // | 7. Trainees & Application Assignments
+            // |--------------------------------------------------------------------------
+            // */
 
-            foreach ($applications as $index => $application) {
+            // foreach ($applications as $index => $application) {
 
-                $trainer = $trainers[$index];
+            //     $trainer = $trainers[$index];
 
-                // Assign trainer to application
-                $assignment = ApplicationAssign::create([
-                    'application_id' => $application->id,
-                    'trainer_id' => $trainer->id,
-                    'status' => ApplicationStatus::ASSIGNED->value,
-                ]);
+            //     // Assign trainer to application
+            //     $assignment = ApplicationAssign::create([
+            //         'application_id' => $application->id,
+            //         'trainer_id' => $trainer->id,
+            //         'status' => ApplicationStatus::ASSIGNED->value,
+            //     ]);
 
-                // Create trainee user
-                $traineeUser = User::factory()->create();
+            //     // Create trainee user
+            //     $traineeUser = User::factory()->create();
 
-                // Assign trainee role
-                PivotUserRole::factory()->create([
-                    'user_id' => $traineeUser->id,
-                    'role_id' => $traineeRole->id,
-                    'assigned_at' => now(),
-                ]);
+            //     // Assign trainee role
+            //     PivotUserRole::factory()->create([
+            //         'user_id' => $traineeUser->id,
+            //         'role_id' => $traineeRole->id,
+            //         'assigned_at' => now(),
+            //     ]);
 
-                // Create trainee profile
-                Trainee::factory()->create([
-                    'user_id' => $traineeUser->id,
-                    'status' => TraineeStatus::ACTIVE,
-                    'department_id' => $softwareDepartment->id,
-                    'trainer_id' => $assignment->trainer_id,
-                    'application_id' => $assignment->application_id,
-                ]);
-            }
+            //     // Create trainee profile
+            //     Trainee::factory()->create([
+            //         'user_id' => $traineeUser->id,
+            //         'status' => TraineeStatus::ACTIVE,
+            //         'department_id' => $softwareDepartment->id,
+            //         'trainer_id' => $assignment->trainer_id,
+            //         'application_id' => $assignment->application_id,
+            //     ]);
+            // }
         });
     }
 }
