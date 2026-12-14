@@ -60,6 +60,23 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute($limit)->by($action.'|'.$request->ip());
         });
 
+        $tooManyRequests = static function (Request $request, array $headers) {
+            $locale = $request->getPreferredLanguage(['en', 'ar']);
+
+            return response()->json([
+                'message' => __('messages.too_many_requests', [], $locale),
+            ], 429, $headers);
+        };
+
+        RateLimiter::for('guest-open-program', static fn (Request $request) =>
+            Limit::perMinute(60)->by($request->ip())->response($tooManyRequests));
+        RateLimiter::for('guest-program-status', static fn (Request $request) =>
+            Limit::perMinute(30)->by($request->ip())->response($tooManyRequests));
+        RateLimiter::for('guest-application', static fn (Request $request) => [
+            Limit::perMinute(5)->by('minute:'.$request->ip())->response($tooManyRequests),
+            Limit::perHour(20)->by('hour:'.$request->ip())->response($tooManyRequests),
+        ]);
+
         Mail::extend('gmail-api', fn (array $config) => new GmailApiTransport($config));
 
         if ($proxies = config('app.trusted_proxy_ips')) {
