@@ -74,8 +74,8 @@ Schedule::command('accounts:disable-dormant')->hourly()->withoutOverlapping();
 Artisan::command('accounts:restore {id}', function () {
     $id = (string) $this->argument('id');
     if (! ctype_digit($id) || ! \App\Services\Auth\AccountLifecycle::restore((int) $id)) {
-        $this->error('No eligible dormant account.');
+        $this->error('No eligible locked or dormant account.');
         return 1;
     }
     $this->info('Restored. The user must request a password reset.');
-})->purpose('Restore a verified dormant account without reinstating its credentials');
+})->purpose('Restore a verified locked or dormant account without reinstating its credentials');

@@ -1,4 +1,4 @@
-import { meetsPasswordPolicy } from "./passwordPolicy";
+import { meetsPasswordPolicy, usePasswordMinimum } from "./passwordPolicy";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -21,6 +21,7 @@ export default function PasswordRecoveryPage({ reset = false }) {
   const email = params.get("email") || "";
   const activation = reset && params.get("activate") === "1";
   const invalidLink = reset && (!token || !email);
+  const minimum = usePasswordMinimum(reset && !invalidLink);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
@@ -34,8 +35,8 @@ export default function PasswordRecoveryPage({ reset = false }) {
       setError(t("recovery.passwordMismatch"));
       return;
     }
-    if (reset && !meetsPasswordPolicy(fields.get("password"))) {
-      setError(t("recovery.passwordHint"));
+    if (reset && !meetsPasswordPolicy(fields.get("password"), minimum)) {
+      setError(t("recovery.passwordHint", { minimum }));
       return;
     }
     setLoading(true);
@@ -97,12 +98,12 @@ export default function PasswordRecoveryPage({ reset = false }) {
                 <>
                   <Field label={t("recovery.newPassword")}>
                     <Input type="password" name="password" autoComplete="new-password"
-                      minLength={12} required disabled={loading} aria-describedby="password-hint" />
+                      minLength={minimum} required disabled={loading} aria-describedby="password-hint" />
                   </Field>
-                  <p id="password-hint" className={styles.hint}>{t("recovery.passwordHint")}</p>
+                  <p id="password-hint" className={styles.hint}>{t("recovery.passwordHint", { minimum })}</p>
                   <Field label={t("recovery.confirmPassword")}>
                     <Input type="password" name="password_confirmation" autoComplete="new-password"
-                      minLength={12} required disabled={loading} />
+                      minLength={minimum} required disabled={loading} />
                   </Field>
                 </>
               )}

@@ -47,6 +47,7 @@ Route::prefix('v1')->group(function () {
     Route::get('gallery/{photo}/image', [GalleryController::class, 'image'])->whereNumber('photo');
 
     Route::prefix('auth')->group(function () {
+        Route::get('password-policy', [AuthController::class, 'passwordPolicy']);
         Route::post('login', [AuthController::class, 'login'])->middleware('throttle:auth-public');
         Route::post('forgotPassword', [AuthController::class, 'forgotPassword'])->middleware('throttle:auth-public');
         Route::post('reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:auth-public');

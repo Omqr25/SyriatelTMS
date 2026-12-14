@@ -212,7 +212,7 @@ export function AuthProvider({ children }) {
     document.addEventListener("visibilitychange", checkDeadline);
     let nextReport = 0;
     const reportActivity = (event) => {
-      if (!event.isTrusted || document.hidden || Date.now() < nextReport) return;
+      if (user?.survey_only || !event.isTrusted || document.hidden || Date.now() < nextReport) return;
       if (localStorage.getItem(STORAGE_KEY) !== token) return;
       const sentAt = Date.now();
       nextReport = sentAt + 30_000;

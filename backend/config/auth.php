@@ -3,6 +3,16 @@
 use App\Models\User;
 
 return [
+    'accounts' => [
+        'disable_dormant' => env('DISABLE_DORMANT_ACCOUNTS', true),
+        'idle_days' => max(1, (int) env('AUTH_INACTIVITY_DAYS', 60)),
+        'login_attempts' => max(1, (int) env('AUTH_LOGIN_ATTEMPTS', 5)),
+        'window_minutes' => max(1, (int) env('AUTH_LOGIN_WINDOW_MINUTES', 15)),
+        'lock_minutes' => max(1, (int) env('AUTH_LOCK_MINUTES', 15)),
+        'password_min' => max(1, (int) env('AUTH_PASSWORD_MIN', 12)),
+        'history' => max(1, (int) env('AUTH_PASSWORD_HISTORY', 5)),
+    ],
+
 
     /*
     |--------------------------------------------------------------------------

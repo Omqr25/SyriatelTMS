@@ -90,6 +90,7 @@ class TrainerService
                 AccountLifecycle::revoke($user);
                 if ($user->isDirty('email') || $user->password === null) {
                     PasswordLink::ensureDeliveryConfigured();
+                    AccountLifecycle::rememberPassword($user);
                     $user->password = null;
                     $user->email_verified_at = null;
                     $user->must_change_password = true;

@@ -41,7 +41,7 @@ class User extends Authenticatable implements JWTSubject
     protected $hidden = [
         'password',
         'remember_token',
-        'last_activity_at', 'dormant_at', 'login_failures', 'locked_until',
+        'last_login_at', 'restored_at', 'password_history', 'last_activity_at', 'dormant_at', 'login_failures', 'locked_until',
         'consumed_activation_digest',
         'training_program_admin',
         'session_version',
@@ -57,6 +57,9 @@ class User extends Authenticatable implements JWTSubject
     protected function casts(): array
     {
         return [
+            'last_login_at' => 'datetime',
+            'restored_at' => 'datetime',
+            'password_history' => 'encrypted:array',
             'last_activity_at' => 'datetime',
             'dormant_at' => 'datetime',
             'login_failures' => 'array',

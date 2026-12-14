@@ -12,7 +12,7 @@ const api = axios.create({
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem(ACCESS_TOKEN_KEY);
 
-  if (token && !config.headers.has("Authorization") && config.url !== "auth/login") {
+  if (token && !config.headers.has("Authorization") && !["auth/login", "auth/password-policy"].includes(config.url)) {
     config.headers.set("Authorization", `Bearer ${token}`);
   }
 

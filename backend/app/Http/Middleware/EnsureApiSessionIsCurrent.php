@@ -31,7 +31,7 @@ class EnsureApiSessionIsCurrent
             throw new AuthenticationException(guards: ['api']);
         }
         if (($surveyOnly || $completed)
-            && ! ($surveyOnly && $request->routeIs('trainee.surveys.*', 'auth.logout', 'auth.activity'))) {
+            && ! ($surveyOnly && $request->routeIs('trainee.surveys.*', 'auth.logout'))) {
             throw new TrainingProgramEnded;
         }
 

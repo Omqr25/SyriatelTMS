@@ -20,7 +20,7 @@ if (! $app->environment('production') || $app->configurationIsCached()
 if (Artisan::call('migrate', ['--force' => true]) !== 0) {
     throw new RuntimeException(Artisan::output());
 }
-echo json_encode(config('accounts')).PHP_EOL;
+echo json_encode(config('auth.accounts')).PHP_EOL;
 $failed = 0;
 $post = function (string $action, array $body, array $expected) use ($kernel, &$failed) {
     Auth::guard('api')->unsetToken();

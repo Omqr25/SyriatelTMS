@@ -118,8 +118,8 @@ class PasswordResetTest extends TestCase
         return [
             'email' => $user->email,
             'token' => Password::createToken($user),
-            'password' => 'new-password-123',
-            'password_confirmation' => 'new-password-123',
+            'password' => 'New-password-123',
+            'password_confirmation' => 'New-password-123',
         ];
     }
 }

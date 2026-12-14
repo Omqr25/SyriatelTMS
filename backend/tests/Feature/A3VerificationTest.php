@@ -88,10 +88,10 @@ final class A3VerificationTest extends TestCase
         $this->assertTrue($event->isDue(app()));
         $old = $this->member('HR');
         $jwt = $this->login($old);
-        $old->forceFill(['last_activity_at' => now()->subDays(61)])->save();
+        $old->forceFill(['last_login_at' => now()->subDays(61)])->save();
         $never = $this->member('HR', ['created_at' => now()->subDays(61)]);
         $new = $this->member('HR');
-        $active = $this->member('HR', ['created_at' => now()->subDays(100), 'last_activity_at' => now()->subDays(59)]);
+        $active = $this->member('HR', ['created_at' => now()->subDays(100), 'last_login_at' => now()->subDays(59)]);
         $this->callWith($jwt, 'GET', self::POLL)->assertUnauthorized();
         $this->postJson(self::LOGIN, ['email' => $old->email, 'password' => '12345678'])->assertUnauthorized();
         $this->artisan('accounts:disable-dormant')->expectsOutput('Accounts disabled: 2')->assertSuccessful();
@@ -112,6 +112,23 @@ final class A3VerificationTest extends TestCase
         $this->callWith($jwt, 'POST', '/api/v1/auth/activity')->assertOk();
         $this->assertTrue(Schema::hasColumn('users', 'last_login_at'), 'No users.last_login_at');
         $this->assertTrue($when->eq(Carbon::parse($user->fresh()->last_login_at)));
+    }
+
+    public function test_upgrade_recovers_only_successful_login_dates_from_utc_audit_records(): void
+    {
+        $user = $this->member('HR');
+        $other = $this->member('HR');
+        $this->login($user);
+        Carbon::setTestNow(now()->addMinutes(20));
+        $this->login($user);
+        $latest = now();
+        Carbon::setTestNow(now()->addMinutes(5));
+        $this->postJson(self::LOGIN, ['email' => $other->email, 'password' => 'invalid'])->assertUnauthorized();
+        $user->forceFill(['last_login_at' => null])->save();
+        $migration = require database_path('migrations/2026_12_14_000002_add_login_and_password_history.php');
+        $migration->backfillLogins();
+        $this->assertTrue($latest->eq($user->fresh()->last_login_at));
+        $this->assertNull($other->fresh()->last_login_at);
     }
 
     public function test_background_poll_cannot_extend_interactive_deadline(): void
@@ -198,7 +215,7 @@ final class A3VerificationTest extends TestCase
         $this->setPassword($user, $new)->assertOk();
         $this->callWith($this->login($user, $new), 'POST', '/api/v1/auth/changePassword', [
             'current_password' => $new, 'new_password' => $old, 'new_password_confirmation' => $old,
-        ])->assertUnprocessable();
+        ])->assertUnprocessable()->assertJsonValidationErrors('new_password');
     }
 
     public function test_lock_status_and_parity_across_the_fifth_failure_and_expiry(): void
@@ -208,6 +225,10 @@ final class A3VerificationTest extends TestCase
         for ($attempt = 1; $attempt <= 6; $attempt++) {
             foreach ([$user->email, 'missing@example.test'] as $email) {
                 $r = $this->postJson(self::LOGIN, ['email' => $email, 'password' => $attempt === 6 ? '12345678' : 'wrong-password']);
+                $r->assertStatus($attempt === 6 ? 429 : 401);
+                if ($attempt === 6) {
+                    $r->assertHeader('Retry-After', '900');
+                }
                 $responses[$attempt][] = [$r->status(), $r->getContent()];
             }
             $this->assertSame(...$responses[$attempt]);
@@ -215,7 +236,7 @@ final class A3VerificationTest extends TestCase
         $this->assertTrue($user->fresh()->locked_until->eq(now()->addMinutes(15)));
         Carbon::setTestNow(now()->addMinutes(15));
         $this->login($user);
-        $this->assertContains($responses[6][0][0], [423, 429]);
+        $this->assertSame(429, $responses[6][0][0]);
     }
 
     public function test_administrative_restore_unlocks_and_forces_a_new_password(): void
@@ -226,11 +247,56 @@ final class A3VerificationTest extends TestCase
             $this->postJson(self::LOGIN, ['email' => $user->email, 'password' => 'bad-password'])->assertUnauthorized();
         }
         $before = $user->fresh()->session_version;
+        $oldLink = Password::createToken($user);
         $exit = $this->artisan('accounts:restore', ['id' => $user->id])->run();
         $this->callWith($jwt, 'GET', self::POLL)->assertUnauthorized();
         $user->refresh();
         $this->assertSame([0, true, true, true], [$exit, $user->locked_until === null,
             $user->must_change_password, $user->session_version > $before]);
+        $this->assertNull($user->password);
+        $this->assertFalse(Password::tokenExists($user, $oldLink));
+        $this->setPassword($user, 'Restored!Choice42')->assertOk();
+        $this->assertFalse($user->fresh()->must_change_password);
+        $this->callWith($this->login($user, 'Restored!Choice42'), 'GET', self::POLL)->assertOk();
+        $this->callWith($jwt, 'GET', self::POLL)->assertUnauthorized();
+    }
+
+    public function test_policy_and_history_follow_configuration_without_exposing_hashes(): void
+    {
+        $this->getJson('/api/v1/auth/password-policy')->assertOk()->assertExactJson(['minimum' => 12]);
+        config(['auth.accounts.password_min' => 16, 'auth.accounts.history' => 2]);
+        $this->getJson('/api/v1/auth/password-policy')->assertOk()->assertExactJson(['minimum' => 16]);
+        $first = 'Original!Password42';
+        $user = $this->member('HR', ['password' => $first]);
+        $this->setPassword($user, 'Shorter!Pass42')->assertUnprocessable();
+        $this->setPassword($user, 'Second!Password42')->assertOk();
+        $this->setPassword($user, 'Third!Password42')->assertOk();
+        $this->setPassword($user, $first)->assertUnprocessable();
+        $user->refresh();
+        $this->assertArrayNotHasKey('password_history', $user->toArray());
+        $this->assertCount(2, $user->password_history);
+        $this->assertTrue(Hash::check($first, $user->password_history[1]));
+        $this->assertStringNotContainsString($user->password_history[1], $user->getRawOriginal('password_history'));
+        $this->setPassword($user, 'Fourth!Password42')->assertOk();
+        $this->setPassword($user, $first)->assertOk();
+    }
+
+    public function test_lock_is_account_wide_and_retry_status_tracks_client_denials(): void
+    {
+        config(['auth.accounts.login_attempts' => 2, 'auth.accounts.window_minutes' => 3,
+            'auth.accounts.lock_minutes' => 4]);
+        $user = $this->member('HR');
+        $wrong = ['email' => $user->email, 'password' => 'bad-password'];
+        $this->postJson(self::LOGIN, $wrong)->assertUnauthorized();
+        Carbon::setTestNow(now()->addMinutes(3));
+        $this->postJson(self::LOGIN, $wrong)->assertUnauthorized();
+        $this->assertNull($user->fresh()->locked_until);
+        $this->postJson(self::LOGIN, $wrong)->assertUnauthorized();
+        $this->postJson(self::LOGIN, $wrong)->assertStatus(429)->assertHeader('Retry-After', '240');
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.5']);
+        $this->postJson(self::LOGIN, ['email' => $user->email, 'password' => '12345678'])->assertUnauthorized();
+        Carbon::setTestNow(now()->addMinutes(4));
+        $this->login($user);
     }
 
     public function test_survey_only_token_is_confined_to_survey_routes_and_logout(): void

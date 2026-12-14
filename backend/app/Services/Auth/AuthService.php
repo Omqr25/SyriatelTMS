@@ -16,6 +16,7 @@ use App\Services\Audit\SecurityAudit;
 use App\Policies\SurveyPolicy;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -52,12 +53,18 @@ class AuthService
                 return null;
             }
             AccountLifecycle::clearFailures($user);
+            $user->last_login_at = now();
+            $user->restored_at = null;
             $user->last_activity_at = now();
             $user->saveOrFail();
             return [$user, $surveyOnly];
         }, 3);
+        $retry = AccountLifecycle::retryAfter($request->email, $request->ip(), (bool) $result);
         if (! $result) {
             app(SecurityAudit::class)->account('login', null, 'failure');
+            if ($retry) {
+                throw new ThrottleRequestsException(__('auth.failed'), null, ['Retry-After' => $retry]);
+            }
             throw new ErrorException(__('auth.failed', locale: $request->getPreferredLanguage(['en', 'ar'])), ApiCode::UNAUTHORIZED);
         }
         [$user, $surveyOnly] = $result;
@@ -115,17 +122,20 @@ class AuthService
                 throw new ErrorException(__('auth.password'), ApiCode::BAD_REQUEST);
             }
 
-            $this->replacePasswordAndRevokeSessions($user, $data['new_password']);
+            $this->replacePasswordAndRevokeSessions($user, $data['new_password'], 'new_password');
             Password::deleteToken($user);
             app(SecurityAudit::class)->account('password_change', $user);
         }, 3);
     }
 
-    private function replacePasswordAndRevokeSessions(User $user, string $password): void
+    private function replacePasswordAndRevokeSessions(User $user, string $password, string $field = 'password'): void
     {
-        if ($user->password !== null && Hash::check($password, $user->password)) {
-            throw \Illuminate\Validation\ValidationException::withMessages(['password' => __('auth.reused')]);
+        foreach ([$user->password, ...($user->password_history ?? [])] as $hash) {
+            if ($hash !== null && Hash::check($password, $hash)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([$field => __('auth.reused')]);
+            }
         }
+        AccountLifecycle::rememberPassword($user);
         AccountLifecycle::clearFailures($user);
         $user->last_activity_at = now();
         $user->password = $password;

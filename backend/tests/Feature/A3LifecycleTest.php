@@ -123,7 +123,7 @@ final class A3LifecycleTest extends TestCase
         $this->assertDatabaseHas('security_audit_events', ['action' => 'account_locked', 'resource_id' => $user->id]);
         $this->bearer($jwt, 'GET', self::POLL)->assertUnauthorized();
         $this->travel(14)->minutes();
-        $this->postJson(self::LOGIN, $valid)->assertUnauthorized()->assertExactJson($baseline);
+        $this->postJson(self::LOGIN, $valid)->assertStatus(429)->assertHeader('Retry-After', '60');
         $this->travel(1)->minute();
         $this->postJson(self::LOGIN, $valid)->assertOk();
         $this->assertNull($user->fresh()->login_failures);
@@ -135,13 +135,13 @@ final class A3LifecycleTest extends TestCase
         $user = $this->member('HR');
         $jwt = $this->login($user);
         $reset = Password::createToken($user);
-        $user->forceFill(['last_activity_at' => now()->subDays(60)])->save();
-        $this->assertTrue(config('accounts.disable_dormant'));
-        config(['accounts.disable_dormant' => false]);
+        $user->forceFill(['last_login_at' => now()->subDays(60)])->save();
+        $this->assertTrue(config('auth.accounts.disable_dormant'));
+        config(['auth.accounts.disable_dormant' => false]);
         $this->artisan('accounts:disable-dormant')->assertSuccessful();
         $this->bearer($jwt, 'GET', self::POLL)->assertOk();
-        $this->assertTrue($user->fresh()->last_activity_at->eq(now()->subDays(60)));
-        config(['accounts.disable_dormant' => true]);
+        $this->assertTrue($user->fresh()->last_login_at->eq(now()->subDays(60)));
+        config(['auth.accounts.disable_dormant' => true]);
         $this->bearer($jwt, 'GET', self::POLL)->assertUnauthorized();
         $this->postJson(self::LOGIN, ['email' => $user->email, 'password' => '12345678'])->assertUnauthorized();
         $this->artisan('accounts:disable-dormant')->assertSuccessful();
@@ -172,16 +172,16 @@ final class A3LifecycleTest extends TestCase
         $this->assertTrue($user->fresh()->locked_until->isFuture());
     }
 
-    public function test_foreground_activity_extends_account_lifetime_but_a_poll_does_not(): void
+    public function test_foreground_activity_does_not_replace_login_for_dormancy(): void
     {
         $user = $this->member('HR');
         $token = $this->login($user);
-        $user->forceFill(['last_activity_at' => now()->subDays(59)])->save();
+        $user->forceFill(['last_login_at' => now()->subDays(59)])->save();
         $this->bearer($token, 'POST', '/api/v1/auth/activity')->assertOk();
         $this->assertTrue($user->fresh()->last_activity_at->eq(now()));
         $this->travel(1)->day();
-        $this->artisan('accounts:disable-dormant')->expectsOutput('Accounts disabled: 0')->assertSuccessful();
-        $this->login($user);
+        $this->artisan('accounts:disable-dormant')->expectsOutput('Accounts disabled: 1')->assertSuccessful();
+        $this->assertNotNull($user->fresh()->dormant_at);
     }
 
     public function test_change_and_recovery_enforce_complexity_and_reuse_without_consuming_link(): void
@@ -198,7 +198,7 @@ final class A3LifecycleTest extends TestCase
                 ->assertUnprocessable()->assertJsonValidationErrors('new_password');
             $this->assertTrue(Password::tokenExists($user, $body['token']));
         }
-        $this->postJson(self::RESET, $body + ['password' => 'new-password1', 'password_confirmation' => 'new-password1'])->assertOk();
-        $this->assertTrue(Hash::check('new-password1', $user->fresh()->password));
+        $this->postJson(self::RESET, $body + ['password' => 'New-password1', 'password_confirmation' => 'New-password1'])->assertOk();
+        $this->assertTrue(Hash::check('New-password1', $user->fresh()->password));
     }
 }

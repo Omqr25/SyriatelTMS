@@ -52,14 +52,15 @@ it.each([
   ['TRAINEE', '/hr/interviews', '/trainee/settings/password'],
 ])('limits a %s with a temporary password to the password settings page', async (role, requested, expected) => {
   localStorage.setItem(ACCESS_TOKEN_KEY, restrictedToken(role));
-  const get = vi.spyOn(api, 'get').mockResolvedValue({ status: 200 });
+  const get = vi.spyOn(api, 'get').mockResolvedValue({ status: 200, data: { minimum: 18 } });
   open(requested);
 
   expect(await screen.findByRole('heading', { name: 'Change password' })).toBeTruthy();
   expect(screen.getByLabelText('Current path').textContent).toBe(expected);
   expect(screen.getByText('Change your temporary password to continue, then sign in again with your new password.')).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
-  expect(get).not.toHaveBeenCalled();
+  expect(get.mock.calls.map(([path]) => path)).toEqual(['auth/password-policy']);
+  expect(await screen.findByText(/Use at least 18 characters/)).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
   await screen.findByRole('button', { name: 'Log in' });
@@ -79,8 +80,8 @@ it('opens password settings right after login with a temporary password', async 
 
   for (const [label, value] of [
     ['Current password', 'temporary-fixture-password'],
-    ['New password', 'updated-fixture-password2'],
-    ['Confirm new password', 'updated-fixture-password2'],
+    ['New password', 'Updated-fixture-password2'],
+    ['Confirm new password', 'Updated-fixture-password2'],
   ]) {
     fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
   }

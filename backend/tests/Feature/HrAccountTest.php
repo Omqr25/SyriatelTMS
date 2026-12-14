@@ -64,8 +64,8 @@ class HrAccountTest extends TestCase
 
         $change = [
             'current_password' => $currentPassword,
-            'new_password' => 'revised-hr-password2',
-            'new_password_confirmation' => 'revised-hr-password2',
+            'new_password' => 'Revised-hr-password2',
+            'new_password_confirmation' => 'Revised-hr-password2',
         ];
 
         $this->postJson('/api/v1/auth/changePassword', ['current_password' => 'incorrect'] + $change)

@@ -48,8 +48,8 @@ function showSettings(role) {
 function submitPassword() {
   for (const [label, password] of [
     ['settings.currentPassword', 'current-fixture-password'],
-    ['settings.newPassword', 'updated-fixture-password2'],
-    ['settings.confirmPassword', 'updated-fixture-password2'],
+    ['settings.newPassword', 'Updated-fixture-password2'],
+    ['settings.confirmPassword', 'Updated-fixture-password2'],
   ]) {
     fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value: password } });
   }
@@ -68,8 +68,8 @@ it.each(['HR', 'SUPERVISOR', 'TRAINEE'])('signs out %s only after the password c
   expect(revoke).not.toHaveBeenCalled();
   expect(change).toHaveBeenCalledWith('auth/changePassword', {
     current_password: 'current-fixture-password',
-    new_password: 'updated-fixture-password2',
-    new_password_confirmation: 'updated-fixture-password2',
+    new_password: 'Updated-fixture-password2',
+    new_password_confirmation: 'Updated-fixture-password2',
   }, { headers: { Authorization: `Bearer ${token}` } });
 
   await act(async () => { finish({ data: {} }); });
@@ -138,7 +138,7 @@ it('shows one safe 503 notification and preserves the session and password form'
   expect(toast.error).toHaveBeenCalledTimes(1);
   expect(toast.success).not.toHaveBeenCalled();
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.getAllByDisplayValue('updated-fixture-password2')).toHaveLength(2);
+  expect(screen.getAllByDisplayValue('Updated-fixture-password2')).toHaveLength(2);
   expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
   expect(revokeBrowserRegistration).not.toHaveBeenCalled();
 });

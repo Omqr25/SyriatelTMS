@@ -42,7 +42,7 @@ function showRecovery(userId = 42, activation = false) {
 
 function submitReset() {
   for (const label of ['recovery.newPassword', 'recovery.confirmPassword']) {
-    fireEvent.change(screen.getByLabelText(label), { target: { value: 'updated-fixture-password2' } });
+    fireEvent.change(screen.getByLabelText(label), { target: { value: 'Updated-fixture-password2' } });
   }
   fireEvent.click(screen.getByRole('button', { name: 'recovery.resetSubmit' }));
 }
@@ -86,13 +86,13 @@ it('offers account activation without consuming the link on page load', async ()
   expect(screen.getByRole('heading', { name: 'recovery.activateTitle' })).toBeTruthy();
   expect(post).not.toHaveBeenCalled();
   for (const label of ['recovery.newPassword', 'recovery.confirmPassword']) {
-    fireEvent.change(screen.getByLabelText(label), { target: { value: 'chosen-password2' } });
+    fireEvent.change(screen.getByLabelText(label), { target: { value: 'Chosen-password2' } });
   }
   fireEvent.click(screen.getByRole('button', { name: 'recovery.activateSubmit' }));
   expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy();
   expect(post).toHaveBeenCalledWith('auth/reset-password', {
     email: 'person@example.test', token: 'reset-fixture',
-    password: 'chosen-password2', password_confirmation: 'chosen-password2',
+    password: 'Chosen-password2', password_confirmation: 'Chosen-password2',
   });
 });
 
@@ -111,7 +111,7 @@ it.each(['token=only-token', 'email=person%40example.test'])(
 it('keeps the activation email read-only and blocks mismatched passwords locally', () => {
   const session = showRecovery(42, true);
   expect(screen.getByDisplayValue('person@example.test').readOnly).toBe(true);
-  fireEvent.change(screen.getByLabelText('recovery.newPassword'), { target: { value: 'chosen-password2' } });
+  fireEvent.change(screen.getByLabelText('recovery.newPassword'), { target: { value: 'Chosen-password2' } });
   fireEvent.change(screen.getByLabelText('recovery.confirmPassword'), { target: { value: 'different-password' } });
   fireEvent.click(screen.getByRole('button', { name: 'recovery.activateSubmit' }));
   expect(screen.getByRole('alert').textContent).toBe('recovery.passwordMismatch');
@@ -127,7 +127,7 @@ it('shows one safe 503 notification and preserves the session and password form'
   expect(toast.error).toHaveBeenCalledTimes(1);
   expect(toast.success).not.toHaveBeenCalled();
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.getAllByDisplayValue('updated-fixture-password2')).toHaveLength(2);
+  expect(screen.getAllByDisplayValue('Updated-fixture-password2')).toHaveLength(2);
   expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBe(token);
   expect(revokeBrowserRegistration).not.toHaveBeenCalled();
 });
