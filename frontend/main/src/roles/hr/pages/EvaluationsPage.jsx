@@ -2,7 +2,7 @@ import TableActionButton from "../../../components/ui/TableActionButton";
 import { useSearchParams } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import Table from "../../../components/ui/Table";
+import PaginatedTable from "../../../components/ui/PaginatedTable";
 
 import styles from "./Pages.module.css";
 import { useEffect, useState } from "react";
@@ -84,7 +84,7 @@ export default function EvaluationsPage() {
     <Loading />
   ) : (
     <>
-        <Table columns={columns} rows={trainees} emptyText={t("trainees.empty")} />
+        <PaginatedTable targetId={recordId} columns={columns} rows={trainees} emptyText={t("trainees.empty")} />
     {
       evaluation && <EvaluationDetailsModal onClose={() => selectRecord(null)} evaluation={evaluation} />
     }

@@ -11,7 +11,7 @@ import Button from '../../../components/ui/Button';
 import Loading from '../../../components/ui/Loading';
 import Modal from '../../../components/ui/Modal';
 import HrPageActions from '../components/HrPageActions';
-import Table from '../../../components/ui/Table';
+import PaginatedTable from '../../../components/ui/PaginatedTable';
 import InterviewFeedbackModal from '../../../features/interviews/InterviewFeedbackModal';
 import evaluationStyles from '../../../features/interviews/InterviewEvaluation.module.css';
 import StatusBadge from '../components/StatusBadge';
@@ -146,7 +146,7 @@ export default function InterviewsPage() {
       {loading ? <Loading /> : (
         <>
           <HrPageActions update={refreshing} />
-          <Table columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
+          <PaginatedTable targetId={interviews.find(row => String(row.interview_id) === feedback)?.id} columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
         </>
       )}
       {/^[1-9]\d*$/.test(feedback) && (

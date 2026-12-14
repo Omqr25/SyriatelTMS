@@ -10,6 +10,7 @@ import { Field, Select } from "../../../../components/ui/Field";
 import GuardedFormModal from "../../../../components/ui/GuardedFormModal";
 import Pagination from "../../../../components/ui/Pagination";
 import Table from "../../../../components/ui/Table";
+import PaginatedTable from "../../../../components/ui/PaginatedTable";
 import { MatchingLoadError, MatchingStatus, matchingError } from "./MatchingFeedback";
 import useMatchingQuery from "./useMatchingQuery";
 import styles from "./MatchingPlacements.module.css";
@@ -201,7 +202,7 @@ function PlacementResults({ run, program, positions, locks, canLock, onLockChang
       {run.unfilled_positions?.length > 0 && (
         <section className={styles.subsection}>
           <h3>{t("unfilledSeats")}</h3>
-          <Table
+          <PaginatedTable key={run.id}
             columns={[
               { key: "position_title", header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
               ...["min_seats", "max_seats", "assigned_count", "deficit"].map((key) => ({ key, align: "center", compact: true, header: t(`positions.${key}`), render: (row) => number.format(row[key]) })),
@@ -287,7 +288,7 @@ export function MatchingLocks({ program, locks, canEdit, onChange }) {
       <h2>{t("locks.heading")}</h2>
       <p className={styles.muted}>{t("locks.hint")}</p>
       {error && <p className={styles.error} role="alert">{error}</p>}
-      {locks.length > 0 ? <Table columns={columns} rows={locks} rowKey="application_id" /> : <p className={styles.muted}>{t("locks.empty")}</p>}
+      {locks.length > 0 ? <PaginatedTable key={program} columns={columns} rows={locks} rowKey="application_id" /> : <p className={styles.muted}>{t("locks.empty")}</p>}
     </Card>
   );
 }
