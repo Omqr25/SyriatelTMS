@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Application;
+use App\Services\Training\GuestApplicationSession;
 use App\Models\ApplicationAnswer;
 use App\Models\ApplicationForm;
 use App\Models\Department;
@@ -116,9 +117,16 @@ class ApplicationFormsTest extends TestCase
         ];
     }
 
+    private function getApplicationForm()
+    {
+        return $this->getJson(self::OPEN_PROGRAM.'?include=application_form', [
+            'X-Application-Session' => GuestApplicationSession::issue(),
+        ]);
+    }
+
     private function submit(TrainingProgram $program, array $data = [])
     {
-        $this->withoutMiddleware(\App\Http\Middleware\VerifyApplicationTurnstile::class);
+        $this->withHeader('X-Application-Session', GuestApplicationSession::issue());
         return $this->post(self::APPLY, $data + $this->fixedFields($program), ['Accept' => 'application/json']);
     }
 
@@ -134,7 +142,13 @@ class ApplicationFormsTest extends TestCase
         Http::fake(['https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
             'success' => true, 'hostname' => 'guest.example.org', 'action' => 'trainee_register',
         ])]);
-        $this->postJson(self::APPLY, ['cf-turnstile-response' => 'fresh'] + $fields)->assertCreated();
+        $session = $this->postJson(self::APPLY.'/verify', ['cf-turnstile-response' => 'fresh'])
+            ->assertOk()->json('session');
+        $headers = ['X-Application-Session' => $session];
+        $this->postJson(self::APPLY, [], $headers)->assertUnprocessable();
+        $this->postJson(self::APPLY, $fields, $headers)->assertCreated();
+        $this->postJson(self::APPLY, [], $headers)->assertForbidden();
+        Http::assertSentCount(1);
         Http::assertSent(fn ($request) => $request['secret'] === 'test-secret' && $request['response'] === 'fresh');
 
         $this->submit($program, [
@@ -149,7 +163,7 @@ class ApplicationFormsTest extends TestCase
         Application::factory()->forProgram($program)->create(['email' => strtoupper($fields['email'])]);
 
         $this->expectException(\Illuminate\Validation\ValidationException::class);
-        app(\App\Services\Training\ApplicationService::class)->create($fields);
+        app(\App\Services\Training\ApplicationService::class)->create($fields, GuestApplicationSession::issue());
     }
 
     public function test_guest_birth_date_has_an_upper_age_limit_and_keeps_the_existing_minimum(): void
@@ -185,10 +199,10 @@ class ApplicationFormsTest extends TestCase
             self::question('text', ['prompt' => 'Optional', 'required' => false]),
         ]);
         [$number, $text, $single, $multiple] = $form['questions'];
-        $this->getJson(self::OPEN_PROGRAM.'?include=application_form')->assertNotFound();
+        $this->getApplicationForm()->assertNotFound();
         $this->travelTo($program->application_start_date);
         $this->getJson(self::OPEN_PROGRAM)->assertOk()->assertJsonMissingPath('data.application_form');
-        $this->getJson(self::OPEN_PROGRAM.'?include=application_form')->assertOk()
+        $this->getApplicationForm()->assertOk()
             ->assertJsonPath('data.application_form', $form);
 
         $data = [
@@ -374,9 +388,9 @@ class ApplicationFormsTest extends TestCase
         $this->postJson($url.'/publish', ['expected_revision' => 2, 'confirm_unopened' => true])->assertConflict();
         $this->getJson($url)->assertOk()->assertJsonPath('data.form.questions.0.options.1.label', 'B');
         $this->travelTo($program->application_start_date);
-        $this->getJson(self::OPEN_PROGRAM.'?include=application_form')->assertNotFound();
+        $this->getApplicationForm()->assertNotFound();
         $this->postJson("/api/v1/training_program/{$program->id}/restore", ['expected_revision' => $program->revision])->assertOk();
-        $this->getJson(self::OPEN_PROGRAM.'?include=application_form')->assertOk()
+        $this->getApplicationForm()->assertOk()
             ->assertJsonPath('data.application_form.questions.0.options.1.label', 'B');
     }
 
@@ -411,7 +425,7 @@ class ApplicationFormsTest extends TestCase
         $this->login();
         $draft = $this->saveForm($program, [self::question('text')]);
         $this->travelTo($program->application_start_date);
-        $this->getJson(self::OPEN_PROGRAM.'?include=application_form')->assertOk()->assertJsonPath('data.application_form', null);
+        $this->getApplicationForm()->assertOk()->assertJsonPath('data.application_form', null);
         $this->submit($program, ['application_form_id' => $draft['form']['id'], 'answers' => '[]'])
             ->assertConflict()->assertJsonPath('data.reason', 'application_form_changed');
         $this->postJson($this->url($program).'/publish', ['expected_revision' => 1])->assertConflict();

@@ -16,7 +16,7 @@ class GuestRateLimitTest extends TestCase
 
         for ($minute = 0; $minute < 4; $minute++) {
             for ($i = 0; $i < 5; $i++) {
-                $this->postJson($url)->assertUnprocessable();
+                $this->postJson($url)->assertForbidden();
             }
 
             if ($minute === 0) {
@@ -29,9 +29,9 @@ class GuestRateLimitTest extends TestCase
 
         $this->postJson($url)->assertTooManyRequests()->assertHeader('Retry-After', '3360')
             ->assertJsonPath('message', __('messages.too_many_requests', [], 'en'));
-        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson($url)->assertUnprocessable();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->postJson($url)->assertForbidden();
         $this->travel(56)->minutes();
-        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->postJson($url)->assertUnprocessable();
+        $this->withServerVariables(['REMOTE_ADDR' => '127.0.0.1'])->postJson($url)->assertForbidden();
     }
 
     public function test_program_reads_have_independent_limits(): void

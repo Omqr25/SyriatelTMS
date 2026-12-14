@@ -7,17 +7,19 @@ use Tests\TestCase;
 
 class GuestApplicationUploadTest extends TestCase
 {
+    use \Illuminate\Foundation\Testing\RefreshDatabase;
+
     public function test_failed_php_uploads_return_an_error_for_each_attachment(): void
     {
         $file = fn (int $error) => new UploadedFile('', 'attachment.pdf', 'application/pdf', $error);
 
-        $this->withoutMiddleware(\App\Http\Middleware\VerifyApplicationTurnstile::class);
         $this->call('POST', '/api/v1/application', [], [], [
             'cv' => $file(UPLOAD_ERR_INI_SIZE),
             'personal_photo' => $file(UPLOAD_ERR_PARTIAL),
             'national_id' => $file(UPLOAD_ERR_NO_TMP_DIR),
             'academic_qualification' => $file(UPLOAD_ERR_CANT_WRITE),
         ], [
+            'HTTP_X_APPLICATION_SESSION' => \App\Services\Training\GuestApplicationSession::issue(),
             'HTTP_ACCEPT' => 'application/json',
             'HTTP_ORIGIN' => 'http://localhost:5174',
         ])

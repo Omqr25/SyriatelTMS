@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Services\Training\GuestApplicationSession;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -10,7 +12,7 @@ class GuestTurnstileTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const URL = '/api/v1/application';
+    private const URL = '/api/v1/application/verify';
     private const TOKEN = ['cf-turnstile-response' => 'single-use-token'];
     private const VERIFIED = ['success' => true, 'hostname' => 'guest.example.org', 'action' => 'trainee_register'];
 
@@ -19,6 +21,42 @@ class GuestTurnstileTest extends TestCase
         parent::setUp();
         config(['services.turnstile' => ['secret' => 'test-secret', 'hostname' => 'guest.example.org']]);
         Http::preventStrayRequests();
+    }
+
+    public function test_form_questions_and_uploads_require_a_current_session(): void
+    {
+        $this->freezeTime();
+        $form = '/api/v1/training_program/openProgram?include=application_form';
+        $this->getJson($form)->assertForbidden();
+        $this->postJson('/api/v1/application', self::TOKEN)->assertForbidden();
+        Http::fake(['*' => Http::response(self::VERIFIED)]);
+        $token = $this->postJson(self::URL, self::TOKEN)->assertOk()->json('session');
+        $this->assertDatabaseHas('guest_application_sessions', ['token_hash' => hash('sha256', $token)]);
+        $headers = ['X-Application-Session' => $token];
+
+        $this->travel(59)->minutes();
+        $this->getJson($form, $headers)->assertNotFound();
+        $this->postJson('/api/v1/application', [], $headers)->assertUnprocessable();
+        $this->travel(1)->minute();
+        $this->getJson($form, $headers)->assertForbidden();
+        $this->postJson('/api/v1/application', [], $headers)->assertForbidden()
+            ->assertJsonPath('reason', 'application_verification_required');
+        Http::assertSentCount(1);
+    }
+
+    public function test_only_one_request_can_consume_a_session_even_if_both_pass_the_initial_check(): void
+    {
+        $token = GuestApplicationSession::issue();
+        GuestApplicationSession::check($token);
+        GuestApplicationSession::check($token);
+        DB::beginTransaction();
+        GuestApplicationSession::consume($token);
+        DB::rollBack();
+        GuestApplicationSession::check($token);
+        DB::transaction(fn () => GuestApplicationSession::consume($token));
+
+        $this->expectException(\Illuminate\Http\Exceptions\HttpResponseException::class);
+        DB::transaction(fn () => GuestApplicationSession::consume($token));
     }
 
     public function test_bad_tokens_are_rejected_before_form_processing_and_throttle_precedes_cloudflare(): void

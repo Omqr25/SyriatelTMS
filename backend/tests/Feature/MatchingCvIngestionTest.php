@@ -46,7 +46,7 @@ class MatchingCvIngestionTest extends TestCase
         ]);
         $pdf = static fn () => \Tests\Support\PdfUpload::make('document.pdf');
 
-        $this->withoutMiddleware(\App\Http\Middleware\VerifyApplicationTurnstile::class);
+        $this->withHeader('X-Application-Session', \App\Services\Training\GuestApplicationSession::issue());
         $this->post('/api/v1/application', [
             'training_program_id' => $program->id,
             'full_name' => 'Test Applicant',

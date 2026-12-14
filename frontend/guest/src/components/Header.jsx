@@ -51,7 +51,7 @@ export default function Header() {
           >
             {t("nav.faqs")}
           </NavLink>
-          <Link to="/apply" className={styles.mobileApply}>
+          <Link to="/apply/verify" className={styles.mobileApply}>
             {t("nav.apply")} <ArrowUpRight size={16} />
           </Link>
         </nav>
@@ -67,7 +67,7 @@ export default function Header() {
             <Globe className="headerGlobe" size={17} aria-hidden="true" />
             <span>{lang === "ar" ? "EN" : "عربي"}</span>
           </button>
-          <Link to="/apply" className={styles.apply}>
+          <Link to="/apply/verify" className={styles.apply}>
             {t("nav.apply")} <ArrowUpRight size={17} />
           </Link>
           <button

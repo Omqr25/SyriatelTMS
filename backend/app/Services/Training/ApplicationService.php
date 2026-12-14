@@ -85,7 +85,7 @@ class ApplicationService
         //
     }
 
-    public function create(array $data): Application
+    public function create(array $data, string $sessionToken): Application
     {
         $formId = isset($data['application_form_id']) ? (int) $data['application_form_id'] : null;
         $answers = $data['answers'] ?? [];
@@ -110,7 +110,8 @@ class ApplicationService
                 }
             }
 
-            $application = DB::transaction(function () use ($data, $formId, $answers, $paths, &$commitAttempted) {
+            $application = DB::transaction(function () use ($data, $formId, $answers, $paths, &$commitAttempted, $sessionToken) {
+                GuestApplicationSession::consume($sessionToken);
                 $program = TrainingProgram::lockForUpdate()->findOrFail($data['training_program_id']);
                 if ($denial = $this->lifecycle->denial($program, TrainingProgramOperation::Apply)) {
                     // Older guest clients use this reason to refresh a closed intake form.

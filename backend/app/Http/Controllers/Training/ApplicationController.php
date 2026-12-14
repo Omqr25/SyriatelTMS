@@ -33,9 +33,18 @@ class ApplicationController extends Controller
     use AuthorizesRequests;
     public function __construct(protected ApplicationService $applicationService ) {}
 
+    public function verify()
+    {
+        return response()->json([
+            'session' => \App\Services\Training\GuestApplicationSession::issue(),
+        ])->header('Cache-Control', 'no-store');
+    }
+
     public function store(StoreApplicationRequest $request)
     {
-        $application = $this->applicationService->create($request->validated());
+        $application = $this->applicationService->create(
+            $request->validated(), $request->header('X-Application-Session')
+        );
         return $this->success(
             ApplicationResource::make($application),
             __('application.create'),

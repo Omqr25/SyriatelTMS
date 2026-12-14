@@ -79,3 +79,6 @@ Artisan::command('accounts:restore {id}', function () {
     }
     $this->info('Restored. The user must request a password reset.');
 })->purpose('Restore a verified locked or dormant account without reinstating its credentials');
+
+Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('guest_application_sessions')
+    ->where('expires_at', '<=', now())->delete())->hourly();
