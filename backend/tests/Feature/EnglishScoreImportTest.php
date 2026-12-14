@@ -74,7 +74,10 @@ class EnglishScoreImportTest extends TestCase
 
     public function test_hr_preview_does_not_write_scores_and_confirmation_is_scoped_and_idempotent(): void
     {
-        $program = TrainingProgram::factory()->create();
+        $program = TrainingProgram::factory()->create([
+            'application_start_date' => today()->subDays(10), 'application_end_date' => today()->subDays(2),
+            'start_date' => today()->subDay(), 'end_date' => today()->addMonth(),
+        ]);
         $other = TrainingProgram::factory()->create();
         $match = $this->applicant($program, ' Person@example.test ');
         $outside = $this->applicant($other, 'person@example.test');
