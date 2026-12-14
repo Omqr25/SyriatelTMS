@@ -28,7 +28,8 @@ export default function NotificationBellMenu({
   onOpenChange,
 }) {
   const { t, i18n } = useTranslation();
-  const { pathname } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
+  const inboxPath = `${basePath}/notification`;
   const { user } = useAuth() ?? {};
   const {
     unreadCount = null,
@@ -470,7 +471,8 @@ export default function NotificationBellMenu({
 
             <footer className={styles.footer}>
               <Link
-                to={`${basePath}/notification`}
+                to={inboxPath}
+                state={pathname.replace(/\/$/, "") === inboxPath ? state : { notificationsReturn: pathname + search + hash }}
                 className={styles.viewAllLink}
                 onClick={() => closeMenu({ restoreFocus: false })}
               >
