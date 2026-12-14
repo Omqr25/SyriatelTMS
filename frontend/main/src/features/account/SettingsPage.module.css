@@ -4,8 +4,10 @@
   border-radius: var(--radius-lg);
 }
 
-.back {
-  margin-block-end: 16px;
+.layout {
+  display: grid;
+  gap: var(--page-section-gap, 24px);
+  width: 100%;
 }
 
 .heading {
