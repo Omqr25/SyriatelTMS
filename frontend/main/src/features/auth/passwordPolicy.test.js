@@ -8,3 +8,7 @@ it("requires letters, numbers and 12 characters within the bcrypt byte limit", (
   expect(meetsPasswordPolicy("abcdefghijk1")).toBe(true);
   expect(meetsPasswordPolicy("أ".repeat(35) + "12")).toBe(true);
 });
+
+it.each(["lowercaseonly1!", "UpperLower1234"])("rejects missing case or symbol in %s", (value) => {
+  expect(meetsPasswordPolicy(value)).toBe(false);
+});
