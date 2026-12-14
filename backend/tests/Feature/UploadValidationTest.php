@@ -57,6 +57,22 @@ final class UploadValidationTest extends TestCase
                 $this->assertSame($bytes, $upload->get());
             }
         }
+        $warningObjects = [
+            '<< /Type /Catalog /Pages 2 0 R /Pages 2 0 R >>',
+            '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+            '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>',
+        ];
+        $warningPdf = "%PDF-1.4\n";
+        $warningXref = "xref\n0 4\n0000000000 65535 f \n";
+        foreach ($warningObjects as $index => $object) {
+            $warningXref .= sprintf("%010d 00000 n \n", strlen($warningPdf));
+            $warningPdf .= ($index + 1)." 0 obj\n$object\nendobj\n";
+        }
+        $warningPdf .= $warningXref."trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n".strlen($warningPdf)."\n%%EOF\n";
+        $warningUpload = UploadedFile::fake()->createWithContent('warning.pdf', $warningPdf);
+        app(UploadValidator::class)->validate(['cv' => $warningUpload]);
+        $this->assertSame($warningPdf, $warningUpload->get());
+
         $this->reject('cv', UploadedFile::fake()->createWithContent('bad.pdf', '%PDF-1.7 broken'), __('uploads.invalid'));
     }
 

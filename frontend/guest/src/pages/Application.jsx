@@ -255,7 +255,9 @@ export default function Application({ session, onExpired, onSubmitted }) {
       if (birthDateError) fieldErrors.DateOfBirth = birthDateError;
       if (Object.keys(fieldErrors).length > 0) {
         setErrors((previous) => ({ ...previous, ...fieldErrors }));
-        toast.error(t("form.errors.submitFailed"));
+        toast.error(Object.values(fieldErrors)[0] || t("form.errors.fixErrors"));
+        const firstField = Object.keys(fieldErrors)[0];
+        document.getElementById(firstField)?.scrollIntoView({ behavior: "smooth", block: "center" });
       } else if (Object.keys(dynamicErrors).length > 0) {
         toast.error(t("form.errors.fixErrors"));
       } else if (Array.isArray(response?.message)) {

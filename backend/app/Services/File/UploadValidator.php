@@ -55,14 +55,14 @@ final class UploadValidator
             $this->reject($field, 'unavailable');
         }
         $pages = new Process([$binary, '--suppress-recovery', '--show-npages', $path]);
-        if ($this->run($pages, $field, $end, true) !== 0
+        if (! in_array($this->run($pages, $field, $end, true), [0, 3], true)
             || ! preg_match('/^[1-9][0-9]*$/D', $count = trim($pages->getOutput()))) {
             $this->reject($field, 'invalid');
         }
         if ((int) $count > $limit) {
             $this->reject($field, 'pages', ['limit' => $limit]);
         }
-        if ($this->run(new Process([$binary, '--suppress-recovery', '--check', $path]), $field, $end) !== 0) {
+        if (! in_array($this->run(new Process([$binary, '--suppress-recovery', '--check', $path]), $field, $end), [0, 3], true)) {
             $this->reject($field, 'invalid');
         }
     }
