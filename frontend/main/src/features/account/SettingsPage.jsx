@@ -1,6 +1,8 @@
 import { Input } from "../../components/ui/Field";
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
+import BackLink from '../../components/ui/BackLink';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import usePasswordSettings from './usePasswordSettings';
@@ -14,11 +16,15 @@ const passwordFields = [
 
 export default function SettingsPage() {
   const { t } = useTranslation('account');
+  const { state } = useLocation();
   const { minimum, form, visible, errors, status, required, updateField, toggleVisibility, handleSubmit } = usePasswordSettings();
   const saving = status === 'saving';
 
   return (
     <Card as="div" className={styles.page} data-page-scroll="">
+      {!required && !saving && (
+        <div className={styles.back}><BackLink to="../settings" state={state} replace /></div>
+      )}
       <header className={styles.heading}>
         <div className={styles.icon}><ShieldCheck size={24} aria-hidden="true" /></div>
         <div>

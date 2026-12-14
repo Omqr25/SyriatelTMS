@@ -4,6 +4,10 @@
   border-radius: var(--radius-lg);
 }
 
+.back {
+  margin-block-end: 16px;
+}
+
 .heading {
   display: flex;
   align-items: flex-start;
