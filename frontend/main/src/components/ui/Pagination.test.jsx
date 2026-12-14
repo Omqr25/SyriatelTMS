@@ -12,7 +12,7 @@ it("labels the current page, hides decorative gaps and respects loading", async 
   const props = { currentPage: 6, totalPages: 12, onPageChange };
   const { rerender } = render(<Pagination {...props} disabled />);
   expect(screen.getByRole("navigation", { name: "Pagination" })).toBeTruthy();
-  expect(screen.getByRole("button", { current: "page", description: "Page 6 of 12" })).toBeTruthy();
+  expect(screen.getByRole("button", { current: "page" }).getAttribute("aria-description")).toBe("Page 6 of 12");
   expect(screen.getAllByText("•••").every(el => el.getAttribute("aria-hidden") === "true")).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Next page" }));
   expect(onPageChange).not.toHaveBeenCalled();
