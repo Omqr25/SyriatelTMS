@@ -108,6 +108,7 @@ final class A2AccountTest extends TestCase
     {
         $user = User::factory()->create();
         $this->app['env'] = 'production';
+        $this->viaTrustedProxy();
         foreach (['log', 'failover'] as $mailer) {
             config(['mail.default' => $mailer]);
             $this->postJson('https://localhost'.self::FORGOT, ['email' => $user->email])->assertStatus(500);
@@ -122,6 +123,7 @@ final class A2AccountTest extends TestCase
         $body = ['email' => $user->email, 'password' => '12345678'];
         $this->postJson('http://localhost'.self::LOGIN, $body, ['X-Forwarded-Proto' => 'https'])->assertForbidden();
         $this->get('http://localhost/reset-password')->assertForbidden();
+        $this->viaTrustedProxy();
         $this->postJson('https://localhost'.self::LOGIN, $body)->assertOk();
         $this->get('https://localhost/reset-password?activate=1')->assertOk()->assertSee('Activate Your Account');
         foreach (['http://portal.example.test', 'https://user@example.test', '//example.test', 'https://example.test/?next=x'] as $base) {
@@ -138,7 +140,14 @@ final class A2AccountTest extends TestCase
         $this->assertStringContainsString('https://api.example.test/reset-password?', $message->getHtmlBody());
         config(['app.url' => 'http://localhost']);
         $this->app['env'] = 'local';
+        $this->flushHeaders();
         $this->postJson('http://localhost'.self::LOGIN, $body)->assertOk();
         $this->assertStringStartsWith('http://localhost/reset-password?', PasswordLink::url($user, 'token'));
+    }
+
+    private function viaTrustedProxy(): void
+    {
+        config(['app.trusted_proxy_ips' => ['192.0.2.1']]);
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.1'])->withHeader('X-Forwarded-Proto', 'https');
     }
 }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Helpers\ApiCode;
+use App\Http\Middleware\RequireSecureTransport;
 use App\Http\Middleware\SanitizeServerErrors;
 use App\Http\Middleware\SetAuditRequestContext;
 use App\Services\Audit\AccessDenial;
@@ -11,6 +12,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -26,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend([SetAuditRequestContext::class, SanitizeServerErrors::class]);
-        $middleware->api(prepend: [\App\Http\Middleware\RequireSecureTransport::class]);
+        $middleware->replace(TrustProxies::class, RequireSecureTransport::class);
         $middleware->prependToPriorityList(
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
             \App\Http\Middleware\UseApplicantExportToken::class,

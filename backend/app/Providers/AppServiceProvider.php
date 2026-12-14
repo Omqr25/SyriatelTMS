@@ -15,7 +15,6 @@ use App\Policies\TaskPolicy;
 use App\Queue\SafeFailedJobProvider;
 use App\Services\Auth\PasswordLink;
 use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Foundation\Console\ServeCommand as LaravelServeCommand;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -78,11 +77,6 @@ class AppServiceProvider extends ServiceProvider
         ]);
 
         Mail::extend('gmail-api', fn (array $config) => new GmailApiTransport($config));
-
-        if ($proxies = config('app.trusted_proxy_ips')) {
-            TrustProxies::at($proxies);
-            TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_PROTO);
-        }
 
         URL::forceRootUrl(config('app.url'));
         if (! app()->environment('local', 'development', 'testing')) {

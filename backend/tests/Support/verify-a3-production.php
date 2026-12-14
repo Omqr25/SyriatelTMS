@@ -20,13 +20,14 @@ if (! $app->environment('production') || $app->configurationIsCached()
 if (Artisan::call('migrate', ['--force' => true]) !== 0) {
     throw new RuntimeException(Artisan::output());
 }
+config(['app.trusted_proxy_ips' => ['192.0.2.1']]);
 echo json_encode(config('auth.accounts')).PHP_EOL;
 $failed = 0;
 $post = function (string $action, array $body, array $expected) use ($kernel, &$failed) {
     Auth::guard('api')->unsetToken();
     Auth::forgetGuards();
     $request = Request::create('https://api.example.test/api/v1/auth/'.$action, 'POST', $body,
-        [], [], ['HTTP_ACCEPT' => 'application/json']);
+        [], [], ['HTTP_ACCEPT' => 'application/json', 'REMOTE_ADDR' => '192.0.2.1', 'HTTP_X_FORWARDED_PROTO' => 'https']);
     $response = $kernel->handle($request);
     $status = $response->getStatusCode();
     $kernel->terminate($request, $response);

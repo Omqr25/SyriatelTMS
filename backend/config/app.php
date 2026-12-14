@@ -54,7 +54,7 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
-    'trusted_proxy_ips' => array_filter(array_map('trim', explode(',', (string) env('TRUSTED_PROXY_IPS')))),
+    'trusted_proxy_ips' => explode(',', (string) env('TRUSTED_PROXY_IPS')),
     'frontend_url' => env('FRONTEND_URL', in_array(env('APP_ENV'), ['local', 'development'], true) ? 'http://localhost:5173' : null),
 
     /*
