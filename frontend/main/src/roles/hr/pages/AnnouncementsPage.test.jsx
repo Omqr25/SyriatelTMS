@@ -12,7 +12,7 @@ vi.mock("../../../Api/HrApi/registrationApi");
 vi.mock("react-toastify", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("react-i18next", () => {
   const t = (key) => key;
-  return { useTranslation: () => ({ t, i18n: { language: "en-GB" } }) };
+  return { useTranslation: () => ({ t, i18n: { language: "en-GB", dir: () => "ltr" } }) };
 });
 
 const announcement = {
@@ -97,4 +97,18 @@ it("requires confirmation for delete and removes the card only after persistence
   fireEvent.click(screen.getByRole("button", { name: "announcements.confirmDelete" }));
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Schedule" })).toBeNull());
   expect(api.deleteAnnouncementApi).toHaveBeenCalledWith(7);
+});
+
+it("resolves off-page notification records and pages without refetching", async () => {
+  api.getAllAnnouncementsApi.mockResolvedValue({ data: Array.from({ length: 9 }, (_, i) => ({
+    ...announcement, id: i + 1, title: `Notice ${i + 1}`,
+  })) });
+  render(<MemoryRouter initialEntries={["/?record=9"]}><AnnouncementsPage /></MemoryRouter>);
+  const dialog = await screen.findByRole("dialog", { name: "Notice 9" });
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByText("Notice 9")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "2" }));
+  expect(screen.getByText("Notice 9")).toBeTruthy();
+  expect(api.getAllAnnouncementsApi).toHaveBeenCalledTimes(1);
 });

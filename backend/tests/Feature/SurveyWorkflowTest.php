@@ -99,7 +99,7 @@ class SurveyWorkflowTest extends TestCase
         $this->actingAs($hr, 'api')->getJson($hrUrl.'/analytics')
             ->assertOk()->assertJsonPath('data.submitted', 1)->assertJsonPath('data.response_rate', 50);
         $this->getJson(self::HR.'/history?scope=same&training_program_id='.$program->id)
-            ->assertOk()->assertJsonPath('data.0.id', $draft['id']);
+            ->assertOk()->assertJsonPath('per_page', 10)->assertJsonPath('data.0.id', $draft['id']);
         $this->assertDatabaseMissing('security_audit_events', ['resource_type' => 'survey']);
         $this->assertAuditRollback(fn () => $this->getJson($hrUrl.'/responses'));
         $this->assertAuditRollback(fn () => $this->getJson($hrUrl.'/export?format=xlsx'));

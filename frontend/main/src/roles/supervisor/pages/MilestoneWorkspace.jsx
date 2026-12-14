@@ -1,3 +1,5 @@
+import Pagination from "../../../components/ui/Pagination";
+import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import { useState } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import BackLink from "../../../components/ui/BackLink";
@@ -139,7 +141,7 @@ function Workspace({ programId, milestoneId }) {
                     </div>
                     {activePerson.eligible && <Button icon={Plus} onClick={() => setRecipients([activePerson])}>{t("assignTask")}</Button>}
                   </div>
-                  <TaskList tasks={activePerson.tasks} returnTo={returnTo} emptyText={t("noTraineeTasks")} />
+                  <TaskList key={traineeId} tasks={activePerson.tasks} returnTo={returnTo} emptyText={t("noTraineeTasks")} />
                 </>
               ) : candidates.loading ? <Loading /> : <div className={styles.empty}><p>{t("missingTrainee")}</p></div>}
             </section>
@@ -247,10 +249,14 @@ function AssignmentGroup({ tasks, returnTo, initiallyOpen }) {
 }
 
 function TaskList({ tasks, returnTo, emptyText }) {
+  const cards = useCardPage([...tasks].sort((a, b) => b.id - a.id), cardPageSizes.tasks);
   if (!tasks.length) return <div className={styles.empty}><ClipboardList size={24} aria-hidden="true" /><p>{emptyText}</p></div>;
-  return <div className={styles.taskGrid}>
-    {[...tasks].sort((a, b) => b.id - a.id).map(task => (
-      <TaskCard key={task.id} task={task} returnTo={returnTo} showAssignee={false} />
-    ))}
-  </div>;
+  return <>
+    <div className={styles.taskGrid}>
+      {cards.items.map(task => (
+        <TaskCard key={task.id} task={task} returnTo={returnTo} showAssignee={false} />
+      ))}
+    </div>
+    <Pagination {...cards.pagination} />
+  </>;
 }
