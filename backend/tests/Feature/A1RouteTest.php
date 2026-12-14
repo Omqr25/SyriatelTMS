@@ -14,7 +14,7 @@ final class A1RouteTest extends TestCase
         $routes = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
         $this->assertNotEmpty($routes);
         $public = [
-            'POST application', 'POST auth/login', 'POST auth/forgotPassword', 'POST auth/reset-password',
+            'POST application', 'GET|HEAD auth/password-policy', 'POST auth/login', 'POST auth/forgotPassword', 'POST auth/reset-password',
             'GET|HEAD gallery', 'GET|HEAD gallery/{photo}/image', 'GET|HEAD training_program',
             'GET|HEAD training_program/openProgram', 'GET|HEAD training_program/{training_program_id}',
             'GET|HEAD training_program/{training_program_id}/checkProgramStatus',

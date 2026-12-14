@@ -24,7 +24,7 @@ class UpdateTrainerRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'string', 'max:30'],
-            'email' => ['sometimes', 'email', 'max:30', 'unique:users,email',],
+            'email' => ['sometimes', 'email', 'max:30', 'unique:users,email', 'unique:applications,email',],
             'phone_number' => ['sometimes', 'string', 'max:10', 'regex:/^09[0-9]{8}$/',],
             'department_id' => ['sometimes', 'integer', 'exists:departments,id',],
         ];

@@ -25,6 +25,8 @@ class EvaluationLifecycleTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Create the accounts in the same month as the evaluation scenarios.
+        $this->travelTo(Carbon::parse('2030-01-01', 'Asia/Damascus'));
         config([
             'app.key' => 'base64:'.base64_encode(str_repeat('k', 32)),
             'jwt.secret' => str_repeat('test-secret-', 8),

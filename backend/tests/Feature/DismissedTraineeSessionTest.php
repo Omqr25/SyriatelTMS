@@ -87,8 +87,8 @@ class DismissedTraineeSessionTest extends TestCase
         $this->postJson('/api/v1/auth/reset-password', [
             'email' => $user->email,
             'token' => $resetToken,
-            'password' => 'new-password-123',
-            'password_confirmation' => 'new-password-123',
+            'password' => 'New-password-123',
+            'password_confirmation' => 'New-password-123',
         ])->assertUnprocessable();
 
         // Restoring account status must never restore a revoked token.

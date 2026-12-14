@@ -74,8 +74,8 @@ final class TrainingCompletionDeactivationTest extends TestCase
             $this->bearer($token)->getJson(self::SESSION, ['Accept-Language' => 'en'])->assertUnauthorized()
                 ->assertJsonPath('data.reason', 'training_program_ended');
             $this->bearer($token)->postJson('/api/v1/auth/changePassword', [
-                'current_password' => '12345678', 'new_password' => 'not-allowed-2026',
-                'new_password_confirmation' => 'not-allowed-2026',
+                'current_password' => '12345678', 'new_password' => 'Not-allowed-2026',
+                'new_password_confirmation' => 'Not-allowed-2026',
             ])->assertUnauthorized();
         }
         $this->login($user)->assertUnauthorized()->assertJsonPath('message', __('auth.failed', locale: 'en'))->assertJsonMissingPath('data.token');
@@ -374,8 +374,8 @@ final class TrainingCompletionDeactivationTest extends TestCase
     {
         $this->flushHeaders()->postJson('/api/v1/auth/forgotPassword', ['email' => $user->email])->assertOk()->assertJsonPath('message', __('auth.passwordResetLinkSent'));
         $this->postJson('/api/v1/auth/reset-password', [
-            'email' => $user->email, 'token' => $resetToken, 'password' => 'forbidden-reset-2030',
-            'password_confirmation' => 'forbidden-reset-2030',
+            'email' => $user->email, 'token' => $resetToken, 'password' => 'Forbidden-reset-2030',
+            'password_confirmation' => 'Forbidden-reset-2030',
         ])->assertUnprocessable();
         $this->assertSame($user->password, $user->fresh()->password);
     }

@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Exceptions\TrainingProgramEnded;
+use App\Services\Auth\AccountLifecycle;
 use Closure;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Auth\AuthenticationException;
@@ -26,8 +27,11 @@ class EnsureApiSessionIsCurrent
         $payload = $guard->getToken() ? $guard->payload() : null;
         $surveyOnly = $payload?->get('survey_only') === true;
         $completed = $user->hasCompletedTraining();
+        if ($user->locked_until?->isFuture() || $user->dormant_at || (! $completed && AccountLifecycle::overdue($user))) {
+            throw new AuthenticationException(guards: ['api']);
+        }
         if (($surveyOnly || $completed)
-            && ! ($surveyOnly && $request->routeIs('trainee.surveys.*', 'auth.logout', 'auth.activity'))) {
+            && ! ($surveyOnly && $request->routeIs('trainee.surveys.*', 'auth.logout'))) {
             throw new TrainingProgramEnded;
         }
 
@@ -59,6 +63,10 @@ class EnsureApiSessionIsCurrent
             }
             if ($request->routeIs('auth.activity')) {
                 Cache::put($key, $now, $lifetime);
+                if (! $surveyOnly) {
+                    $user->newQuery()->whereKey($user->id)->where('session_version', $user->session_version)
+                        ->where('status', UserStatus::ACTIVE)->toBase()->update(['last_activity_at' => now()]);
+                }
             }
         }
 

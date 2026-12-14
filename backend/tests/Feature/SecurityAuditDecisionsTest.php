@@ -76,7 +76,10 @@ final class SecurityAuditDecisionsTest extends TestCase
         $this->unavailable($delete);
         $this->assertTrue($trainer->fresh()->user->roles()->exists());
         $delete()->assertOk();
-        $this->assertDatabaseMissing('users', ['id' => $trainer->user_id]);
+        $this->assertDatabaseHas('users', ['id' => $trainer->user_id, 'status' => 'inactive', 'password' => null]);
+        $this->assertDatabaseHas('trainers', ['id' => $trainer->id, 'current_profile' => null]);
+        $this->assertFalse($trainer->fresh()->user->roles()->exists());
+        $this->assertDatabaseCount('supervisor_identity_history', 3);
         $events = DB::table('security_audit_events')->where('resource_id', $trainer->user_id)->get();
         $this->assertEqualsCanonicalizing(['supervisor_created', 'supervisor_transferred', 'supervisor_updated', 'supervisor_deleted'],
             $events->pluck('action')->all());

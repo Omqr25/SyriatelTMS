@@ -14,7 +14,7 @@ const passwordFields = [
 
 export default function SettingsPage() {
   const { t } = useTranslation('account');
-  const { form, visible, errors, status, required, updateField, toggleVisibility, handleSubmit } = usePasswordSettings();
+  const { minimum, form, visible, errors, status, required, updateField, toggleVisibility, handleSubmit } = usePasswordSettings();
   const saving = status === 'saving';
 
   return (
@@ -59,8 +59,8 @@ export default function SettingsPage() {
                   {visible[name] ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
                 </button>
               </div>
-              {hintId && <p id={hintId} className={styles.hint}>{t('settings.passwordHint')}</p>}
-              {errorId && <p id={errorId} role="alert" className={styles.error}>{t(errors[name])}</p>}
+              {hintId && <p id={hintId} className={styles.hint}>{t('settings.passwordHint', { minimum })}</p>}
+              {errorId && <p id={errorId} role="alert" className={styles.error}>{t(errors[name], { minimum })}</p>}
             </div>
           );
         })}

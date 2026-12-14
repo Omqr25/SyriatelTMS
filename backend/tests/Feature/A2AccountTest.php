@@ -55,7 +55,7 @@ final class A2AccountTest extends TestCase
         $this->assertSame($email, $params['email']);
         $this->assertSame('1', $params['activate']);
         $this->assertTrue(Password::tokenExists($user, $params['token']));
-        $password = 'chosen-private-password';
+        $password = 'Chosen-private-password2';
         $body = ['email' => $email, 'token' => $params['token'], 'password' => $password, 'password_confirmation' => $password];
         $this->postJson(self::LOGIN, ['email' => $email, 'password' => $password])->assertUnauthorized();
         $this->postJson(self::RESET, $body)->assertOk()->assertJsonPath('data.session_version', 1);
@@ -78,7 +78,7 @@ final class A2AccountTest extends TestCase
         $this->travel(config('auth.passwords.users.expire') + 1)->minutes();
         $this->postJson(self::RESET, [
             'email' => $user->email, 'token' => $params['token'],
-            'password' => 'chosen-password', 'password_confirmation' => 'chosen-password',
+            'password' => 'Chosen-password2', 'password_confirmation' => 'Chosen-password2',
         ])->assertUnprocessable();
         $this->assertTrue($user->fresh()->must_change_password);
         $this->postJson(self::FORGOT, ['email' => $user->email])->assertOk();
@@ -92,7 +92,7 @@ final class A2AccountTest extends TestCase
         $unknown = 'missing@example.test';
         $login = $this->postJson(self::LOGIN, ['email' => $unknown, 'password' => 'wrong-password'])->assertUnauthorized()->json();
         $forgot = $this->postJson(self::FORGOT, ['email' => $unknown])->assertOk()->json();
-        $reset = ['token' => 'invalid', 'password' => 'chosen-password', 'password_confirmation' => 'chosen-password'];
+        $reset = ['token' => 'invalid', 'password' => 'Chosen-password2', 'password_confirmation' => 'Chosen-password2'];
         $invalid = $this->postJson(self::RESET, ['email' => $unknown] + $reset)->assertUnprocessable()->json();
         foreach ([$inactive, $active, $active] as $user) {
             $this->postJson(self::LOGIN, ['email' => $user->email, 'password' => $user === $inactive ? '12345678' : 'wrong-password'])

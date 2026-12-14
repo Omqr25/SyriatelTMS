@@ -68,6 +68,16 @@ class TrainingProgramManagementTest extends TestCase
         return $user;
     }
 
+    private function advanceToArchiveReview(): void
+    {
+        // The January-to-March interval exceeds the account inactivity window.
+        $actor = auth('api')->user();
+        $this->travelTo(Carbon::parse('2030-02-15', TrainingProgram::TIMEZONE));
+        $this->postJson('/api/v1/auth/login', ['email' => $actor->email, 'password' => '12345678'])->assertOk();
+        $actor->refresh();
+        $this->travelTo(Carbon::parse('2030-03-08', TrainingProgram::TIMEZONE));
+    }
+
     private function createProgram(array $overrides = []): TrainingProgram
     {
         $id = $this->postJson(self::API, array_replace(self::FIELDS, $overrides))->assertCreated()->json('data.0.id');
@@ -319,7 +329,7 @@ class TrainingProgramManagementTest extends TestCase
         $task = Task::factory()->create(['milestone_id' => $milestone->id, 'trainee_id' => $trainee->id]);
         $leave = VacationRequest::factory()->create(['trainee_id' => $trainee->id, 'status' => VacationRequestStatus::ACCEPTED]);
 
-        $this->travelTo(Carbon::parse('2030-03-08', TrainingProgram::TIMEZONE));
+        $this->advanceToArchiveReview();
         $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.blockers', ['PROGRAM_NOT_COMPLETED']);
         $this->artisan('training-programs:update-status')->assertSuccessful();
         $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.can_archive', true)
@@ -387,7 +397,7 @@ class TrainingProgramManagementTest extends TestCase
         $this->putJson($url, ['end_date' => '2030-03-01'])->assertConflict()->assertJsonPath('code', 'PROGRAM_ARCHIVED');
         $this->deleteJson($url, ['expected_revision' => 1])->assertConflict();
         $this->postJson($url.'/restore', ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'legacy_archive');
-        $this->travelTo(Carbon::parse('2030-03-08', TrainingProgram::TIMEZONE));
+        $this->advanceToArchiveReview();
         $this->artisan('training-programs:update-status')->assertSuccessful();
         (new CompleteTraineesJob($program))->handle();
         $this->postJson($url.'/restore', ['expected_revision' => 1])->assertConflict()->assertJsonPath('data.reason', 'legacy_archive');
@@ -404,7 +414,7 @@ class TrainingProgramManagementTest extends TestCase
         $trainee = $this->enrollTrainee($program);
         $evaluation = Evaluation::factory()->create(['trainee_id' => $trainee->id, 'trainer_id' => $trainee->trainer_id, 'score' => 90]);
 
-        $this->travelTo(Carbon::parse('2030-03-08', TrainingProgram::TIMEZONE));
+        $this->advanceToArchiveReview();
         $this->artisan('training-programs:update-status')->assertSuccessful();
         $this->getJson($url.'/archive-readiness')->assertOk()->assertJsonPath('data.can_archive', true);
 

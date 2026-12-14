@@ -38,7 +38,7 @@ class PasswordCredentialRevocationTest extends TestCase
 
     private const INITIAL_PASSWORD = 'original-test-password';
 
-    private const NEW_PASSWORD = ' updated-test-password ';
+    private const NEW_PASSWORD = ' Updated-test-password2 ';
 
     protected function setUp(): void
     {

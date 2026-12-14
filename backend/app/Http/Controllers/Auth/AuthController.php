@@ -20,6 +20,11 @@ class AuthController extends Controller
 {
     use ApiResponse;
     public function __construct(protected AuthService $authService){}
+    public function passwordPolicy(): JsonResponse
+    {
+        return response()->json(['minimum' => config('auth.accounts.password_min')]);
+    }
+
     public function login(LoginRequest $request)
     {
         $result=$this->authService->login($request);

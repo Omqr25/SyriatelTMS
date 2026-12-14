@@ -16,6 +16,7 @@ use App\Services\Audit\SecurityAudit;
 use App\Policies\SurveyPolicy;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Auth\Events\PasswordResetLinkSent;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
@@ -28,22 +29,45 @@ class AuthService
     public function login(LoginRequest $request): ?array
     {
 
-        $user = User::where('email', $request->email)->first();
-        $failure = __('auth.failed', locale: $request->getPreferredLanguage(['en', 'ar']));
-        if ($user?->password === null) {
-            // Pay the password hashing cost for unknown accounts too.
-            Hash::make($request->password);
-        }
-        if ($user?->password === null || ! Hash::check($request->password, $user->password)) {
-            app(SecurityAudit::class)->account('login', null, 'failure');
-            throw new ErrorException($failure, ApiCode::UNAUTHORIZED);
-        }
+        // Commit failed attempts before returning the same rejection to every caller.
+        $result = DB::transaction(function () use ($request) {
+            $user = User::where('email', $request->email)->lockForUpdate()->first();
+            if ($user?->password === null) {
+                Hash::make($request->password);
+                return null;
+            }
+            $valid = Hash::check($request->password, $user->password);
+            if ($user->locked_until?->isFuture() || $user->dormant_at) {
+                return null;
+            }
+            if (! $valid) {
+                if ($user->status === UserStatus::ACTIVE || $user->training_completion_program_id !== null) {
+                    AccountLifecycle::failedLogin($user);
+                }
+                return null;
+            }
 
-        $surveyOnly = $user->hasCompletedTraining();
-        if ($surveyOnly ? ! $this->canAccessExitSurvey($user) : $user->status !== UserStatus::ACTIVE) {
+            $surveyOnly = $user->hasCompletedTraining();
+            if ($surveyOnly ? ! $this->canAccessExitSurvey($user)
+                : ($user->status !== UserStatus::ACTIVE || AccountLifecycle::overdue($user))) {
+                return null;
+            }
+            AccountLifecycle::clearFailures($user);
+            $user->last_login_at = now();
+            $user->restored_at = null;
+            $user->last_activity_at = now();
+            $user->saveOrFail();
+            return [$user, $surveyOnly];
+        }, 3);
+        $retry = AccountLifecycle::retryAfter($request->email, $request->ip(), (bool) $result);
+        if (! $result) {
             app(SecurityAudit::class)->account('login', null, 'failure');
-            throw new ErrorException($failure, ApiCode::UNAUTHORIZED);
+            if ($retry) {
+                throw new ThrottleRequestsException(__('auth.failed'), null, ['Retry-After' => $retry]);
+            }
+            throw new ErrorException(__('auth.failed', locale: $request->getPreferredLanguage(['en', 'ar'])), ApiCode::UNAUTHORIZED);
         }
+        [$user, $surveyOnly] = $result;
 
         $roles = $user->roles()
             ->pluck('role')
@@ -98,14 +122,22 @@ class AuthService
                 throw new ErrorException(__('auth.password'), ApiCode::BAD_REQUEST);
             }
 
-            $this->replacePasswordAndRevokeSessions($user, $data['new_password']);
+            $this->replacePasswordAndRevokeSessions($user, $data['new_password'], 'new_password');
             Password::deleteToken($user);
             app(SecurityAudit::class)->account('password_change', $user);
         }, 3);
     }
 
-    private function replacePasswordAndRevokeSessions(User $user, string $password): void
+    private function replacePasswordAndRevokeSessions(User $user, string $password, string $field = 'password'): void
     {
+        foreach ([$user->password, ...($user->password_history ?? [])] as $hash) {
+            if ($hash !== null && Hash::check($password, $hash)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([$field => __('auth.reused')]);
+            }
+        }
+        AccountLifecycle::rememberPassword($user);
+        AccountLifecycle::clearFailures($user);
+        $user->last_activity_at = now();
         $user->password = $password;
         $user->session_version++;
         $user->must_change_password = false;
@@ -179,7 +211,7 @@ class AuthService
     {
         $user = User::where('email', $email)->where('status', UserStatus::ACTIVE->value)->lockForUpdate()->first();
 
-        return $user?->hasCompletedTraining() ? null : $user;
+        return $user && ! $user->hasCompletedTraining() && ! AccountLifecycle::overdue($user) ? $user : null;
     }
 
 }

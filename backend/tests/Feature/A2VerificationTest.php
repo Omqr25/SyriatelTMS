@@ -80,7 +80,7 @@ final class A2VerificationTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/password\s*[:=]/i', strip_tags($html));
         $this->assertNull($user->password);
         $this->assertDatabaseHas('users', ['id' => $user->id, 'password' => null]);
-        $password = 'chosen-activation-password';
+        $password = 'Chosen-activation-password2';
         return [$user, ['email' => $user->email, 'token' => $token,
             'password' => $password, 'password_confirmation' => $password]];
     }

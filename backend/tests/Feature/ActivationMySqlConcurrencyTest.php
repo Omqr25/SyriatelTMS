@@ -33,7 +33,7 @@ final class ActivationMySqlConcurrencyTest extends TestCase
         DB::beginTransaction();
         try {
             User::lockForUpdate()->findOrFail($user->id);
-            foreach (['chosen-password-one', 'chosen-password-two'] as $password) {
+            foreach (['Chosen-password2-one', 'Chosen-password2-two'] as $password) {
                 $worker = new Process([PHP_BINARY, '-r', $code], base_path(), timeout: 20);
                 $worker->setInput(json_encode(['email' => $user->email, 'token' => $token,
                     'password' => $password, 'password_confirmation' => $password]));

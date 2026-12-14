@@ -341,6 +341,7 @@ class ApplicationService
                 );
             }
 
+            Trainer::current()->lockForUpdate()->findOrFail($trainer_id);
             // A rejected application returns to pending and retains its prior assignments.
             if ($application->assigns()->where('trainer_id', $trainer_id)->exists()) {
                 throw new ErrorException(__('application.duplicate_assignment'), 409);
@@ -428,7 +429,7 @@ class ApplicationService
             }
 
             // Serialize appointments for this supervisor before checking conflicts.
-            $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
+            $supervisor = Trainer::current()->lockForUpdate()->findOrFail($data['trainer_id']);
             $interview_time = Carbon::parse($data['time'])->setTimezone(config('app.timezone'));
             $duration = (int) ($data['duration_minutes'] ?? Interview::DEFAULT_DURATION_MINUTES);
             $end = $interview_time->copy()->addMinutes($duration);
@@ -468,7 +469,7 @@ class ApplicationService
         return DB::transaction(function () use ($applicationId, $interviewId, $data) {
             $application = $this->lockedApplication($applicationId);
             $this->ensureRecruitmentOpen($application);
-            $supervisor = Trainer::lockForUpdate()->findOrFail($data['trainer_id']);
+            $supervisor = Trainer::current()->lockForUpdate()->findOrFail($data['trainer_id']);
             $interview = $application->interviews()->latest('id')->lockForUpdate()->first();
             if ($application->status !== ApplicationStatus::FOR_INTERVIEW || $interview?->id !== $interviewId || $interview->evaluation !== null) {
                 throw new ErrorException(__('interview.cannot_reschedule'), ApiCode::BAD_REQUEST);
@@ -741,7 +742,7 @@ class ApplicationService
                     ApiCode::BAD_REQUEST,
                 );
             }
-            $trainer = $application->assigns()->latest('id')->first()?->trainer;
+            $trainer = Trainer::current()->lockForUpdate()->find($application->assigns()->latest('id')->value('trainer_id'));
             $department = $trainer?->department;
             if (
                 ! $trainer ||

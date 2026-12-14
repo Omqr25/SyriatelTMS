@@ -90,7 +90,7 @@ class PasswordResetTest extends TestCase
         $this->assertSame($original, $user->fresh()->password);
     }
 
-    public function test_reset_requires_matching_passwords_of_at_least_eight_characters(): void
+    public function test_reset_requires_confirmation_and_rejects_short_passwords(): void
     {
         $user = User::factory()->create();
         $body = $this->resetBody($user);
@@ -118,8 +118,8 @@ class PasswordResetTest extends TestCase
         return [
             'email' => $user->email,
             'token' => Password::createToken($user),
-            'password' => 'new-password-123',
-            'password_confirmation' => 'new-password-123',
+            'password' => 'New-password-123',
+            'password_confirmation' => 'New-password-123',
         ];
     }
 }

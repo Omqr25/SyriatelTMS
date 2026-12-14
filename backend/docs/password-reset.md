@@ -18,7 +18,7 @@ Activation and recovery share Laravel's password broker. There is one current to
 
 - Failed sign-ins return the same localized 401. Existing exit-survey access remains limited to eligible users.
 - `POST /api/v1/auth/forgotPassword` accepts a valid email with the same 200 response regardless of membership or throttling. The worker checks eligibility before sending. Malformed addresses return 422.
-- `POST /api/v1/auth/reset-password` accepts email, token, password and password_confirmation. A consumed first-password link returns 410. Only its SHA-256 digest is retained on the account. Invalid, expired, wrong-account and reused ordinary recovery tokens return 422. Passwords must match and contain at least eight characters.
+- `POST /api/v1/auth/reset-password` accepts email, token, password and password_confirmation. A consumed first-password link returns 410. Only its SHA-256 digest is retained on the account. Invalid, expired, wrong-account and reused ordinary recovery tokens return 422. New passwords must match, differ from the current password and contain at least 12 characters including a letter and a number. The bcrypt limit is 72 bytes. See [account lifecycle](account-lifecycle.md).
 - Run `php artisan test --filter 'A2AccountTest|PasswordResetTest|PasswordCredentialRevocationTest|ApplicationWorkflowTest'` in backend. The tests use isolated data and do not send external email. Run `npm test && npm run build` in frontend/main and `npm run build` in frontend/guest. Verify delivery through the deployed queue and mail provider using a dedicated test account.
 
 ## Authentication budgets and inactivity

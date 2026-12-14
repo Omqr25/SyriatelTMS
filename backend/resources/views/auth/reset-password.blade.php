@@ -64,12 +64,13 @@
             required
         >
 
+        <p>Use at least 12 characters including a letter and a number. Maximum 72 bytes.</p>
         <label for="password">New Password</label>
         <input
             type="password"
             id="password"
             name="password"
-            minlength="8"
+            minlength="12"
             required
         >
 
@@ -78,7 +79,7 @@
             type="password"
             id="password_confirmation"
             name="password_confirmation"
-            minlength="8"
+            minlength="12"
             required
         >
 

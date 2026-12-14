@@ -23,7 +23,7 @@
     "confirmPassword": "Confirm new password",
     "hidePassword": "Hide {{field}}",
     "showPassword": "Show {{field}}",
-    "passwordHint": "Use at least 8 characters and choose a different password.",
+    "passwordHint": "Use at least {{minimum}} characters with uppercase and lowercase letters, a number and a symbol. Maximum 72 bytes. Avoid recent passwords.",
     "saveChanges": "Update password",
     "success": "Password changed. Sign in again with your new password.",
     "failure": "Unable to change your password. Please try again.",
@@ -31,7 +31,7 @@
       "currentIncorrect": "Your current password is incorrect.",
       "currentRequired": "Current password is required.",
       "newRequired": "New password is required.",
-      "minLength": "Password must contain at least 8 characters.",
+      "minLength": "Use at least {{minimum}} characters with uppercase and lowercase letters, a number and a symbol. Maximum 72 bytes. Avoid recent passwords.",
       "samePassword": "New password must differ from current password.",
       "confirmRequired": "Please confirm your new password.",
       "passwordMismatch": "Passwords do not match."

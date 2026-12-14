@@ -58,8 +58,8 @@ class SupervisorAccountTest extends TestCase
         $this->withToken(JWTAuth::fromUser($supervisor));
         $passwordChange = [
             'current_password' => '12345678',
-            'new_password' => 'updated-password-2026',
-            'new_password_confirmation' => 'updated-password-2026',
+            'new_password' => 'Updated-password-2026',
+            'new_password_confirmation' => 'Updated-password-2026',
         ];
 
         $this->postJson('/api/v1/auth/changePassword', ['current_password' => 'incorrect'] + $passwordChange)

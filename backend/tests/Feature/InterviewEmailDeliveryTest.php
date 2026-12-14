@@ -28,7 +28,13 @@ class InterviewEmailDeliveryTest extends TestCase
             'user_id' => User::factory()->create(['email' => 'supervisor@example.org'])->id,
             'department_id' => Department::factory()->create(['name' => 'Engineering'])->id,
         ]);
-        $application = Application::factory()->forProgram(TrainingProgram::factory()->create())->create(['full_name' => 'Applicant Name', 'email' => 'applicant@gmail.com']);
+        $program = TrainingProgram::factory()->create([
+            'application_start_date' => today()->subWeek(), 'application_end_date' => today()->addWeek(),
+            'start_date' => today()->addWeeks(2), 'end_date' => today()->addMonths(2),
+        ]);
+        $application = Application::factory()->forProgram($program)->create([
+            'full_name' => 'Applicant Name', 'email' => 'applicant@gmail.com',
+        ]);
         $interview = Interview::create(['application_id' => $application->id, 'trainer_id' => $trainer->id, 'time' => '2026-12-01 10:30:00', 'location' => 'HQ room 2']);
 
         return [$application, $interview];
