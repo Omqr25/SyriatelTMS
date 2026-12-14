@@ -166,7 +166,7 @@ it("retains the rendered list if refreshing fails and resolves a program date de
   getUnreadCount.mockResolvedValue(1);
   showInbox();
   await screen.findByText("Task approved");
-  expect(screen.getByRole("link").getAttribute("href")).toBe("/trainee/training-programs");
+  expect(screen.getByRole("link", { name: "common:action.viewDetails" }).getAttribute("href")).toBe("/trainee/training-programs");
 
   getInbox.mockRejectedValue(new Error("Network error"));
   getUnreadCount.mockRejectedValue(new Error("Network error"));
