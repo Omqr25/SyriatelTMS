@@ -30,6 +30,8 @@ use Illuminate\Validation\ValidationException;
 
 class TrainingProgramService
 {
+    private const PLANNING_YEARS = 2;
+
     private const DATES = ['application_start_date', 'application_end_date', 'start_date', 'end_date'];
 
     private const LINKS = ['applications', 'programs', 'certificates', 'publishedApplicationForm'];
@@ -248,9 +250,20 @@ class TrainingProgramService
         }
     }
 
+    public function latestStartDate(): string
+    {
+        $year = today(TrainingProgram::TIMEZONE)->year + self::PLANNING_YEARS;
+
+        return "$year-12-31";
+    }
+
     private function validateCalendar(TrainingProgram $program): void
     {
         $dates = Arr::only($this->snapshot($program), self::DATES);
+        $latestStart = $this->latestStartDate();
+        if ((! $program->exists || $program->isDirty(['start_date', 'drafted_at'])) && $dates['start_date'] > $latestStart) {
+            throw ValidationException::withMessages(['start_date' => __('training_program.planning_horizon', ['date' => $latestStart])]);
+        }
         Validator::make($dates, [
             'application_end_date' => 'after_or_equal:application_start_date',
             'start_date' => 'after:application_end_date',

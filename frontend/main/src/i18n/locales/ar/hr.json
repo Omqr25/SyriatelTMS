@@ -423,6 +423,7 @@
     "openCalendar": "فتح التقويم لحقل {{field}}",
     "registrationOrder": "يجب أن ينتهي التسجيل في تاريخ بدئه أو بعده.",
     "trainingAfterRegistration": "يجب أن يبدأ التدريب بعد انتهاء التسجيل.",
+    "planningHorizon": "آخر تاريخ مسموح لبدء التدريب هو {{date}}.",
     "trainingOrder": "يجب أن ينتهي التدريب في تاريخ بدئه أو بعده.",
     "phases": {
       "upcoming": "قادم",

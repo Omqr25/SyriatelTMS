@@ -9,8 +9,9 @@ const MIN_YEAR = 1900;
 const MAX_YEAR = 9998;
 const isValidYear = (year) => Number.isInteger(year) && year >= MIN_YEAR && year <= MAX_YEAR;
 const decadeOf = (year) => Math.floor(year / 10) * 10;
+const damascusYear = new Intl.DateTimeFormat("en", { year: "numeric", timeZone: "Asia/Damascus" });
 
-export default function PortfolioYearPicker({ years, value, onChange }) {
+export default function PortfolioYearPicker({ years, today, value, onChange }) {
   const { t, i18n } = useTranslation("analytics");
   const [open, setOpen] = useState(false);
   const [lastYears, setLastYears] = useState([]);
@@ -19,15 +20,26 @@ export default function PortfolioYearPicker({ years, value, onChange }) {
   const trigger = useRef(null);
   const id = useId();
   const number = new Intl.NumberFormat(i18n.language, { useGrouping: false });
-  const selected = Number(value);
-  const latest = Math.max(0, ...(years ?? lastYears).map(Number).filter(isValidYear));
-  const start = shownDecade ?? decadeOf(isValidYear(selected) ? selected : latest || new Date().getFullYear());
-  const end = Math.min(start + 9, MAX_YEAR);
-  const label = isValidYear(selected) ? number.format(selected) : t("allYears");
+  const currentYear = Number(today?.slice(0, 4) ?? damascusYear.format());
+  const programYears = (years ?? lastYears).map(Number).filter(isValidYear);
+  const firstYear = Math.min(currentYear, ...programYears);
+  const lastYear = Math.max(currentYear, ...programYears);
+  const year = Number(value);
+  const selected = isValidYear(year) && year >= firstYear && year <= lastYear ? year : null;
+  const preferredDecade = shownDecade ?? decadeOf(selected ?? lastYear);
+  const decade = Math.max(decadeOf(firstYear), Math.min(preferredDecade, decadeOf(lastYear)));
+  const start = Math.max(decade, firstYear);
+  const end = Math.min(decade + 9, lastYear);
+  const label = selected === null ? t("allYears") : number.format(selected);
+  const heading = start === end ? number.format(start) : `${number.format(start)}–${number.format(end)}`;
 
   useEffect(() => {
     if (years) setLastYears(years);
   }, [years]);
+
+  useEffect(() => {
+    if (years && value && selected === null) onChange("", { replace: true });
+  }, [years, value, selected, onChange]);
 
   useEffect(() => {
     if (!open) return;
@@ -66,12 +78,12 @@ export default function PortfolioYearPicker({ years, value, onChange }) {
     </button>
     {open && <div id={id} role="group" aria-label={t("trainingYear")} className={styles.yearPopover}>
       <div className={styles.yearHeading}>
-        <strong aria-live="polite"><bdi>{number.format(start)}–{number.format(end)}</bdi></strong>
+        <strong aria-live="polite"><bdi>{heading}</bdi></strong>
         <div className={styles.yearNavigation}>
-          <Button size="sm" variant="ghost" icon={ArrowUp} disabled={start === MIN_YEAR}
-            aria-label={t("earlierYears")} onClick={() => setShownDecade(start - 10)} />
-          <Button size="sm" variant="ghost" icon={ArrowDown} disabled={end === MAX_YEAR}
-            aria-label={t("laterYears")} onClick={() => setShownDecade(start + 10)} />
+          <Button size="sm" variant="ghost" icon={ArrowUp} disabled={start === firstYear}
+            aria-label={t("earlierYears")} onClick={() => setShownDecade(decade - 10)} />
+          <Button size="sm" variant="ghost" icon={ArrowDown} disabled={end === lastYear}
+            aria-label={t("laterYears")} onClick={() => setShownDecade(decade + 10)} />
         </div>
       </div>
       <div className={styles.yearSlots}>
@@ -80,7 +92,7 @@ export default function PortfolioYearPicker({ years, value, onChange }) {
           onClick={() => select(String(year))}>{number.format(year)}</Button>)}
       </div>
       <Button size="sm" variant="ghost" className={styles.yearReset}
-        aria-pressed={!value} onClick={() => select("")}>{t("allYears")}</Button>
+        aria-pressed={selected === null} onClick={() => select("")}>{t("allYears")}</Button>
     </div>}
   </div>;
 }

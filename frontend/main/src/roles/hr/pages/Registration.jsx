@@ -68,7 +68,7 @@ function ErrorMessage({ id, children }) {
   );
 }
 
-function ProgramDateField({ name, label, value, onChange, disabled, error }) {
+function ProgramDateField({ name, label, value, onChange, disabled, error, max }) {
   const { t } = useTranslation("hr");
   const id = useId();
   const picker = useRef(null);
@@ -86,7 +86,7 @@ function ProgramDateField({ name, label, value, onChange, disabled, error }) {
           onBlur={() => { if (isoDate && isoDate !== value) onChange(isoDate); }} />
         {hasPicker && (
           <>
-            <input ref={picker} className={styles.nativeDate} type="date" value={isoDate}
+            <input ref={picker} className={styles.nativeDate} type="date" value={isoDate} max={max}
               tabIndex={-1} aria-hidden="true" disabled={disabled}
               onChange={(event) => onChange(event.target.value)} />
             <button type="button" className={styles.calendarButton} disabled={disabled}
@@ -119,7 +119,7 @@ function validateDates(fields, t) {
   return errors;
 }
 
-function ProgramEditor({ program, onClose, onSave, reload }) {
+function ProgramEditor({ program, latestStartDate, onClose, onSave, reload }) {
   const { t } = useTranslation("hr");
   const [initialFields] = useState(() => Object.fromEntries(
     ["name", ...Object.keys(dateLabels)].map((key) => [key, program?.[key] ?? ""])
@@ -159,6 +159,9 @@ function ProgramEditor({ program, onClose, onSave, reload }) {
     setSaveError(null);
     const draft = !program && event.nativeEvent.submitter?.value === "draft";
     const validation = validateDates(dates, t);
+    if (latestStartDate && dates.start_date !== initialDates.start_date && dates.start_date > latestStartDate) {
+      validation.start_date = t("registration.planningHorizon", { date: latestStartDate });
+    }
     if (!fields.name.trim()) validation.name = t("registration.nameRequired");
     setErrors(validation);
     if (Object.keys(validation).length) return;
@@ -214,7 +217,7 @@ function ProgramEditor({ program, onClose, onSave, reload }) {
           {Object.entries(dateLabels).map(([key, label]) => (
             <ProgramDateField key={key} name={key} label={t(`registration.${label}`)}
               value={fields[key]} onChange={(value) => change(key, value)}
-              disabled={saving} error={errors[key]} />
+              disabled={saving} error={errors[key]} max={key === "start_date" ? latestStartDate ?? undefined : undefined} />
           ))}
           {needsConfirmation && (
             <label className={styles.warning}>
@@ -238,7 +241,7 @@ function ProgramEditor({ program, onClose, onSave, reload }) {
 export default function Registration() {
   const navigate = useNavigate();
   const { t } = useTranslation("hr");
-  const { programs, canManage, canArchive, loading, error, reload, save, remove, setArchived } = useRegistration();
+  const { programs, canManage, canArchive, latestStartDate, loading, error, reload, save, remove, setArchived } = useRegistration();
   const [editor, setEditor] = useState(null);
   const [exportProgram, setExportProgram] = useState(null);
   const [formProgram, setFormProgram] = useState(null);
@@ -376,7 +379,7 @@ export default function Registration() {
           ))}
         </div>
       </div>
-      {editor && <ProgramEditor program={editor.program} onClose={() => setEditor(null)} onSave={async (program, fields) => {
+      {editor && <ProgramEditor program={editor.program} latestStartDate={latestStartDate} onClose={() => setEditor(null)} onSave={async (program, fields) => {
         await save(program, fields);
         if (!program) {
           setQuery("");
