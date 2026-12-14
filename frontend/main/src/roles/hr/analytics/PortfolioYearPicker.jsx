@@ -5,9 +5,9 @@ import Button from "../../../components/ui/Button";
 import fieldStyles from "../../../components/ui/Field.module.css";
 import styles from "./AnalyticsDashboard.module.css";
 
-const MIN_YEAR = 1900;
+export const MIN_PORTFOLIO_YEAR = 2000;
 const MAX_YEAR = 9998;
-const isValidYear = (year) => Number.isInteger(year) && year >= MIN_YEAR && year <= MAX_YEAR;
+const isValidYear = (year) => Number.isInteger(year) && year >= MIN_PORTFOLIO_YEAR && year <= MAX_YEAR;
 const decadeOf = (year) => Math.floor(year / 10) * 10;
 
 export default function PortfolioYearPicker({ years, value, onChange }) {
@@ -68,7 +68,7 @@ export default function PortfolioYearPicker({ years, value, onChange }) {
       <div className={styles.yearHeading}>
         <strong aria-live="polite"><bdi>{number.format(start)}–{number.format(end)}</bdi></strong>
         <div className={styles.yearNavigation}>
-          <Button size="sm" variant="ghost" icon={ArrowUp} disabled={start === MIN_YEAR}
+          <Button size="sm" variant="ghost" icon={ArrowUp} disabled={start === MIN_PORTFOLIO_YEAR}
             aria-label={t("earlierYears")} onClick={() => setShownDecade(start - 10)} />
           <Button size="sm" variant="ghost" icon={ArrowDown} disabled={end === MAX_YEAR}
             aria-label={t("laterYears")} onClick={() => setShownDecade(start + 10)} />

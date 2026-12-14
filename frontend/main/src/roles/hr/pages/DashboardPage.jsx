@@ -14,7 +14,7 @@ import HrTabBar, { useHrTabs } from "../components/HrTabs";
 import ProgramHistory from "../workspace/ProgramHistory";
 import ProgramSelector from "../workspace/ProgramSelector";
 import PortfolioTimeline from "../analytics/PortfolioTimeline";
-import PortfolioYearPicker from "../analytics/PortfolioYearPicker";
+import PortfolioYearPicker, { MIN_PORTFOLIO_YEAR } from "../analytics/PortfolioYearPicker";
 import styles from "../analytics/AnalyticsDashboard.module.css";
 
 const phases = ["upcoming", "registration_open", "registration_closed", "in_progress", "completed"];
@@ -436,6 +436,14 @@ export default function DashboardPage() {
       if (next.has("department")) next.set("section", "departments");
     }
     next.delete("program_id");
+    return <Navigate replace to={{ search: next.toString() }} />;
+  }
+  const year = params.get("year");
+  if (tab !== "analytics" && year && Number(year) < MIN_PORTFOLIO_YEAR) {
+    const next = new URLSearchParams(params);
+    next.delete("year");
+    next.delete("page");
+    next.delete("timeline_page");
     return <Navigate replace to={{ search: next.toString() }} />;
   }
   return <DashboardViews />;
