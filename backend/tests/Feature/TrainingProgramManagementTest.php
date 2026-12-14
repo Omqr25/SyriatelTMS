@@ -392,6 +392,7 @@ class TrainingProgramManagementTest extends TestCase
             'national_id_number' => '12345678901',
             'cv' => $file(), 'national_id' => $file(), 'academic_qualification' => $file(), 'personal_photo' => $file(),
         ];
+        $this->withoutMiddleware(\App\Http\Middleware\VerifyApplicationTurnstile::class);
         $this->postJson('/api/v1/application', $application)->assertConflict();
         $this->assertDatabaseCount('applications', 0);
         $this->putJson($url, ['end_date' => '2030-03-01'])->assertConflict()->assertJsonPath('code', 'PROGRAM_ARCHIVED');

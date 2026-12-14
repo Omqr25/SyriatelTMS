@@ -269,6 +269,7 @@ const en = {
       birthDateTooOld: "Enter a date of birth within the last {{max}} years.",
       birthDateTooRecent: "Applicants must be older than {{min}} years.",
       fileSize: "File size must not exceed 5 MB",
+      verification: "Security check unavailable. Please reload the page and try again.",
       submitFailed: "Could not submit the application. Please try again.",
       fixErrors: "Please fix the validation errors before submitting",
     },

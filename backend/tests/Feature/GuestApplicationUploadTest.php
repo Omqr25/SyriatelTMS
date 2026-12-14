@@ -11,6 +11,7 @@ class GuestApplicationUploadTest extends TestCase
     {
         $file = fn (int $error) => new UploadedFile('', 'attachment.pdf', 'application/pdf', $error);
 
+        $this->withoutMiddleware(\App\Http\Middleware\VerifyApplicationTurnstile::class);
         $this->call('POST', '/api/v1/application', [], [], [
             'cv' => $file(UPLOAD_ERR_INI_SIZE),
             'personal_photo' => $file(UPLOAD_ERR_PARTIAL),

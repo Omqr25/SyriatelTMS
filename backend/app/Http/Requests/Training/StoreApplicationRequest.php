@@ -23,6 +23,10 @@ class StoreApplicationRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => mb_strtolower(trim($this->input('email')))]);
+        }
+
         $answers = $this->input('answers');
         if (! is_string($answers)) {
             return;
@@ -83,6 +87,7 @@ class StoreApplicationRequest extends FormRequest
      */
     public function rules(): array
     {
+        $programId = $this->integer('training_program_id');
         $today = today()->toImmutable();
         $identifier = static function (string $attribute, mixed $value, Closure $fail): void {
             if (! is_int($value) && ! is_string($value)) {
@@ -101,8 +106,12 @@ class StoreApplicationRequest extends FormRequest
             'answers.*.option_ids' => ['sometimes', 'array', 'list'],
             'answers.*.option_ids.*' => ['bail', 'required', $identifier, 'integer', 'min:1'],
             'full_name' => ['required', 'string', 'max:30'],
-            'email' => ['required', 'email', 'max:30','unique:applications,email','unique:users,email'],
-            'phone_number' => ['required', 'string', 'max:10', 'regex:/^09[0-9]{8}$/',],
+            'email' => ['required', 'email', 'max:30', 'unique:users,email',
+                Rule::unique('applications', 'email')->where('training_program_id', $programId),
+            ],
+            'phone_number' => ['required', 'string', 'max:10', 'regex:/^09[0-9]{8}$/',
+                Rule::unique('applications', 'phone_number')->where('training_program_id', $programId),
+            ],
             'birth_date' => [
                 'bail', 'required', 'date_format:Y-m-d',
                 'after_or_equal:'.$today->subYearsNoOverflow(self::MAXIMUM_AGE)->toDateString(),

@@ -490,7 +490,7 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('application')->group(function () {
         Route::post('/', [ApplicationController::class, 'store'])
-            ->middleware([UseRequestLocale::class, 'throttle:guest-application']);
+            ->middleware([UseRequestLocale::class, 'throttle:guest-application', \App\Http\Middleware\VerifyApplicationTurnstile::class]);
     });
 
 

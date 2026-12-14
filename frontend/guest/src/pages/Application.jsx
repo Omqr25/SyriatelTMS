@@ -1,3 +1,4 @@
+import useTurnstile from "./useTurnstile";
 import { apiBase } from "../apiBase";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -81,6 +82,7 @@ export default function Application() {
   const [pageLoading, setPageLoading] = useState(true);
   const [rateLimitMessage, setRateLimitMessage] = useState("");
   const [formAvailable, setFormAvailable] = useState(false);
+  const turnstile = useTurnstile(formAvailable && !submitted && !rateLimitMessage, i18n.resolvedLanguage);
   const [Group, setGroup] = useState("1");
   const [applicationForm, setApplicationForm] = useState(null);
   const [answers, setAnswers] = useState({});
@@ -185,6 +187,7 @@ export default function Application() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (loading || !turnstile.token) return;
 
     const extra = collectAnswers(applicationForm?.questions ?? [], answers, t);
     setAnswerErrors(extra.errors);
@@ -198,6 +201,7 @@ export default function Application() {
 
     setLoading(true);
     const formData = new FormData();
+    formData.append("cf-turnstile-response", turnstile.token);
     for (const [apiField, formField] of Object.entries(attachmentFields)) {
       formData.append(apiField, files[formField]);
     }
@@ -233,6 +237,7 @@ export default function Application() {
       setSubmitted(true);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
+      turnstile.reset();
       const response = error.response?.data;
       if (["application_form_changed", "registration_closed"].includes(response?.data?.reason)) {
         await checkFormAvailability();
@@ -620,7 +625,12 @@ export default function Application() {
             />
           )}
 
-          <button type="submit" disabled={loading} className={styles.submit}>
+          <div ref={turnstile.container} />
+          {turnstile.failed && (
+            <p role="alert" className={styles.errorText}>{t("form.errors.verification")}</p>
+          )}
+
+          <button type="submit" disabled={loading || !turnstile.token} className={styles.submit}>
             {loading ? (
               <Loader2 size={18} className={styles.spinner} />
             ) : (
