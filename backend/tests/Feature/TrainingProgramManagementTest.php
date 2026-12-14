@@ -139,6 +139,42 @@ class TrainingProgramManagementTest extends TestCase
         $this->assertDatabaseCount('training_program_audits', 2);
     }
 
+    public function test_training_start_is_limited_to_the_end_of_the_second_future_calendar_year(): void
+    {
+        $this->travelTo(Carbon::parse('2029-12-31 21:00:00', 'UTC'));
+        $this->login();
+        $this->getJson(self::API.'/management/list')->assertOk()->assertJsonPath('data.latest_start_date', '2032-12-31');
+
+        $outside = ['start_date' => '2033-01-01', 'end_date' => '2033-01-31'];
+        $fields = array_replace(self::FIELDS, $outside);
+        $this->postJson(self::API, $fields, ['Accept-Language' => 'en'])->assertUnprocessable()
+            ->assertJsonPath('errors.start_date.0', 'Training must start on or before 2032-12-31.');
+        $this->postJson(self::API, $fields + ['draft' => true], ['Accept-Language' => 'ar'])->assertUnprocessable()
+            ->assertJsonPath('errors.start_date.0', 'آخر تاريخ مسموح لبدء التدريب هو 2032-12-31.');
+        $this->assertDatabaseCount('training_programs', 0);
+
+        $program = $this->createProgram(['start_date' => '2032-12-31', 'end_date' => '2033-01-31']);
+        $this->putJson(self::API.'/'.$program->id, $outside + ['expected_revision' => 1])
+            ->assertUnprocessable()->assertJsonValidationErrors('start_date');
+        $this->assertSame('2032-12-31', $program->fresh()->start_date->toDateString());
+        $this->assertSame(1, $program->fresh()->revision);
+    }
+
+    public function test_legacy_future_draft_can_be_corrected_but_cannot_be_published_beyond_the_horizon(): void
+    {
+        $this->login();
+        $draft = TrainingProgram::factory()->create(array_replace(self::FIELDS, [
+            'start_date' => '2050-01-01', 'end_date' => '2050-01-31', 'drafted_at' => now(),
+        ]));
+        $url = self::API.'/'.$draft->id;
+
+        $this->putJson($url, ['name' => 'Planning draft', 'expected_revision' => 1])->assertOk();
+        $this->postJson($url.'/restore', ['expected_revision' => 2])->assertUnprocessable()->assertJsonValidationErrors('start_date');
+        $this->assertTrue($draft->fresh()->isDraft());
+        $this->putJson($url, ['start_date' => '2032-12-31', 'end_date' => '2033-01-31', 'expected_revision' => 2])->assertOk();
+        $this->postJson($url.'/restore', ['expected_revision' => 3])->assertOk()->assertJsonPath('data.is_draft', false);
+    }
+
     public function test_audited_writes_check_revision_and_allow_deletion_one_second_before_opening(): void
     {
         $actor = $this->login();

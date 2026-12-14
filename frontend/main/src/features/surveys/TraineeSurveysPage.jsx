@@ -1,3 +1,5 @@
+import Pagination from "../../components/ui/Pagination";
+import useCardPage, { cardPageSizes } from "../../hooks/useCardPage";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -15,6 +17,7 @@ export default function TraineeSurveysPage() {
   const { t, i18n } = useTranslation("traineeSurvey");
   const { announcementRevision } = useNotifications() ?? {};
   const [surveys, setSurveys] = useState(null);
+  const cards = useCardPage(surveys ?? [], cardPageSizes.traineeSurveys);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   const formatter = surveyTimeFormatter(i18n.language);
@@ -41,7 +44,7 @@ export default function TraineeSurveysPage() {
       )}
       {!surveys && !error && <Loading />}
       {surveys?.length === 0 && !error && <Card><p>{t("empty")}</p></Card>}
-      {surveys?.map((survey) => {
+      {cards.items.map((survey) => {
         const status = effectiveSurveyStatus(survey);
         const action = survey.can_respond ? { draft: "resume", pending: "open" }[status] : undefined;
         return (
@@ -62,6 +65,7 @@ export default function TraineeSurveysPage() {
           </Card>
         );
       })}
+      <Pagination {...cards.pagination} />
     </div>
   );
 }

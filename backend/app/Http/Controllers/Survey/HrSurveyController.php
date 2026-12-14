@@ -86,7 +86,7 @@ class HrSurveyController extends Controller
         $surveys = SurveyAnalytics::withCounts($query)
             ->with('trainingProgram')
             ->withCount('questions')
-            ->latest('id')->paginate(20)->withQueryString()
+            ->latest('id')->paginate(config('card_pages.surveys'))->withQueryString()
             ->through(function (Survey $survey) {
                 $survey->setAttribute('counts', SurveyAnalytics::counts($survey));
 

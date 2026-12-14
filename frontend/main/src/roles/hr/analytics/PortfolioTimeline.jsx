@@ -41,7 +41,7 @@ function stages(program) {
   ].filter(({ from, until }) => from < until);
 }
 
-export default function PortfolioTimeline({ programs, today, detail = false, programLink, title, linkNames = false }) {
+export default function PortfolioTimeline({ programs, today, detail = false, programLink, title, linkNames = false, scopeYear }) {
   const { t, i18n } = useTranslation("analytics");
   const [scale, setScale] = useState("month");
   const [expanded, setExpanded] = useState(() => new Set(programs.filter((p) => p.phase === "in_progress").slice(0, 1).map((p) => p.id)));
@@ -92,7 +92,11 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
   const usable = programs.filter((p) => p.registration_start && p.end_date);
   const ranges = usable.map((p) => stages(p));
   const heading = t(title ?? (detail ? "timeline.detail" : "timeline.portfolio"));
-  if (!usable.length) return <Card className={styles.panel}><h2>{heading}</h2><p>{t("hr:workspace.noRecords")}</p></Card>;
+  const headingContent = <>
+    <h2>{heading}</h2>
+    {scopeYear != null && <p>{t("trainingYear")} · <bdi>{year.format(Date.UTC(scopeYear, 0, 1))}</bdi></p>}
+  </>;
+  if (!usable.length) return <Card className={styles.panel}>{headingContent}<p>{t("hr:workspace.noRecords")}</p></Card>;
 
   const start = Math.min(...ranges.flatMap((items) => items.map(({ from }) => from)));
   const end = Math.max(...ranges.flatMap((items) => items.map(({ until }) => until - 1)));
@@ -128,7 +132,7 @@ export default function PortfolioTimeline({ programs, today, detail = false, pro
 
   return <Card className={styles.panel} onKeyDown={(event) => { if (event.key === "Escape") setTip(null); }}>
     <div className={styles.heading}>
-      <h2>{heading}</h2>
+      <div>{headingContent}</div>
       <Select aria-label={t("timeline.scale")} value={scale} onChange={(event) => { setScale(event.target.value); setTip(null); }}>
         {SCALES.map((value) => <option key={value} value={value}>{t(`timeline.${value}`)}</option>)}
       </Select>

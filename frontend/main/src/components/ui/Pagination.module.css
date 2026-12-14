@@ -1,5 +1,8 @@
 
 .wrapper {
+  container-type: inline-size;
+  inline-size: 100%;
+  min-inline-size: 0;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -115,8 +118,8 @@
     width: 25px;
   }
 }
-@media (max-width: 600px) {
-  .pagination { max-inline-size: 100%; }
+@container (max-width: 410px) {
+  .pagination { max-inline-size: 100%; box-sizing: border-box; }
   .pages {
     min-inline-size: 0;
     flex-wrap: wrap;
@@ -126,3 +129,15 @@
   .arrowButton,
   .ellipsis { flex-shrink: 0; }
 }
+
+@container (max-width: 360px) {
+  .ellipsis, .pageButton[data-distant] { display: none; }
+}
+
+.pageButton:focus-visible,
+.arrowButton:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.pageButton.active:focus-visible { outline-color: var(--ink-900, #333); }

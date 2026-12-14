@@ -1,3 +1,5 @@
+import Pagination from "../../../components/ui/Pagination";
+import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
 import { Clock, Megaphone } from "lucide-react";
@@ -23,6 +25,7 @@ export default function AnnouncementsPage() {
   const { announcements, loading, loadingCreate, sendAnnouncement } = useAnnouncements(
     getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi,
   );
+  const cards = useCardPage(announcements, cardPageSizes.announcements);
   const [showAdd, setShowAdd] = useState(false);
   const [values, setValues] = useState(INITIAL_VALUES);
 
@@ -38,6 +41,7 @@ export default function AnnouncementsPage() {
       description: values.details,
     });
     if (sent) {
+      cards.pagination.onPageChange(1);
       setValues(INITIAL_VALUES);
       forceClose();
     }
@@ -51,7 +55,7 @@ export default function AnnouncementsPage() {
         </FloatingActionButton>
 
         <div className={styles.list}>
-          {announcements.map((a) => (
+          {cards.items.map((a) => (
             <Card key={a.id}>
               <div className={styles.top}>
                 <h4>{a.title}</h4>
@@ -64,6 +68,7 @@ export default function AnnouncementsPage() {
             </Card>
           ))}
         </div>
+        <Pagination {...cards.pagination} />
 
         {showAdd && (
           <GuardedFormModal

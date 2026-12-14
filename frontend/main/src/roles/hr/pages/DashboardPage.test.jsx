@@ -41,7 +41,7 @@ const statistics = { applicants: 4, completed_trainees: 1, survey_participation:
 const department = { id: 7, name: "Engineering", enrolled: 1 };
 const wrap = (data) => Promise.resolve({ data: { data } });
 
-function mockAnalytics({ report = {} } = {}) {
+function mockAnalytics({ report = {}, overviewPrograms = programs } = {}) {
   api.get.mockImplementation((path, { params } = {}) => {
     const program = programs.find((row) => String(row.id) === params?.program_id);
     const timeline = {
@@ -49,15 +49,23 @@ function mockAnalytics({ report = {} } = {}) {
       current_page: 1,
       last_page: 1,
     };
-    if (path === "dashboard/hr/overview") return wrap({
-      statistics,
-      timeline: {
-        ...timeline,
-        data: params?.year ? timeline.data.filter((row) => row.start_date.startsWith(`${params.year}-`)) : timeline.data,
-      },
-      today: "2026-12-07",
-      years: [2026, "2025", 2018],
-    });
+    if (path === "dashboard/hr/overview") {
+      const year = Number(params?.year || 2026);
+      const rows = overviewPrograms.map((row) => ({ ...row, phase: row.lifecycle_phase }))
+        .filter((row) => !params?.year || row.start_date.startsWith(`${year}-`));
+      const register = rows.filter((row) => row.start_date.startsWith(`${year}-`));
+      const page = Number(params?.register_page || 1);
+      return wrap({
+        statistics,
+        timeline: { ...timeline, data: rows },
+        training_register: {
+          year,
+          programs: { data: register.slice((page - 1) * 6, page * 6), current_page: page, last_page: Math.ceil(register.length / 6) },
+        },
+        today: "2026-12-07",
+        years: [2026, "2025", 2018],
+      });
+    }
     if (path === `${analytics}/options`) return wrap(programs);
     if (path === `${analytics}/supervisors`) return wrap([
       { id: 8, name: "Engineering supervisor", enrolled: 1 },
@@ -76,7 +84,7 @@ function mockAnalytics({ report = {} } = {}) {
 it("filters by years with or without programs and clears the year without changing the phase", async () => {
   await i18n.changeLanguage("en");
   mockAnalytics();
-  render(<MemoryRouter initialEntries={["/hr/dashboard?year=2026&phase=in_progress&timeline_page=2"]}><DashboardPage /></MemoryRouter>);
+  render(<MemoryRouter initialEntries={["/hr/dashboard?year=2026&phase=in_progress&timeline_page=2&register_page=2"]}><DashboardPage /></MemoryRouter>);
   await screen.findByRole("heading", { name: "Training Register", exact: true });
 
   const trigger = screen.getByRole("button", { name: "Training start year – 2026" });
@@ -100,19 +108,68 @@ it("filters by years with or without programs and clears the year without changi
   fireEvent.click(trigger);
   fireEvent.click(screen.getByRole("button", { name: "2024", exact: true }));
   await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
-    expect.objectContaining({ params: { year: "2024", phase: "in_progress", timeline_page: 1 } })));
+    expect.objectContaining({ params: { year: "2024", phase: "in_progress", timeline_page: 1, register_page: 1 } })));
   expect(await screen.findAllByText(i18n.t("hr:workspace.noRecords"))).toHaveLength(2);
 
   fireEvent.click(screen.getByRole("button", { name: "Training start year – 2024" }));
   fireEvent.click(screen.getByRole("button", { name: "2025", exact: true }));
   await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
-    expect.objectContaining({ params: { year: "2025", phase: "in_progress", timeline_page: 1 } })));
+    expect.objectContaining({ params: { year: "2025", phase: "in_progress", timeline_page: 1, register_page: 1 } })));
 
   fireEvent.click(screen.getByRole("button", { name: "Training start year – 2025" }));
   fireEvent.click(screen.getByRole("button", { name: "All years", exact: true }));
   await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
-    expect.objectContaining({ params: { phase: "in_progress", timeline_page: 1 } })));
+    expect.objectContaining({ params: { phase: "in_progress", timeline_page: 1, register_page: 1 } })));
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Training start year – All years" }));
+});
+
+it("stops the portfolio calendar at 2000 and clears older year bookmarks", async () => {
+  await i18n.changeLanguage("en");
+  mockAnalytics();
+  render(<MemoryRouter initialEntries={["/hr/dashboard?year=1999&phase=in_progress&timeline_page=2&register_page=2"]}><DashboardPage /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Training Register", exact: true });
+  expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { phase: "in_progress", timeline_page: 1, register_page: 1 } }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Training start year – All years" }));
+  const calendar = within(screen.getByRole("group", { name: "Training start year" }));
+  const earlier = calendar.getByRole("button", { name: "Earlier years" });
+  fireEvent.click(earlier);
+  fireEvent.click(earlier);
+  expect(calendar.getByText("2000–2009")).toBeTruthy();
+  expect(earlier.disabled).toBe(true);
+  expect(calendar.queryByRole("button", { name: "1999" })).toBeNull();
+  fireEvent.click(calendar.getByRole("button", { name: "2000", exact: true }));
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { year: "2000", phase: "in_progress", timeline_page: 1, register_page: 1 } })));
+});
+
+it("keeps the register on this year and pages it separately from the program comparison", async () => {
+  await i18n.changeLanguage("en");
+  const currentPrograms = Array.from({ length: 7 }, (_, index) => ({ ...programs[1], id: 21 + index, name: `Current cohort ${index + 1}` }));
+  mockAnalytics({ overviewPrograms: [programs[0], ...currentPrograms] });
+  render(<MemoryRouter initialEntries={["/hr/dashboard"]}><DashboardPage /></MemoryRouter>);
+
+  const chart = within(await screen.findByRole("group", { name: "Training Register" }));
+  expect(chart.getByText("2026", { exact: true })).toBeTruthy();
+  expect(chart.getAllByRole("link", { name: /^Current cohort \d+$/ })).toHaveLength(6);
+  expect(chart.queryByRole("link", { name: "2025 cohort", exact: true })).toBeNull();
+  expect(screen.getByRole("link", { name: "2025 cohort", exact: true })).toBeTruthy();
+
+  fireEvent.click(chart.getByRole("button", { name: "Next page" }));
+  const next = within(await screen.findByRole("group", { name: "Training Register" }));
+  expect(next.getByRole("link", { name: "Current cohort 7", exact: true })).toBeTruthy();
+  expect(next.queryByRole("link", { name: "Current cohort 1", exact: true })).toBeNull();
+  expect(screen.getByRole("link", { name: "Current cohort 1", exact: true })).toBeTruthy();
+  expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { timeline_page: 1, register_page: "2" } }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Training start year – All years" }));
+  const picker = within(screen.getByRole("group", { name: "Training start year" }));
+  fireEvent.click(picker.getByRole("button", { name: "2025", exact: true }));
+  const older = within(await screen.findByRole("group", { name: "Training Register" }));
+  expect(older.getByRole("link", { name: "2025 cohort", exact: true })).toBeTruthy();
+  expect(older.getByText("2025", { exact: true })).toBeTruthy();
 });
 
 it("preserves the portfolio and scopes the unified analytics sections to one program", async () => {
@@ -124,13 +181,13 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
     "Portfolio Overview", "Administrative Analytics",
   ]);
   expect(screen.getByRole("heading", { name: "Portfolio Overview" })).toBeTruthy();
-  const [timelineLink, comparisonLink] = await screen.findAllByRole("link", { name: "2025 cohort", exact: true });
+  const [timelineLink, comparisonLink] = await screen.findAllByRole("link", { name: "2026 cohort", exact: true });
   expect(timelineLink.getAttribute("href")).toBe(comparisonLink.getAttribute("href"));
   expect(screen.getByRole("heading", { name: "Training Register", exact: true })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Training program register" })).toBeNull();
   expect(screen.queryByRole("table")).toBeNull();
 
-  fireEvent.click(timelineLink);
+  fireEvent.click(screen.getByRole("link", { name: "2025 cohort", exact: true }));
   expect(await screen.findByText("Historical · read-only")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Issue certificates" }).getAttribute("href"))
     .toBe("/hr/certificates?tab=issuance&program=11&training_program_id=11");

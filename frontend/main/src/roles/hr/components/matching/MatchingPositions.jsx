@@ -7,7 +7,7 @@ import { deleteMatchingPosition, retryPositionEmbedding, saveMatchingPosition } 
 import Button from "../../../../components/ui/Button";
 import Card from "../../../../components/ui/Card";
 import Modal from "../../../../components/ui/Modal";
-import Table from "../../../../components/ui/Table";
+import PaginatedTable from "../../../../components/ui/PaginatedTable";
 import { MatchingLoadError, MatchingStatus, matchingError } from "./MatchingFeedback";
 import MatchingPositionEditor from "./MatchingPositionEditor";
 import useMatchingQuery from "./useMatchingQuery";
@@ -111,7 +111,7 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
         <p className={styles.muted}>{t("positions.noDepartments")}</p>
       )}
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      {(!query.error || query.data) && <Table columns={columns} rows={query.data ?? []} emptyText={t(query.loading ? "loading" : "positions.empty")} />}
+      {(!query.error || query.data) && <PaginatedTable key={program} columns={columns} rows={query.data ?? []} emptyText={t(query.loading ? "loading" : "positions.empty")} />}
       {editor && (
         <MatchingPositionEditor position={editor.position} departments={departments} readOnly={readOnly} onSave={save} onClose={() => setEditor(null)} />
       )}

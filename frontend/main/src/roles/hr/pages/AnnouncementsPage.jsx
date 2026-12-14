@@ -1,3 +1,5 @@
+import Pagination from "../../../components/ui/Pagination";
+import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import { useSearchParams } from "react-router-dom";
 import { Clock, Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
@@ -142,6 +144,7 @@ export default function AnnouncementsPage() {
   const { announcements, loading, loadingCreate, sendAnnouncement, mutateAnnouncement } = useAnnouncements(
     getAllAnnouncementsApi, sendAnnouncementsApi,
   );
+  const cards = useCardPage(announcements, cardPageSizes.announcements);
   const [dialog, setDialog] = useState(null);
   const [query, setQuery] = useSearchParams();
   const requested = announcements.find(({ id }) => String(id) === query.get("record"));
@@ -192,14 +195,15 @@ export default function AnnouncementsPage() {
     }
   }
 
-  function saveAnnouncement(body) {
-    return editing
-      ? mutateAnnouncement(
-        () => updateAnnouncementApi(editing.id, body),
-        (items, updated) => items.map((item) => item.id === updated.id ? updated : item),
-        t("announcements.toast.updated"),
-      )
-      : sendAnnouncement(body);
+  async function saveAnnouncement(body) {
+    if (editing) return mutateAnnouncement(
+      () => updateAnnouncementApi(editing.id, body),
+      (items, updated) => items.map((item) => item.id === updated.id ? updated : item),
+      t("announcements.toast.updated"),
+    );
+    const sent = await sendAnnouncement(body);
+    if (sent) cards.pagination.onPageChange(1);
+    return sent;
   }
 
   async function confirmDelete() {
@@ -220,7 +224,7 @@ export default function AnnouncementsPage() {
         {t("announcements.send")}
       </FloatingActionButton>}
       <div className={styles.list}>
-        {announcements.map((announcement) => (
+        {cards.items.map((announcement) => (
           <Card key={announcement.id}>
             <div className={styles.top}>
               <h4>{announcement.title}</h4>
@@ -257,6 +261,7 @@ export default function AnnouncementsPage() {
           </Card>
         ))}
       </div>
+      <Pagination {...cards.pagination} />
 
       {(dialog?.type === "create" || dialog?.type === "edit") && (
         <AnnouncementFormModal

@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import TabBar from "../../../components/ui/TabBar";
 import Loading from "../../../components/ui/Loading";
-import Table from "../../../components/ui/Table";
+import PaginatedTable from "../../../components/ui/PaginatedTable";
 import evaluationStyles from "../../../features/evaluation/Evaluation.module.css";
 import layout from "../../../components/layout/PageLayout.module.css";
 import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
@@ -85,7 +85,7 @@ function EvaluationList() {
   if (!roster) return <Loading />;
   return (
     <>
-      <Table columns={columns} rows={roster.filter((trainee) => !trainee.historical)} emptyText={t("hr:trainees.empty")} />
+      <PaginatedTable columns={columns} rows={roster.filter((trainee) => !trainee.historical)} emptyText={t("hr:trainees.empty")} />
       <EvaluationHistory columns={columns} rows={roster.filter((trainee) => trainee.historical && trainee.evaluation)}
         emptyText={t("hr:trainees.empty")} />
       {selected && <EvaluationDetailsModal evaluation={selected} onClose={() => setSelected(null)} />}

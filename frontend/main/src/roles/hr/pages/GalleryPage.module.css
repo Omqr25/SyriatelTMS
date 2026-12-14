@@ -1,11 +1,11 @@
-.heading, .headerActions, .cardActions, .formActions, .pagination, .dialogHeading {
+.heading, .headerActions, .cardActions, .formActions, .dialogHeading {
   display: flex;
   align-items: center;
   gap: 12px;
   flex-wrap: wrap;
 }
 .heading, .dialogHeading { justify-content: space-between; }
-.heading p, .details p, .muted, .empty p, .pagination span { color: var(--ink-500); }
+.heading p, .details p, .muted, .empty p { color: var(--ink-500); }
 .heading p { margin-block-start: 6px; }
 .headerActions a { display: inline-flex; gap: 6px; align-items: center; color: var(--red-700); }
 
@@ -34,7 +34,6 @@
 .empty svg { color: var(--ink-500); }
 .empty h2 { margin: 10px 0 5px; font-size: 18px; }
 .empty p { margin-block-end: 12px; }
-.pagination { justify-content: center; }
 
 .modalDialog {
   max-width: 560px;

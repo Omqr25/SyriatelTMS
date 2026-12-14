@@ -3,7 +3,7 @@ import { CalendarPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import Table from "../../../components/ui/Table";
+import PaginatedTable from "../../../components/ui/PaginatedTable";
 import styles from "./Pages.module.css";
 import useAssign from "../../../hooks/HrHooks/useAssigned";
 import Loading from "../../../components/ui/Loading";
@@ -86,7 +86,7 @@ export default function AssignedRequestsPage() {
     <Loading />
   ) : (
     <>
-      <Table
+      <PaginatedTable targetId={scheduleId}
         columns={columns}
         rows={assigned}
         emptyText={t("assigned.empty")}

@@ -14,7 +14,7 @@ import HrTabBar, { useHrTabs } from "../components/HrTabs";
 import ProgramHistory from "../workspace/ProgramHistory";
 import ProgramSelector from "../workspace/ProgramSelector";
 import PortfolioTimeline from "../analytics/PortfolioTimeline";
-import PortfolioYearPicker from "../analytics/PortfolioYearPicker";
+import PortfolioYearPicker, { MIN_PORTFOLIO_YEAR } from "../analytics/PortfolioYearPicker";
 import styles from "../analytics/AnalyticsDashboard.module.css";
 
 const phases = ["upcoming", "registration_open", "registration_closed", "in_progress", "completed"];
@@ -152,6 +152,7 @@ function GeneralOverview() {
   const { data, error, retry } = useAnalyticsReport("dashboard/hr/overview", {
     year: year || undefined, phase: lifecycle || undefined,
     timeline_page: params.get("timeline_page") || 1,
+    register_page: params.get("register_page") || 1,
   });
   function change(updates) {
     const next = new URLSearchParams(params);
@@ -161,15 +162,19 @@ function GeneralOverview() {
     }
     setParams(next);
   }
+  function setFilter(updates) {
+    change({ ...updates, page: null, timeline_page: null, register_page: null });
+  }
   const range = data?.timeline ?? data?.programs;
+  const register = data?.training_register;
   const stats = data?.statistics ?? {};
   const max = Math.max(1, ...(range?.data ?? []).flatMap((row) => [row.enrollments, row.applicants]));
   return <div className={styles.stack}>
     <h1 className={styles.title}>{t("hr:workspace.general")}</h1>
     <div className={styles.controls}>
       <PortfolioYearPicker years={data?.years} value={year}
-        onChange={(nextYear) => change({ year: nextYear, page: null, timeline_page: null })} />
-      <Select aria-label={t("common:label.status")} value={lifecycle} onChange={(e) => change({ phase: e.target.value, page: null, timeline_page: null })}>
+        onChange={(nextYear) => setFilter({ year: nextYear })} />
+      <Select aria-label={t("common:label.status")} value={lifecycle} onChange={(e) => setFilter({ phase: e.target.value })}>
         <option value="">{t("hr:workspace.allPhases")}</option>
         {phases.map((item) => <option key={item} value={item}>{phase(item)}</option>)}
       </Select>
@@ -180,8 +185,11 @@ function GeneralOverview() {
         applicants: t("applicationRecords"), enrolled: t("activeHint", { count: stats.active }),
         completion: t("completedCohorts"),
       }} />
-      <PortfolioTimeline programs={range.data} today={data.today} programLink={programHref} linkNames />
-      <Pagination currentPage={range.current_page} totalPages={range.last_page} onPageChange={(page) => change({ timeline_page: page })} />
+      <div className={styles.stack} role="group" aria-label={t("timeline.portfolio")}>
+        <PortfolioTimeline programs={register.programs.data} scopeYear={register.year} today={data.today} programLink={programHref} linkNames />
+        <Pagination currentPage={register.programs.current_page} totalPages={register.programs.last_page}
+          onPageChange={(page) => change({ register_page: page })} />
+      </div>
       <div className={styles.split}>
         <Panel title="comparison" subtitle="comparisonSubtitle">
           {!range.data.length && <p>{t("hr:workspace.noRecords")}</p>}
@@ -194,6 +202,7 @@ function GeneralOverview() {
             <li><span className={styles.dot} style={{ "--stage-fill": "#8094b0" }} />{label("applicants")}</li>
             <li><span className={styles.dot} data-tone="training" />{label("enrolled")}</li>
           </ul>
+          <Pagination currentPage={range.current_page} totalPages={range.last_page} onPageChange={(page) => change({ timeline_page: page })} />
         </Panel>
         <Panel title="portfolioOutcomes" subtitle="portfolioOutcomeSubtitle">
           <EnrollmentOutcomes stats={stats} label={label} t={t} />
@@ -436,6 +445,15 @@ export default function DashboardPage() {
       if (next.has("department")) next.set("section", "departments");
     }
     next.delete("program_id");
+    return <Navigate replace to={{ search: next.toString() }} />;
+  }
+  const year = params.get("year");
+  if (tab !== "analytics" && year && Number(year) < MIN_PORTFOLIO_YEAR) {
+    const next = new URLSearchParams(params);
+    next.delete("year");
+    next.delete("page");
+    next.delete("timeline_page");
+    next.delete("register_page");
     return <Navigate replace to={{ search: next.toString() }} />;
   }
   return <DashboardViews />;

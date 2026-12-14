@@ -7,7 +7,7 @@ import { toast } from 'react-toastify';
 import { Check, X } from 'lucide-react';
 import { getMyInterview } from '../../../Api/SupervisorApi/supervisorApi';
 import Loading from '../../../components/ui/Loading';
-import Table from '../../../components/ui/Table';
+import PaginatedTable from '../../../components/ui/PaginatedTable';
 import InterviewEvaluationModal from '../../../features/interviews/InterviewEvaluationModal';
 import evaluationStyles from '../../../features/interviews/InterviewEvaluation.module.css';
 import styles from './Pages.module.css';
@@ -86,7 +86,7 @@ export default function InterviewsPage() {
 
   return (
     <div className={layout.stack} data-page-scroll="">
-      <Table columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
+      <PaginatedTable targetId={recordId} columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
       {selection && <InterviewEvaluationModal key={selection.interview.id} interview={selection.interview}
         initialRecommendation={selection.recommendation}
         onClose={() => setSelection(null)} onSaved={(saved) => {

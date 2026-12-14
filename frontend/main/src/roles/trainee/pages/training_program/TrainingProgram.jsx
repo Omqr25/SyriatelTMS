@@ -1,3 +1,5 @@
+import Pagination from "../../../../components/ui/Pagination";
+import useCardPage, { cardPageSizes } from "../../../../hooks/useCardPage";
 import Button from "../../../../components/ui/Button";
 import { useTranslation } from "react-i18next";
 import { ClipboardList, CalendarDays } from "lucide-react";
@@ -106,19 +108,7 @@ export default function TrainingProgram() {
                       />
                     </span>
                   </summary>
-                  <div className={styles.tasks}>
-                    {tasks.length === 0 ? (
-                      <p className={styles.noTasks}>{t("task.noTasks")}</p>
-                    ) : (
-                      tasks.map((task) => (
-                        <TrainingProgramTaskCard
-                          task={task}
-                          key={task.id}
-                          available={true}
-                        />
-                      ))
-                    )}
-                  </div>
+                  <PhaseTasks tasks={tasks} label={phase.name} />
                 </details>
               );
             })
@@ -138,4 +128,16 @@ function TrainingPlanSection({ historical, children }) {
       <div className={styles.historicalPlan}>{children}</div>
     </details>
   );
+}
+
+function PhaseTasks({ tasks, label }) {
+  const { t } = useTranslation("common");
+  const cards = useCardPage(tasks, cardPageSizes.tasks);
+  return <>
+    <div className={styles.tasks}>
+      {tasks.length === 0 ? <p className={styles.noTasks}>{t("task.noTasks")}</p> :
+        cards.items.map(task => <TrainingProgramTaskCard task={task} key={task.id} available={true} />)}
+    </div>
+    <Pagination {...cards.pagination} label={label} />
+  </>;
 }

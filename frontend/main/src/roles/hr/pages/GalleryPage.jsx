@@ -1,3 +1,4 @@
+import Pagination from "../../../components/ui/Pagination";
 import { useEffect, useMemo, useState } from "react";
 import { ExternalLink, Images, Pencil, Plus, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -221,13 +222,7 @@ export default function GalleryPage() {
               </li>
             ))}
           </ul>
-          {result.last_page > 1 && (
-            <nav className={styles.pagination} aria-label={t("pagination")}>
-              <Button variant="secondary" disabled={page === 1} onClick={() => setPage(value => value - 1)}>{t("previous")}</Button>
-              <span>{t("page", { current: page, total: result.last_page })}</span>
-              <Button variant="secondary" disabled={page === result.last_page} onClick={() => setPage(value => value + 1)}>{t("next")}</Button>
-            </nav>
-          )}
+          <Pagination currentPage={page} totalPages={result.last_page} onPageChange={setPage} label={t("pagination")} />
         </>
       )}
       {dialog?.action === "edit" && (

@@ -2,7 +2,7 @@ import TableActionButton from "../../../components/ui/TableActionButton";
 import { ClipboardList, Eye } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Table from "../../../components/ui/Table";
+import PaginatedTable from "../../../components/ui/PaginatedTable";
 import styles from "./Pages.module.css";
 
 import Button from "../../../components/ui/Button";
@@ -129,8 +129,8 @@ export default function Revaluation({ requests, refresh }) {
 
   return (
     <>
-      <Table columns={columns} rows={requests.filter((request) => !request.historical)} emptyText={t("trainees.empty")} />
-      <EvaluationHistory requests columns={columns} rows={requests.filter((request) => request.historical)}
+      <PaginatedTable targetId={requestId} columns={columns} rows={requests.filter((request) => !request.historical)} emptyText={t("trainees.empty")} />
+      <EvaluationHistory targetId={requestId} requests columns={columns} rows={requests.filter((request) => request.historical)}
         emptyText={t("trainees.empty")} />
       {selected && (
         <GuardedFormModal

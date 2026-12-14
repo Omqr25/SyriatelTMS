@@ -85,6 +85,51 @@ class ExecutiveAnalyticsTest extends TestCase
             ->assertJsonCount(1, 'data.timeline.data');
     }
 
+    public function test_hr_training_register_defaults_to_the_current_year_and_paginates_independently(): void
+    {
+        $this->travelTo(now(TrainingProgram::TIMEZONE)->setDate(2026, 12, 14));
+        $hr = User::factory()->create();
+        $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
+        $this->actingAs($hr, 'api');
+
+        $current = TrainingProgram::factory()->count(29)->create([
+            'application_start_date' => '2025-12-01', 'application_end_date' => '2026-01-05',
+            'start_date' => '2026-01-10', 'end_date' => '2026-03-01',
+        ]);
+        $older = TrainingProgram::factory()->create([
+            'application_start_date' => '2025-01-01', 'application_end_date' => '2025-01-15',
+            'start_date' => '2025-02-01', 'end_date' => '2025-03-01',
+        ]);
+        $yearEnd = TrainingProgram::factory()->create([
+            'application_start_date' => '2026-11-01', 'application_end_date' => '2026-12-20',
+            'start_date' => '2026-12-31', 'end_date' => '2027-01-15',
+        ]);
+        $url = '/api/v1/dashboard/hr/overview';
+
+        $this->getJson($url)->assertOk()
+            ->assertJsonPath('data.statistics.programs', 31)
+            ->assertJsonPath('data.timeline.data.0.id', $older->id)
+            ->assertJsonPath('data.training_register.year', 2026)
+            ->assertJsonPath('data.training_register.programs.total', 30)
+            ->assertJsonPath('data.training_register.programs.last_page', 5)
+            ->assertJsonCount(6, 'data.training_register.programs.data')
+            ->assertJsonPath('data.training_register.programs.data.0.id', $current[0]->id)
+            ->assertJsonPath('data.training_register.programs.data.0.registration_start', '2025-12-01');
+        $this->getJson($url.'?register_page=2')->assertOk()
+            ->assertJsonPath('data.timeline.current_page', 1)
+            ->assertJsonPath('data.training_register.programs.current_page', 2)
+            ->assertJsonCount(6, 'data.training_register.programs.data')
+            ->assertJsonPath('data.training_register.programs.data.0.id', $current[6]->id);
+        $this->getJson($url.'?year=2026&register_page=5')->assertOk()
+            ->assertJsonCount(6, 'data.training_register.programs.data')
+            ->assertJsonPath('data.training_register.programs.data.5.id', $yearEnd->id);
+        $this->getJson($url.'?year=2025&phase=completed')->assertOk()
+            ->assertJsonPath('data.training_register.year', 2025)
+            ->assertJsonCount(1, 'data.training_register.programs.data')
+            ->assertJsonPath('data.training_register.programs.data.0.id', $older->id);
+        $this->getJson($url.'?phase=upcoming')->assertOk()->assertJsonCount(0, 'data.training_register.programs.data');
+    }
+
     public function test_administrative_report_shares_program_scope_with_supervisor_allocation(): void
     {
         $base = '/api/v1/dashboard/hr/analytics';

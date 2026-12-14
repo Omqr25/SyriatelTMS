@@ -7,15 +7,16 @@ export default function Pagination({
   currentPage,
   totalPages,
   onPageChange,
+  label,
+  disabled = false,
 }) {
   const { i18n, t } = useTranslation("common");
-
-  const isRTL = i18n.dir() === "rtl";
 
   if (!totalPages || totalPages <= 1) {
     return null;
   }
 
+  const isRTL = i18n.dir() === "rtl";
   const getPages = () => {
     const pages = [];
 
@@ -74,13 +75,13 @@ export default function Pagination({
   };
 
   return (
-    <div className={styles.wrapper}>
+    <nav className={styles.wrapper} aria-label={label || t("pagination.label")}>
       <div className={styles.pagination}>
         {/* Previous */}
         <button
           type="button"
           className={styles.arrowButton}
-          disabled={currentPage === 1}
+          disabled={disabled || currentPage === 1}
           onClick={() =>
             onPageChange(currentPage - 1)
           }
@@ -99,6 +100,7 @@ export default function Pagination({
             page === "..." ? (
               <span
                 key={`ellipsis-${index}`}
+                aria-hidden="true"
                 className={styles.ellipsis}
               >
                 •••
@@ -106,6 +108,9 @@ export default function Pagination({
             ) : (
               <button
                 key={page}
+                disabled={disabled}
+                aria-description={t("pagination.position", { page, total: totalPages })}
+                data-distant={Math.abs(currentPage - page) > 1 || undefined}
                 type="button"
                 className={`${styles.pageButton} ${
                   currentPage === page
@@ -129,7 +134,7 @@ export default function Pagination({
         <button
           type="button"
           className={styles.arrowButton}
-          disabled={currentPage === totalPages}
+          disabled={disabled || currentPage === totalPages}
           onClick={() =>
             onPageChange(currentPage + 1)
           }
@@ -142,6 +147,6 @@ export default function Pagination({
           )}
         </button>
       </div>
-    </div>
+    </nav>
   );
 }

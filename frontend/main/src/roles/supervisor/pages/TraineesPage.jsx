@@ -1,6 +1,6 @@
 import layout from "../../../components/layout/PageLayout.module.css";
 import { useTranslation } from "react-i18next";
-import Table from "../../../components/ui/Table";
+import PaginatedTable from "../../../components/ui/PaginatedTable";
 import styles from "./Pages.module.css";
 
 import Loading from "../../../components/ui/Loading";
@@ -42,7 +42,7 @@ export default function TraineesPage() {
 
   return (
     <div className={layout.stack} data-page-scroll="">
-      {loading ? <Loading /> : <Table columns={columns} rows={myTrainees} emptyText={t("trainees.empty")} />}
+      {loading ? <Loading /> : <PaginatedTable columns={columns} rows={myTrainees} emptyText={t("trainees.empty")} />}
     </div>
   );
 }

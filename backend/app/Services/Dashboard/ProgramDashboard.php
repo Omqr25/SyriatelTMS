@@ -32,6 +32,8 @@ final class ProgramDashboard
 {
     private const ACCEPTED = ['accepted', 'active', 'completed', 'fired'];
 
+    private const REGISTER_PAGE_SIZE = 6;
+
     public function __construct(private CertificateIssuanceRoster $certificates) {}
 
     public function overview(Request $request, bool $executive = false): array
@@ -42,17 +44,23 @@ final class ProgramDashboard
             'to' => ['nullable', 'date_format:Y-m-d', Rule::when($request->filled('from'), 'after_or_equal:from')],
             'phase' => ['nullable', Rule::in(['upcoming', 'registration_open', 'registration_closed', 'in_progress', 'completed'])],
             'timeline_page' => ['nullable', 'integer', 'min:1'],
+            'register_page' => ['nullable', 'integer', 'min:1'],
             'page' => ['nullable', 'integer', 'min:1'],
             'program_id' => ['nullable', 'integer', 'min:1'],
         ]);
         $today = today(TrainingProgram::TIMEZONE)->toDateString();
+        $registerYear = (int) ($filter['year'] ?? substr($today, 0, 4));
+        $nextYear = $registerYear + 1;
+        $startingInYear = fn (Builder $query) => $query
+            ->where('start_date', '>=', "$registerYear-01-01")
+            ->where('start_date', '<', "$nextYear-01-01");
         $base = TrainingProgram::whereNull('drafted_at');
         if (isset($filter['program_id'])) {
             (clone $base)->findOrFail($filter['program_id'], ['id']);
         }
         $programs = (clone $base)
             ->when($filter['program_id'] ?? null, fn ($query, $id) => $query->whereKey($id))
-            ->when($filter['year'] ?? null, fn ($query, $year) => $query->whereBetween('start_date', ["$year-01-01", "$year-12-31"]))
+            ->when(isset($filter['year']), $startingInYear)
             ->when($filter['from'] ?? null, fn ($query, $date) => $query->where('start_date', '>=', $date))
             ->when($filter['to'] ?? null, fn ($query, $date) => $query->where('start_date', '<=', $date))
             ->when($filter['phase'] ?? null, fn ($query, $phase) => $this->filterPhase($query, $phase, $today));
@@ -66,6 +74,7 @@ final class ProgramDashboard
             'applications', 'enrollments', 'completedEnrollments',
             'enrollments as active_enrollments_count' => fn ($query) => $query->where('trainees.status', TraineeStatus::ACTIVE),
         ]);
+        $timeline = (clone $counts)->orderBy('start_date')->orderBy('id');
         $departments = $executive ? $this->departments($programs, $today) : [];
 
         return [
@@ -81,8 +90,15 @@ final class ProgramDashboard
             ],
             'programs' => (clone $counts)->orderByDesc('start_date')->orderByDesc('id')->paginate(10)
                 ->through(fn (TrainingProgram $program) => $this->timelineRow($program)),
-            'timeline' => (clone $counts)->orderBy('start_date')->orderBy('id')->paginate(20, ['*'], 'timeline_page')
+            'timeline' => (clone $timeline)->paginate(20, ['*'], 'timeline_page')
                 ->through(fn (TrainingProgram $program) => $this->timelineRow($program)),
+            ...($executive ? [] : ['training_register' => [
+                'year' => $registerYear,
+                'programs' => $timeline
+                    ->when(! isset($filter['year']), $startingInYear)
+                    ->paginate(self::REGISTER_PAGE_SIZE, ['*'], 'register_page')
+                    ->through(fn (TrainingProgram $program) => $this->timelineRow($program)),
+            ]]),
             'years' => (clone $base)->selectRaw("DISTINCT $year AS training_year")->orderByDesc('training_year')->pluck('training_year'),
             'activity' => (clone $programs)->selectRaw("$year AS year, COUNT(*) AS programs")->groupByRaw($year)->orderBy('year')->toBase()->get(),
             'recruitment' => (clone $applications)->selectRaw("$month AS period, COUNT(*) AS applicants")
