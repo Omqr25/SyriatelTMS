@@ -1,11 +1,9 @@
-import useTurnstile from "./useTurnstile";
 import { apiBase } from "../apiBase";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
-  CheckCircle2,
   CloudUpload,
   Send,
   AlertCircle,
@@ -70,19 +68,17 @@ function birthDateBounds() {
   };
 }
 
-export default function Application() {
+export default function Application({ session, onExpired, onSubmitted }) {
   const { t, i18n } = useTranslation();
 
   const [form, setForm] = useState(initialForm);
   const [files, setFiles] = useState(initialFiles);
   const [errors, setErrors] = useState({});
   const [touched, setTouched] = useState({});
-  const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
   const [rateLimitMessage, setRateLimitMessage] = useState("");
   const [formAvailable, setFormAvailable] = useState(false);
-  const turnstile = useTurnstile(formAvailable && !submitted && !rateLimitMessage, i18n.resolvedLanguage);
   const [Group, setGroup] = useState("1");
   const [applicationForm, setApplicationForm] = useState(null);
   const [answers, setAnswers] = useState({});
@@ -187,7 +183,7 @@ export default function Application() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (loading || !turnstile.token) return;
+    if (loading) return;
 
     const extra = collectAnswers(applicationForm?.questions ?? [], answers, t);
     setAnswerErrors(extra.errors);
@@ -199,9 +195,9 @@ export default function Application() {
       return;
     }
 
+    if (Date.now() >= session.expiresAt) return onExpired();
     setLoading(true);
     const formData = new FormData();
-    formData.append("cf-turnstile-response", turnstile.token);
     for (const [apiField, formField] of Object.entries(attachmentFields)) {
       formData.append(apiField, files[formField]);
     }
@@ -231,13 +227,16 @@ export default function Application() {
 
     try {
       await axios.post(`${apiBase}/application`, formData, {
-        headers: { "Accept-Language": i18n.resolvedLanguage },
+        headers: { "Accept-Language": i18n.resolvedLanguage, "X-Application-Session": session.token },
       });
       setLoading(false);
-      setSubmitted(true);
+      onSubmitted();
       window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (error) {
-      turnstile.reset();
+      if (error.response?.data?.reason === "application_verification_required") {
+        onExpired();
+        return;
+      }
       const response = error.response?.data;
       if (["application_form_changed", "registration_closed"].includes(response?.data?.reason)) {
         await checkFormAvailability();
@@ -275,7 +274,7 @@ export default function Application() {
         `${apiBase}/training_program/openProgram`,
         {
           params: { include: "application_form" },
-          headers: { "Accept-Language": i18n.resolvedLanguage },
+          headers: { "Accept-Language": i18n.resolvedLanguage, "X-Application-Session": session.token },
         },
       );
       const program = response.data.data;
@@ -285,6 +284,10 @@ export default function Application() {
       setAnswers({});
       setAnswerErrors({});
     } catch (error) {
+      if (error.response?.data?.reason === "application_verification_required") {
+        onExpired();
+        return;
+      }
       if (error.response?.status === 429) {
         setRateLimitMessage(error.response.data?.message || t("form.errors.submitFailed"));
       }
@@ -295,8 +298,8 @@ export default function Application() {
   };
 
   useEffect(() => {
-    checkFormAvailability();
-  }, []);
+    if (!formAvailable) checkFormAvailability();
+  }, [session.token]);
 
   if (pageLoading) {
     return (
@@ -311,21 +314,6 @@ export default function Application() {
       <div className={styles.pageLoading} role="alert">
         {rateLimitMessage}
       </div>
-    );
-  }
-
-  if (submitted) {
-    return (
-      <section className={styles.success}>
-        <div className={styles.successCard}>
-          <CheckCircle2 className={styles.successIcon} size={64} />
-          <h1>{t("form.success.title")}</h1>
-          <p>{t("form.success.message")}</p>
-          <Link to="/" className={styles.homeButton}>
-            {t("nav.home")}
-          </Link>
-        </div>
-      </section>
     );
   }
 
@@ -625,12 +613,7 @@ export default function Application() {
             />
           )}
 
-          <div ref={turnstile.container} />
-          {turnstile.failed && (
-            <p role="alert" className={styles.errorText}>{t("form.errors.verification")}</p>
-          )}
-
-          <button type="submit" disabled={loading || !turnstile.token} className={styles.submit}>
+          <button type="submit" disabled={loading} className={styles.submit}>
             {loading ? (
               <Loader2 size={18} className={styles.spinner} />
             ) : (

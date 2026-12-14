@@ -12,6 +12,14 @@ const en = {
     "loading": "Loading photos…",
     "more": "Load more photos"
   },
+  verification: {
+    title: "Security check",
+    intro: "Complete this quick check to open the application form.",
+    resume: "Verify again to continue. Your answers and files are still here.",
+    checking: "Verifying…",
+    failed: "Verification failed. Please try again.",
+    retry: "Try again",
+  },
   applicationQuestions: {
     title: "Additional questions",
     changed: "Registration or the application questions changed. Review the current form before submitting again.",

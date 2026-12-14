@@ -4,7 +4,7 @@ import Footer from "./components/Footer";
 import Home from "./pages/Home";
 import NotFound from "./pages/NotFound";
 import About from "./pages/About";
-import Application from "./pages/Application";
+import ApplicationFlow from "./pages/ApplicationFlow";
 import Gallery from "./pages/Gallery";
 import FAQ from "./pages/FAQPage/FAQPage";
 import { ToastContainer } from "react-toastify";
@@ -19,7 +19,7 @@ export default function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<About />} />
-          <Route path="/apply" element={<Application />} />
+          <Route path="/apply/:step?" element={<ApplicationFlow />} />
           <Route path="/gallery" element={<Gallery />} />
           <Route path="/faq" element={<FAQ />} />
           <Route path="*" element={<NotFound />} />

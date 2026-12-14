@@ -73,8 +73,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('guest-program-status', static fn (Request $request) =>
             Limit::perMinute(30)->by($request->ip())->response($tooManyRequests));
         RateLimiter::for('guest-application', static fn (Request $request) => [
-            Limit::perMinute(5)->by('minute:'.$request->ip())->response($tooManyRequests),
-            Limit::perHour(20)->by('hour:'.$request->ip())->response($tooManyRequests),
+            Limit::perMinute(5)->by('minute:'.$request->route()->getActionMethod().'|'.$request->ip())->response($tooManyRequests),
+            Limit::perHour(20)->by('hour:'.$request->route()->getActionMethod().'|'.$request->ip())->response($tooManyRequests),
         ]);
 
         Mail::extend('gmail-api', fn (array $config) => new GmailApiTransport($config));

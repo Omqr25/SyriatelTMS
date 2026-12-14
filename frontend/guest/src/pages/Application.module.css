@@ -357,3 +357,29 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.verification {
+  display: grid;
+  place-items: center;
+  min-height: 70vh;
+  padding: 48px 10px;
+  background: light-dark(#f8f8fa, var(--ink-100));
+  text-align: center;
+}
+.verification .successCard {
+  width: 100%;
+  min-width: 0;
+  padding: 36px clamp(8px, 4vw, 36px);
+}
+.verification h1 {
+  margin: 14px 0 10px;
+  font-size: 26px;
+}
+.verification p {
+  line-height: 1.6;
+}
+.challenge, .verification .back {
+  display: flex;
+  justify-content: center;
+  margin-top: 24px;
+}

@@ -56,7 +56,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('training_program')->group(function () {
         Route::get('/', [TrainingProgramController::class, 'findAll']);
         Route::get('openProgram', [TrainingProgramController::class, 'openProgram'])
-            ->middleware('throttle:guest-open-program');
+            ->middleware(['throttle:guest-open-program', \App\Http\Middleware\RequireApplicationSession::class]);
         Route::get('{training_program_id}', [TrainingProgramController::class, 'find']);
         Route::get('{training_program_id}/checkProgramStatus', [TrainingProgramController::class, 'checkProgramStatus'])
             ->middleware('throttle:guest-program-status');
@@ -489,8 +489,10 @@ Route::prefix('v1')->group(function () {
         });
 
     Route::prefix('application')->group(function () {
-        Route::post('/', [ApplicationController::class, 'store'])
+        Route::post('verify', [ApplicationController::class, 'verify'])
             ->middleware([UseRequestLocale::class, 'throttle:guest-application', \App\Http\Middleware\VerifyApplicationTurnstile::class]);
+        Route::post('/', [ApplicationController::class, 'store'])
+            ->middleware([UseRequestLocale::class, 'throttle:guest-application', \App\Http\Middleware\RequireApplicationSession::class]);
     });
 
 

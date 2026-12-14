@@ -37,7 +37,7 @@ export default function Home() {
             </h1>
             <p>{t("hero.description")}</p>
             <div className={styles.heroActions}>
-              <Link to="/apply" className={styles.primary}>
+              <Link to="/apply/verify" className={styles.primary}>
                 {t("hero.cta")} <Arrow size={19} />
               </Link>
               <a href="#benefits" className={styles.secondary}>
@@ -119,7 +119,7 @@ export default function Home() {
           <span>“</span>
           <p>{t("quote")}</p>
         </div>
-        <Link to="/apply">
+        <Link to="/apply/verify">
           {t("nav.apply")} <Arrow size={17} />
         </Link>
       </section>

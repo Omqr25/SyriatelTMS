@@ -70,7 +70,7 @@ export default function About() {
             <h2>{t("about.cta")}</h2>
             <p>{t("hero.description")}</p>
           </div>
-          <Link to="/apply">
+          <Link to="/apply/verify">
             {t("nav.apply")} <Arrow size={18} />
           </Link>
         </div>
