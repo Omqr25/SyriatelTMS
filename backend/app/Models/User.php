@@ -41,6 +41,7 @@ class User extends Authenticatable implements JWTSubject
     protected $hidden = [
         'password',
         'remember_token',
+        'last_activity_at', 'dormant_at', 'login_failures', 'locked_until',
         'consumed_activation_digest',
         'training_program_admin',
         'session_version',
@@ -56,6 +57,10 @@ class User extends Authenticatable implements JWTSubject
     protected function casts(): array
     {
         return [
+            'last_activity_at' => 'datetime',
+            'dormant_at' => 'datetime',
+            'login_failures' => 'array',
+            'locked_until' => 'datetime',
             'email_verified_at' => 'datetime',
             'training_program_admin' => 'boolean',
             'session_version' => 'integer',
@@ -74,6 +79,7 @@ class User extends Authenticatable implements JWTSubject
     public function getJWTCustomClaims(): array
     {
         return [
+            'idle_seconds' => (int) config('session.lifetime') * 60,
             'session_version' => (int) $this->session_version,
             'must_change_password' => (bool) $this->must_change_password,
         ];
@@ -81,7 +87,7 @@ class User extends Authenticatable implements JWTSubject
 
     public function trainer()
     {
-        return $this->hasOne(Trainer::class);
+        return $this->hasOne(Trainer::class)->where('current_profile', true);
     }
 
     public function trainee()

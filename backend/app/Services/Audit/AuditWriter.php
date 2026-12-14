@@ -10,9 +10,10 @@ use InvalidArgumentException;
 final class AuditWriter
 {
     private const ACTIONS = [
+        'account_locked', 'account_dormant', 'account_restored',
         'login', 'logout', 'password_change', 'password_recovery', 'password_reset', 'activation_link', 'account_activation',
         'supervisor_created', 'supervisor_updated', 'supervisor_transferred', 'supervisor_deleted',
-        'application_assigned', 'screening_accepted', 'screening_rejected', 'admission_accepted', 'admission_rejected',
+        'application_assigned', 'screening_released', 'screening_accepted', 'screening_rejected', 'admission_accepted', 'admission_rejected',
         'interview_scheduled', 'interview_rescheduled', 'interview_cancelled', 'interview_result', 'enrollment_activated',
         'evaluation_submitted', 'reevaluation_accepted', 'reevaluation_rejected',
         'absence_created', 'absence_updated', 'absence_deleted', 'leave_approved', 'leave_rejected', 'leave_cancelled',

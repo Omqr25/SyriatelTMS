@@ -15,7 +15,7 @@ final class SecurityAudit
 
     public function account(string $action, ?User $user, string $outcome = 'success', ?UserRole $role = null): void
     {
-        $system = in_array($action, ['password_recovery', 'activation_link'], true);
+        $system = in_array($action, ['password_recovery', 'activation_link', 'account_locked', 'account_dormant', 'account_restored'], true);
         $this->write($action, $outcome, 'account', $user?->id, $system ? null : $user, role: $role, system: $system);
     }
 

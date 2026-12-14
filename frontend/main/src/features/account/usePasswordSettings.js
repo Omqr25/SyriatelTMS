@@ -1,3 +1,4 @@
+import { meetsPasswordPolicy } from '../auth/passwordPolicy';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
@@ -13,7 +14,7 @@ function validate({ currentPassword, newPassword, confirmPassword }) {
   if (!currentPassword) errors.currentPassword = 'settings.validation.currentRequired';
 
   if (!newPassword) errors.newPassword = 'settings.validation.newRequired';
-  else if (newPassword.length < 8) errors.newPassword = 'settings.validation.minLength';
+  else if (!meetsPasswordPolicy(newPassword)) errors.newPassword = 'settings.validation.minLength';
   else if (newPassword === currentPassword) errors.newPassword = 'settings.validation.samePassword';
 
   if (!confirmPassword) errors.confirmPassword = 'settings.validation.confirmRequired';

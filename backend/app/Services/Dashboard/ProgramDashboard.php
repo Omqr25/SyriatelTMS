@@ -75,7 +75,7 @@ final class ProgramDashboard
                 'in_progress' => $this->filterPhase(clone $programs, 'in_progress', $today)->count(),
                 'completed_programs' => (clone $completed)->count(),
                 'departments' => $executive ? count($departments) : Department::count(),
-                'supervisors' => $executive ? null : Trainer::count(),
+                'supervisors' => $executive ? null : Trainer::current()->count(),
                 'completion' => $this->rate((clone $enrollments)->where('status', TraineeStatus::COMPLETED)->count(), $enrollments->count()),
                 'unique_applicants' => (clone $applications)->distinct()->count('national_id_number'),
             ],

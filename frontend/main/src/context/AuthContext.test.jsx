@@ -149,3 +149,26 @@ it("does not refresh idle sessions on polling, visibility changes or synthetic i
     vi.useRealTimers();
   }
 });
+
+it("shares acknowledged activity across tabs and signs out at the idle deadline", () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date("2026-12-14T10:00:00Z"));
+    const iat = Date.now() / 1000;
+    const claims = { sub: 42, roles: ["HR"], iat, exp: iat + 3600, jti: "shared", idle_seconds: 120 };
+    const token = `header.${btoa(JSON.stringify(claims))}.signature`;
+    const key = ACCESS_TOKEN_KEY + ":activity:shared";
+    localStorage.setItem(ACCESS_TOKEN_KEY, token);
+    showSession();
+    act(() => vi.advanceTimersByTime(90000));
+    localStorage.setItem(key, String(Date.now()));
+    fireEvent(window, new StorageEvent("storage", { key, storageArea: localStorage }));
+    act(() => vi.advanceTimersByTime(119999));
+    expect(screen.getByText("42")).toBeTruthy();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByText("signed out")).toBeTruthy();
+    expect(localStorage.getItem(ACCESS_TOKEN_KEY)).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});

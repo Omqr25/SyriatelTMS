@@ -2,12 +2,15 @@
 
 namespace App\Services\Organization;
 
+use App\Enums\ApplicationStatus;
+use App\Models\Application;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
 use App\Jobs\SendAccountCreatedEmailJob;
 use App\Services\Audit\SecurityAudit;
 use App\Services\Auth\PasswordLink;
+use App\Services\Auth\AccountLifecycle;
 use App\Models\Role;
 use App\Models\Trainer;
 use App\Models\User;
@@ -56,69 +59,117 @@ class TrainerService
 
     public function findAll(Request $request)
     {
-        return Trainer::with(['user', 'department','user.roles'])->get();
-
-
-
+        return Trainer::current()->with(['user', 'department', 'user.roles'])->get();
     }
 
     public function find(int $id)
     {
-        $trainer=Trainer::find($id);
+        $trainer = Trainer::where('current_profile', true)->find($id);
 
         if (!$trainer) {
-            throw new ErrorException(__('trainer.not_found'));
+            throw new ErrorException(__('trainer.not_found'), 404);
         }
         return $trainer;
     }
 
-    public function update(int $trainer_id, array $data)
+    public function update(int $trainer_id, array $data): Trainer
     {
-
         return DB::transaction(function () use ($trainer_id, $data) {
-            $trainer = Trainer::lockForUpdate()->find($trainer_id);
-            if (! $trainer) {
-                throw new ErrorException(__('trainer.not_found'));
-            }
+            $trainer = Trainer::current()->lockForUpdate()->findOrFail($trainer_id);
+            $user = $this->lockSupervisor($trainer);
             $previous = $trainer->department_id;
-
-            if (isset($data['name']) || isset($data['email']) || isset($data['phone_number'])) {
-                $trainer->user->update([
-                    'name' => $data['name'] ?? $trainer->user->name,
-                    'email' => $data['email'] ?? $trainer->user->email,
-                    'phone_number' => $data['phone_number'] ?? $trainer->user->phone_number,
-                ]);
+            $department = (int) ($data['department_id'] ?? $previous);
+            $transfer = $department !== (int) $previous;
+            $user->fill(array_intersect_key($data, array_flip(['name', 'email', 'phone_number'])));
+            $edited = $user->isDirty();
+            if ($transfer || $edited) {
+                $this->rememberIdentity($trainer, $user);
             }
 
-            if (isset($data['department_id'])) {
-                $trainer->update([
-                    'department_id' => $data['department_id'],
-                ]);
+            if ($transfer || $user->isDirty('email')) {
+                AccountLifecycle::revoke($user);
+                if ($user->isDirty('email') || $user->password === null) {
+                    PasswordLink::ensureDeliveryConfigured();
+                    $user->password = null;
+                    $user->email_verified_at = null;
+                    $user->must_change_password = true;
+                    SendAccountCreatedEmailJob::dispatch($user)->afterCommit();
+                }
             }
+            $user->saveOrFail();
 
-            if ($trainer->wasChanged('department_id')) {
+            if ($transfer) {
+                $this->releaseScreening($trainer);
+                // Historical foreign keys must never grant access in the new department.
+                if ($trainer->assigns()->exists() || $trainer->trainees()->exists()
+                    || $trainer->programs()->exists() || $trainer->interviews()->exists()
+                    || $trainer->evaluations()->exists() || $trainer->feedbacks()->exists()
+                    || $trainer->absences()->exists() || $trainer->vacationRequests()->exists()
+                    || $trainer->reevaluationRequests()->exists()) {
+                    $trainer->current_profile = null;
+                    $trainer->saveOrFail();
+                    $trainer = Trainer::create(['user_id' => $user->id, 'department_id' => $department]);
+                } else {
+                    $trainer->update(['department_id' => $department]);
+                }
                 $this->audit($trainer, 'supervisor_transferred', $previous);
             }
-            if ($trainer->user->wasChanged(['name', 'email', 'phone_number'])) {
+            if ($edited) {
                 $this->audit($trainer, 'supervisor_updated');
             }
-
             return $trainer->load(['user', 'department']);
-        });
+        }, 3);
     }
 
-    public function delete(trainer $trainer): void
+    public function delete(Trainer $trainer): void
     {
         DB::transaction(function () use ($trainer) {
-
-            $trainer = Trainer::lockForUpdate()->findOrFail($trainer->id);
-            $user = $trainer->user;
-
-            $trainer->delete();
-
-            $user->delete();
+            $trainer = Trainer::where('current_profile', true)->lockForUpdate()->findOrFail($trainer->id);
+            $user = $this->lockSupervisor($trainer);
+            $this->rememberIdentity($trainer, $user);
+            AccountLifecycle::revoke($user);
+            $this->releaseScreening($trainer);
+            $user->roles()->detach();
+            $user->status = UserStatus::INACTIVE;
+            $user->dormant_at = null;
+            $user->password = null;
+            $user->saveOrFail();
+            $trainer->current_profile = null;
+            $trainer->saveOrFail();
             $this->audit($trainer, 'supervisor_deleted');
-        });
+        }, 3);
+    }
+
+    private function releaseScreening(Trainer $trainer): void
+    {
+        // Only outstanding screening goes back to HR. Preserve prior decisions and assignments.
+        $pending = Application::assignedTo($trainer)
+            ->whereHas('trainingProgram', fn ($query) => $query->operational())
+            ->lockForUpdate()->get();
+        foreach ($pending as $application) {
+            $application->update(['status' => ApplicationStatus::PENDING]);
+            app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'screening_released',
+                'application', $application->id, $application->training_program_id, ['supervisor_id' => $trainer->id]);
+        }
+    }
+
+    private function lockSupervisor(Trainer $trainer): User
+    {
+        $user = $trainer->user()->lockForUpdate()->firstOrFail();
+        // HR's supervisor workflow must not change credentials for another role.
+        abort_if($user->roles()->where('role', '!=', UserRole::TRAINER->value)->exists()
+            || $user->training_program_admin || $user->id === auth('api')->id(), 403);
+        return $user;
+    }
+
+    private function rememberIdentity(Trainer $trainer, User $user): void
+    {
+        DB::table('supervisor_identity_history')->insert([
+            'trainer_id' => $trainer->id, 'user_id' => $user->id,
+            'changed_by' => auth('api')->id(), 'department_id' => $trainer->department_id,
+            'encrypted_identity' => encrypt(array_intersect_key($user->getOriginal(), array_flip(['name', 'email', 'phone_number']))),
+            'changed_at' => now(),
+        ]);
     }
 
     private function audit(Trainer $trainer, string $action, ?int $previous = null): void

@@ -17,6 +17,12 @@ Trainer extends Model
         'department_id',
     ];
 
+    public function scopeCurrent($query)
+    {
+        return $query->where('current_profile', true)
+            ->whereHas('user', fn ($user) => $user->where('status', 'active'));
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);

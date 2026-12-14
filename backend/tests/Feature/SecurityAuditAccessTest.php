@@ -120,11 +120,11 @@ final class SecurityAuditAccessTest extends TestCase
         $user->deviceTokens()->create(['token' => 'synthetic-device', 'platform' => 'web']);
         $this->offline = true;
         $this->actingAs($user, 'api')->postJson('/api/v1/auth/changePassword', [
-            'current_password' => '12345678', 'new_password' => 'next-password', 'new_password_confirmation' => 'next-password',
+            'current_password' => '12345678', 'new_password' => 'next-password2', 'new_password_confirmation' => 'next-password2',
         ])->assertStatus(503);
         $this->assertSame($hash, $user->refresh()->password);
         $this->assertTrue(Password::tokenExists($user, $token));
-        $reset = ['token' => $token, 'email' => $user->email, 'password' => 'chosen-password', 'password_confirmation' => 'chosen-password'];
+        $reset = ['token' => $token, 'email' => $user->email, 'password' => 'chosen-password2', 'password_confirmation' => 'chosen-password2'];
         $user->update(['password' => null, 'must_change_password' => true]);
         $this->postJson('/api/v1/auth/reset-password', $reset)->assertStatus(503);
         $this->assertNull($user->refresh()->password);

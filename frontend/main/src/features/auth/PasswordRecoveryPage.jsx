@@ -1,3 +1,4 @@
+import { meetsPasswordPolicy } from "./passwordPolicy";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -31,6 +32,10 @@ export default function PasswordRecoveryPage({ reset = false }) {
     setError("");
     if (reset && fields.get("password") !== fields.get("password_confirmation")) {
       setError(t("recovery.passwordMismatch"));
+      return;
+    }
+    if (reset && !meetsPasswordPolicy(fields.get("password"))) {
+      setError(t("recovery.passwordHint"));
       return;
     }
     setLoading(true);
@@ -92,12 +97,12 @@ export default function PasswordRecoveryPage({ reset = false }) {
                 <>
                   <Field label={t("recovery.newPassword")}>
                     <Input type="password" name="password" autoComplete="new-password"
-                      minLength={8} required disabled={loading} aria-describedby="password-hint" />
+                      minLength={12} required disabled={loading} aria-describedby="password-hint" />
                   </Field>
                   <p id="password-hint" className={styles.hint}>{t("recovery.passwordHint")}</p>
                   <Field label={t("recovery.confirmPassword")}>
                     <Input type="password" name="password_confirmation" autoComplete="new-password"
-                      minLength={8} required disabled={loading} />
+                      minLength={12} required disabled={loading} />
                   </Field>
                 </>
               )}

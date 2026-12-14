@@ -79,8 +79,8 @@ it('opens password settings right after login with a temporary password', async 
 
   for (const [label, value] of [
     ['Current password', 'temporary-fixture-password'],
-    ['New password', 'updated-fixture-password'],
-    ['Confirm new password', 'updated-fixture-password'],
+    ['New password', 'updated-fixture-password2'],
+    ['Confirm new password', 'updated-fixture-password2'],
   ]) {
     fireEvent.change(screen.getByLabelText(label, { exact: true }), { target: { value } });
   }

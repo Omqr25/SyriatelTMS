@@ -65,3 +65,17 @@ Artisan::command('certificates:clean-packages', function (\App\Services\Certific
     $this->info($cleanup->run().' expired certificate packages or temporary artifacts removed.');
 })->purpose('Remove expired private certificate packages and abandoned certificate work');
 Schedule::command('certificates:clean-packages')->hourly()->withoutOverlapping(10);
+
+Artisan::command('accounts:disable-dormant', function () {
+    $this->info('Accounts disabled: '.\App\Services\Auth\AccountLifecycle::disableDormant());
+})->purpose('Revoke accounts past the configured inactivity window');
+Schedule::command('accounts:disable-dormant')->hourly()->withoutOverlapping();
+
+Artisan::command('accounts:restore {id}', function () {
+    $id = (string) $this->argument('id');
+    if (! ctype_digit($id) || ! \App\Services\Auth\AccountLifecycle::restore((int) $id)) {
+        $this->error('No eligible dormant account.');
+        return 1;
+    }
+    $this->info('Restored. The user must request a password reset.');
+})->purpose('Restore a verified dormant account without reinstating its credentials');

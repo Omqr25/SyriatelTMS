@@ -190,19 +190,53 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!token) return;
+    const activityKey = STORAGE_KEY + ":activity:" + user?.jti;
+    let timer;
+    const checkDeadline = () => {
+      if (!user?.idle_seconds || !user.jti || localStorage.getItem(STORAGE_KEY) !== token) return;
+      window.clearTimeout(timer);
+      const last = Number(localStorage.getItem(activityKey)) || user.iat * 1000;
+      const remaining = Math.min(last + user.idle_seconds * 1000, user.exp * 1000) - Date.now();
+      if (remaining <= 0) {
+        localStorage.removeItem(activityKey);
+        window.dispatchEvent(new Event("auth:unauthorized"));
+      } else {
+        timer = window.setTimeout(checkDeadline, Math.min(remaining, 2147483647));
+      }
+    };
+    const syncActivity = (event) => {
+      if (event.key === activityKey) checkDeadline();
+    };
+    checkDeadline();
+    window.addEventListener("storage", syncActivity);
+    document.addEventListener("visibilitychange", checkDeadline);
     let nextReport = 0;
     const reportActivity = (event) => {
       if (!event.isTrusted || document.hidden || Date.now() < nextReport) return;
       if (localStorage.getItem(STORAGE_KEY) !== token) return;
-      nextReport = Date.now() + 30_000;
+      const sentAt = Date.now();
+      nextReport = sentAt + 30_000;
       // The shared 401 interceptor clears expired sessions. Never retry on a timer.
       void api.post("auth/activity", null, { headers: { Authorization: `Bearer ${token}` } })
+        .then(() => {
+          if (!user?.jti || localStorage.getItem(STORAGE_KEY) !== token) return;
+          if (sentAt > Number(localStorage.getItem(activityKey))) {
+            localStorage.setItem(activityKey, String(sentAt));
+            checkDeadline();
+          }
+        })
         .catch(() => {});
     };
     const events = ["pointerdown", "keydown", "wheel", "touchstart"];
     events.forEach((name) => window.addEventListener(name, reportActivity, { passive: true }));
-    return () => events.forEach((name) => window.removeEventListener(name, reportActivity));
-  }, [token]);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("storage", syncActivity);
+      document.removeEventListener("visibilitychange", checkDeadline);
+      events.forEach((name) => window.removeEventListener(name, reportActivity));
+      if (localStorage.getItem(STORAGE_KEY) !== token) localStorage.removeItem(activityKey);
+    };
+  }, [token, user]);
 
   const value = useMemo(
     () => ({
