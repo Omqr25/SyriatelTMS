@@ -41,7 +41,7 @@ const statistics = { applicants: 4, completed_trainees: 1, survey_participation:
 const department = { id: 7, name: "Engineering", enrolled: 1 };
 const wrap = (data) => Promise.resolve({ data: { data } });
 
-function mockAnalytics({ report = {}, years = [2026, "2025", 2018] } = {}) {
+function mockAnalytics({ report = {} } = {}) {
   api.get.mockImplementation((path, { params } = {}) => {
     const program = programs.find((row) => String(row.id) === params?.program_id);
     const timeline = {
@@ -56,7 +56,7 @@ function mockAnalytics({ report = {}, years = [2026, "2025", 2018] } = {}) {
         data: params?.year ? timeline.data.filter((row) => row.start_date.startsWith(`${params.year}-`)) : timeline.data,
       },
       today: "2026-12-07",
-      years,
+      years: [2026, "2025", 2018],
     });
     if (path === `${analytics}/options`) return wrap(programs);
     if (path === `${analytics}/supervisors`) return wrap([
@@ -86,13 +86,10 @@ it("filters by years with or without programs and clears the year without changi
   expect(calendar.getByRole("button", { name: "2024" }).disabled).toBe(false);
   expect(document.querySelector('input[type="date"]')).toBeNull();
   fireEvent.click(calendar.getByRole("button", { name: "Earlier years" }));
-  expect(calendar.getByText("2018–2019")).toBeTruthy();
+  expect(calendar.getByText("2010–2019")).toBeTruthy();
   expect(calendar.getByRole("button", { name: "2018" }).disabled).toBe(false);
-  expect(calendar.getByRole("button", { name: "Earlier years" }).disabled).toBe(true);
   fireEvent.click(calendar.getByRole("button", { name: "Later years" }));
-  expect(calendar.getByText("2020–2026")).toBeTruthy();
-  expect(calendar.getByRole("button", { name: "Later years" }).disabled).toBe(true);
-  expect(calendar.queryByRole("button", { name: "2027" })).toBeNull();
+  expect(calendar.getByText("2020–2029")).toBeTruthy();
 
   const year = calendar.getByRole("button", { name: "2025" });
   year.focus();
@@ -116,22 +113,6 @@ it("filters by years with or without programs and clears the year without changi
   await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
     expect.objectContaining({ params: { phase: "in_progress", timeline_page: 1 } })));
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Training start year – All years" }));
-});
-
-it("clears an out-of-range bookmark and still offers the year of a scheduled future program", async () => {
-  await i18n.changeLanguage("en");
-  mockAnalytics({ years: [2025, 2027] });
-  render(<MemoryRouter initialEntries={["/hr/dashboard?year=2050&phase=in_progress"]}><DashboardPage /></MemoryRouter>);
-
-  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
-    expect.objectContaining({ params: { phase: "in_progress", timeline_page: 1 } })));
-  await screen.findByRole("heading", { name: "Training Register", exact: true });
-  fireEvent.click(screen.getByRole("button", { name: "Training start year – All years" }));
-  const calendar = within(screen.getByRole("group", { name: "Training start year" }));
-  expect(calendar.getByText("2025–2027")).toBeTruthy();
-  expect(calendar.getByRole("button", { name: "2027" }).disabled).toBe(false);
-  expect(calendar.getByRole("button", { name: "Later years" }).disabled).toBe(true);
-  expect(calendar.queryByRole("button", { name: "2050" })).toBeNull();
 });
 
 it("preserves the portfolio and scopes the unified analytics sections to one program", async () => {

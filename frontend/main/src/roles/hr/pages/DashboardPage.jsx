@@ -153,13 +153,13 @@ function GeneralOverview() {
     year: year || undefined, phase: lifecycle || undefined,
     timeline_page: params.get("timeline_page") || 1,
   });
-  function change(updates, navigationOptions) {
+  function change(updates) {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(updates)) {
       if (value) next.set(key, value);
       else next.delete(key);
     }
-    setParams(next, navigationOptions);
+    setParams(next);
   }
   const range = data?.timeline ?? data?.programs;
   const stats = data?.statistics ?? {};
@@ -167,8 +167,8 @@ function GeneralOverview() {
   return <div className={styles.stack}>
     <h1 className={styles.title}>{t("hr:workspace.general")}</h1>
     <div className={styles.controls}>
-      <PortfolioYearPicker years={data?.years} today={data?.today} value={year}
-        onChange={(nextYear, options) => change({ year: nextYear, page: null, timeline_page: null }, options)} />
+      <PortfolioYearPicker years={data?.years} value={year}
+        onChange={(nextYear) => change({ year: nextYear, page: null, timeline_page: null })} />
       <Select aria-label={t("common:label.status")} value={lifecycle} onChange={(e) => change({ phase: e.target.value, page: null, timeline_page: null })}>
         <option value="">{t("hr:workspace.allPhases")}</option>
         {phases.map((item) => <option key={item} value={item}>{phase(item)}</option>)}
