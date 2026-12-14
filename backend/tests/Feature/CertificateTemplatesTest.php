@@ -51,7 +51,7 @@ class CertificateTemplatesTest extends TestCase
 
         $payload = ['name' => 'Program Excellence', 'background_token' => $upload['token'], 'configuration' => $configuration];
         $saved = $this->postJson(self::URI, $payload)->assertCreated()->assertJsonMissingPath('data.background_path')->json('data');
-        $this->getJson(self::URI.'?search=Excellence')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson(self::URI.'?search=Excellence')->assertOk()->assertJsonPath('per_page', 6)->assertJsonCount(1, 'data');
         $this->getJson(self::URI.'/'.$saved['id'])->assertOk()
             ->assertJsonPath('data.configuration.boxes.0.paragraphs.0.0.text', 'This is to certify that ')
             ->assertJsonPath('data.configuration.boxes.0.paragraphs.0.2.text', ' attended ')

@@ -42,7 +42,7 @@ class CertificateTemplateController extends Controller implements HasMiddleware
             $query->whereLike('name', '%'.$search.'%');
         }
 
-        return $query->paginate(12)->through(fn (CertificateTemplate $template) => $this->summary($template));
+        return $query->paginate(config('card_pages.certificate_templates'))->through(fn (CertificateTemplate $template) => $this->summary($template));
     }
 
     public function show(CertificateTemplate $template)

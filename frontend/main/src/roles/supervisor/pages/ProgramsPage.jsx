@@ -1,3 +1,5 @@
+import Pagination from "../../../components/ui/Pagination";
+import { cardPage, cardPageSizes } from "../../../hooks/useCardPage";
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowRight, CalendarDays, ChevronDown, Layers3, Plus, SquarePen, Trash2 } from "lucide-react";
@@ -149,6 +151,14 @@ export default function ProgramsPage() {
   const selectedHistorical = Boolean(selected?.historical);
   const visibleCurrent = programId ? current.filter(item => item.id === selected?.id) : current;
 
+  const size = cardPageSizes.supervisorPrograms;
+  const selectedPage = Math.floor(visibleCurrent.indexOf(selected) / size) + 1;
+  const cards = cardPage(visibleCurrent, size, selectedPage, page => {
+    const next = new URLSearchParams(params);
+    next.set("program", visibleCurrent[(page - 1) * size].id);
+    setParams(next);
+  });
+
   useEffect(() => {
     if (!programId && requested && selected && !selectedHistorical) {
       document.getElementById(`program-card-${selected.id}`)?.scrollIntoView?.({ block: "nearest" });
@@ -181,9 +191,10 @@ export default function ProgramsPage() {
               </Select>
             </Field>
           ) : null}
-          {visibleCurrent.map(item => <div key={item.id} id={`program-card-${item.id}`}>
+          {cards.items.map(item => <div key={item.id} id={`program-card-${item.id}`}>
             <ProgramCard item={item} reloadPrograms={programs.reload} />
           </div>)}
+          <Pagination {...cards.pagination} />
           {historical.length > 0 && (
             <details className={styles.disclosure} open={selectedHistorical || undefined}>
               <summary>

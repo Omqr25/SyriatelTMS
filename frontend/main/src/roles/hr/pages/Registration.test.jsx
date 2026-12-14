@@ -9,7 +9,7 @@ import { toast } from "react-toastify";
 vi.mock("../../../Api/HrApi/registrationApi");
 vi.mock("../../../Api/HrApi/applicantExportsApi");
 vi.mock("react-toastify", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key) => key, i18n: { resolvedLanguage: "en" } }) }));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key) => key, i18n: { resolvedLanguage: "en", dir: () => "ltr" } }) }));
 
 const program = {
   id: 7, name: "Winter Training", start_date: "2030-02-01", end_date: "2030-03-31",
@@ -371,4 +371,20 @@ it.each([
     fireEvent.click(history);
     expect(screen.queryByRole("menu")).toBeNull();
   }
+});
+
+it("restores a program page and resets it when searching across the full list", async () => {
+  const programs = Array.from({ length: 7 }, (_, i) => ({ ...program, id: i + 1, name: `Cohort ${i + 1}` }));
+  api.getProgramsApi.mockResolvedValue({ programs });
+  render(<MemoryRouter initialEntries={["/?page=2"]}><Registration /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Cohort 7" });
+  expect(screen.queryByText("Cohort 1")).toBeNull();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Cohort 1" } });
+  await waitFor(() => expect(screen.queryByRole("navigation")).toBeNull());
+  expect(screen.getByText("Cohort 1")).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+  await screen.findByRole("navigation");
+  expect(screen.getByText("Cohort 6")).toBeTruthy();
+  expect(screen.queryByText("Cohort 7")).toBeNull();
+  expect(api.getProgramsApi).toHaveBeenCalledTimes(1);
 });

@@ -38,7 +38,7 @@ class GalleryTest extends TestCase
         $disk = Storage::fake('private');
         $hr = $this->user('HR');
 
-        $this->getJson('/api/v1/gallery')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/gallery')->assertOk()->assertJsonPath('per_page', 12)->assertJsonCount(0, 'data');
         $created = $this->actingAs($hr, 'api')->postJson('/api/v1/gallery', [
             'title' => 'ختام دورة التدريب',
             'description' => 'The cohort celebrating together.',

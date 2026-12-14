@@ -1,3 +1,5 @@
+import Pagination from "../../../components/ui/Pagination";
+import { cardPage, cardPageSizes } from "../../../hooks/useCardPage";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -253,6 +255,7 @@ export default function Registration() {
   function setParam(key, value) {
     setParams((current) => {
       const next = new URLSearchParams(current);
+      if (key !== "page") next.delete("page");
       if (value) next.set(key, value);
       else next.delete(key);
       return next;
@@ -277,6 +280,9 @@ export default function Registration() {
     program.name.toLocaleLowerCase().includes(search) &&
     (filter === "all" || (filter === "current" ? !program.archived_at : program.phase === filter))
   );
+
+  const cards = cardPage(visiblePrograms, cardPageSizes.hrPrograms, params.get("page"),
+    page => setParam("page", page === 1 ? "" : String(page)));
 
   async function confirmAction() {
     if (pending.current) return;
@@ -332,7 +338,7 @@ export default function Registration() {
         </SearchFilterBar>
         {!visiblePrograms.length && <p role="status">{t("registration.noMatches")}</p>}
         <div className={styles.grid}>
-          {visiblePrograms.map((program) => (
+          {cards.items.map((program) => (
             <section key={program.id} className={styles.card}>
               <Card as={Link} to={`/hr/dashboard?tab=analytics&training_program_id=${program.id}`}
                 aria-label={program.name} className={`${layout.metricLink} ${styles.programLink}`}>
@@ -375,6 +381,7 @@ export default function Registration() {
             </section>
           ))}
         </div>
+        <Pagination {...cards.pagination} />
       </div>
       {editor && <ProgramEditor program={editor.program} onClose={() => setEditor(null)} onSave={async (program, fields) => {
         await save(program, fields);

@@ -1,3 +1,5 @@
+import Pagination from "../../../components/ui/Pagination";
+import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import { Building2, MapPin, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,6 +28,7 @@ export default function DepartmentsPage() {
 
   const {Departments ,loading ,loadingCreate,createDepartments,refreshing}=useDepartments()
 
+  const cards = useCardPage(Departments, cardPageSizes.departments);
   const closeAndReset = () => {
     setValues(INITIAL_VALUES);
     setShowAdd(false);
@@ -67,7 +70,7 @@ export default function DepartmentsPage() {
       <HrPageActions update={refreshing} />
 
       <div className={styles.grid}>
-        {Departments.map((d) => (
+        {cards.items.map((d) => (
           <Card key={d.id} className={styles.card}>
             <span className={styles.icon}><Building2 size={22} /></span>
             <h4>{d.name}</h4>
@@ -79,6 +82,7 @@ export default function DepartmentsPage() {
           </Card>
         ))}
       </div>
+      <Pagination {...cards.pagination} />
 
       {showAdd && (
         <GuardedFormModal
