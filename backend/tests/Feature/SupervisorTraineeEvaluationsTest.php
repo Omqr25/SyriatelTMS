@@ -341,7 +341,9 @@ class SupervisorTraineeEvaluationsTest extends TestCase
 
     public function test_hiring_is_visible_to_staff_and_absent_from_both_trainee_responses(): void
     {
-        $trainee = $this->trainee();
+        $trainee = $this->trainee(attributes: [
+            'application_id' => Application::factory()->forProgram($this->program)->create(['status' => 'active'])->id,
+        ]);
         $trainee->user->roles()->attach(Role::firstOrCreate(['role' => 'TRAINEE']));
         $payload = $this->payload("trainee/{$trainee->id}/form");
         $payload['potential_for_hiring'] = true;
