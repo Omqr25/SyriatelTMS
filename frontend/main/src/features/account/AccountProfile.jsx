@@ -1,6 +1,8 @@
 import { useId } from 'react';
 import { UserRound } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
+import BackLink from '../../components/ui/BackLink';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import useAccountProfile from './useAccountProfile';
@@ -65,21 +67,26 @@ export function ProfileHighlights({ title, fields }) {
 
 export default function AccountProfile({ role, endpoint, children }) {
   const { t } = useTranslation('account');
+  const { state } = useLocation();
   const { profile, loading, error, retry } = useAccountProfile(endpoint);
+  const back = <BackLink to="../settings" state={state} replace />;
 
   if (loading || !profile) {
     return (
-      <Card className={`${styles.page} ${styles.state}`} data-page-scroll="">
-        <UserRound size={25} aria-hidden="true" />
-        {loading ? (
-          <p role="status">{t('profile.loading')}</p>
-        ) : (
-          <>
-            <div role="alert"><h1>{t('profile.unavailable')}</h1></div>
-            {error && <Button variant="secondary" onClick={retry}>{t('profile.retry')}</Button>}
-          </>
-        )}
-      </Card>
+      <div className={styles.page} data-page-scroll="">
+        {back}
+        <Card className={styles.state}>
+          <UserRound size={25} aria-hidden="true" />
+          {loading ? (
+            <p role="status">{t('profile.loading')}</p>
+          ) : (
+            <>
+              <div role="alert"><h1>{t('profile.unavailable')}</h1></div>
+              {error && <Button variant="secondary" onClick={retry}>{t('profile.retry')}</Button>}
+            </>
+          )}
+        </Card>
+      </div>
     );
   }
 
@@ -90,6 +97,7 @@ export default function AccountProfile({ role, endpoint, children }) {
 
   return (
     <div className={styles.page} data-page-scroll="">
+      {back}
       <ProfilePhotoEditor initials={initials}>
         <div className={styles.identity}>
           <span className={styles.role}>{t(`common:role.${role}`)}</span>

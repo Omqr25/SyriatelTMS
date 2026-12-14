@@ -1,11 +1,19 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { ACCESS_TOKEN_KEY } from '../../Api/axios';
 import { getUnreadCount, registerNotificationTokenApi, revokeNotificationTokenApi } from '../../Api/notificationApi';
 import { NotificationProvider } from '../../context/NotificationContext';
 import { deleteBrowserToken, hasBrowserPush, requestForToken } from '../../firebase/firebase';
 import SettingsHubPage from './SettingsHubPage';
+import SettingsPage from './SettingsPage';
+import AccountProfile from './AccountProfile';
+
+vi.mock('./useAccountProfile', () => ({ default: () => ({ loading: true }) }));
+vi.mock('./ProfilePhotoEditor', () => ({ default: ({ children }) => children }));
+vi.mock('./usePasswordSettings', () => ({
+  default: () => ({ status: 'idle', minimum: 8, form: {}, visible: {}, errors: {} }),
+}));
 
 vi.mock('../../Api/notificationApi', () => ({
   getUnreadCount: vi.fn(),
@@ -65,6 +73,29 @@ it.each([
 ])('returns to the previous role page or the role dashboard', (entry, target) => {
   showSettingsHub(entry);
   expect(screen.getByRole('link', { name: 'action.back' }).getAttribute('href')).toBe(target);
+});
+
+it.each(['hr', 'supervisor', 'trainee'])('returns from both account screens to %s settings', (role) => {
+  const base = `/${role}`;
+  const previous = `${base}/dashboard?view=recent#summary`;
+  render(
+    <MemoryRouter initialEntries={[{ pathname: `${base}/settings`, state: { settingsReturn: previous } }]}>
+      <Routes>
+        <Route path={base} element={<Outlet />}>
+          <Route path="settings" element={<SettingsHubPage />} />
+          <Route path="profile" element={<AccountProfile role={role} />} />
+          <Route path="settings/password" element={<SettingsPage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+  const back = () => screen.getByRole('link', { name: 'action.back' });
+  for (const label of [/profile.title/, /settings.changePassword/]) {
+    fireEvent.click(screen.getByRole('link', { name: label }));
+    expect(back().getAttribute('href')).toBe(`${base}/settings`);
+    fireEvent.click(back());
+    expect(back().getAttribute('href')).toBe(previous);
+  }
 });
 
 it('registers browsers that already granted permission when a session opens', async () => {

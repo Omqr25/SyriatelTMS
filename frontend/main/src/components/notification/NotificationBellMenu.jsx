@@ -28,7 +28,8 @@ export default function NotificationBellMenu({
   onOpenChange,
 }) {
   const { t, i18n } = useTranslation();
-  const { pathname } = useLocation();
+  const { pathname, search, hash, state } = useLocation();
+  const inboxPath = `${basePath}/notification`;
   const { user } = useAuth() ?? {};
   const {
     unreadCount = null,
@@ -49,7 +50,7 @@ export default function NotificationBellMenu({
     onOpenChange?.(resolved);
   }, [controlledOpen, onOpenChange]);
 
-  const [tab, setTab] = useState("all");
+  const [tab, setTab] = useState("unread");
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -61,6 +62,7 @@ export default function NotificationBellMenu({
   const bellButtonRef = useRef(null);
   const dialogRef = useRef(null);
   const loadedTabRef = useRef(null);
+  const preferUnreadRef = useRef(true);
   const requestSeqRef = useRef(0);
   const lastPathnameRef = useRef(pathname);
 
@@ -130,11 +132,19 @@ export default function NotificationBellMenu({
       filter: tab === "unread" ? "unread" : undefined,
     };
 
-    Promise.resolve(getInbox(1, controller.signal, options))
+    let switchingToAll = false;
+    getInbox(1, controller.signal, options)
       .then((result) => {
         if (controller.signal.aborted || reqId !== requestSeqRef.current) return;
         const list = Array.isArray(result?.data) ? result.data : [];
         const deduped = [...new Map(list.map((item) => [item.id, item])).values()];
+        if (preferUnreadRef.current && tab === "unread" && !deduped.some((item) => !item.read)) {
+          preferUnreadRef.current = false;
+          switchingToAll = true;
+          setTab("all");
+          return;
+        }
+        preferUnreadRef.current = false;
         setItems(deduped);
         loadedTabRef.current = tab;
         setError("");
@@ -149,7 +159,7 @@ export default function NotificationBellMenu({
       })
       .finally(() => {
         if (controller.signal.aborted || reqId !== requestSeqRef.current) return;
-        setLoading(false);
+        if (!switchingToAll) setLoading(false);
       });
 
     return () => controller.abort();
@@ -160,9 +170,7 @@ export default function NotificationBellMenu({
     return filtered.slice(0, POPOVER_LIMIT);
   }, [items, tab]);
 
-  const hasUnread = unreadCount != null
-    ? unreadCount > 0
-    : items.some((item) => !item.read);
+  const hasUnread = unreadCount > 0 || items.some((item) => !item.read);
 
   async function handleMarkOneRead(id) {
     setBusy(true);
@@ -225,7 +233,17 @@ export default function NotificationBellMenu({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={open ? dialogId : undefined}
-        onClick={() => updateOpen((prev) => !prev)}
+        onClick={() => {
+          if (!open) {
+            preferUnreadRef.current = true;
+            loadedTabRef.current = null;
+            setTab("unread");
+            setItems([]);
+            setError("");
+            setLoading(true);
+          }
+          updateOpen(!open);
+        }}
       >
         <BellRing className="headerBell" size={19} aria-hidden="true" />
         {(unreadCount > 0 || countUnavailable) && (
@@ -268,7 +286,7 @@ export default function NotificationBellMenu({
                 <Button
                   size="sm"
                   variant="secondary"
-                  disabled={busy || unreadCount === 0 || !hasUnread}
+                  disabled={busy || !hasUnread}
                   onClick={handleMarkAllRead}
                 >
                   {t("hr:notificationsPage.markAllRead")}
@@ -293,6 +311,7 @@ export default function NotificationBellMenu({
                 panelId={panelId}
                 selected={tab}
                 select={(nextTab) => {
+                  preferUnreadRef.current = false;
                   setTab(nextTab);
                   return true;
                 }}
@@ -452,7 +471,8 @@ export default function NotificationBellMenu({
 
             <footer className={styles.footer}>
               <Link
-                to={`${basePath}/notification`}
+                to={inboxPath}
+                state={pathname.replace(/\/$/, "") === inboxPath ? state : { notificationsReturn: pathname + search + hash }}
                 className={styles.viewAllLink}
                 onClick={() => closeMenu({ restoreFocus: false })}
               >

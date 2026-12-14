@@ -69,11 +69,11 @@ export default function SettingsHubPage() {
     <div className={styles.page} data-page-scroll="">
       <BackLink to={backTo} replace />
       <Card className={styles.group} padded={false} aria-label={t('settings.account')}>
-        <Link className={styles.row} to="../profile">
+        <Link className={styles.row} to="../profile" state={state}>
           <RowLabel icon={UserRound} title={t('profile.title')} subtitle={t('profile.menuDescription')} />
           <ChevronRight size={18} className={styles.chevron} aria-hidden="true" />
         </Link>
-        <Link className={styles.row} to="password">
+        <Link className={styles.row} to="password" state={state}>
           <RowLabel icon={LockKeyhole} title={t('settings.changePassword')} />
           <ChevronRight size={18} className={styles.chevron} aria-hidden="true" />
         </Link>

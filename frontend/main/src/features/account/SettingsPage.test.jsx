@@ -7,7 +7,7 @@ import { AuthProvider, useAuth } from '../../context/AuthContext';
 import { revokeBrowserRegistration } from '../../firebase/registration';
 import SettingsPage from './SettingsPage';
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key }) }));
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key) => key, i18n: { language: 'en' } }) }));
 vi.mock('react-toastify', () => ({ toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() } }));
 vi.mock('../../firebase/registration', () => ({
   revokeBrowserRegistration: vi.fn().mockResolvedValue(true),
@@ -21,13 +21,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function session(role, userId = 42, sessionVersion = 2, key = 'original') {
+function session(role, userId = 42, sessionVersion = 2, key = 'original', required = false) {
   const expires = Math.floor(Date.now() / 1000) + 600;
-  return `header.${btoa(JSON.stringify({ sub: userId, exp: expires, roles: [role], session_version: sessionVersion }))}.${key}`;
+  return `header.${btoa(JSON.stringify({ sub: userId, exp: expires, roles: [role], session_version: sessionVersion, must_change_password: required }))}.${key}`;
 }
 
-function showSettings(role) {
-  const token = session(role);
+function showSettings(role, required = false) {
+  const token = required ? session(role, 42, 2, 'original', true) : session(role);
   localStorage.setItem(ACCESS_TOKEN_KEY, token);
   sessionStorage.setItem(ACCESS_TOKEN_KEY, token);
 
@@ -44,6 +44,12 @@ function showSettings(role) {
   </MemoryRouter></AuthProvider>);
   return token;
 }
+
+it('keeps required password changes in the forced-change flow', () => {
+  showSettings('HR', true);
+  expect(screen.getByText('settings.passwordRequired')).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'action.back' })).toBeNull();
+});
 
 function submitPassword() {
   for (const [label, password] of [
