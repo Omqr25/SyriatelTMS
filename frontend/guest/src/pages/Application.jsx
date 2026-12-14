@@ -79,6 +79,7 @@ export default function Application() {
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pageLoading, setPageLoading] = useState(true);
+  const [rateLimitMessage, setRateLimitMessage] = useState("");
   const [formAvailable, setFormAvailable] = useState(false);
   const [Group, setGroup] = useState("1");
   const [applicationForm, setApplicationForm] = useState(null);
@@ -267,7 +268,10 @@ export default function Application() {
     try {
       const response = await axios.get(
         `${apiBase}/training_program/openProgram`,
-        { params: { include: "application_form" } },
+        {
+          params: { include: "application_form" },
+          headers: { "Accept-Language": i18n.resolvedLanguage },
+        },
       );
       const program = response.data.data;
       setFormAvailable(Boolean(program));
@@ -275,7 +279,10 @@ export default function Application() {
       setApplicationForm(program?.application_form ?? null);
       setAnswers({});
       setAnswerErrors({});
-    } catch {
+    } catch (error) {
+      if (error.response?.status === 429) {
+        setRateLimitMessage(error.response.data?.message || t("form.errors.submitFailed"));
+      }
       setFormAvailable(false);
     } finally {
       setPageLoading(false);
@@ -290,6 +297,14 @@ export default function Application() {
     return (
       <div className={styles.pageLoading}>
         <Loader2 size={60} color="red" className={styles.spinner} />
+      </div>
+    );
+  }
+
+  if (rateLimitMessage) {
+    return (
+      <div className={styles.pageLoading} role="alert">
+        {rateLimitMessage}
       </div>
     );
   }

@@ -137,6 +137,7 @@ class ApplicationFormsTest extends TestCase
             ->assertUnprocessable()->assertJsonPath('errors.birth_date.0', 'Enter a valid date of birth.');
         $this->assertDatabaseCount('applications', 0);
 
+        $this->travel(1)->minute();
         $this->submit($program, ['birth_date' => '1910-01-01'])->assertCreated();
         $this->assertDatabaseCount('applications', 1);
     }
@@ -440,6 +441,7 @@ class ApplicationFormsTest extends TestCase
             [[$textRow, ['question_id' => $multiple['id'], 'option_ids' => ' ']], 'answers.1.option_ids'],
             [[$textRow, ['question_id' => $multiple['id'], 'option_ids' => [true]]], 'answers.1.option_ids.0'],
         ] as [$entries, $error]) {
+            $this->travel(1)->minute();
             $this->submit($program, ['application_form_id' => $form['id'], 'answers' => json_encode($entries, JSON_PRESERVE_ZERO_FRACTION)])
                 ->assertUnprocessable()->assertJsonValidationErrors($error);
         }

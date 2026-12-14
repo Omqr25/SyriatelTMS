@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'too_many_requests' => 'Too many requests. Please try again later.',
     'user_registered' => 'User registered successfully',
     'login_success' => 'Logged in successfully',
     'logout'=>'Logged out successfully',
