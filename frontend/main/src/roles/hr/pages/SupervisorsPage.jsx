@@ -7,7 +7,7 @@ import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import HrPageActions from "../components/HrPageActions";
-import Table from "../../../components/ui/Table";
+import PaginatedTable from "../../../components/ui/PaginatedTable";
 
 import styles from "./Pages.module.css";
 import useSupervisors from "../../../hooks/HrHooks/useSupervisors";
@@ -169,7 +169,7 @@ export default function SupervisorsPage() {
         {t("supervisors.add")}
       </FloatingActionButton>
       <HrPageActions update={refreshing} />
-      <Table columns={columns} rows={supervisors} />
+      <PaginatedTable columns={columns} rows={supervisors} />
 
       {showAdd && (
         <AddSupervisorModal

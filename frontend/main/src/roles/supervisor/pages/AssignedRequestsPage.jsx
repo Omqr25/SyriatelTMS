@@ -2,7 +2,7 @@ import TableActionButton from "../../../components/ui/TableActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import Table from "../../../components/ui/Table";
+import PaginatedTable from "../../../components/ui/PaginatedTable";
 
 import styles from "./Pages.module.css";
 import Loading from "../../../components/ui/Loading";
@@ -131,7 +131,7 @@ export default function AssignedRequestsPage() {
   return (
     <div className={layout.stack} data-page-scroll="">
       {loading ? <Loading /> : <>
-        <Table columns={columns} rows={rows} emptyText={t("assigned.empty")} />
+        <PaginatedTable targetId={requested} columns={columns} rows={rows} emptyText={t("assigned.empty")} />
 
         {/* {modal?.type === "schedule" && applicant && (
               <ScheduleInterviewModal applicant={applicant} onClose={closeModal} />

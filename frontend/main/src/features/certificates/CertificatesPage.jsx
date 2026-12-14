@@ -3,7 +3,7 @@ import HrTabBar, { useHrTabs } from '../../roles/hr/components/HrTabs';
 import { useTranslation } from 'react-i18next';
 import layout from "../../components/layout/PageLayout.module.css";
 import Button from '../../components/ui/Button';
-import Table from '../../components/ui/Table';
+import PaginatedTable from '../../components/ui/PaginatedTable';
 import Loading from '../../components/ui/Loading';
 import { getCertificates } from '../../Api/certificateApi';
 import styles from './CertificatesPage.module.css';
@@ -49,7 +49,7 @@ export default function CertificatesPage() {
     <p className={styles.description}>{t('description')}</p>
     <CertificateNameForm />
     {loading ? <Loading /> : error ? <div role="alert">{error} <Button onClick={load}>{t('retry')}</Button></div> :
-      <Table columns={columns} rows={certificates} emptyText={t('empty')} />}
+      <PaginatedTable columns={columns} rows={certificates} emptyText={t('empty')} />}
   </section></CertificateFileProvider>;
 }
 
