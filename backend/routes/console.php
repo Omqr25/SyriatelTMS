@@ -11,6 +11,24 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('tms:check-trusted-proxies', function () {
+    $proxies = config('app.trusted_proxy_ips');
+    foreach ($proxies as $index => $proxy) {
+        [$ip, $prefix] = array_pad(explode('/', $proxy, 2), 2, null);
+        $max = str_contains($ip, ':') ? 128 : 32;
+
+        if (! filter_var($ip, FILTER_VALIDATE_IP)
+            || ($prefix !== null && (! ctype_digit($prefix) || (int) $prefix < 1 || (int) $prefix > $max))) {
+            $this->error('Invalid or unrestricted TRUSTED_PROXY_IPS entry at position '.($index + 1).'.');
+
+            return self::FAILURE;
+        }
+    }
+
+    $this->info(count($proxies).' configured proxy entries passed syntax checks.');
+})->purpose('Check configured proxy IPs and CIDRs without changing trust');
+
 if (app()->environment('local')) {
     Artisan::command('tms:test-email {recipient}', function (string $recipient) {
         if (! filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
