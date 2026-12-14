@@ -208,6 +208,7 @@
 }
 
 .state {
+  display: grid;
   justify-items: start;
   gap: 10px;
   padding-block: 40px;

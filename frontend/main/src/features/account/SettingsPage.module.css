@@ -4,6 +4,12 @@
   border-radius: var(--radius-lg);
 }
 
+.layout {
+  display: grid;
+  gap: var(--page-section-gap, 24px);
+  width: 100%;
+}
+
 .heading {
   display: flex;
   align-items: flex-start;

@@ -65,14 +65,14 @@ function BadgeCount() {
 
 const accessToken = `header.${btoa(JSON.stringify({ sub: 42 }))}.signature`;
 
-function showInbox() {
+function showInbox(entry = "/trainee/notification") {
   localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
   vi.stubGlobal("caches", {
     open: vi.fn(async () => ({ put: vi.fn(async () => {}) })),
     delete: vi.fn(async () => true),
   });
   render(
-    <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={[entry]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
       <NotificationProvider accessToken={accessToken} userId={42}>
         <BadgeCount />
         <NotificationsPage />
@@ -80,6 +80,19 @@ function showInbox() {
     </MemoryRouter>
   );
 }
+
+it.each([
+  ["/hr/trainees?tab=attendance#records", "/hr/trainees?tab=attendance#records"],
+  [undefined, "/hr"],
+  ["/hr/notification/4", "/hr"],
+  ["/trainee/dashboard", "/hr"],
+])("provides an in-app Back destination for inbox entry from %s", async (notificationsReturn, expected) => {
+  getInbox.mockResolvedValue(inbox(notification));
+  getUnreadCount.mockResolvedValue(1);
+  showInbox({ pathname: "/hr/notification", state: { notificationsReturn } });
+  expect(screen.getByRole("link", { name: "action.back" }).getAttribute("href")).toBe(expected);
+  await screen.findByText("Task approved");
+});
 
 it("retries a failed inbox request and reconciles the list and bell after marking read", async () => {
   getInbox.mockRejectedValueOnce(new Error("Offline")).mockResolvedValueOnce(inbox(notification));
@@ -153,7 +166,7 @@ it("retains the rendered list if refreshing fails and resolves a program date de
   getUnreadCount.mockResolvedValue(1);
   showInbox();
   await screen.findByText("Task approved");
-  expect(screen.getByRole("link").getAttribute("href")).toBe("/trainee/training-programs");
+  expect(screen.getByRole("link", { name: "common:action.viewDetails" }).getAttribute("href")).toBe("/trainee/training-programs");
 
   getInbox.mockRejectedValue(new Error("Network error"));
   getUnreadCount.mockRejectedValue(new Error("Network error"));

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bell, CheckCheck, ChevronRight, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 
 import { getInbox, markAllNotificationsRead, markNotificationRead } from "../../Api/notificationApi";
 import { useNotifications } from "../../context/NotificationContext";
 import { useAuth } from "../../context/AuthContext";
+import { roleEntryPath } from "../../features/auth/auth.utils";
+import BackLink from "../ui/BackLink";
 import Badge from "../ui/Badge";
 import Button from "../ui/Button";
 import Card from "../ui/Card";
@@ -44,6 +46,15 @@ export default function NotificationsPage() {
   const { t, i18n } = useTranslation(["hr", "common"]);
   const { unreadCount, revision, refresh } = useNotifications() ?? {};
   const { user } = useAuth();
+  const { pathname, state } = useLocation();
+  const basePath = pathname.match(/^\/(hr|supervisor|trainee)(?=\/|$)/)?.[0];
+  const previous = state?.notificationsReturn;
+  const previousPath = basePath && typeof previous === "string" && previous.startsWith(`${basePath}/`)
+    ? new URL(previous, "https://internal.invalid") : null;
+  const backTo = previousPath?.pathname.startsWith(`${basePath}/`)
+    && previousPath.pathname.split("/")[2]?.toLowerCase() !== "notification"
+    ? previousPath.pathname + previousPath.search + previousPath.hash
+    : roleEntryPath(basePath, user) || "/";
 
   const [notifications, setNotifications] = useState([]);
   const [marking, setMarking] = useState(false);
@@ -215,6 +226,7 @@ export default function NotificationsPage() {
       dir={isArabic ? "rtl" : "ltr"}
       lang={isArabic ? "ar" : "en"}
     >
+      <BackLink to={backTo} replace />
       {error && (
         <div className={styles.errorMessage} role="alert">
           <p>{error}</p>
