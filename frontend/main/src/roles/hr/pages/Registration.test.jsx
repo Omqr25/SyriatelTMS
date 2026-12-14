@@ -18,7 +18,9 @@ const program = {
 };
 
 function openList(canArchive = false, fields = {}) {
-  api.getProgramsApi.mockResolvedValue({ can_manage: true, can_archive: canArchive, programs: [{ ...program, ...fields }] });
+  api.getProgramsApi.mockResolvedValue({
+    can_manage: true, can_archive: canArchive, latest_start_date: "2032-12-31", programs: [{ ...program, ...fields }],
+  });
   render(<MemoryRouter><Registration /></MemoryRouter>);
   return screen.findByRole("heading", { name: program.name });
 }
@@ -86,6 +88,25 @@ it("saves a new program as a draft and shows it in the draft list", async () => 
   fireEvent.click(button("searchFilter.activeFilters"));
   expect(screen.getByRole("combobox").value).toBe("archived");
   expect(action("registration.restore")).toBeTruthy();
+});
+
+it("keeps a future draft editable when its start exceeds the server's planning horizon", async () => {
+  await openList();
+  fireEvent.click(button("registration.add"));
+  const dialog = within(screen.getByRole("dialog"));
+  const values = { name: "Future draft", startDate: "1/1/33", endDate: "31/1/33", startDateRegistration: "1/1/32", endDateRegistration: "31/1/32" };
+  for (const [label, value] of Object.entries(values)) {
+    fireEvent.change(dialog.getByLabelText(`registration.${label}`), { target: { value } });
+  }
+  fireEvent.click(dialog.getByRole("button", { name: "registration.saveDraft" }));
+  expect(dialog.getByRole("alert").textContent).toBe("registration.planningHorizon");
+  expect(api.createProgramsApi).not.toHaveBeenCalled();
+
+  fireEvent.change(dialog.getByLabelText("registration.startDate"), { target: { value: "31/12/32" } });
+  api.createProgramsApi.mockResolvedValue([program]);
+  fireEvent.click(dialog.getByRole("button", { name: "registration.saveDraft" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(api.createProgramsApi).toHaveBeenCalledWith(expect.objectContaining({ draft: true, start_date: "2032-12-31", end_date: "2033-01-31" }));
 });
 
 it("prefills the edit form, warns for changed dates, and updates the card after confirmation", async () => {

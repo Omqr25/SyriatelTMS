@@ -9,6 +9,7 @@ return [
     'no_open_program' => 'No open program available.',
     'duplicate' => 'A program with this name and training period already exists.',
     'overlap' => 'This period overlaps with another training program.',
+    'planning_horizon' => 'Training must start on or before :date.',
     'confirm_dates' => 'Applicants are registered. Confirm the change to their program dates.',
     'stale' => 'This program has changed. Reopen it to review the latest dates.',
     'archive_blocked' => 'This program is not ready to archive.',

@@ -33,6 +33,7 @@ class TrainingProgramController extends Controller
         return $this->success([
             'can_manage' => true,
             'can_archive' => true,
+            'latest_start_date' => $this->trainingProgramService->latestStartDate(),
             'programs' => TrainingProgramResource::collection(
                 $this->trainingProgramService->findAll(withManagement: true, includeArchived: true)
             ),
