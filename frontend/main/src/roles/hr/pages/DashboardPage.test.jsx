@@ -115,6 +115,27 @@ it("filters by years with or without programs and clears the year without changi
   expect(document.activeElement).toBe(screen.getByRole("button", { name: "Training start year – All years" }));
 });
 
+it("stops the portfolio calendar at 2000 and clears older year bookmarks", async () => {
+  await i18n.changeLanguage("en");
+  mockAnalytics();
+  render(<MemoryRouter initialEntries={["/hr/dashboard?year=1999&phase=in_progress&timeline_page=2"]}><DashboardPage /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Training Register", exact: true });
+  expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { phase: "in_progress", timeline_page: 1 } }));
+
+  fireEvent.click(screen.getByRole("button", { name: "Training start year – All years" }));
+  const calendar = within(screen.getByRole("group", { name: "Training start year" }));
+  const earlier = calendar.getByRole("button", { name: "Earlier years" });
+  fireEvent.click(earlier);
+  fireEvent.click(earlier);
+  expect(calendar.getByText("2000–2009")).toBeTruthy();
+  expect(earlier.disabled).toBe(true);
+  expect(calendar.queryByRole("button", { name: "1999" })).toBeNull();
+  fireEvent.click(calendar.getByRole("button", { name: "2000", exact: true }));
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { year: "2000", phase: "in_progress", timeline_page: 1 } })));
+});
+
 it("preserves the portfolio and scopes the unified analytics sections to one program", async () => {
   await i18n.changeLanguage("en");
   mockAnalytics();
