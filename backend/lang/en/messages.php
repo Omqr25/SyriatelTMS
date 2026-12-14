@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'duplicate_contact' => 'This email or phone number has already been used for this intake.',
+    'turnstile_failed' => 'Verification failed. Please complete the security check again.',
+    'turnstile_unavailable' => 'Verification is unavailable. Please try again later.',
     'too_many_requests' => 'Too many requests. Please try again later.',
     'user_registered' => 'User registered successfully',
     'login_success' => 'Logged in successfully',

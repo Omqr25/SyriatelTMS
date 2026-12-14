@@ -38,6 +38,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class ApplicationService
@@ -115,6 +116,15 @@ class ApplicationService
                     // Older guest clients use this reason to refresh a closed intake form.
                     throw new ProgramLifecycleConflict($denial, 'registration_closed');
                 }
+                // Another request may have passed validation before this intake was locked.
+                $duplicate = Application::where('training_program_id', $program->id)
+                    ->where(fn (Builder $query) => $query->whereRaw('LOWER(email) = ?', [$data['email']])
+                        ->orWhere('phone_number', $data['phone_number']))
+                    ->exists();
+                if ($duplicate) {
+                    throw ValidationException::withMessages(['contact' => __('messages.duplicate_contact')]);
+                }
+
                 $form = $this->applicationAnswers->resolveForm($program, $formId, $answers);
                 $values = $form ? $this->applicationAnswers->validate($form, $answers) : [];
 

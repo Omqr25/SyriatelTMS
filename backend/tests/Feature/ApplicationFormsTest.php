@@ -17,6 +17,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -117,7 +118,38 @@ class ApplicationFormsTest extends TestCase
 
     private function submit(TrainingProgram $program, array $data = [])
     {
+        $this->withoutMiddleware(\App\Http\Middleware\VerifyApplicationTurnstile::class);
         return $this->post(self::APPLY, $data + $this->fixedFields($program), ['Accept' => 'application/json']);
+    }
+
+    public function test_verified_application_contacts_are_unique_within_the_intake(): void
+    {
+        $program = $this->program(0);
+        $other = $this->program();
+        $fields = $this->fixedFields($program);
+        Application::factory()->forProgram($other)->create([
+            'email' => $fields['email'], 'phone_number' => $fields['phone_number'],
+        ]);
+        config(['services.turnstile' => ['secret' => 'test-secret', 'hostname' => 'guest.example.org']]);
+        Http::fake(['https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
+            'success' => true, 'hostname' => 'guest.example.org', 'action' => 'trainee_register',
+        ])]);
+        $this->postJson(self::APPLY, ['cf-turnstile-response' => 'fresh'] + $fields)->assertCreated();
+        Http::assertSent(fn ($request) => $request['secret'] === 'test-secret' && $request['response'] === 'fresh');
+
+        $this->submit($program, [
+            'email' => strtoupper($fields['email']), 'national_id_number' => '98765432101',
+        ])->assertUnprocessable()->assertJsonValidationErrors(['email', 'phone_number']);
+    }
+
+    public function test_intake_lock_rechecks_contacts_before_inserting(): void
+    {
+        $program = $this->program(0);
+        $fields = $this->fixedFields($program);
+        Application::factory()->forProgram($program)->create(['email' => strtoupper($fields['email'])]);
+
+        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        app(\App\Services\Training\ApplicationService::class)->create($fields);
     }
 
     public function test_guest_birth_date_has_an_upper_age_limit_and_keeps_the_existing_minimum(): void
