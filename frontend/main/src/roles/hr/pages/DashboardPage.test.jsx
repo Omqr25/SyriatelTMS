@@ -49,7 +49,15 @@ function mockAnalytics({ report = {} } = {}) {
       current_page: 1,
       last_page: 1,
     };
-    if (path === "dashboard/hr/overview") return wrap({ statistics, timeline, today: "2026-12-07", years: [2026, "2025", 2018] });
+    if (path === "dashboard/hr/overview") return wrap({
+      statistics,
+      timeline: {
+        ...timeline,
+        data: params?.year ? timeline.data.filter((row) => row.start_date.startsWith(`${params.year}-`)) : timeline.data,
+      },
+      today: "2026-12-07",
+      years: [2026, "2025", 2018],
+    });
     if (path === `${analytics}/options`) return wrap(programs);
     if (path === `${analytics}/supervisors`) return wrap([
       { id: 8, name: "Engineering supervisor", enrolled: 1 },
@@ -65,7 +73,7 @@ function mockAnalytics({ report = {} } = {}) {
   });
 }
 
-it("selects years directly from the calendar and clears the year without changing the phase", async () => {
+it("filters by years with or without programs and clears the year without changing the phase", async () => {
   await i18n.changeLanguage("en");
   mockAnalytics();
   render(<MemoryRouter initialEntries={["/hr/dashboard?year=2026&phase=in_progress&timeline_page=2"]}><DashboardPage /></MemoryRouter>);
@@ -75,7 +83,7 @@ it("selects years directly from the calendar and clears the year without changin
   fireEvent.click(trigger);
   const calendar = within(screen.getByRole("group", { name: "Training start year" }));
   expect(calendar.getByRole("button", { name: "2026" }).getAttribute("aria-pressed")).toBe("true");
-  expect(calendar.getByRole("button", { name: "2024" }).disabled).toBe(true);
+  expect(calendar.getByRole("button", { name: "2024" }).disabled).toBe(false);
   expect(document.querySelector('input[type="date"]')).toBeNull();
   fireEvent.click(calendar.getByRole("button", { name: "Earlier years" }));
   expect(calendar.getByText("2010–2019")).toBeTruthy();
@@ -90,6 +98,12 @@ it("selects years directly from the calendar and clears the year without changin
   expect(document.activeElement).toBe(trigger);
 
   fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("button", { name: "2024", exact: true }));
+  await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
+    expect.objectContaining({ params: { year: "2024", phase: "in_progress", timeline_page: 1 } })));
+  expect(await screen.findAllByText(i18n.t("hr:workspace.noRecords"))).toHaveLength(2);
+
+  fireEvent.click(screen.getByRole("button", { name: "Training start year – 2024" }));
   fireEvent.click(screen.getByRole("button", { name: "2025", exact: true }));
   await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("dashboard/hr/overview",
     expect.objectContaining({ params: { year: "2025", phase: "in_progress", timeline_page: 1 } })));
