@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import api from "../../../Api/axios";
@@ -13,6 +13,7 @@ import Table from "../../../components/ui/Table";
 import HrTabBar, { useHrTabs } from "../components/HrTabs";
 import ProgramHistory from "../workspace/ProgramHistory";
 import ProgramSelector from "../workspace/ProgramSelector";
+import { formatProgramDate, programPhase } from "../workspace/programPresentation";
 import PortfolioTimeline from "../analytics/PortfolioTimeline";
 import PortfolioYearPicker, { MIN_PORTFOLIO_YEAR } from "../analytics/PortfolioYearPicker";
 import styles from "../analytics/AnalyticsDashboard.module.css";
@@ -272,16 +273,12 @@ function ScheduleProgress({ timeline, today }) {
 }
 
 function ProgramStatus({ data, onPageChange }) {
-  const { t, phase } = useLabels();
+  const { phase } = useLabels();
   const { program, timeline, today } = data;
   return <>
-    <Panel title="sections.overview">
-      {program ? <div className={styles.controls}>
-        <strong><bdi>{program.name}</bdi></strong>
-        <Badge>{program.is_draft ? t("hr:workspace.selector.draft") : phase(program.lifecycle_phase)}</Badge>
-        {program.administratively_archived_at && <Badge>{t("hr:workspace.selector.archived")}</Badge>}
-      </div> : <Donut items={phases.map((key) => [phase(key), rawCount(data.program_status, key)])} />}
-    </Panel>
+    {!program && <Panel title="sections.overview">
+      <Donut items={phases.map((key) => [phase(key), rawCount(data.program_status, key)])} />
+    </Panel>}
     {program && !program.is_draft && timeline.data[0] && <ScheduleProgress timeline={timeline.data[0]} today={today} />}
     <PortfolioTimeline programs={timeline.data} today={today} detail={Boolean(program)} programLink={programHref} title="programTimeline" />
     {!program && <Pagination currentPage={timeline.current_page} totalPages={timeline.last_page} onPageChange={onPageChange} />}
@@ -345,13 +342,14 @@ function FeedbackSection({ stats, certificates }) {
   </>;
 }
 
-function HistoricalActions({ program, records, onToggle }) {
+function HistoricalActions({ program, records, onOpen }) {
   const { t } = useLabels();
   const scope = `training_program_id=${program.id}`;
   return <Card className={styles.panel}>
     <div className={styles.controls}>
       <Badge>{t("hr:workspace.readOnly")}</Badge>
-      <button type="button" className={styles.linkButton} aria-expanded={Boolean(records)} onClick={onToggle}>{t("hr:workspace.archive")}</button>
+      <button type="button" className={styles.linkButton} aria-expanded={Boolean(records)}
+        aria-controls={records ? "analytics-historical-records" : undefined} onClick={onOpen}>{t("hr:workspace.archive")}</button>
       <Link className={styles.link} to={`/hr/reports?${scope}`}>{t("hr:nav.reports")}</Link>
       {program.lifecycle_phase === "completed" && <Link className={styles.link}
         to={`/hr/certificates?tab=issuance&program=${program.id}&${scope}`}>{t("hr:workspace.issueCertificates")}</Link>}
@@ -360,8 +358,15 @@ function HistoricalActions({ program, records, onToggle }) {
   </Card>;
 }
 
+function revealHistory(section) {
+  section.focus({ preventScroll: true });
+  section.scrollIntoView?.({ block: "start" });
+}
+
 function AdministrativeAnalytics() {
-  const { t, i18n } = useTranslation("analytics");
+  const { i18n } = useTranslation("analytics");
+  const { t, phase } = useLabels();
+  const historyRef = useRef(null);
   const [params, setParams] = useSearchParams();
   const scope = params.get("training_program_id") || "";
   const requestedSection = params.get("section");
@@ -387,14 +392,37 @@ function AdministrativeAnalytics() {
   }
 
   const program = data?.program;
+  const currentProgram = program ?? selected;
+  const lifecycle = currentProgram && programPhase(currentProgram);
   const historical = program && (program.lifecycle_phase === "completed" || program.administratively_archived_at);
   const records = params.get("records");
+  const historyOpen = Boolean(historical && records);
+
+  useEffect(() => {
+    if (historyOpen && historyRef.current) revealHistory(historyRef.current);
+  }, [historyOpen, program?.id]);
+
   return <div className={styles.stack}>
-    <h1 className={styles.title}>{t("administrative")}</h1>
-    {optionsError ? <Failure retry={retryOptions} message="loadProgramsError" /> : options && <ProgramSelector
-      programs={options} selected={selected} date={date} emptyLabel={t("allPrograms")}
-      onSelect={(id) => change({ training_program_id: id, department: null, timeline_page: null, records: null })} />}
-    {historical && <HistoricalActions program={program} records={records} onToggle={() => change({ records: records ? null : "applicants" })} />}
+    <div className={styles.programContext} data-scoped={currentProgram ? "" : undefined}>
+      <div className={styles.stack} aria-live="polite">
+        <div className={styles.programIdentity}>
+          <h1 className={styles.title}>{currentProgram ? <bdi>{currentProgram.name}</bdi> : t("administrative")}</h1>
+          {currentProgram?.is_draft ? <Badge>{t("hr:workspace.selector.draft")}</Badge> : lifecycle && <Badge>{phase(lifecycle)}</Badge>}
+          {currentProgram?.administratively_archived_at && <Badge>{t("hr:workspace.selector.archived")}</Badge>}
+        </div>
+        {currentProgram && <p className={styles.programDates}>
+          {t("hr:workspace.trainingDates")}{" "}
+          <bdi dir="ltr"><bdi>{formatProgramDate(date, currentProgram.start_date)}</bdi> – <bdi>{formatProgramDate(date, currentProgram.end_date)}</bdi></bdi>
+        </p>}
+      </div>
+      {optionsError ? <Failure retry={retryOptions} message="loadProgramsError" /> : options && <ProgramSelector
+        programs={options} selected={selected} date={date} emptyLabel={t("allPrograms")}
+        onSelect={(id) => change({ training_program_id: id, department: null, timeline_page: null, records: null })} />}
+    </div>
+    {historical && <HistoricalActions program={program} records={records} onOpen={() => {
+      if (historyRef.current) revealHistory(historyRef.current);
+      else change({ records: "applicants" });
+    }} />}
     <div className={styles.sectionNav}>
       <HrTabBar label={t("analyticsSections")} prefix="analytics" panelId="analytics-panel" selected={section}
         select={(id) => {
@@ -414,7 +442,10 @@ function AdministrativeAnalytics() {
           {section === "feedback" && <FeedbackSection stats={data.statistics} certificates={data.certificates} />}
         </>}
     </div>
-    {historical && records && <ProgramHistory key={program.id} program={program} initial={records} />}
+    {historyOpen && <div id="analytics-historical-records" role="region" aria-label={t("hr:workspace.archive")}
+      className={styles.historicalRecords} tabIndex={-1} ref={historyRef}>
+      <ProgramHistory key={program.id} program={program} initial={records} />
+    </div>}
   </div>;
 }
 

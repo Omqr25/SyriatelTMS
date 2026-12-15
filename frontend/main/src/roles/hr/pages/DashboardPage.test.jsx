@@ -193,8 +193,18 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
     .toBe("/hr/certificates?tab=issuance&program=11&training_program_id=11");
   expect(screen.getByRole("link", { name: "View certificates" }).getAttribute("href"))
     .toBe("/hr/certificates?tab=archive&archiveProgram=11&training_program_id=11");
-  expect(screen.getByRole("heading", { name: "Administrative Analytics" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "2025 cohort", level: 1 })).toBeTruthy();
+  expect(screen.getByText("91 days total")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Program Timeline" })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole("button", { name: "Historical records" }));
+  const history = screen.getByRole("region", { name: "Historical records" });
+  expect(document.activeElement).toBe(history);
+  expect(within(history).getByRole("combobox", { name: "Record type" })).toBeTruthy();
+  const scroll = vi.fn();
+  history.scrollIntoView = scroll;
+  fireEvent.click(screen.getByRole("button", { name: "Historical records" }));
+  expect(scroll).toHaveBeenCalledWith({ block: "start" });
 
   const tabs = within(screen.getByRole("tablist", { name: "Analytics sections" }));
   expect(tabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
@@ -209,6 +219,8 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
   fireEvent.click(screen.getByRole("button", { name: "Training program 2025 cohort" }));
   fireEvent.click(screen.getByRole("option", { name: /2026 cohort/ }));
   expect(await screen.findByRole("heading", { name: "Application decisions" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "2026 cohort", level: 1 })).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Historical records" })).toBeNull();
   expect(screen.queryByText("Historical · read-only")).toBeNull();
   expect(api.get).toHaveBeenLastCalledWith(analytics, expect.objectContaining({ params: { program_id: "12", timeline_page: 1 } }));
 
