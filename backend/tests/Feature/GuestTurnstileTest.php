@@ -6,6 +6,7 @@ use App\Services\Training\GuestApplicationSession;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Tests\TestCase;
 
 class GuestTurnstileTest extends TestCase
@@ -91,7 +92,13 @@ class GuestTurnstileTest extends TestCase
 
     public function test_verification_fails_closed_on_network_errors(): void
     {
+        Log::spy();
         Http::fake(['*' => Http::failedConnection()]);
         $this->postJson(self::URL, self::TOKEN)->assertServiceUnavailable();
+        Log::shouldHaveReceived('warning')->once()->with(
+            'Turnstile verification unavailable.',
+            \Mockery::on(fn (array $context) => ($context['reason'] ?? null) === 'connection_failed'
+                && array_keys($context) === ['reason', 'exception']),
+        );
     }
 }

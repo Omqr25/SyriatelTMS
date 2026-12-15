@@ -22,7 +22,7 @@ fi
 # Run migrations if the database is ready
 if [ "${SKIP_STARTUP_MIGRATIONS:-0}" != "1" ] && [ "$DB_HOST" != "" ]; then
     # Wait for the database to be ready
-    until nc -z -v -w30 $DB_HOST 3306; do
+    until nc -z -v -w30 -- "$DB_HOST" 3306; do
       echo "Waiting for database connection..."
       # Wait for 5 seconds before check again
       sleep 5
