@@ -12,6 +12,7 @@ use App\Services\Training\ApplicantExport\ExportFiles;
 use App\Services\Training\ApplicantExport\ExportQueue;
 use App\Services\Training\ApplicantExport\ExportStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -660,5 +661,95 @@ class ApplicantExportTest extends TestCase
         $this->assertGreaterThan($job->timeout, config('queue.connections.applicant_exports.retry_after'));
         $this->assertSame('applicant-exports', $job->queue);
         $this->assertSame('applicant_exports', $job->connection);
+    }
+
+    public function test_a4_range_download_rechecks_hr_with_trainer_profile_intact(): void
+    {
+        $hr = $this->user();
+        $profile = \App\Models\Trainer::factory()->for($hr)->for(\App\Models\Department::factory()->create())->create();
+        $this->applicant();
+        $jwt = $this->postJson('/api/v1/auth/login', ['email' => $hr->email, 'password' => '12345678'])
+            ->assertOk()->json('data.token');
+        $this->withToken($jwt);
+        $id = $this->start('excel');
+        $this->process($id, 'capture');
+        $part = $this->process($id, 'excel');
+        $base = "/api/v1/applicant-export-downloads/$id/$part->id";
+        $origin = ['Origin' => 'http://localhost'];
+        $code = $this->postJson("$base/authorize", [], $origin)->assertOk()->json('ticket');
+        $this->flushHeaders();
+        $this->sendFreshnessHeaders = false;
+        $grant = $this->post("$base/ticket", ['ticket' => $code], $origin)->assertStatus(303);
+        $link = $grant->headers->get('Location');
+        $this->withUnencryptedCookie('tms_export', $grant->getCookie('tms_export', false)->getValue());
+        $this->get($link, ['Range' => 'bytes=0-15'])->assertStatus(206)->assertHeader('Content-Length', '16');
+        $hr->roles()->detach();
+        $this->assertSame($profile->id, $hr->fresh()->trainer->id);
+        Auth::guard('api')->unsetToken();
+        Auth::forgetGuards();
+        $this->get($link, ['Range' => 'bytes=16-'])->assertForbidden()->assertHeaderMissing('Content-Range');
+    }
+
+    public function test_a4_export_budget_and_recovery(): void
+    {
+        $this->freezeSecond();
+        $hr = $this->user();
+        $jwt = $this->postJson('/api/v1/auth/login', ['email' => $hr->email, 'password' => '12345678'])
+            ->assertOk()->json('data.token');
+        $this->withToken($jwt);
+        $this->applicant();
+        $body = ['kind' => 'excel', 'request_key' => (string) Str::uuid()];
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson($this->endpoint(), $body)->assertAccepted();
+        }
+        $delay = $this->postJson($this->endpoint(), $body)->assertTooManyRequests()->headers->get('Retry-After');
+        $this->assertSame('60', $delay);
+        \Illuminate\Support\Carbon::setTestNow(now()->addSeconds((int) $delay + 1));
+        $this->postJson($this->endpoint(), $body)->assertAccepted();
+        $this->assertDatabaseCount('applicant_exports', 1);
+    }
+
+    #[TestWith(['ticket'])]
+    #[TestWith(['download'])]
+    public function test_a4_different_authenticated_user_cannot_present_another_users_grant(string $step): void
+    {
+        $this->applicant();
+        $login = function (User $user) {
+            return $this->postJson('/api/v1/auth/login', ['email' => $user->email, 'password' => '12345678'])
+                ->assertOk()->json('data.token');
+        };
+        $other = $login($this->user('SUPERVISOR'));
+        $owner = $login($this->user());
+        $this->withToken($owner);
+        $id = $this->start('excel');
+        $this->process($id, 'capture');
+        $part = $this->process($id, 'excel');
+        $base = "/api/v1/applicant-export-downloads/$id/$part->id";
+        $origin = ['Origin' => 'http://localhost'];
+        $switchTo = function (string $token) {
+            Auth::guard('api')->unsetToken();
+            Auth::forgetGuards();
+            $this->flushHeaders()->withToken($token);
+        };
+        $switchTo($other);
+        $this->postJson("$base/authorize", [], $origin)->assertForbidden();
+        $switchTo($owner);
+        $code = $this->postJson("$base/authorize", [], $origin)->assertOk()->json('ticket');
+        $switchTo($code);
+        $this->getJson('/api/v1/notification/unread-count')->assertUnauthorized();
+        $switchTo($step === 'ticket' ? $other : $owner);
+        $this->sendFreshnessHeaders = false;
+        if ($step === 'ticket') {
+            $this->post("$base/ticket", ['ticket' => $code], $origin)->assertForbidden();
+            return;
+        }
+        $grant = $this->post("$base/ticket", ['ticket' => $code], $origin)->assertStatus(303);
+        $cookie = $grant->getCookie('tms_export', false)->getValue();
+        $this->withUnencryptedCookie('tms_export', $cookie);
+        $switchTo($cookie);
+        $this->getJson('/api/v1/notification/unread-count', ['X-Request-Timestamp' => (string) now()->timestamp])
+            ->assertUnauthorized();
+        $switchTo($other);
+        $this->get($grant->headers->get('Location'))->assertForbidden();
     }
 }

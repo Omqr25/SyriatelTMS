@@ -54,3 +54,37 @@ it("posts only an opaque ticket in a native download, never a session token", as
   expect(submit).toHaveBeenCalledOnce();
   expect(document.querySelector("form")).toBeNull();
 });
+
+it("keeps Retry-After on a 429 and only retries on caller request with fresh headers", async () => {
+  const sent = [];
+  const transport = async config => {
+    sent.push(config.headers.toJSON());
+    if (sent.length === 1) {
+      throw Object.assign(new Error("Quota"), { config, response: { status: 429, headers: { "retry-after": "60" } } });
+    }
+    return adapter(config);
+  };
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1800000000000);
+  const denied = await api.post("auth/login", {}, { adapter: transport }).catch(error => error);
+  expect(denied.response.headers["retry-after"]).toBe("60");
+  expect(sent).toHaveLength(1);
+  clock.mockReturnValue(1800000061000);
+  expect((await api.request(denied.config)).status).toBe(200);
+  expect(sent.map(h => h["X-Request-Timestamp"])).toEqual(["1800000000", "1800000061"]);
+  expect(sent[1]["X-Request-Nonce"]).not.toBe(sent[0]["X-Request-Nonce"]);
+});
+
+it("discards an export handoff if the signed-in account changes while authorizing", async () => {
+  const token = id => "header." + btoa(JSON.stringify({ sub: id, exp: Math.floor(Date.now() / 1000) + 600 })) + ".signature";
+  localStorage.setItem(ACCESS_TOKEN_KEY, token(1));
+  const submit = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
+  let issued = false;
+  api.defaults.adapter = async config => {
+    issued = true;
+    localStorage.setItem(ACCESS_TOKEN_KEY, token(2));
+    return { ...await adapter(config), data: { ticket: "a".repeat(64) } };
+  };
+  await downloadApplicantArtifact("snapshot", 42);
+  expect(issued).toBe(true);
+  expect(submit).not.toHaveBeenCalled();
+});
