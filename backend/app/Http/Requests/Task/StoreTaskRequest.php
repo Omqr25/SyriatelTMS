@@ -7,6 +7,11 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StoreTaskRequest extends FormRequest
 {
+    public function messages(): array
+    {
+        return __('plan_validation.task');
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
@@ -39,8 +44,16 @@ class StoreTaskRequest extends FormRequest
             'subtasks.*.completed' => ['required', 'boolean'],
             'attachments' => ['nullable', 'array'],
             'attachments.*' => ['required', 'url:http,https'],
-            'trainee_ids' => ['sometimes', 'array', 'max:100'],
-            'trainee_ids.*' => ['required', 'integer', 'distinct', 'exists:trainees,id'],
+            // Validate each recipient list independently, including when nested in a plan.
+            'trainee_ids' => ['sometimes', 'bail', 'array', 'max:100', function ($attribute, $ids, $fail) {
+                if (count($ids) !== count(array_unique($ids, SORT_REGULAR))) {
+                    $message = __('plan_validation.duplicate');
+                    $fail(str_starts_with($attribute, 'phases.')
+                        ? __('plan_validation.staged', ['message' => $message])
+                        : $message);
+                }
+            }],
+            'trainee_ids.*' => ['required', 'integer', 'exists:trainees,id'],
             'trainee_id' => ['nullable', 'integer', 'exists:trainees,id', 'prohibits:trainee_ids'],
         ];
 
