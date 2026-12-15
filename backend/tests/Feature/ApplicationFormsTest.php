@@ -220,6 +220,14 @@ class ApplicationFormsTest extends TestCase
             'commitment' => '1',
             'previous_training' => '0',
         ])->assertCreated()->assertJsonMissingPath('data.answers');
+        // Record the current guest response for SEC-053 review. Any change needs an inventory update.
+        $response->assertExactJsonStructure(['message', 'data' => [
+            'id', 'training_program_id', 'national_id_number', 'full_name', 'email', 'phone_number',
+            'birth_date', 'city', 'year_of_study', 'field_of_study', 'gpa', 'academic_major', 'university',
+            'home_address', 'commitment', 'previous_training', 'how_heard', 'additional_info',
+            'technical_skills', 'status', 'submission_date', 'cv', 'national_id', 'academic_qualification',
+            'personal_photo', 'supervisors',
+        ]])->assertJsonPath('data.supervisors', []);
         $application = Application::sole();
         $this->assertSame($application->training_program_id, $response->json('data.training_program_id'));
         $this->assertSame($application->gpa, $response->json('data.gpa'));
