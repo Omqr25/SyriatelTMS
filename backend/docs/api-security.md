@@ -44,3 +44,14 @@ An authorized response may finish after expiry. Each new Range request is indepe
 ## OAuth and gateway scope
 
 The workbook marks OAuth and an API gateway optional. A4 retains first-party JWT sessions and dedicated download credentials. No third-party delegated access, OAuth issuer or gateway is introduced. Before adding delegated clients, agree on clients, issuer, audience, narrowly scoped permissions, redirect URIs, token lifetime and revocation with the identity and infrastructure owners. Existing Gmail transport authorization is independent.
+
+See the [OAuth scope decision](oauth-scope.md) for the consumer inventory, lifetimes and Syriatel AD boundary.
+
+## A4 deployment checks
+
+- Uploads, matching runs and retries, certificate operations, export creation, retries, reports and score previews each have an independent per-user budget across resource IDs. They still share the global source and account limits.
+- A native request may omit Authorization. If present, it must match the issuing bearer exactly. A mismatch returns 403 before consumption. Both POST steps require an allowed Origin. A download GET may omit Origin but rejects an unapproved value. Treat the handoff, or the paired signed link and cookie, as bearer credentials. Copying all required credentials to a client without an independent identity cannot be distinguished from the issuing browser.
+- The download handler opens the existing snapshot lock read-only and serves only a worker-generated attempt file for the approved task. Do not allow untrusted writers in the private volume. Generation, retention and upload handling still need write access and same-filesystem hard links.
+- Configure a named non-admin runtime database account. Production startup checks the effective username including DB_URL. This check cannot inspect assigned privileges. Review effective grants and roles before rollout. Use a separate migration identity when running schema changes.
+- Provision a dedicated MySQL user for the export worker. Adapt [the table grants](export-worker-grants.sql) to the actual schema and worker host. Start with an empty grant set. Verify that the worker cannot read users, applications, or shared cache records. It reads the frozen snapshot and writes artifacts, task progress and queue state. It needs no web JWT secret, mail credentials or web encryption key.
+- Supply `EXPORT_DB_PASSWORD`, `EXPORT_APP_KEY` (an independent key from `php artisan key:generate --show`) and optionally `EXPORT_DB_USERNAME` (default `tms_export`) through the Compose deployment environment outside the shared web env file. Set `DB_DATABASE` and match the web DB host and port. Recreate the worker on deployment. Its file cache isolates queue restart signals from the API cache, so restart the worker service directly. Check `docker compose config --quiet` before deploying.

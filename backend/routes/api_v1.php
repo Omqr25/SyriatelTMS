@@ -80,7 +80,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
         Route::prefix('profile/photo')->middleware('role:HR,SUPERVISOR,TRAINEE')
             ->controller(ProfilePhotoController::class)->group(function () {
                 Route::get('/', 'show');
-                Route::post('/', 'store')->middleware('throttle:12,1');
+                Route::post('/', 'store')->middleware('throttle:12,1,photo-');
                 Route::delete('/', 'destroy');
             });
 
@@ -139,10 +139,10 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                     Route::post('/', 'store');
                     Route::get('assets', 'assets');
                     Route::get('fonts/{family}/{style}', 'font');
-                    Route::post('backgrounds', 'upload')->middleware('throttle:12,1');
+                    Route::post('backgrounds', 'upload')->middleware('throttle:12,1,certificate-background-');
                     Route::post('draft-background', 'draft');
                     Route::get('versions/{version}/background', 'background')->whereNumber('version');
-                    Route::post('proof', 'proof')->middleware('throttle:12,1');
+                    Route::post('proof', 'proof')->middleware('throttle:12,1,certificate-proof-');
                     Route::get('{template}', 'show')->whereNumber('template');
                     Route::put('{template}', 'update')->whereNumber('template');
                     Route::post('{template}/duplicate', 'duplicate')->whereNumber('template');
@@ -236,7 +236,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                 ->group(function () {
                     Route::controller(MatchingAllocationController::class)->group(function () {
                         Route::get('runs', 'index');
-                        Route::post('runs', 'store')->middleware('throttle:10,1');
+                        Route::post('runs', 'store')->middleware('throttle:10,1,matching-run-');
                         Route::get('runs/{run}', 'show');
                         Route::put('locks/{application}', 'lock');
                         Route::delete('locks/{application}', 'unlock');
@@ -246,7 +246,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                         Route::post('positions', 'store');
                         Route::patch('positions/{position}', 'update');
                         Route::delete('positions/{position}', 'destroy');
-                        Route::post('positions/{position}/retry', 'retry')->middleware('throttle:10,1');
+                        Route::post('positions/{position}/retry', 'retry')->middleware('throttle:10,1,matching-retry-');
                     });
                 });
             Route::prefix('training_program/{program}/applicant-exports')
@@ -254,11 +254,11 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                 ->middleware(UseRequestLocale::class)
                 ->controller(\App\Http\Controllers\Training\ApplicantExportController::class)->group(function () {
                     Route::get('/', 'index');
-                    Route::post('/', 'store')->middleware('throttle:10,1');
-                    Route::post('{snapshot}/retry', 'retry')->middleware('throttle:10,1');
+                    Route::post('/', 'store')->middleware('throttle:10,1,export-start-');
+                    Route::post('{snapshot}/retry', 'retry')->middleware('throttle:10,1,export-retry-');
                     Route::post('{snapshot}/cancel', 'cancel');
                     Route::get('{snapshot}/manifest', 'manifest');
-                    Route::get('{snapshot}/report', 'report')->middleware('throttle:10,1');
+                    Route::get('{snapshot}/report', 'report')->middleware('throttle:10,1,export-report-');
                 });
 
             Route::post('gallery', [GalleryController::class, 'store']);
@@ -299,7 +299,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
             Route::prefix('english-score-imports')->middleware(UseRequestLocale::class)->group(function () {
                 Route::get('/', [EnglishScoreImportController::class, 'index']);
                 Route::get('template', [EnglishScoreImportController::class, 'template']);
-                Route::post('preview', [EnglishScoreImportController::class, 'preview'])->middleware('throttle:10,1');
+                Route::post('preview', [EnglishScoreImportController::class, 'preview'])->middleware('throttle:10,1,english-preview-');
                 Route::post('{id}/confirm', [EnglishScoreImportController::class, 'confirm'])->whereNumber('id');
                 Route::get('{id}/rows', [EnglishScoreImportController::class, 'rows'])->whereNumber('id');
                 Route::get('{id}/exceptions', [EnglishScoreImportController::class, 'downloadExceptions'])->whereNumber('id');

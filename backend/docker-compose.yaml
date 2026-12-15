@@ -46,9 +46,24 @@ services:
     depends_on:
       syriatel_tms_app:
         condition: service_healthy
-    env_file:
-      - ./.env
     environment:
+      APP_ENV: production
+      APP_KEY: ${EXPORT_APP_KEY:?Set an independent export worker key}
+      CACHE_STORE: file
+      DB_CONNECTION: mysql
+      DB_HOST: ${DB_HOST:-syriatel_tms_db}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_DATABASE: ${DB_DATABASE:?Set the application database name}
+      DB_USERNAME: ${EXPORT_DB_USERNAME:-tms_export}
+      DB_PASSWORD: ${EXPORT_DB_PASSWORD:?Set the export worker database password}
+      APPLICANT_EXPORT_ROOT: ${APPLICANT_EXPORT_ROOT:-/var/www/html/storage/app/private/.applicant-exports}
+      APPLICANT_EXPORT_MEMORY_LIMIT: ${APPLICANT_EXPORT_MEMORY_LIMIT:-512M}
+      APPLICANT_EXPORT_TIMEOUT: ${APPLICANT_EXPORT_TIMEOUT:-900}
+      APPLICANT_EXPORT_PART_BYTES: ${APPLICANT_EXPORT_PART_BYTES:-524288000}
+      APPLICANT_EXPORT_STORAGE_BYTES: ${APPLICANT_EXPORT_STORAGE_BYTES:-21474836480}
+      APPLICANT_EXPORT_MIN_FREE_BYTES: ${APPLICANT_EXPORT_MIN_FREE_BYTES:-1073741824}
+      APPLICANT_EXPORT_EXCEL_STORAGE_BYTES: ${APPLICANT_EXPORT_EXCEL_STORAGE_BYTES:-268435456}
+      APPLICANT_EXPORT_RETENTION_HOURS: ${APPLICANT_EXPORT_RETENTION_HOURS:-24}
       SKIP_STORAGE_INITIALIZATION: "1"
       SKIP_STARTUP_MIGRATIONS: "1"
     volumes:

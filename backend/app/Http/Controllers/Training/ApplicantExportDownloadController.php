@@ -51,12 +51,10 @@ class ApplicantExportDownloadController extends Controller
         $user = $request->user('api');
         AccessDenial::unless((string) $user->id === $request->query('user'), 403);
         $this->artifact($snapshot, $artifact);
-        $lock = $files->lock($snapshot);
-        abort_unless($lock, 404);
+        $lock = $files->downloadLock($snapshot);
         try {
             $task = $this->artifact($snapshot, $artifact);
-            $path = $files->directory($snapshot).'/'.$task->file;
-            abort_unless(is_file($path) && filesize($path) === (int) $task->bytes, 404);
+            $path = $files->downloadPath($task);
             $extension = $task->kind === 'zip' ? 'zip' : 'xlsx';
             $filename = 'applicants-'.$snapshot.($task->kind === 'zip' ? '-part-'.$task->part : '').'.'.$extension;
             $headers = [

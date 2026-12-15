@@ -20,22 +20,28 @@ final class ExportCredential
         return $credential;
     }
 
-    public static function resolve(string $purpose, string $snapshot, int $artifact, mixed $credential): string
+    public static function resolve(string $purpose, string $snapshot, int $artifact, mixed $credential, ?string $authorization): string
     {
         AccessDenial::unless(is_string($credential) && preg_match('/^[a-f0-9]{64}$/D', $credential), 401);
         $key = self::key($purpose, $snapshot, $artifact, $credential);
         $encrypted = Cache::get($key);
         AccessDenial::unless(is_string($encrypted), 401);
+        try {
+            $token = Crypt::decryptString($encrypted);
+        } catch (DecryptException) {
+            AccessDenial::reject(401);
+        }
+        // Native requests omit Authorization. Never replace a different session or burn its ticket.
+        if ($authorization !== null) {
+            AccessDenial::unless(hash_equals('Bearer '.$token, $authorization), 403);
+        }
         if ($purpose === 'handoff') {
             // DatabaseStore::forget can return true even after another reader deleted the key.
             AccessDenial::unless(Cache::add($key.':used', 1, 61), 401);
             Cache::forget($key);
         }
-        try {
-            return Crypt::decryptString($encrypted);
-        } catch (DecryptException) {
-            AccessDenial::reject(401);
-        }
+
+        return $token;
     }
 
     private static function key(string $purpose, string $snapshot, int $artifact, string $credential): string

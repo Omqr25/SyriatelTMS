@@ -682,6 +682,13 @@ class ApplicantExportTest extends TestCase
         $grant = $this->post("$base/ticket", ['ticket' => $code], $origin)->assertStatus(303);
         $link = $grant->headers->get('Location');
         $this->withUnencryptedCookie('tms_export', $grant->getCookie('tms_export', false)->getValue());
+        $this->get($link, ['Origin' => 'https://unapproved.invalid'])->assertForbidden();
+        $file = app(ExportFiles::class)->directory($id).'/'.$part->file;
+        rename($file, $this->root.'/outside');
+        symlink($this->root.'/outside', $file);
+        $this->get($link)->assertNotFound()->assertHeaderMissing('X-Accel-Redirect');
+        unlink($file);
+        rename($this->root.'/outside', $file);
         $this->get($link, ['Range' => 'bytes=0-15'])->assertStatus(206)->assertHeader('Content-Length', '16');
         $hr->roles()->detach();
         $this->assertSame($profile->id, $hr->fresh()->trainer->id);
@@ -698,12 +705,15 @@ class ApplicantExportTest extends TestCase
             ->assertOk()->json('data.token');
         $this->withToken($jwt);
         $this->applicant();
-        $body = ['kind' => 'excel', 'request_key' => (string) Str::uuid()];
+        $body = ['kind' => 'capture', 'request_key' => (string) Str::uuid()];
         for ($i = 0; $i < 10; $i++) {
             $this->postJson($this->endpoint(), $body)->assertAccepted();
         }
         $delay = $this->postJson($this->endpoint(), $body)->assertTooManyRequests()->headers->get('Retry-After');
         $this->assertSame('60', $delay);
+        $id = ExportStore::exports()->value('id');
+        $this->process($id, 'capture');
+        $this->get($this->endpoint()."/$id/report")->assertOk();
         \Illuminate\Support\Carbon::setTestNow(now()->addSeconds((int) $delay + 1));
         $this->postJson($this->endpoint(), $body)->assertAccepted();
         $this->assertDatabaseCount('applicant_exports', 1);
@@ -741,6 +751,8 @@ class ApplicantExportTest extends TestCase
         $this->sendFreshnessHeaders = false;
         if ($step === 'ticket') {
             $this->post("$base/ticket", ['ticket' => $code], $origin)->assertForbidden();
+            $switchTo($owner);
+            $this->post("$base/ticket", ['ticket' => $code], $origin)->assertStatus(303);
             return;
         }
         $grant = $this->post("$base/ticket", ['ticket' => $code], $origin)->assertStatus(303);
