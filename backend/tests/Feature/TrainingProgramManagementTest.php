@@ -139,6 +139,24 @@ class TrainingProgramManagementTest extends TestCase
         $this->assertDatabaseCount('training_program_audits', 2);
     }
 
+    public function test_a_second_program_cannot_be_created_or_published_during_an_active_training_period(): void
+    {
+        $this->login();
+        $active = $this->createProgram();
+        $this->travelTo(Carbon::parse('2030-02-05', TrainingProgram::TIMEZONE));
+        $this->assertSame('in_progress', $active->phase());
+        $overlap = array_replace(self::FIELDS, [
+            'name' => 'Second cohort', 'application_start_date' => '2030-01-21',
+            'application_end_date' => '2030-01-31', 'start_date' => '2030-02-05',
+        ]);
+        $this->postJson(self::API, $overlap)->assertUnprocessable()->assertJsonValidationErrors('start_date');
+        $draft = $this->createProgram($overlap + ['draft' => true]);
+        $this->postJson(self::API.'/'.$draft->id.'/restore', ['expected_revision' => 1])
+            ->assertUnprocessable()->assertJsonValidationErrors('start_date');
+        $this->assertTrue($draft->fresh()->isDraft());
+        $this->assertSame(1, TrainingProgram::visible()->count());
+    }
+
     public function test_training_start_is_limited_to_the_end_of_the_second_future_calendar_year(): void
     {
         $this->travelTo(Carbon::parse('2029-12-31 21:00:00', 'UTC'));

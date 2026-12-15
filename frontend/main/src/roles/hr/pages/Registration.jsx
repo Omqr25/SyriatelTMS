@@ -325,7 +325,7 @@ export default function Registration() {
       <FloatingActionButton icon={Plus} onClick={() => setEditor({ program: null })}>
         {t("registration.add")}
       </FloatingActionButton>
-      <div className={layout.stack} data-page-scroll="">
+      <div className={styles.programList} data-page-scroll="">
         <SearchFilterBar search={{ label: t("registration.search"), value: query, onChange: setQuery }}
           activeFilters={filter === "current" ? [] : [{
             key: "status", label: t(filter === "all" ? "registration.all" : `registration.phases.${filter}`),
