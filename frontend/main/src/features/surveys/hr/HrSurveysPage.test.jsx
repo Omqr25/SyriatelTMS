@@ -67,6 +67,7 @@ it("requires an explicit destination even when only one program is eligible", as
   open();
   expect(screen.queryByLabelText("Training cohort")).toBeNull();
   const create = screen.getByRole("button", { name: "New Survey" });
+  expect(create.hasAttribute("data-floating-action")).toBe(true);
   await waitFor(() => expect(create.disabled).toBe(false));
   fireEvent.click(create);
   const dialog = within(screen.getByRole("dialog"));
