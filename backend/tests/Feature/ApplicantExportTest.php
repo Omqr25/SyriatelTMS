@@ -301,11 +301,26 @@ class ApplicantExportTest extends TestCase
         $this->process($id, 'capture');
         $part = $this->process($id, 'excel');
         $url = "/api/v1/applicant-export-downloads/$id/$part->id/ticket";
-        $issue = fn ($credential) => $this->post($url, ['access_token' => $credential], ['Origin' => 'http://localhost']);
-
-        // A valid Authorization header cannot substitute for the form field or scoped cookie.
+        $origin = ['Origin' => 'http://localhost'];
+        $issue = fn ($credential) => $this->withToken($credential)->postJson(
+            "/api/v1/applicant-export-downloads/$id/$part->id/authorize", [], $origin
+        );
+        $redeem = fn ($ticket) => $this->post($url, ['ticket' => $ticket], $origin);
         $issue('invalid')->assertUnauthorized();
-        $ticket = $issue($token)->assertStatus(303);
+        $issued = $issue($token)->assertOk()->assertDontSee($token)->assertCookieMissing('tms_export');
+        $code = $issued->json('ticket');
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $code);
+        $this->sendFreshnessHeaders = false;
+        $this->post($url, ['access_token' => $token], $origin)->assertUnauthorized();
+        $this->post($url, ['ticket' => $code], ['Origin' => 'https://unapproved.invalid'])->assertForbidden();
+        $this->post("/api/v1/applicant-export-downloads/$id/999999/ticket", ['ticket' => $code], $origin)->assertUnauthorized();
+        $ticket = $redeem($code)->assertStatus(303);
+        $redeem($code)->assertUnauthorized();
+        $cookie = $ticket->getCookie('tms_export', false);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $cookie->getValue());
+        $this->assertNotSame($code, $cookie->getValue());
+        $this->assertSame("/api/v1/applicant-export-downloads/$id/$part->id/download", $cookie->getPath());
+        $redeem($cookie->getValue())->assertUnauthorized();
         $link = $ticket->headers->get('Location');
         $this->get($link)->assertUnauthorized();
         $this->withUnencryptedCookie('tms_export', 'invalid')->get($link)->assertUnauthorized();
@@ -313,9 +328,16 @@ class ApplicantExportTest extends TestCase
         $this->get($link)->assertOk();
         $this->get($link.'&extra=1')->assertForbidden();
 
+        $this->sendFreshnessHeaders = true;
+        $pending = $issue($token)->assertOk()->json('ticket');
+        $this->travel(61)->seconds();
+        $redeem($pending)->assertUnauthorized();
+        $this->withToken($cookie->getValue())->postJson("/api/v1/applicant-export-downloads/$id/$part->id/authorize", [], $origin)->assertUnauthorized();
+        $pending = $issue($token)->assertOk()->json('ticket');
         $roles = $hr->roles()->allRelatedIds();
         $hr->roles()->detach();
         $issue($token)->assertForbidden();
+        $redeem($pending)->assertForbidden();
         $this->get($link)->assertForbidden();
         $hr->roles()->sync($roles);
         $hr->increment('session_version');
@@ -338,10 +360,15 @@ class ApplicantExportTest extends TestCase
         $part = $this->process($id, 'zip', 1);
         $token = auth('api')->login($hr);
         $endpoint = "/api/v1/applicant-export-downloads/$id/$part->id/ticket";
-        $this->post($endpoint, ['access_token' => $token], ['Origin' => 'https://unapproved.invalid'])->assertForbidden();
-        $this->post($endpoint, ['access_token' => auth('api')->login($supervisor)], ['Origin' => 'http://localhost'])->assertForbidden();
+        $authorize = "/api/v1/applicant-export-downloads/$id/$part->id/authorize";
+        $origin = ['Origin' => 'http://localhost'];
+        $this->withToken($token)->postJson($authorize, [], ['Origin' => 'https://unapproved.invalid'])->assertForbidden();
+        $this->withToken(auth('api')->login($supervisor))->postJson($authorize, [], $origin)->assertForbidden();
 
-        $issue = fn () => $this->post($endpoint, ['access_token' => $token], ['Origin' => 'http://localhost'])->assertStatus(303);
+        $issue = function () use ($token, $authorize, $origin, $endpoint) {
+            $code = $this->withToken($token)->postJson($authorize, [], $origin)->assertOk()->json('ticket');
+            return $this->post($endpoint, ['ticket' => $code], $origin)->assertStatus(303);
+        };
         $first = $issue();
         $link = $first->headers->get('Location');
         $this->assertStringStartsWith('/api/v1/applicant-export-downloads/', $link);
@@ -592,8 +619,10 @@ class ApplicantExportTest extends TestCase
         $this->travel(23)->hours();
         $token = auth('api')->login($hr);
         $ticket = "/api/v1/applicant-export-downloads/$id";
-        $this->post("$ticket/$excel->id/ticket", ['access_token' => $token], ['Origin' => 'http://localhost'])->assertNotFound();
-        $this->post("$ticket/$zip->id/ticket", ['access_token' => $token], ['Origin' => 'http://localhost'])->assertStatus(303);
+        $origin = ['Origin' => 'http://localhost'];
+        $this->withToken($token)->postJson("$ticket/$excel->id/authorize", [], $origin)->assertNotFound();
+        $code = $this->postJson("$ticket/$zip->id/authorize", [], $origin)->assertOk()->json('ticket');
+        $this->post("$ticket/$zip->id/ticket", ['ticket' => $code], $origin)->assertStatus(303);
     }
 
     public function test_reviewed_snapshot_fields_cover_the_current_application_schema(): void

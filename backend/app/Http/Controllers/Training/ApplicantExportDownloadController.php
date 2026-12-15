@@ -7,10 +7,10 @@ use App\Services\Audit\AccessDenial;
 use App\Http\Controllers\Controller;
 use App\Services\Training\ApplicantExport\ExportFiles;
 use App\Services\Training\ApplicantExport\ExportStore;
+use App\Services\Training\ApplicantExport\ExportCredential;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -19,17 +19,27 @@ use Throwable;
 
 class ApplicantExportDownloadController extends Controller
 {
-    public function ticket(Request $request, string $snapshot, int $artifact)
+    public function authorizeDownload(string $snapshot, int $artifact)
+    {
+        $this->artifact($snapshot, $artifact);
+        $expires = min(now()->timestamp + 60, (int) auth('api')->payload()->get('exp'));
+        $ticket = ExportCredential::issue('handoff', $snapshot, $artifact, $expires);
+
+        return response()->json(['ticket' => $ticket], 200, ['Cache-Control' => 'private, no-store']);
+    }
+
+    public function redeem(Request $request, string $snapshot, int $artifact)
     {
         $user = $request->user('api');
-        $token = (string) auth('api')->getToken();
         $this->artifact($snapshot, $artifact);
         $expires = min(now()->addMinutes(config('applicant_exports.ticket_minutes'))->timestamp, (int) auth('api')->payload()->get('exp'));
         abort_if($expires <= now()->timestamp, 401);
-        $parameters = ['snapshot' => $snapshot, 'artifact' => $artifact, 'user' => $user->id];
+        $credential = ExportCredential::issue('download', $snapshot, $artifact, $expires);
+        $parameters = ['snapshot' => $snapshot, 'artifact' => $artifact, 'user' => $user->id,
+            'grant' => hash('sha256', $credential)];
         $signed = URL::temporarySignedRoute('applicant-exports.download', Carbon::createFromTimestamp($expires), $parameters, absolute: false);
         $path = route('applicant-exports.download', ['snapshot' => $snapshot, 'artifact' => $artifact], absolute: false);
-        $cookie = Cookie::create('tms_export', Crypt::encryptString($token), $expires, $path,
+        $cookie = Cookie::create('tms_export', $credential, $expires, $path,
             secure: $request->isSecure() || app()->isProduction(), httpOnly: true, sameSite: Cookie::SAMESITE_LAX);
 
         return (new RedirectResponse($signed, 303))->withCookie($cookie)

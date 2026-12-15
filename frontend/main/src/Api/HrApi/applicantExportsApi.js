@@ -25,27 +25,33 @@ export async function downloadExportReport(program, snapshot, language) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function downloadApplicantArtifact(snapshot, artifact) {
+export async function downloadApplicantArtifact(snapshot, artifact) {
   const token = localStorage.getItem(ACCESS_TOKEN_KEY);
   if (!token || isTokenExpired(token)) {
     window.dispatchEvent(new Event("auth:unauthorized"));
     return;
   }
 
-  // A top-level request can set the artifact-scoped cookie even across frontend/API origins.
-  // The browser consumes the 303 and streams the file using its download manager.
+  const path = `/applicant-export-downloads/${snapshot}/${artifact}`;
+  const { data } = await api.post(`${path}/authorize`, null, { headers: { Authorization: `Bearer ${token}` } });
+  if (localStorage.getItem(ACCESS_TOKEN_KEY) !== token) return;
+  if (!/^[a-f0-9]{64}$/.test(data?.ticket)) throw new Error("Invalid download ticket");
+
+  // Top-level navigation permits a scoped HttpOnly cookie across frontend/API origins.
+  // Native attachment handling streams large files without buffering them in JavaScript.
   const form = document.createElement("form");
   form.hidden = true;
   form.method = "POST";
-  form.target = "_blank";
-  form.rel = "noopener";
-  form.action = api.getUri({ url: `/applicant-export-downloads/${snapshot}/${artifact}/ticket` });
+  form.action = api.getUri({ url: `${path}/ticket` });
   const credential = document.createElement("input");
   credential.type = "hidden";
-  credential.name = "access_token";
-  credential.value = token;
+  credential.name = "ticket";
+  credential.value = data.ticket;
   form.append(credential);
   document.body.append(form);
-  form.submit();
-  form.remove();
+  try {
+    form.submit();
+  } finally {
+    form.remove();
+  }
 }

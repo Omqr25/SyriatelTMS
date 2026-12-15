@@ -31,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
             \Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests::class,
             \App\Http\Middleware\UseApplicantExportToken::class,
         );
+        $middleware->prependToPriorityList(
+            \App\Http\Middleware\UseApplicantExportToken::class,
+            \App\Http\Middleware\CheckApiRequest::class,
+        );
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : route('login'));
 
         // Preserve the exact password entered in settings and the spacing in certificate text.

@@ -29,5 +29,7 @@ Carbon::setTestNow(Carbon::parse('2026-11-25 10:00:00', 'Asia/Damascus'));
 Queue::fake();
 auth('api')->setUser(User::findOrFail($userId));
 
+$request->headers->set('X-Request-Timestamp', (string) now()->timestamp);
+$request->headers->set('X-Request-Nonce', bin2hex(random_bytes(16)));
 $response = $kernel->handle($request);
 echo json_encode(['status' => $response->getStatusCode()], JSON_THROW_ON_ERROR);

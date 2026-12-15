@@ -40,11 +40,11 @@ Route::get('/health-check', function () {
     ]);
 });
 
-Route::prefix('v1')->group(function () {
+Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->group(function () {
 
 
     Route::get('gallery', [GalleryController::class, 'index']);
-    Route::get('gallery/{photo}/image', [GalleryController::class, 'image'])->whereNumber('photo');
+    Route::get('gallery/{photo}/image', [GalleryController::class, 'image'])->whereNumber('photo')->name('gallery.image');
 
     Route::prefix('auth')->group(function () {
         Route::get('password-policy', [AuthController::class, 'passwordPolicy']);
@@ -67,7 +67,7 @@ Route::prefix('v1')->group(function () {
 
 
 
-    Route::middleware(['auth:api', EnsureApiSessionIsCurrent::class])->group(function () {
+    Route::middleware(['auth:api', EnsureApiSessionIsCurrent::class, 'throttle:api-account'])->group(function () {
 
 
 
@@ -311,16 +311,16 @@ Route::prefix('v1')->group(function () {
                 Route::get('interviewApplications', [ApplicationController::class, 'interviewApplications']);
                 Route::get('interviews/{interview}/feedback', [ApplicationController::class, 'interviewFeedback'])
                     ->whereNumber('interview')->middleware(UseRequestLocale::class);
-                Route::get('activateTrainee/{application_id}', [ApplicationController::class, 'activateTrainee'])
+                Route::get('activateTrainee/{application_id}', [ApplicationController::class, 'activateTrainee'])->name('applications.activate')
                     ->middleware(UseRequestLocale::class);
-                Route::get('{application_id}/assign/{trainer_id}', [ApplicationController::class, 'assignApplication']);
+                Route::get('{application_id}/assign/{trainer_id}', [ApplicationController::class, 'assignApplication'])->name('applications.assign');
                 Route::post('{application_id}/interview', [ApplicationController::class, 'scheduleInterview'])
                     ->middleware(UseRequestLocale::class);
                 Route::patch('{application_id}/interview/{interview_id}', [ApplicationController::class, 'rescheduleInterview'])
                     ->whereNumber(['application_id', 'interview_id'])->middleware(UseRequestLocale::class);
                 Route::patch('{application_id}/interview/{interview_id}/cancel', [ApplicationController::class, 'cancelInterview'])
                     ->whereNumber(['application_id', 'interview_id'])->middleware(UseRequestLocale::class);
-                Route::get('acceptOrRejectApplicant/{application_id}/{type}', [ApplicationController::class, 'acceptOrRejectApplicant']);
+                Route::get('acceptOrRejectApplicant/{application_id}/{type}', [ApplicationController::class, 'acceptOrRejectApplicant'])->name('applications.decision');
                 Route::delete('{application_id}', [ApplicationController::class, 'delete']);
             });
 
@@ -359,7 +359,7 @@ Route::prefix('v1')->group(function () {
             Route::prefix('application/trainer')->group(function () {
                 Route::get('assigned', [ApplicationController::class, 'trainerApplications']);
                 Route::get('interview', [ApplicationController::class, 'trainerInterviews']);
-                Route::get('{application_id}/{type}', [ApplicationController::class, 'trainerAcceptOrRejectApplicant']);
+                Route::get('{application_id}/{type}', [ApplicationController::class, 'trainerAcceptOrRejectApplicant'])->name('applications.trainer-decision');
                 Route::patch('{interview_id}/interview/result', [ApplicationController::class, 'setInterviewResult'])
                     ->whereNumber('interview_id')->middleware(UseRequestLocale::class);
             });
@@ -482,9 +482,10 @@ Route::prefix('v1')->group(function () {
     });
     Route::prefix('applicant-export-downloads/{snapshot}/{artifact}')
         ->where(['snapshot' => '[0-9A-HJKMNP-TV-Z]{26}', 'artifact' => '[0-9]+'])
-        ->middleware([\App\Http\Middleware\UseApplicantExportToken::class, 'auth:api', EnsureApiSessionIsCurrent::class, 'role:HR'])
+        ->middleware([\App\Http\Middleware\UseApplicantExportToken::class, 'auth:api', EnsureApiSessionIsCurrent::class, 'throttle:api-account', 'role:HR'])
         ->controller(\App\Http\Controllers\Training\ApplicantExportDownloadController::class)->group(function () {
-            Route::post('ticket', 'ticket');
+            Route::post('authorize', 'authorizeDownload')->name('applicant-exports.authorize');
+            Route::post('ticket', 'redeem')->name('applicant-exports.ticket');
             Route::get('download', 'download')->name('applicant-exports.download');
         });
 

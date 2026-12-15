@@ -10,6 +10,8 @@ foreach ([
  ['https://api.example.test/reset-password','203.0.113.6',200],
 ] as [$url,$ip,$expected]) {
     $request=Illuminate\Http\Request::create($url,str_contains($url,'login')?'POST':'GET',[],[],[],['REMOTE_ADDR'=>$ip,'HTTP_X_FORWARDED_PROTO'=>'https','HTTP_ACCEPT'=>'application/json']);
+    $request->headers->set('X-Request-Timestamp', (string) now()->timestamp);
+    $request->headers->set('X-Request-Nonce', bin2hex(random_bytes(16)));
     $response=$kernel->handle($request);
     echo $url.' '.$ip.' '.$response->getStatusCode().PHP_EOL;
     if ($response->getStatusCode()!==$expected) exit(1);

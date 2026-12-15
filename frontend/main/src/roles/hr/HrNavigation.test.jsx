@@ -245,6 +245,9 @@ it("opens the inbox from the bell popover, keeps the unread badge, visits full i
   const dialog = await screen.findByRole("dialog", { name: "Notifications" });
   expect(bell.getAttribute("aria-expanded")).toBe("true");
   await within(dialog).findByText(notice.title);
+  expect(getInbox).toHaveBeenCalledWith(1, expect.any(AbortSignal), { limit: 5, filter: "unread" });
+  fireEvent.click(within(dialog).getByRole("tab", { name: /^All$/i }));
+  await within(dialog).findByText(notice.title);
   expect(getInbox).toHaveBeenCalledWith(1, expect.any(AbortSignal), { limit: 5, filter: undefined });
   expect(within(dialog).getByRole("tab", { name: /^All$/i }).textContent).toBe("All");
   expect(within(dialog).getByRole("tab", { name: /Unread/i }).textContent).toContain("1");

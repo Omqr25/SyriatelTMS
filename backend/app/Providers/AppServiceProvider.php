@@ -68,6 +68,20 @@ class AppServiceProvider extends ServiceProvider
             ], 429, $headers);
         };
 
+        RateLimiter::for('api-source', static function (Request $request) use ($tooManyRequests) {
+            $limits = [Limit::perMinute(config('api_security.ip_per_minute'))
+                ->by('ip:'.$request->ip())->response($tooManyRequests)];
+            if ($request->routeIs('applicant-exports.ticket', 'applicant-exports.authorize')) {
+                $limits[] = Limit::perMinute(config('api_security.ticket_per_minute'))
+                    ->by($request->route()->getName().':'.$request->ip())->response($tooManyRequests);
+            }
+
+            return $limits;
+        });
+        RateLimiter::for('api-account', static fn (Request $request) =>
+            Limit::perMinute(config('api_security.account_per_minute'))
+                ->by((string) $request->user('api')->getAuthIdentifier())->response($tooManyRequests));
+
         RateLimiter::for('guest-open-program', static fn (Request $request) =>
             Limit::perMinute(60)->by($request->ip())->response($tooManyRequests));
         RateLimiter::for('guest-program-status', static fn (Request $request) =>

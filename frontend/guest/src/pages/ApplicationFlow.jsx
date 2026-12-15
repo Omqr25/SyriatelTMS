@@ -1,3 +1,4 @@
+import { requestHeaders } from "../requestHeaders";
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
@@ -20,7 +21,7 @@ function Verification({ returning, onVerified }) {
     axios.post(
       `${apiBase}/application/verify`,
       { "cf-turnstile-response": token },
-      { signal: controller.signal, headers: { "Accept-Language": language } },
+      { signal: controller.signal, headers: { ...requestHeaders(true), "Accept-Language": language } },
     ).then(({ data }) => {
       if (!data.session) throw new Error();
       onVerified(data.session);

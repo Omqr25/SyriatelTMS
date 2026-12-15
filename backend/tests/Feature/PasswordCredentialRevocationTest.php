@@ -7,10 +7,10 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\Auth\AuthService;
 use Closure;
+use App\Services\Training\ApplicantExport\ExportCredential;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
@@ -57,8 +57,7 @@ class PasswordCredentialRevocationTest extends TestCase
         $tokens = $this->loginOnTwoDevices($user);
         $resetToken = Password::createToken($user);
 
-        $download = $this->signedDownload($user);
-        $this->withUnencryptedCookie('tms_export', Crypt::encryptString($tokens[1]));
+        $download = $this->signedDownload($user, $tokens[1]);
         $this->get($download)->assertNotFound(); // Authentication succeeds before the artifact lookup.
 
         $this->bearer($tokens[0])->postJson(self::CHANGE, $this->changeBody())->assertOk();
@@ -128,8 +127,7 @@ class PasswordCredentialRevocationTest extends TestCase
             ->assertJsonPath('data.reason', 'password_change_required');
         $this->bearer($mobile)->postJson(self::PUSH, ['token' => 'push-before-change'])->assertForbidden()
             ->assertJsonPath('data.reason', 'password_change_required');
-        $this->withUnencryptedCookie('tms_export', Crypt::encryptString($desktop));
-        $this->get($this->signedDownload($user))->assertForbidden();
+        $this->get($this->signedDownload($user, $desktop))->assertForbidden();
 
         $this->bearer($signedOut)->getJson('/api/v1/auth/logout')->assertOk();
         $this->assertDatabaseHas('security_audit_events', [
@@ -258,10 +256,16 @@ class PasswordCredentialRevocationTest extends TestCase
         return $this->withToken($token);
     }
 
-    private function signedDownload(User $user): string
+    private function signedDownload(User $user, string $token): string
     {
+        $snapshot = (string) Str::ulid();
+        Auth::guard('api')->setToken($token);
+        $cookie = ExportCredential::issue('download', $snapshot, 1, now()->addMinutes(10)->timestamp);
+        $this->withUnencryptedCookie('tms_export', $cookie);
+
         return URL::temporarySignedRoute('applicant-exports.download', now()->addMinutes(10), [
-            'snapshot' => (string) Str::ulid(),
+            'snapshot' => $snapshot,
+            'grant' => hash('sha256', $cookie),
             'artifact' => 1,
             'user' => $user->id,
         ], absolute: false);

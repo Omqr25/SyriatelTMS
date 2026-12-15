@@ -26,6 +26,8 @@ final class ActivationMySqlConcurrencyTest extends TestCase
             Tests\Support\IsolatedTestDatabase::verify($app);
             $request = Illuminate\Http\Request::create('/api/v1/auth/reset-password', 'POST',
                 json_decode(stream_get_contents(STDIN), true), [], [], ['HTTP_ACCEPT' => 'application/json']);
+            $request->headers->set('X-Request-Timestamp', (string) now()->timestamp);
+            $request->headers->set('X-Request-Nonce', bin2hex(random_bytes(16)));
             echo $kernel->handle($request)->getStatusCode();
             PHP;
 
