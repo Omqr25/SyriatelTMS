@@ -25,6 +25,7 @@ function openList(canArchive = false, fields = {}) {
   return screen.findByRole("heading", { name: program.name });
 }
 
+const statusBox = phase => screen.getByRole("checkbox", { name: `registration.phases.${phase}` });
 const button = (name) => screen.getByRole("button", { name });
 function action(name) {
   if (!screen.queryByRole("menu")) fireEvent.click(screen.getByRole("button", { name: "registration.programActions" }));
@@ -86,7 +87,7 @@ it("saves a new program as a draft and shows it in the draft list", async () => 
   expect(await screen.findByRole("heading", { name: "Spring draft" })).toBeTruthy();
   expect(api.createProgramsApi).toHaveBeenCalledWith(expect.objectContaining({ draft: true }));
   fireEvent.click(button("searchFilter.activeFilters"));
-  expect(screen.getByRole("combobox").value).toBe("archived");
+  expect(statusBox("archived").checked).toBe(true);
   expect(action("registration.restore")).toBeTruthy();
 });
 
@@ -205,10 +206,17 @@ it("searches names and filters the lifecycle or archived programs without refetc
   expect(screen.getByRole("heading", { name: "Summer Training" })).toBeTruthy();
   fireEvent.click(button("searchFilter.filters"));
   expect(screen.queryByRole("heading", { name: program.name })).toBeNull();
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "upcoming" } });
+  fireEvent.click(statusBox("upcoming"));
   expect(screen.getByRole("status").textContent).toContain("registration.noMatches");
+  fireEvent.click(statusBox("completed"));
+  expect(screen.getByRole("heading", { name: "Summer Training" })).toBeTruthy();
   fireEvent.change(search, { target: { value: "" } });
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
+  await screen.findByRole("heading", { name: program.name });
+  expect(screen.getByRole("heading", { name: "Summer Training" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Old Training" })).toBeNull();
+  fireEvent.click(statusBox("completed"));
+  fireEvent.click(statusBox("upcoming"));
+  fireEvent.click(statusBox("archived"));
   await screen.findByRole("heading", { name: "Old Training" });
   expect(action("registration.delete").getAttribute("aria-disabled")).toBe("true");
   expect(api.getProgramsApi).toHaveBeenCalledTimes(1);
@@ -224,12 +232,12 @@ it("archives and restores the card through separate confirmations", async () => 
   await waitFor(() => expect(screen.queryByRole("heading", { name: program.name })).toBeNull());
   expect(api.setProgramArchivedApi).toHaveBeenCalledWith(7, true, 1);
   fireEvent.click(button("searchFilter.activeFilters"));
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
+  expect(statusBox("archived").checked).toBe(true);
   fireEvent.click(action("registration.restore"));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "registration.restore" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.setProgramArchivedApi).toHaveBeenCalledWith(7, false, 2);
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "current" } });
+  expect(statusBox("archived").checked).toBe(false);
   expect(screen.getByRole("heading", { name: program.name })).toBeTruthy();
 });
 
@@ -381,7 +389,7 @@ it.each([
   render(<MemoryRouter><Registration /></MemoryRouter>);
   if (fields.archived_at) {
     fireEvent.click(await screen.findByRole("button", { name: "searchFilter.filters" }));
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
+    fireEvent.click(statusBox("archived"));
   }
   expect((await screen.findByRole("link", { name: program.name })).getAttribute("href"))
     .toBe("/hr/dashboard?tab=analytics&training_program_id=7");

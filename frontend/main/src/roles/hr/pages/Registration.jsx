@@ -8,7 +8,7 @@ import { toast } from "react-toastify";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
-import { Field, Input, Select } from "../../../components/ui/Field";
+import { Field, Input } from "../../../components/ui/Field";
 import fieldStyles from "../../../components/ui/Field.module.css";
 import form from "../../../components/ui/Form.module.css";
 import DiscardChangesDialog from "../../../components/ui/DiscardChangesDialog";
@@ -256,7 +256,8 @@ export default function Registration() {
   const startThrough = parseDate(params.get("start_through") ?? "");
   const invalidRange = startFrom && startThrough && startFrom > startThrough;
   const requestedFilter = params.get("filter");
-  const filter = ["all", ...phases].includes(requestedFilter) ? requestedFilter : "current";
+  const selectedPhases = requestedFilter === "all" ? phases
+    : phases.filter(phase => requestedFilter?.split(",").includes(phase));
 
   function setParam(key, value) {
     setParams((current) => {
@@ -268,7 +269,12 @@ export default function Registration() {
     }, { replace: true });
   }
   const setQuery = (value) => setParam("search", value);
-  const setFilter = (value) => setParam("filter", value === "current" ? "" : value);
+  function togglePhase(phase) {
+    const next = selectedPhases.includes(phase)
+      ? selectedPhases.filter(value => value !== phase)
+      : [...selectedPhases, phase];
+    setParam("filter", next.join(","));
+  }
 
   useEffect(() => {
     if (loading || error || scrollRestored.current || !Number.isFinite(state?.programsScroll)) return;
@@ -286,14 +292,12 @@ export default function Registration() {
     program.name.toLocaleLowerCase().includes(search) &&
     (!startFrom || program.start_date >= startFrom) &&
     (!startThrough || program.start_date <= startThrough) &&
-    (filter === "all" || (filter === "current" ? !program.archived_at : program.phase === filter))
+    (selectedPhases.length ? selectedPhases.includes(program.phase) : !program.archived_at)
   ).sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? ""));
 
-  const activeFilters = [];
-  if (filter !== "current") activeFilters.push({
-    key: "status", label: t(filter === "all" ? "registration.all" : `registration.phases.${filter}`),
-    onRemove: () => setFilter("current"),
-  });
+  const activeFilters = selectedPhases.map(phase => ({
+    key: phase, label: t(`registration.phases.${phase}`), onRemove: () => togglePhase(phase),
+  }));
   for (const [key, value, label] of [
     ["start_from", startFrom, "startFrom"], ["start_through", startThrough, "startThrough"],
   ]) {
@@ -314,7 +318,7 @@ export default function Registration() {
       if (type === "delete") await remove(program);
       else {
         await setArchived(program, type === "archive");
-        setFilter(type === "archive" ? "archived" : "current");
+        setParam("filter", type === "archive" ? "archived" : "");
       }
       const success = { delete: "deleted", archive: "archived", restore: "restored" };
       toast.success(t(`registration.${success[type]}`));
@@ -346,13 +350,15 @@ export default function Registration() {
       <div className={styles.programList} data-page-scroll="">
         <SearchFilterBar search={{ label: t("registration.search"), value: query, onChange: setQuery }}
           activeFilters={activeFilters}>
-          <Field label={t("common:label.status")}>
-            <Select value={filter} onChange={(event) => setFilter(event.target.value)}>
-              <option value="current">{t("registration.current")}</option>
-              <option value="all">{t("registration.all")}</option>
-              {phases.map((phase) => <option key={phase} value={phase}>{t(`registration.phases.${phase}`)}</option>)}
-            </Select>
-          </Field>
+          <fieldset className={styles.statusFilters}>
+            <legend>{t("common:label.status")}</legend>
+            {phases.map(phase => (
+              <label key={phase}>
+                <input type="checkbox" checked={selectedPhases.includes(phase)} onChange={() => togglePhase(phase)} />
+                {t(`registration.phases.${phase}`)}
+              </label>
+            ))}
+          </fieldset>
           <Field label={t("registration.startFrom")}>
             <Input type="date" value={startFrom} max={startThrough || undefined}
               onChange={(event) => setParam("start_from", event.target.value)} />
