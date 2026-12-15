@@ -16,7 +16,8 @@ if [ "${SKIP_STORAGE_INITIALIZATION:-0}" = "1" ]; then
     chown www-data:www-data /var/www/html/storage/logs
 else
     chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
-    chmod -R 775 /var/www/html/storage /var/www/html/bootstrap/cache
+    # Clear old execute bits first so X restores traversal only on directories.
+    chmod -R -P a-x,ug=rwX,o=rX /var/www/html/storage /var/www/html/bootstrap/cache
 fi
 
 # Run migrations if the database is ready
