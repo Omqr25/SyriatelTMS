@@ -18,6 +18,8 @@ const en = {
     resume: "Verify again to continue. Your answers and files are still here.",
     checking: "Verifying…",
     unavailable: "The application server could not complete verification. Please try again later.",
+    connectionFailed: "Could not connect to the application server. Please try again.",
+    invalidResponse: "The application server returned an unexpected response. Please try again later.",
     failed: "Verification failed. Please try again.",
     retry: "Try again",
   },
