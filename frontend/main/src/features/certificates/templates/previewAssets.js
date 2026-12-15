@@ -38,6 +38,8 @@ export async function backgroundImage(blob, mime, signal, maxEdge = 2600) {
   const task = getDocument({
     data: new Uint8Array(await blob.arrayBuffer()), isEvalSupported: false,
     useSystemFonts: true, enableXfa: false, disableFontFace: false, useWorkerFetch: false,
+    // Preserve PDF.js 5 JPEG colors in Chromium for both preview sizes.
+    isImageDecoderSupported: globalThis.chrome ? false : undefined,
     maxImageSize: 8000000,
   });
   const abort = () => { void task.destroy().catch(() => {}); };
