@@ -1,4 +1,5 @@
 {
+  "stagingLimit": "You can stage up to {{limit}} tasks per phase. Save the plan to add more.",
   "created": "Task created.",
   "addAttachmentLink": "Add attachment link",
   "attachmentLink": "Attachment link {{number}}",

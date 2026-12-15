@@ -20,6 +20,8 @@ import styles from "./CreateProgramModal.module.css";
 import { toast } from "react-toastify";
 import CreateTaskModal from "./CreateTaskModal";
 
+const MAX_STAGED_TASKS = 50;
+
 const createPhase = () => ({
   id: `${Date.now()}-${Math.random()}`,
   name: "",
@@ -137,7 +139,7 @@ export default function CreateProgramModal({
 
   if (taskPhase !== null) {
     return <CreateTaskModal onClose={() => setTaskPhase(null)} onStage={payload => {
-      setPhases(previous => previous.map(phase => phase.id === taskPhase
+      setPhases(previous => previous.map(phase => phase.id === taskPhase && (phase.tasks?.length ?? 0) < MAX_STAGED_TASKS
         ? { ...phase, tasks: [...(phase.tasks || []), payload] }
         : phase));
     }} />;
@@ -172,7 +174,7 @@ export default function CreateProgramModal({
       <form id={formId} className={styles.form} onSubmit={handleSubmit} dir="auto">
         {/* بيانات البرنامج الأساسية */}
         <div className={styles.programFields}>
-          <Field label={t("program.name")}>
+          <Field localizeValidation label={t("program.name")}>
             <Input
               name="name"
               value={program.name}
@@ -183,8 +185,8 @@ export default function CreateProgramModal({
             />
           </Field>
 
-          <Field label={t("program.endDate")}>
-            <div className={styles.dateField}>
+          <div className={styles.dateField}>
+            <Field localizeValidation label={t("program.endDate")}>
               <Input
                 type="date"
                 name="endDate"
@@ -193,11 +195,11 @@ export default function CreateProgramModal({
                 min={program2 ? undefined : new Date().toLocaleDateString("en-CA")}
                 required
               />
-            </div>
-          </Field>
+            </Field>
+          </div>
 
           <div className={styles.fullWidth}>
-            <Field label={t("program.description")}>
+            <Field localizeValidation label={t("program.description")}>
               <Textarea
                 name="description"
                 value={program.description}
@@ -235,7 +237,7 @@ export default function CreateProgramModal({
                 <div className={styles.phaseNumber}>{index + 1}</div>
 
                 <div className={styles.phaseFields}>
-                  <Field label={t("program.phaseName")}>
+                  <Field localizeValidation label={t("program.phaseName")}>
                     <Input
                       name={`phase-${phase.id}-name`}
                       value={phase.name}
@@ -248,7 +250,7 @@ export default function CreateProgramModal({
                     />
                   </Field>
 
-                  <Field label={t("program.phasesDescription")}>
+                  <Field localizeValidation label={t("program.phasesDescription")}>
                     <Textarea
                       name={`phase-${phase.id}-description`}
                       value={phase.description}
@@ -266,9 +268,14 @@ export default function CreateProgramModal({
                 </div>
 
                 {!program2 && <div className={styles.fullWidth}>
-                  <Button size="sm" type="button" icon={Plus} variant="secondary" onClick={() => setTaskPhase(phase.id)}>
+                  <Button size="sm" type="button" icon={Plus} variant="secondary"
+                    disabled={loading || phase.tasks?.length >= MAX_STAGED_TASKS}
+                    onClick={() => setTaskPhase(phase.id)}>
                     {t("task.add", { ns: "common" })}
                   </Button>
+                  {phase.tasks?.length >= MAX_STAGED_TASKS && (
+                    <p role="status">{t("stagingLimit", { ns: "supervisorTask", limit: MAX_STAGED_TASKS })}</p>
+                  )}
                   {!!phase.tasks?.length && <ul>
                     {phase.tasks.map((task, index) => <li key={index}>
                       {task.name}{" "}

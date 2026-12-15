@@ -7,6 +7,11 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateTaskRequest extends FormRequest
 {
+    public function messages(): array
+    {
+        return __('plan_validation.task');
+    }
+
     /**
      * Determine if the user is authorized to make this request.
      */
