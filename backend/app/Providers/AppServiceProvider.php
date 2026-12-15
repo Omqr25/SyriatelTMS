@@ -20,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Foundation\Console\ServeCommand as LaravelServeCommand;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Queue\Failed\DatabaseUuidFailedJobProvider;
+use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
@@ -50,6 +51,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        if ($this->app->isProduction()) {
+            $connection = (new ConfigurationUrlParser)->parseConfiguration(
+                config('database.connections.'.config('database.default'))
+            );
+            if ($connection['driver'] !== 'sqlite') {
+                $name = strtolower(trim((string) ($connection['username'] ?? '')));
+                if (in_array($name, ['', 'root', 'admin', 'administrator', 'postgres', 'sa', 'dba'], true)
+                    || strpbrk($name, '*%') !== false) {
+                    throw new \RuntimeException('A dedicated non-administrative database user is required.');
+                }
+            }
+        }
+
         RateLimiter::for('auth-public', static function (Request $request) {
             $action = $request->route()->getActionMethod();
             $limit = match ($action) {
@@ -67,6 +81,20 @@ class AppServiceProvider extends ServiceProvider
                 'message' => __('messages.too_many_requests', [], $locale),
             ], 429, $headers);
         };
+
+        RateLimiter::for('api-source', static function (Request $request) use ($tooManyRequests) {
+            $limits = [Limit::perMinute(config('api_security.ip_per_minute'))
+                ->by('ip:'.$request->ip())->response($tooManyRequests)];
+            if ($request->routeIs('applicant-exports.ticket', 'applicant-exports.authorize')) {
+                $limits[] = Limit::perMinute(config('api_security.ticket_per_minute'))
+                    ->by($request->route()->getName().':'.$request->ip())->response($tooManyRequests);
+            }
+
+            return $limits;
+        });
+        RateLimiter::for('api-account', static fn (Request $request) =>
+            Limit::perMinute(config('api_security.account_per_minute'))
+                ->by((string) $request->user('api')->getAuthIdentifier())->response($tooManyRequests));
 
         RateLimiter::for('guest-open-program', static fn (Request $request) =>
             Limit::perMinute(60)->by($request->ip())->response($tooManyRequests));

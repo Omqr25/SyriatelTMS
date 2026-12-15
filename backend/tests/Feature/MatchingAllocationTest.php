@@ -308,4 +308,36 @@ class MatchingAllocationTest extends TestCase
     {
         return '/api/v1/training-programs/'.$program->id.'/matching';
     }
+
+    public function test_a4_matching_budget_and_recovery(): void
+    {
+        $this->freezeSecond();
+        $hr = User::factory()->create();
+        $hr->roles()->attach(Role::firstOrCreate(['role' => 'HR']));
+        $jwt = $this->postJson('/api/v1/auth/login', ['email' => $hr->email, 'password' => '12345678'])
+            ->assertOk()->json('data.token');
+        $this->withToken($jwt);
+        $department = Department::factory()->create();
+        $send = function () use ($department) {
+            $program = TrainingProgram::factory()->create(['application_start_date' => today()->subWeek(),
+                'application_end_date' => today()->addDay(), 'start_date' => today()->addWeek(), 'end_date' => today()->addMonth()]);
+            $this->candidate($program);
+            $position = $program->positions()->create([
+                'department_id' => $department->id, 'title' => 'Networks', 'max_seats' => 1,
+            ]);
+            $position->forceFill(['embedding_status' => 'completed', 'embedding_model_version' => 'test-model',
+                'embeddings' => self::VECTORS])->save();
+            return $this->url($program).'/runs';
+        };
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson($send())->assertAccepted();
+        }
+        $url = $send();
+        $delay = $this->postJson($url)->assertTooManyRequests()->headers->get('Retry-After');
+        $this->assertSame('60', $delay);
+        $this->assertDatabaseCount('allocation_runs', 10);
+        \Illuminate\Support\Carbon::setTestNow(now()->addSeconds((int) $delay + 1));
+        $this->postJson($url)->assertAccepted();
+        $this->assertDatabaseCount('allocation_runs', 11);
+    }
 }

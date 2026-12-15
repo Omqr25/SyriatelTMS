@@ -241,7 +241,7 @@ export default function ApplicantExportModal({ program, onClose }) {
 
         <div className={styles.actions}>
           {workbook && downloadable && !artifactExpired(workbook)
-            ? <Button size="sm" icon={Download} onClick={() => downloadApplicantArtifact(snapshot.id, workbook.id)}>{t("downloadExcel")}</Button>
+            ? <Button size="sm" icon={Download} disabled={busy} onClick={() => interact(() => downloadApplicantArtifact(snapshot.id, workbook.id))}>{t("downloadExcel")}</Button>
             : <Button size="sm" icon={FileSpreadsheet} disabled={!status || busy || selectionExpired || (snapshot && excelState !== "none")} onClick={() => request("excel")}>{t("excel")}</Button>}
           <Button size="sm" variant="secondary" icon={FileArchive}
             disabled={!status || busy || expired || selectionExpired || ongoingDocuments || (snapshot && snapshot.documents_state !== "none")}
@@ -263,7 +263,7 @@ export default function ApplicantExportModal({ program, onClose }) {
                   <span>{t("part", { value: number(part.part) })}{part.bytes != null && ` · ${size(part.bytes)}`}
                     {part.oversized && <small>{t("oversized")}</small>}</span>
                   {part.state === "ready" && downloadable && !artifactExpired(part)
-                    ? <Button size="sm" variant="secondary" icon={Download} onClick={() => downloadApplicantArtifact(snapshot.id, part.id)}>{t("download")}</Button>
+                    ? <Button size="sm" variant="secondary" icon={Download} disabled={busy} onClick={() => interact(() => downloadApplicantArtifact(snapshot.id, part.id))}>{t("download")}</Button>
                     : badge(expired || artifactExpired(part) ? "expired" : part.state)}
                 </li>
               ))}

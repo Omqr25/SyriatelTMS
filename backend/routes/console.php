@@ -82,3 +82,17 @@ Artisan::command('accounts:restore {id}', function () {
 
 Schedule::call(fn () => \Illuminate\Support\Facades\DB::table('guest_application_sessions')
     ->where('expires_at', '<=', now())->delete())->hourly();
+
+// Laravel's database cache normally removes expired keys when read again. Nonces are unique.
+Artisan::command('api:prune-credentials', function () {
+    $store = \Illuminate\Support\Facades\Cache::getStore();
+    if ($store instanceof \Illuminate\Cache\DatabaseStore) {
+        $table = config('cache.stores.'.config('cache.default').'.table');
+        $store->getConnection()->table($table)->where('expiration', '<=', now()->timestamp)
+            ->where(fn ($q) => $q->where('key', 'like', $store->getPrefix().'api-nonce:%')
+                ->orWhere('key', 'like', $store->getPrefix().'export:handoff:%')
+                ->orWhere('key', 'like', $store->getPrefix().'export:download:%'))
+            ->delete();
+    }
+})->purpose('Remove expired request nonces and applicant export credentials from the database cache');
+Schedule::command('api:prune-credentials')->everyTenMinutes()->withoutOverlapping();

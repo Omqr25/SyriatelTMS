@@ -125,13 +125,15 @@ it("makes an expired draft read-only even if the API last reported it open", asy
 });
 
 it("picks up an extended deadline without discarding local edits", async () => {
+  // Keep the zero-delay expiry poll from racing the two explicit focus refreshes.
+  vi.useFakeTimers();
   const original = fixture({ closes_at: new Date(Date.now() - 1000).toISOString() });
   getTraineeSurvey.mockResolvedValueOnce(fixture()).mockResolvedValue(fixture({
     closes_at: new Date(Date.now() + 7200000).toISOString(),
     response: { revision: 2, answers: [{ question_id: 1, text_value: "Other device" }] },
   }));
-  mount();
-  const answer = await screen.findByRole("textbox");
+  await act(async () => { mount(); });
+  const answer = screen.getByRole("textbox");
   fireEvent.change(answer, { target: { value: "Local edits" } });
   await act(async () => { fireEvent.focus(window); });
   expect(answer.value).toBe("Local edits");

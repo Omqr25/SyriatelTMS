@@ -1,3 +1,4 @@
+import { requestHeaders } from "../requestHeaders";
 import { apiBase } from "../apiBase";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -227,7 +228,7 @@ export default function Application({ session, onExpired, onSubmitted }) {
 
     try {
       await axios.post(`${apiBase}/application`, formData, {
-        headers: { "Accept-Language": i18n.resolvedLanguage, "X-Application-Session": session.token },
+        headers: { ...requestHeaders(true), "Accept-Language": i18n.resolvedLanguage, "X-Application-Session": session.token },
       });
       setLoading(false);
       onSubmitted();
@@ -276,7 +277,7 @@ export default function Application({ session, onExpired, onSubmitted }) {
         `${apiBase}/training_program/openProgram`,
         {
           params: { include: "application_form" },
-          headers: { "Accept-Language": i18n.resolvedLanguage, "X-Application-Session": session.token },
+          headers: { ...requestHeaders(), "Accept-Language": i18n.resolvedLanguage, "X-Application-Session": session.token },
         },
       );
       const program = response.data.data;

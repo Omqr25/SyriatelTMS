@@ -1,3 +1,4 @@
+import { requestHeaders } from "../requestHeaders";
 import { apiBase } from "../apiBase";
 import { useEffect, useRef, useState } from "react";
 import { Expand, Images, X } from "lucide-react";
@@ -48,7 +49,7 @@ export default function Gallery() {
     setFailed(false);
     fetch(apiBase + "/gallery?page=" + page, {
       signal: controller.signal,
-      headers: { Accept: "application/json" },
+      headers: { ...requestHeaders(), Accept: "application/json" },
     })
       .then(response => {
         if (!response.ok) throw new Error("Gallery request failed");

@@ -73,8 +73,11 @@ class CertificateTest extends TestCase
             ->assertJsonPath('filename', 'certificate-' . $id . '.pdf')
             ->assertJsonPath('content', base64_encode('%PDF historical certificate'));
         $download = $this->get('/api/v1/certificates/' . $id . '/download', ['Origin' => 'http://frontend.test']);
-        $download->assertOk()->assertDownload()->assertHeader('Access-Control-Expose-Headers', 'Content-Disposition')
+        $download->assertOk()->assertDownload()
             ->assertStreamedContent('%PDF historical certificate');
+        $exposed = array_map('trim', explode(',', $download->headers->get('Access-Control-Expose-Headers')));
+        $this->assertContains('Content-Disposition', $exposed);
+        $this->assertContains('Retry-After', $exposed);
         $this->assertStringContainsString("filename*=utf-8''".rawurlencode('نور-حسين.pdf'), $download->headers->get('Content-Disposition'));
         $this->getJson('/api/v1/certificates/' . $id . '/download?format=json')->assertOk()
             ->assertHeader('X-Content-Type-Options', 'nosniff')

@@ -40,6 +40,30 @@ class ExportFiles
         return $lock;
     }
 
+    /** Downloads only read locks and immutable files already created by the worker. */
+    public function downloadLock(string $id)
+    {
+        $path = $this->directory('.locks').'/'.$id;
+        abort_unless(! is_link($this->directory('.locks')) && ! is_link($path) && is_file($path), 404);
+        $lock = @fopen($path, 'rb');
+        abort_unless($lock && flock($lock, LOCK_SH | LOCK_NB), 404);
+
+        return $lock;
+    }
+
+    public function downloadPath(object $task): string
+    {
+        $directory = $this->directory($task->export_id);
+        $prefix = 'attempt-'.$task->id.'-';
+        abort_unless(str_starts_with($task->file, $prefix)
+            && \Illuminate\Support\Str::isUuid(substr($task->file, strlen($prefix))), 404);
+        $path = $directory.'/'.$task->file;
+        abort_unless(! is_link($directory) && ! is_link($path) && is_file($path)
+            && is_readable($path) && filesize($path) === (int) $task->bytes, 404);
+
+        return $path;
+    }
+
     public function capture(object $export, callable $checkpoint): int
     {
         $root = realpath(config('filesystems.disks.private.root'));

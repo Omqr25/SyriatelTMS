@@ -27,6 +27,8 @@ $post = function (string $action, array $body, array $expected) use ($kernel, &$
     Auth::forgetGuards();
     $request = Request::create('https://api.example.test/api/v1/auth/'.$action, 'POST', $body,
         [], [], ['HTTP_ACCEPT' => 'application/json']);
+    $request->headers->set('X-Request-Timestamp', (string) now()->timestamp);
+    $request->headers->set('X-Request-Nonce', bin2hex(random_bytes(16)));
     $response = $kernel->handle($request);
     $status = $response->getStatusCode();
     $kernel->terminate($request, $response);

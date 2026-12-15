@@ -9,6 +9,21 @@ use Tests\Support\IsolatedTestDatabase;
 
 abstract class TestCase extends BaseTestCase
 {
+    // Mirror the API client. Raw protocol tests turn this off to exercise missing headers.
+    protected bool $sendFreshnessHeaders = true;
+
+    public function call($method, $uri, $parameters = [], $cookies = [], $files = [], $server = [], $content = null)
+    {
+        if ($this->sendFreshnessHeaders && str_contains($uri, '/api/v1/')) {
+            $server += [
+                'HTTP_X_REQUEST_TIMESTAMP' => (string) now()->timestamp,
+                'HTTP_X_REQUEST_NONCE' => bin2hex(random_bytes(16)),
+            ];
+        }
+
+        return parent::call($method, $uri, $parameters, $cookies, $files, $server, $content);
+    }
+
     public function createApplication()
     {
         $app = parent::createApplication();

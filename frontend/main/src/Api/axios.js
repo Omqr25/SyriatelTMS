@@ -1,4 +1,5 @@
 import axios from "axios";
+import { requestHeaders } from "../requestHeaders";
 import { apiBaseUrl } from "../../apiBaseUrl.mjs";
 
 export const ACCESS_TOKEN_KEY = "syriatel-tms:access-token";
@@ -21,6 +22,11 @@ api.interceptors.request.use((config) => {
   }
 
   const path = config.url?.replace(/^\//, "") ?? "";
+  const action = path.split(/[?#]/, 1)[0].replace(/\/$/, "");
+  const mutating = !["get", "head", "options"].includes(config.method?.toLowerCase()) ||
+    action === "auth/logout" ||
+    /^application\/(activateTrainee\/[^/]+|[^/]+\/assign\/[^/]+|(acceptOrRejectApplicant|trainer)\/[^/]+\/[^/]+)$/.test(action);
+  config.headers.set(requestHeaders(mutating), true);
   const context = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("training_program_id");
   const scoped = /^(application|trainee|evaluation|attendance|absence|vacation_request|announcement|english-score-imports|training-programs|hr\/surveys|reports\/training_cycle)(\/|$)/;
   if (context && window.location.pathname.startsWith("/hr/") && scoped.test(path)) {
