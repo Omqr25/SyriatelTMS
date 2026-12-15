@@ -416,7 +416,7 @@ function AdministrativeAnalytics() {
         </p>}
       </div>
       {optionsError ? <Failure retry={retryOptions} message="loadProgramsError" /> : options && <ProgramSelector
-        programs={options} selected={selected} date={date} emptyLabel={t("allPrograms")}
+        programs={options} selected={selected} date={date} emptyLabel={t("allPrograms")} wrapName showSelectedStatus={false}
         onSelect={(id) => change({ training_program_id: id, department: null, timeline_page: null, records: null })} />}
     </div>
     {historical && <HistoricalActions program={program} records={records} onOpen={() => {
