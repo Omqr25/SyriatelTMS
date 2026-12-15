@@ -26,7 +26,9 @@ function Verification({ returning, onVerified }) {
       onVerified(data.session);
     }).catch((reason) => {
       if (!controller.signal.aborted) {
-        setError(reason.response?.data?.message || t("verification.failed"));
+        setError(reason.response?.status >= 500
+          ? t("verification.unavailable")
+          : reason.response?.data?.message || t("verification.failed"));
       }
     });
     return () => controller.abort();

@@ -17,6 +17,7 @@ const en = {
     intro: "Complete this quick check to open the application form.",
     resume: "Verify again to continue. Your answers and files are still here.",
     checking: "Verifying…",
+    unavailable: "The application server could not complete verification. Please try again later.",
     failed: "Verification failed. Please try again.",
     retry: "Try again",
   },

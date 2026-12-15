@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Services\Training\GuestApplicationSession;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -100,5 +101,31 @@ class GuestTurnstileTest extends TestCase
             \Mockery::on(fn (array $context) => ($context['reason'] ?? null) === 'connection_failed'
                 && array_keys($context) === ['reason', 'exception']),
         );
+    }
+
+    public function test_invalid_provider_secret_is_logged_without_returning_a_session(): void
+    {
+        Log::spy();
+        Http::fake(['*' => Http::response(['success' => false, 'error-codes' => ['invalid-input-secret']])]);
+
+        $this->postJson(self::URL, self::TOKEN)->assertServiceUnavailable()->assertJsonMissingPath('session');
+        Log::shouldHaveReceived('warning')->once()->with('Turnstile verification unavailable.', ['reason' => 'invalid_secret']);
+        $this->assertDatabaseCount('guest_application_sessions', 0);
+    }
+
+    public function test_session_storage_failure_after_verification_returns_unavailable_without_leaking_details(): void
+    {
+        Log::spy();
+        Http::fake(['*' => Http::response(self::VERIFIED)]);
+        $cause = new \PDOException('private database details');
+        $cause->errorInfo = ['42S02', 1146, 'private database details'];
+        DB::partialMock()->shouldReceive('table')->once()->with('guest_application_sessions')
+            ->andThrow(new QueryException('mysql', 'insert into guest_application_sessions values (?)', ['private-binding'], $cause));
+
+        $this->postJson(self::URL, self::TOKEN)->assertServiceUnavailable()
+            ->assertJsonMissingPath('session')->assertDontSee('private database details')->assertDontSee('private-binding');
+        Log::shouldHaveReceived('warning')->once()->with('Turnstile verification unavailable.', [
+            'reason' => 'session_storage_failed', 'sqlstate' => '42S02', 'driver_code' => 1146,
+        ]);
     }
 }

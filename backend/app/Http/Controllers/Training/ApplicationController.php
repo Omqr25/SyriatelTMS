@@ -24,8 +24,11 @@ use App\Models\Interview;
 use App\Services\File\FileStorageService;
 use App\Services\Training\ApplicationService;
 use App\Services\Training\CurrentProgramRecords;
+use App\Services\Training\GuestApplicationSession;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class ApplicationController extends Controller
 {
@@ -35,9 +38,19 @@ class ApplicationController extends Controller
 
     public function verify()
     {
-        return response()->json([
-            'session' => \App\Services\Training\GuestApplicationSession::issue(),
-        ])->header('Cache-Control', 'no-store');
+        try {
+            $session = GuestApplicationSession::issue();
+        } catch (QueryException $exception) {
+            Log::warning('Turnstile verification unavailable.', [
+                'reason' => 'session_storage_failed',
+                'sqlstate' => $exception->errorInfo[0] ?? null,
+                'driver_code' => $exception->errorInfo[1] ?? null,
+            ]);
+
+            return response()->json(['message' => __('messages.turnstile_unavailable')], 503);
+        }
+
+        return response()->json(['session' => $session])->header('Cache-Control', 'no-store');
     }
 
     public function store(StoreApplicationRequest $request)
