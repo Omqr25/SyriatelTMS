@@ -62,6 +62,27 @@ class TrainerService
         return Trainer::current()->with(['user', 'department', 'user.roles'])->get();
     }
 
+    public function trainees(int $trainerId): array
+    {
+        $trainer = Trainer::current()->findOrFail($trainerId);
+        $page = $trainer->trainees()
+            ->with(['user:id,name', 'application:id,training_program_id', 'application.trainingProgram:id,name'])
+            ->orderByDesc('id')
+            ->paginate(10);
+
+        return [
+            'current_page' => $page->currentPage(),
+            'last_page' => $page->lastPage(),
+            'total' => $page->total(),
+            'trainees' => $page->getCollection()->map(fn ($trainee) => [
+                'id' => $trainee->id,
+                'name' => $trainee->user?->name,
+                'program' => $trainee->application?->trainingProgram?->name,
+                'status' => $trainee->status,
+            ]),
+        ];
+    }
+
     public function find(int $id)
     {
         $trainer = Trainer::where('current_profile', true)->find($id);

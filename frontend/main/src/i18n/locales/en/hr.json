@@ -273,6 +273,10 @@
     }
   },
   "supervisors": {
+    "loadingTrainees": "Loading trainees…",
+    "viewTrainees": "View trainees",
+    "assigned": "Trainees assigned to {{name}}",
+    "noTrainees": "No trainees are assigned to this supervisor.",
     "created": "Supervisor created.",
     "listTitle": "Supervisors",
     "add": "Add supervisor",

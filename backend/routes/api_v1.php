@@ -327,6 +327,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
             Route::prefix('trainer')->group(function () {
                 Route::get('/', [TrainerController::class, 'findAll']);
                 Route::post('/', [TrainerController::class, 'store']);
+                Route::get('{trainer_id}/trainees', [TrainerController::class, 'trainees'])->whereNumber('trainer_id');
                 Route::get('{trainer_id}', [TrainerController::class, 'find']);
                 Route::put('{trainer_id}', [TrainerController::class, 'update']);
                 Route::delete('{trainer_id}', [TrainerController::class, 'delete']);
