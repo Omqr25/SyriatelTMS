@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import PageHeader from "../../../components/ui/PageHeader";
 import Pagination from "../../../components/ui/Pagination";
 import TabBar from "../../../components/ui/TabBar";
@@ -111,17 +112,15 @@ export default function HrSurveysPage() {
   }, [status, page, setParams, version]);
 
   const actions = (
-    <div className={styles.actions}>
-      <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
-      <Button icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || availablePrograms.length === 0}>
-        {t("newSurvey")}
-      </Button>
-    </div>
+    <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
   );
 
   return (
     <div className={styles.stack}>
       <PageHeader title={t("title")} action={actions} />
+      <FloatingActionButton icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || availablePrograms.length === 0}>
+        {t("newSurvey")}
+      </FloatingActionButton>
       <SurveyFailure error={programs.error} t={t} onReload={programs.reload} />
       <TabBar label={t("statusFilter")} prefix="survey-status" panelId="survey-status-panel" embedded
         tabs={filters.map((id) => ({ id, text: t(`status.${id}`) }))}
