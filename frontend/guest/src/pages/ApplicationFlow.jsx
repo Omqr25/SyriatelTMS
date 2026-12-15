@@ -23,13 +23,21 @@ function Verification({ returning, onVerified }) {
       { "cf-turnstile-response": token },
       { signal: controller.signal, headers: { ...requestHeaders(true), "Accept-Language": language } },
     ).then(({ data }) => {
-      if (!data.session) throw new Error();
+      if (controller.signal.aborted) return;
+      if (typeof data?.session !== "string" || !data.session) {
+        setError(t("verification.invalidResponse"));
+        return;
+      }
       onVerified(data.session);
     }).catch((reason) => {
-      if (!controller.signal.aborted) {
-        setError(reason.response?.status >= 500
-          ? t("verification.unavailable")
-          : reason.response?.data?.message || t("verification.failed"));
+      if (controller.signal.aborted) return;
+      const { response } = reason;
+      if (!response) {
+        setError(t("verification.connectionFailed"));
+      } else if (response.status >= 500) {
+        setError(t("verification.unavailable"));
+      } else {
+        setError(response.data?.message || t("verification.failed"));
       }
     });
     return () => controller.abort();
