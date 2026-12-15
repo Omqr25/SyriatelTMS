@@ -2,7 +2,9 @@
 .heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; }
 .heading h2, .panel h2 { margin: 0; font-size: 1rem; }
 .title { font-size: 1.45rem; margin: 0; }
-.programContext { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 390px); align-items: center; gap: 12px 20px; }
+.programContext { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.programContext > * { flex: 2 1 22rem; min-inline-size: 0; }
+.programContext > :first-child { flex: 3 1 24rem; }
 .programContext[data-scoped] {
   padding: 16px;
   background: var(--surface);
@@ -13,9 +15,6 @@
 .programIdentity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; overflow-wrap: anywhere; }
 .programDates { margin: 0; color: var(--ink-700); font-size: .85rem; }
 .historicalRecords { min-inline-size: 0; scroll-margin-block-start: 5.5rem; }
-@media (max-width: 760px) {
-  .programContext { grid-template-columns: minmax(0, 1fr); }
-}
 .heading p, .panel p, .hint { margin: 4px 0 0; color: var(--ink-700); font-size: .84rem; }
 .heading > select { flex: 0 1 auto; width: auto; max-inline-size: 100%; }
 .controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px 12px; }

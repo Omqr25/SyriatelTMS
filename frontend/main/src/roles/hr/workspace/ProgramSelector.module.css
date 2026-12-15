@@ -24,6 +24,9 @@
   text-overflow: ellipsis;
   overflow: hidden;
 }
+.selector[data-wrap-name] { inline-size: 100%; }
+.selector[data-wrap-name] .trigger { block-size: auto; min-block-size: 44px; padding-block: 8px; }
+.selector[data-wrap-name] .value { white-space: normal; overflow-wrap: anywhere; }
 .status { flex: none; }
 .status > span { padding-inline: 6px; }
 .popup {
