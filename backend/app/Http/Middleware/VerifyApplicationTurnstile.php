@@ -6,6 +6,7 @@ use Closure;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -22,21 +23,33 @@ class VerifyApplicationTurnstile
         $hostname = config('services.turnstile.hostname');
         $unavailable = response()->json(['message' => __('messages.turnstile_unavailable')], 503);
         if (blank($secret) || blank($hostname)) {
+            Log::warning('Turnstile verification unavailable.', ['reason' => 'missing_configuration']);
+
             return $unavailable;
         }
 
         try {
-            $response = Http::asForm()->withoutRedirecting()->connectTimeout(2)->timeout(5)
+            $response = Http::asForm()->withoutRedirecting()->connectTimeout(5)->timeout(10)
                 ->post('https://challenges.cloudflare.com/turnstile/v0/siteverify', [
                     'secret' => $secret,
                     'response' => $token,
                     'remoteip' => $request->ip(),
                 ]);
-        } catch (ConnectionException) {
+        } catch (ConnectionException $exception) {
+            Log::warning('Turnstile verification unavailable.', [
+                'reason' => 'connection_failed',
+                'exception' => $exception::class,
+            ]);
+
             return $unavailable;
         }
 
         if (! $response->ok() || ! is_array($response->json())) {
+            Log::warning('Turnstile verification unavailable.', [
+                'reason' => 'unexpected_response',
+                'status' => $response->status(),
+            ]);
+
             return $unavailable;
         }
 
