@@ -252,6 +252,9 @@ export default function Registration() {
   const [params, setParams] = useSearchParams();
   const scrollRestored = useRef(false);
   const query = params.get("search") ?? "";
+  const startFrom = parseDate(params.get("start_from") ?? "");
+  const startThrough = parseDate(params.get("start_through") ?? "");
+  const invalidRange = startFrom && startThrough && startFrom > startThrough;
   const requestedFilter = params.get("filter");
   const filter = ["all", ...phases].includes(requestedFilter) ? requestedFilter : "current";
 
@@ -281,8 +284,23 @@ export default function Registration() {
   const search = useDebouncedValue(query).trim().toLocaleLowerCase();
   const visiblePrograms = programs.filter((program) =>
     program.name.toLocaleLowerCase().includes(search) &&
+    (!startFrom || program.start_date >= startFrom) &&
+    (!startThrough || program.start_date <= startThrough) &&
     (filter === "all" || (filter === "current" ? !program.archived_at : program.phase === filter))
-  );
+  ).sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? ""));
+
+  const activeFilters = [];
+  if (filter !== "current") activeFilters.push({
+    key: "status", label: t(filter === "all" ? "registration.all" : `registration.phases.${filter}`),
+    onRemove: () => setFilter("current"),
+  });
+  for (const [key, value, label] of [
+    ["start_from", startFrom, "startFrom"], ["start_through", startThrough, "startThrough"],
+  ]) {
+    if (value) activeFilters.push({
+      key, label: `${t(`registration.${label}`)} · ${formatDate(value)}`, onRemove: () => setParam(key, ""),
+    });
+  }
 
   const cards = cardPage(visiblePrograms, cardPageSizes.hrPrograms, params.get("page"),
     page => setParam("page", page === 1 ? "" : String(page)));
@@ -327,16 +345,21 @@ export default function Registration() {
       </FloatingActionButton>
       <div className={styles.programList} data-page-scroll="">
         <SearchFilterBar search={{ label: t("registration.search"), value: query, onChange: setQuery }}
-          activeFilters={filter === "current" ? [] : [{
-            key: "status", label: t(filter === "all" ? "registration.all" : `registration.phases.${filter}`),
-            onRemove: () => setFilter("current"),
-          }]}>
+          activeFilters={activeFilters}>
           <Field label={t("common:label.status")}>
             <Select value={filter} onChange={(event) => setFilter(event.target.value)}>
               <option value="current">{t("registration.current")}</option>
               <option value="all">{t("registration.all")}</option>
               {phases.map((phase) => <option key={phase} value={phase}>{t(`registration.phases.${phase}`)}</option>)}
             </Select>
+          </Field>
+          <Field label={t("registration.startFrom")}>
+            <Input type="date" value={startFrom} max={startThrough || undefined}
+              onChange={(event) => setParam("start_from", event.target.value)} />
+          </Field>
+          <Field label={t("registration.startThrough")} error={invalidRange && t("registration.invalidStartRange")}>
+            <Input type="date" value={startThrough} min={startFrom || undefined}
+              onChange={(event) => setParam("start_through", event.target.value)} />
           </Field>
         </SearchFilterBar>
         {!visiblePrograms.length && <p role="status">{t("registration.noMatches")}</p>}
@@ -389,8 +412,7 @@ export default function Registration() {
       {editor && <ProgramEditor program={editor.program} latestStartDate={latestStartDate} onClose={() => setEditor(null)} onSave={async (program, fields) => {
         await save(program, fields);
         if (!program) {
-          setQuery("");
-          setFilter(fields.draft ? "archived" : "current");
+          setParams(fields.draft ? { filter: "archived" } : {}, { replace: true });
         }
       }} reload={reload} />}
       {formProgram && (

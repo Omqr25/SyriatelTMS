@@ -409,3 +409,19 @@ it("restores a program page and resets it when searching across the full list", 
   expect(screen.queryByText("Cohort 7")).toBeNull();
   expect(api.getProgramsApi).toHaveBeenCalledTimes(1);
 });
+
+it("orders by latest start date and includes both boundaries of the selected range", async () => {
+  const programs = [2, 1, 3].map(month => ({
+    ...program, id: month, name: `Cohort ${month}`, start_date: `2030-0${month}-01`,
+  }));
+  api.getProgramsApi.mockResolvedValue({ programs });
+  render(<MemoryRouter><Registration /></MemoryRouter>);
+  await screen.findByText("Cohort 3");
+  const names = () => screen.getAllByRole("heading").map(heading => heading.textContent);
+  expect(names()).toEqual(["Cohort 3", "Cohort 2", "Cohort 1"]);
+  fireEvent.click(button("searchFilter.filters"));
+  fireEvent.change(screen.getByLabelText("registration.startFrom"), { target: { value: "2030-02-01" } });
+  expect(names()).toEqual(["Cohort 3", "Cohort 2"]);
+  fireEvent.change(screen.getByLabelText("registration.startThrough"), { target: { value: "2030-02-01" } });
+  expect(names()).toEqual(["Cohort 2"]);
+});
