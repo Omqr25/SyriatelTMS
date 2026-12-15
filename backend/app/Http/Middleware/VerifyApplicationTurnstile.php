@@ -53,6 +53,17 @@ class VerifyApplicationTurnstile
             return $unavailable;
         }
 
+        $errors = (array) $response->json('error-codes', []);
+        $providerError = in_array('internal-error', $errors, true);
+        $invalidSecret = in_array('missing-input-secret', $errors, true) || in_array('invalid-input-secret', $errors, true);
+        if ($response->json('success') === false && ($providerError || $invalidSecret)) {
+            Log::warning('Turnstile verification unavailable.', [
+                'reason' => $providerError ? 'provider_error' : 'invalid_secret',
+            ]);
+
+            return $unavailable;
+        }
+
         if ($response->json('success') !== true
             || $response->json('hostname') !== $hostname
             || $response->json('action') !== 'trainee_register') {
