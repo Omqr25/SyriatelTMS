@@ -10,7 +10,7 @@ const MAX_YEAR = 9998;
 const isValidYear = (year) => Number.isInteger(year) && year >= MIN_PORTFOLIO_YEAR && year <= MAX_YEAR;
 const decadeOf = (year) => Math.floor(year / 10) * 10;
 
-export default function PortfolioYearPicker({ years, value, onChange }) {
+export default function PortfolioYearPicker({ years, value, onChange, availableYears, yearLabel }) {
   const { t, i18n } = useTranslation("analytics");
   const [open, setOpen] = useState(false);
   const [lastYears, setLastYears] = useState([]);
@@ -20,7 +20,8 @@ export default function PortfolioYearPicker({ years, value, onChange }) {
   const id = useId();
   const number = new Intl.NumberFormat(i18n.language, { useGrouping: false });
   const selected = Number(value);
-  const latest = Math.max(0, ...(years ?? lastYears).map(Number).filter(isValidYear));
+  const title = yearLabel ?? t("trainingYear");
+  const latest = Math.max(0, ...[...(availableYears ?? years ?? lastYears)].map(Number).filter(isValidYear));
   const start = shownDecade ?? decadeOf(isValidYear(selected) ? selected : latest || new Date().getFullYear());
   const end = Math.min(start + 9, MAX_YEAR);
   const label = isValidYear(selected) ? number.format(selected) : t("allYears");
@@ -60,11 +61,11 @@ export default function PortfolioYearPicker({ years, value, onChange }) {
       }
     }}>
     <button ref={trigger} type="button" className={`${fieldStyles.control} ${styles.yearTrigger}`}
-      aria-label={`${t("trainingYear")} – ${label}`} aria-expanded={open} aria-controls={open ? id : undefined}
+      aria-label={`${title} – ${label}`} aria-expanded={open} aria-controls={open ? id : undefined}
       onClick={() => { setShownDecade(null); setOpen(!open); }}>
       <bdi>{label}</bdi><CalendarDays size={16} aria-hidden="true" />
     </button>
-    {open && <div id={id} role="group" aria-label={t("trainingYear")} className={styles.yearPopover}>
+    {open && <div id={id} role="group" aria-label={title} className={styles.yearPopover}>
       <div className={styles.yearHeading}>
         <strong aria-live="polite"><bdi>{number.format(start)}–{number.format(end)}</bdi></strong>
         <div className={styles.yearNavigation}>
@@ -76,7 +77,7 @@ export default function PortfolioYearPicker({ years, value, onChange }) {
       </div>
       <div className={styles.yearSlots}>
         {Array.from({ length: end - start + 1 }, (_, offset) => start + offset).map((year) => <Button key={year}
-          size="sm" variant="ghost" aria-pressed={year === selected}
+          size="sm" variant="ghost" disabled={availableYears && !availableYears.has(year)} aria-pressed={year === selected}
           onClick={() => select(String(year))}>{number.format(year)}</Button>)}
       </div>
       <Button size="sm" variant="ghost" className={styles.yearReset}

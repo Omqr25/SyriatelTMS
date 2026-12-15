@@ -418,18 +418,25 @@ it("restores a program page and resets it when searching across the full list", 
   expect(api.getProgramsApi).toHaveBeenCalledTimes(1);
 });
 
-it("orders by latest start date and includes both boundaries of the selected range", async () => {
-  const programs = [2, 1, 3].map(month => ({
-    ...program, id: month, name: `Cohort ${month}`, start_date: `2030-0${month}-01`,
-  }));
+it("orders by start date and matches every training year independently of registration", async () => {
+  const programs = [
+    { ...program, name: "Cross-year", start_date: "2030-12-31", end_date: "2031-01-01" },
+    { ...program, id: 8, name: "Later", start_date: "2031-02-01", end_date: "2031-03-31" },
+  ];
   api.getProgramsApi.mockResolvedValue({ programs });
   render(<MemoryRouter><Registration /></MemoryRouter>);
-  await screen.findByText("Cohort 3");
+  await screen.findByText("Cross-year");
   const names = () => screen.getAllByRole("heading").map(heading => heading.textContent);
-  expect(names()).toEqual(["Cohort 3", "Cohort 2", "Cohort 1"]);
+  expect(names()).toEqual(["Later", "Cross-year"]);
   fireEvent.click(button("searchFilter.filters"));
-  fireEvent.change(screen.getByLabelText("registration.startFrom"), { target: { value: "2030-02-01" } });
-  expect(names()).toEqual(["Cohort 3", "Cohort 2"]);
-  fireEvent.change(screen.getByLabelText("registration.startThrough"), { target: { value: "2030-02-01" } });
-  expect(names()).toEqual(["Cohort 2"]);
+  fireEvent.click(button("registration.trainingYear – allYears"));
+  expect(button("2032").disabled).toBe(true);
+  fireEvent.click(button("2030"));
+  expect(names()).toEqual(["Cross-year"]);
+  fireEvent.click(button("registration.trainingYear – 2030"));
+  fireEvent.click(button("2031"));
+  expect(names()).toEqual(["Later", "Cross-year"]);
+  fireEvent.click(button("registration.trainingYear – 2031"));
+  fireEvent.click(button("allYears"));
+  expect(button("registration.trainingYear – allYears")).toBeTruthy();
 });

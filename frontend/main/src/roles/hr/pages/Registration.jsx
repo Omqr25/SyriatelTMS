@@ -1,3 +1,4 @@
+import PortfolioYearPicker from "../analytics/PortfolioYearPicker";
 import Pagination from "../../../components/ui/Pagination";
 import { cardPage, cardPageSizes } from "../../../hooks/useCardPage";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -252,9 +253,14 @@ export default function Registration() {
   const [params, setParams] = useSearchParams();
   const scrollRestored = useRef(false);
   const query = params.get("search") ?? "";
-  const startFrom = parseDate(params.get("start_from") ?? "");
-  const startThrough = parseDate(params.get("start_through") ?? "");
-  const invalidRange = startFrom && startThrough && startFrom > startThrough;
+  const availableYears = new Set();
+  for (const program of programs) {
+    const first = Number(program.start_date?.slice(0, 4));
+    const last = Number(program.end_date?.slice(0, 4));
+    for (let year = first; year <= last; year++) availableYears.add(year);
+  }
+  const requestedYear = params.get("year");
+  const trainingYear = availableYears.has(Number(requestedYear)) ? String(Number(requestedYear)) : "";
   const requestedFilter = params.get("filter");
   const selectedPhases = requestedFilter === "all" ? phases
     : phases.filter(phase => requestedFilter?.split(",").includes(phase));
@@ -290,21 +296,16 @@ export default function Registration() {
   const search = useDebouncedValue(query).trim().toLocaleLowerCase();
   const visiblePrograms = programs.filter((program) =>
     program.name.toLocaleLowerCase().includes(search) &&
-    (!startFrom || program.start_date >= startFrom) &&
-    (!startThrough || program.start_date <= startThrough) &&
+    (!trainingYear || (program.start_date <= `${trainingYear}-12-31` && program.end_date >= `${trainingYear}-01-01`)) &&
     (selectedPhases.length ? selectedPhases.includes(program.phase) : !program.archived_at)
   ).sort((a, b) => (b.start_date ?? "").localeCompare(a.start_date ?? ""));
 
   const activeFilters = selectedPhases.map(phase => ({
     key: phase, label: t(`registration.phases.${phase}`), onRemove: () => togglePhase(phase),
   }));
-  for (const [key, value, label] of [
-    ["start_from", startFrom, "startFrom"], ["start_through", startThrough, "startThrough"],
-  ]) {
-    if (value) activeFilters.push({
-      key, label: `${t(`registration.${label}`)} · ${formatDate(value)}`, onRemove: () => setParam(key, ""),
-    });
-  }
+  if (trainingYear) activeFilters.push({
+    key: "year", label: `${t("registration.trainingYear")} · ${trainingYear}`, onRemove: () => setParam("year", ""),
+  });
 
   const cards = cardPage(visiblePrograms, cardPageSizes.hrPrograms, params.get("page"),
     page => setParam("page", page === 1 ? "" : String(page)));
@@ -359,14 +360,11 @@ export default function Registration() {
               </label>
             ))}
           </fieldset>
-          <Field label={t("registration.startFrom")}>
-            <Input type="date" value={startFrom} max={startThrough || undefined}
-              onChange={(event) => setParam("start_from", event.target.value)} />
-          </Field>
-          <Field label={t("registration.startThrough")} error={invalidRange && t("registration.invalidStartRange")}>
-            <Input type="date" value={startThrough} min={startFrom || undefined}
-              onChange={(event) => setParam("start_through", event.target.value)} />
-          </Field>
+          <div className={styles.trainingYear}>
+            <span>{t("registration.trainingYear")}</span>
+            <PortfolioYearPicker availableYears={availableYears} yearLabel={t("registration.trainingYear")}
+              value={trainingYear} onChange={year => setParam("year", year)} />
+          </div>
         </SearchFilterBar>
         {!visiblePrograms.length && <p role="status">{t("registration.noMatches")}</p>}
         <div className={styles.grid}>
