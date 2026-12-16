@@ -30,12 +30,13 @@ class NotificationService
         return $user->sentNotifications()->visibleInInbox()->latest()->orderByDesc('id')->paginate($limit);
     }
 
-    public function received(User $user, int $limit, ?string $filter = null, ?string $search = null): LengthAwarePaginator
+    public function received(User $user, int $limit, ?string $filter = null, ?string $search = null, ?int $notificationId = null): LengthAwarePaginator
     {
         $query = Notification::query()
             ->join('notifieds', 'notifications.id', '=', 'notifieds.notification_id')
             ->where('notifieds.notified_id', $user->id)
             ->visibleInInbox()
+            ->when($notificationId, fn ($query) => $query->where('notifications.id', $notificationId))
             ->with('notifier:id,name')
             ->select('notifications.*', 'notifieds.read_at as recipient_read_at')
             ->withCasts(['recipient_read_at' => 'datetime']);

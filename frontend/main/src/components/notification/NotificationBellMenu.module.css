@@ -1,6 +1,8 @@
 .wrapper {
   position: relative;
   display: inline-flex;
+  flex: none;
+  z-index: 1;
 }
 
 .unreadBadge {
@@ -23,7 +25,7 @@
 .popover {
   position: absolute;
   inset-block-start: calc(100% + 10px);
-  inset-inline-end: 0;
+  inset-inline-start: 0;
   z-index: 55;
   display: flex;
   flex-direction: column;
@@ -520,98 +522,4 @@
     animation: none;
     transition: none;
   }
-}
-
-.pushAnchor {
-  position: absolute;
-  inset-inline-end: calc(100% + 8px);
-  inset-block-start: 50%;
-  transform: translateY(-50%);
-  z-index: 1;
-}
-
-.push {
-  --offset: 28px;
-  --lift: 0px;
-  --reveal: inset(0 0 0 100% round 12px);
-  width: max-content;
-  max-width: calc(100vw - 120px);
-  border-radius: 12px;
-  animation: pushExit 180ms ease-in 5s forwards;
-}
-
-.push:dir(rtl) {
-  --offset: -28px;
-  --reveal: inset(0 100% 0 0 round 12px);
-}
-
-@media (max-width: 960px) {
-  .pushAnchor {
-    inset-inline-end: 12px;
-    inset-block-start: calc(100% + 16px);
-    transform: none;
-  }
-
-  .push { --offset: 8px; --lift: -36px; }
-  .push:dir(rtl) { --offset: -8px; }
-}
-
-.push:focus-within { animation-play-state: paused; }
-@media (hover: hover) {
-  .push:hover { animation-play-state: paused; }
-}
-
-.pushCard {
-  display: flex;
-  align-items: center;
-  padding-inline-end: 3px;
-  border: 1px solid var(--red-200);
-  border-radius: inherit;
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-  animation: pushEnter 320ms cubic-bezier(.2, .75, .25, 1);
-}
-
-.pushCard a,
-.pushCard button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 9px;
-  cursor: pointer;
-}
-
-.pushCard a {
-  gap: 6px;
-  padding-inline: 12px 6px;
-  min-height: 38px;
-  color: var(--ink-900);
-  font-size: 13px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.pushCard a svg { color: var(--red-600); }
-.pushCard:dir(rtl) a svg { transform: scaleX(-1); }
-
-.pushCard button {
-  width: 32px;
-  height: 32px;
-  color: var(--ink-500);
-  background: transparent;
-  border: 0;
-}
-
-.pushCard :is(a, button):hover {
-  background: var(--red-50);
-  color: var(--red-700);
-}
-
-@keyframes pushEnter {
-  from { transform: translate(var(--offset), var(--lift)); clip-path: var(--reveal); opacity: 0; }
-  to { transform: translateX(0); clip-path: inset(0 round 12px); opacity: 1; }
-}
-
-@keyframes pushExit {
-  to { transform: translate(var(--offset), var(--lift)); opacity: 0; }
 }

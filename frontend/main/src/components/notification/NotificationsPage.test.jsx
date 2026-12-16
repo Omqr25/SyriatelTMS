@@ -10,12 +10,13 @@ import {
 import { NotificationProvider, useNotifications } from "../../context/NotificationContext";
 import { ACCESS_TOKEN_KEY } from "../../Api/axios";
 import { subscribeToForegroundPush } from "../../firebase/firebase";
-import NotificationBellMenu from "./NotificationBellMenu";
+import { toast } from "react-toastify";
 import NotificationsPage from "./NotificationsPage";
 import { useAuth } from "../../context/AuthContext";
 import TraineeAnnouncements from "../../roles/trainee/pages/announcement/AnnouncmentPage";
 import { getAnnouncementsTraineeApi } from "../../Api/Trainee/announcementApi";
 
+vi.mock("react-toastify", () => ({ toast: vi.fn() }));
 vi.mock("../../Api/Trainee/announcementApi");
 
 vi.mock("../../Api/notificationApi", () => ({
@@ -413,19 +414,15 @@ it("shows a foreground push at the bell once and keeps silent syncs and opted-ou
   getUnreadCount.mockResolvedValue(1);
   render(
     <MemoryRouter>
-      <NotificationProvider userId={42}>
-        <NotificationBellMenu basePath="/trainee" />
+      <NotificationProvider userId={42} role="TRAINEE">
+        <BadgeCount />
       </NotificationProvider>
     </MemoryRouter>
   );
   const receive = subscribeToForegroundPush.mock.calls.at(-1)[0];
   const push = { recipient_id: "42", notification_id: "7", inbox_path: "/trainee/notification/7" };
   await act(async () => { expect(receive(push)).toBe(false); });
-  const link = screen.getByRole("link", { name: "hr:notificationsPage.newNotification" });
-  expect(link.getAttribute("href")).toBe(push.inbox_path);
-  fireEvent.animationEnd(link.parentElement);
-  fireEvent.click(screen.getByRole("button", { name: "common:action.close" }));
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(toast).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ toastId: "inbox-42-7" }));
 
   await act(async () => {
     receive(push);
@@ -433,5 +430,5 @@ it("shows a foreground push at the bell once and keeps silent syncs and opted-ou
     localStorage.setItem("syriatel-tms:push-disabled:42", "1");
     receive({ ...push, notification_id: "9" });
   });
-  expect(screen.queryByRole("link")).toBeNull();
+  expect(toast).toHaveBeenCalledTimes(1);
 });

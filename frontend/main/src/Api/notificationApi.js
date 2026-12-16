@@ -18,6 +18,7 @@ export function revokeNotificationTokenApi(token, accessToken) {
 export async function getInbox(page, signal, options = {}) {
   const { limit, filter, search } = options ?? {};
   const params = { page };
+  if (options.notificationId) params.notification_id = options.notificationId;
   if (limit) {
     params.limit = limit;
   }

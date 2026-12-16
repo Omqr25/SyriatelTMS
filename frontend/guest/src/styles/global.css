@@ -15,6 +15,7 @@
   --red-200: #f8c6c9;
   --red-700: #b90913;
   --amber-50: #fff5e0;
+  --green-700: #0b7a52;
   --amber-700: #9a5b00;
   --blue-50: #e9f1ff;
   --blue-700: #1f4fb4;
@@ -36,6 +37,7 @@
   --red-200: #693440;
   --red-700: #ff9198;
   --amber-50: #362b1c;
+  --green-700: #85d9b6;
   --amber-700: #f6cb81;
   --blue-50: #202f48;
   --blue-700: #9cc2ff;
@@ -46,12 +48,12 @@
   outline-offset: 3px;
 }
 
-[data-theme="dark"] .Toastify__close-button--light { color: var(--ink-700); }
-
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after {
+  *:not(.Toastify__progress-bar--animated), *::before, *::after {
     animation-duration: .01ms !important;
+  }
+  *, *::before, *::after {
     transition-duration: .01ms !important;
   }
 }

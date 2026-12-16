@@ -35,8 +35,6 @@ export default function NotificationBellMenu({
     unreadCount = null,
     countUnavailable = false,
     revision = 0,
-    foregroundPush,
-    dismissPush,
     refresh,
   } = useNotifications() ?? {};
 
@@ -223,15 +221,6 @@ export default function NotificationBellMenu({
     { id: "unread", text: t("hr:notificationsPage.tabs.unread"), count: unreadCount ?? undefined },
   ];
 
-  useEffect(() => {
-    if (open && foregroundPush) dismissPush();
-  }, [open, foregroundPush, dismissPush]);
-
-  const pushPath = foregroundPush?.inbox_path;
-  const pushTarget = pushPath === `${inboxPath}/${foregroundPush?.notification_id}`
-    || (basePath === "/trainee" && /^\/trainee\/surveys\/[1-9]\d*$/.test(pushPath))
-    ? pushPath : inboxPath;
-
   const justNowLabel = t("hr:notificationsPage.justNow");
 
   return (
@@ -263,26 +252,6 @@ export default function NotificationBellMenu({
           </span>
         )}
       </button>
-
-      <div role="status" className={styles.pushAnchor}>
-        {foregroundPush && !open && (
-          <div key={foregroundPush.notification_id} className={styles.push}
-            onAnimationEnd={(event) => {
-              if (event.target === event.currentTarget) dismissPush();
-            }}
-          >
-            <div className={styles.pushCard}>
-              <Link to={pushTarget} onClick={dismissPush}>
-                {t("hr:notificationsPage.newNotification")}
-                <ChevronRight size={16} aria-hidden="true" />
-              </Link>
-              <button type="button" aria-label={t("common:action.close")} onClick={dismissPush}>
-                <X size={16} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
 
       {open && (
         <>
