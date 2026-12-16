@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -36,7 +37,9 @@ function firebaseWorkerAssets() {
   };
 }
 
+const root = fileURLToPath(new URL('.', import.meta.url));
+
 export default defineConfig(({ mode, command }) => {
-  apiBaseUrl(loadEnv(mode, process.cwd()).VITE_API_URL, command === 'build' || mode === 'production');
-  return { resolve: { dedupe: ['react', 'react-dom', 'react-toastify', 'lucide-react'] }, plugins: [react(), firebaseWorkerAssets()] };
+  apiBaseUrl(loadEnv(mode, root).VITE_API_URL, command === 'build' || mode === 'production');
+  return { root, resolve: { dedupe: ['react', 'react-dom', 'react-toastify', 'lucide-react'] }, plugins: [react(), firebaseWorkerAssets()] };
 });
