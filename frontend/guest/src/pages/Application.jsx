@@ -121,7 +121,6 @@ export default function Application({ session, onExpired, onSubmitted }) {
       case "AcademicMajor":
       case "YearOfStudy":
       case "TechnicalSkills":
-      case "comments":
         return !value ? t("form.errors.required") : "";
       default:
         return "";
@@ -218,7 +217,9 @@ export default function Application({ session, onExpired, onSubmitted }) {
     formData.append("commitment", form.availability === "yes" ? 1 : 0);
     formData.append("previous_training", form.previous === "yes" ? 1 : 0);
     formData.append("how_heard", form.source);
-    formData.append("additional_info", form.comments);
+    if (form.comments.trim()) {
+      formData.append("additional_info", form.comments.trim());
+    }
     formData.append("home_address", form.address);
     formData.append("university", form.UniversityName);
     formData.append("field_of_study", form.FieldOfStudy);
@@ -579,7 +580,7 @@ export default function Application({ session, onExpired, onSubmitted }) {
 
           <div className={styles.fullField}>
             <label htmlFor="comments">
-              {t("form.comments")} <em>*</em>
+              {t("form.comments")}
             </label>
             <textarea
               id="comments"
@@ -589,7 +590,6 @@ export default function Application({ session, onExpired, onSubmitted }) {
               onBlur={() => handleBlur("comments")}
               placeholder={t("form.placeholders.comments")}
               rows={5}
-              required
               className={
                 touched.comments && errors.comments ? styles.inputError : ""
               }

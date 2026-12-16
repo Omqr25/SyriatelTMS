@@ -132,7 +132,7 @@ const en = {
     availability: "Availability for the internship with full commitment",
     previous: "Previous training history in Syriatel",
     how: "How did you hear about the program?",
-    comments: "Additional Comments or Information",
+    comments: "Additional Comments or Information (optional)",
     chooseFile: "Choose File",
     noFile: "No file chosen",
     fileLimit: "5 MB · PDF page limit: {{pages}}",
