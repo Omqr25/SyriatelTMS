@@ -106,6 +106,7 @@
     "interviewValidation": {
       "supervisor": "Select a supervisor.",
       "date": "Select an interview date.",
+      "nonWorkingDay": "Interviews cannot be scheduled on Fridays or Saturdays.",
       "pastDate": "Select today or a later date.",
       "time": "Select an interview time.",
       "pastTime": "Select a time later than now in Damascus.",

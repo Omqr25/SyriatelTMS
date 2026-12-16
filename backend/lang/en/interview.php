@@ -13,6 +13,7 @@ return [
     'not_started' => 'You can submit the interview evaluation once the scheduled start time is reached.',
     'feedback_pending' => 'Interview feedback is unavailable.',
     'invalid_time' => 'Enter a valid interview date and time.',
+    'non_working_day' => 'Interviews cannot be scheduled on Fridays or Saturdays.',
     'scheduling_hours' => 'The interview time must be between 08:30 and 15:00 Damascus time.',
     'duration_range' => 'Choose an interview duration from 15 minutes to 3 hours, in whole minutes.',
     'invalid_coordinates' => 'Choose valid map coordinates (both latitude and longitude).',
