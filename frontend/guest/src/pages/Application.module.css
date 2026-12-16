@@ -49,15 +49,6 @@
   margin: 0 0 10px;
   line-height: 1.6;
 }
-.groupBadge {
-  display: inline-block;
-  background: light-dark(#fee2e2, var(--red-50));
-  color: light-dark(#b91c1c, var(--red-700));
-  font-size: 12px;
-  font-weight: 700;
-  padding: 4px 12px;
-  border-radius: 20px;
-}
 .form {
   background: light-dark(#fff, var(--surface));
   border: 1px solid light-dark(#e6e7eb, var(--ink-200));

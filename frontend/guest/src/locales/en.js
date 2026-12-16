@@ -260,7 +260,6 @@ const en = {
       { value: "Hi-Tech Exhibition", label: "Hi-Tech Exhibition" },
       { value: "other", label: "Other" },
     ],
-    group: "Active Group",
     placeholders: {
       name: "Enter your full name",
       email: "you@example.com",

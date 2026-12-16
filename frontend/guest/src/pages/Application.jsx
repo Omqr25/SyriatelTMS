@@ -334,9 +334,6 @@ export default function Application({ session, onExpired, onSubmitted }) {
             {t("form.title")} <strong>{t("form.titleAccent")}</strong>
           </h1>
           <p>{t("form.intro")}</p>
-          <div className={styles.groupBadge}>
-            {t("form.group")}: <strong>{Group}</strong>
-          </div>
         </header>
 
         <form onSubmit={handleSubmit} className={styles.form} noValidate>
