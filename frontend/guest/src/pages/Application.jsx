@@ -503,6 +503,7 @@ export default function Application({ session, onExpired, onSubmitted }) {
             <FileField
               name="academicQualification"
               label={t("form.qualification")}
+              guidance={t("form.qualificationGuidance")}
               hint={t("form.fileLimit", { pages: 5 })}
               file={files.academicQualification}
               onChange={handleFileChange}
@@ -722,6 +723,7 @@ function FileField({
   name,
   label,
   hint,
+  guidance,
   file,
   onChange,
   required = false,
@@ -729,6 +731,10 @@ function FileField({
   error,
 }) {
   const { t } = useTranslation();
+  const describedBy = [
+    guidance && `${name}-guidance`,
+    error && `${name}-error`,
+  ].filter(Boolean).join(" ");
   return (
     <div
       className={`${styles.fileField} ${
@@ -754,10 +760,15 @@ function FileField({
           id={name}
           accept={type}
           aria-invalid={Boolean(error)}
-          aria-describedby={error ? `${name}-error` : undefined}
+          aria-describedby={describedBy || undefined}
           onChange={(event) => onChange(event, name)}
         />
       </div>
+      {guidance && (
+        <small id={`${name}-guidance`} className={styles.fileGuidance}>
+          {guidance}
+        </small>
+      )}
       {error && (
         <span id={`${name}-error`} className={styles.errorText}>
           <AlertCircle size={14} /> {error}
