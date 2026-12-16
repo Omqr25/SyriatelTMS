@@ -273,6 +273,9 @@
   },
 
   "supervisors": {
+    "currentTrainees": "المتدربون الحاليون لدى {{name}}",
+    "loadingTrainees": "جارٍ تحميل المتدربين…",
+    "noCurrentTrainees": "لا يوجد متدربون حاليًا لدى هذا المشرف.",
     "created": "تم إنشاء حساب المشرف.",
     "listTitle": "قائمة المشرفين",
     "add": "إضافة مشرف جديد",

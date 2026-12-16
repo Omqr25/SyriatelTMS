@@ -226,6 +226,29 @@ class CurrentHrProgramRecordsTest extends TestCase
             ->assertOk()->assertJsonPath('data.path', "/supervisor/interviews?record={$interview->id}");
     }
 
+    public function test_current_trainees_are_filtered_by_trainer_before_pagination(): void
+    {
+        $this->travelTo(Carbon::parse('2030-07-12'));
+        $hr = $this->attendanceUser(UserRole::TRAINING_TEAM);
+        $department = Department::factory()->create();
+        [$trainer, $other] = Trainer::factory()->count(2)->for($department)->create(['user_id' => User::factory()]);
+        $program = $this->program();
+        $create = fn ($owner, $program, $status = TraineeStatus::ACTIVE) => Trainee::factory()
+            ->for($owner)->for($department)->for(User::factory())
+            ->for(Application::factory()->forProgram($program))->create(['status' => $status]);
+
+        $first = $create($trainer, $program);
+        $create($trainer, $program);
+        $create($other, $program);
+        $create($trainer, $program, TraineeStatus::COMPLETED);
+        $create($trainer, $this->program(['archived_at' => now()]));
+
+        $this->actingAs($hr, 'api')
+            ->getJson("/api/v1/hr/current/trainees?trainer_id={$trainer->id}&status=active&limit=1&page=2")
+            ->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.id', $first->id);
+        $this->getJson('/api/v1/hr/current/trainees?trainer_id=invalid')->assertUnprocessable();
+    }
+
     private function program(array $overrides = []): TrainingProgram
     {
         return TrainingProgram::factory()->create($overrides + [
