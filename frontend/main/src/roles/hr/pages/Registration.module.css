@@ -32,20 +32,34 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.bold{
-    font-weight: 700;
+.bold {
+  font-weight: 700;
+  min-inline-size: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.value{
-    font-weight: 400;
-    color: var(--ink-500);
+.value {
+  font-weight: 400;
+  color: var(--ink-500);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .card {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
+  height: 100%;
 }
-.programLink { cursor: pointer; }
+.programLink {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  height: 100%;
+  min-inline-size: 0;
+  cursor: pointer;
+}
 .programLink:is(:hover, :focus-visible) {
   background-color: color-mix(in srgb, var(--red-600) 5%, var(--surface));
 }
@@ -56,10 +70,96 @@
   color: var(--ink-700);
 }
 
+.programHeading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline-end: 36px;
+  min-inline-size: 0;
+}
 
-.programHeading { padding-inline-end: 32px; }
+.programIcon {
+  flex-shrink: 0;
+}
 
-.card h3 { overflow-wrap: anywhere; }
+.titleViewport {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.titleClone {
+  display: none;
+}
+
+.card:is(:hover, :has(.programLink:focus-visible)) .titleViewport[data-overflowing="true"] .title {
+  display: flex;
+  width: max-content;
+  overflow: visible;
+  text-overflow: clip;
+  animation: program-name-marquee var(--marquee-duration, 6s) linear infinite;
+}
+
+.card:is(:hover, :has(.programLink:focus-visible)) .titleViewport[data-overflowing="true"] .titleText,
+.card:is(:hover, :has(.programLink:focus-visible)) .titleViewport[data-overflowing="true"] .titleClone {
+  display: inline-block;
+  flex: none;
+  padding-inline-end: 2.5rem;
+}
+
+@keyframes program-name-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(var(--marquee-shift, -50%)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card:is(:hover, :has(.programLink:focus-visible)) .titleViewport[data-overflowing="true"] .title {
+    display: block;
+    width: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    animation: none;
+  }
+
+  .card:is(:hover, :has(.programLink:focus-visible)) .titleViewport[data-overflowing="true"] .titleClone {
+    display: none;
+  }
+
+  .card:is(:hover, :has(.programLink:focus-visible)) .titleViewport[data-overflowing="true"] .titleText {
+    display: inline;
+    padding-inline-end: 0;
+  }
+}
+
+.phaseRow {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.dateList {
+  display: grid;
+  gap: 6px;
+  margin-block-start: auto;
+  padding-block-start: 4px;
+}
+
+.dateRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-inline-size: 0;
+}
 
 .error {
   display: flex;

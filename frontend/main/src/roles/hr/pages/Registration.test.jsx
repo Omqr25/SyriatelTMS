@@ -409,3 +409,28 @@ it("restores a program page and resets it when searching across the full list", 
   expect(screen.queryByText("Cohort 7")).toBeNull();
   expect(api.getProgramsApi).toHaveBeenCalledTimes(1);
 });
+
+it("marks overflowing program names for marquee while keeping one accessible heading name", async () => {
+  const longName = "Very Long Training Program Name For Seamless Marquee Overflow Behavior";
+  const originalClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+  const originalScrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth");
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, get() { return this.tagName === "DIV" ? 180 : 0; } });
+  Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get() { return this.tagName === "H3" ? 420 : 0; } });
+
+  try {
+    api.getProgramsApi.mockResolvedValue({
+      can_manage: true, can_archive: false, latest_start_date: "2032-12-31", programs: [{ ...program, name: longName }],
+    });
+    render(<MemoryRouter><Registration /></MemoryRouter>);
+    const heading = await screen.findByRole("heading", { name: longName });
+    const viewport = heading.parentElement;
+    expect(viewport.getAttribute("data-overflowing")).toBe("true");
+    expect(heading.style.getPropertyValue("--marquee-shift")).toBe("-50%");
+    expect(heading.querySelectorAll("[aria-hidden='true']")).toHaveLength(1);
+  } finally {
+    if (originalClientWidth) Object.defineProperty(HTMLElement.prototype, "clientWidth", originalClientWidth);
+    else delete HTMLElement.prototype.clientWidth;
+    if (originalScrollWidth) Object.defineProperty(HTMLElement.prototype, "scrollWidth", originalScrollWidth);
+    else delete HTMLElement.prototype.scrollWidth;
+  }
+});

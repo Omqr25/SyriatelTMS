@@ -240,6 +240,62 @@ function ProgramEditor({ program, latestStartDate, onClose, onSave, reload }) {
   );
 }
 
+function ProgramName({ name }) {
+  const viewportRef = useRef(null);
+  const headingRef = useRef(null);
+  const [marquee, setMarquee] = useState({ active: false, duration: 6, rtl: false });
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    const heading = headingRef.current;
+    if (!viewport || !heading) return;
+
+    const measure = () => {
+      if (viewport.matches?.(":hover")) return;
+      const textWidth = heading.scrollWidth;
+      const viewWidth = viewport.clientWidth;
+      const active = viewWidth > 0 && textWidth > viewWidth + 1;
+      const rtl = typeof getComputedStyle === "function"
+        && getComputedStyle(heading).direction === "rtl";
+      const duration = Math.max(4, Math.round((textWidth / 45) * 10) / 10);
+      setMarquee((prev) =>
+        prev.active === active && prev.duration === duration && prev.rtl === rtl
+          ? prev
+          : { active, duration, rtl },
+      );
+    };
+
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [name]);
+
+  return (
+    <div
+      ref={viewportRef}
+      dir="auto"
+      className={styles.titleViewport}
+      data-overflowing={marquee.active ? "true" : undefined}
+    >
+      <h3
+        ref={headingRef}
+        className={styles.title}
+        style={marquee.active ? {
+          "--marquee-duration": `${marquee.duration}s`,
+          "--marquee-shift": marquee.rtl ? "50%" : "-50%",
+        } : undefined}
+      >
+        <span className={styles.titleText}>{name}</span>
+        {marquee.active && (
+          <span className={styles.titleClone} aria-hidden="true">{name}</span>
+        )}
+      </h3>
+    </div>
+  );
+}
+
 export default function Registration() {
   const navigate = useNavigate();
   const { t } = useTranslation("hr");
@@ -345,17 +401,21 @@ export default function Registration() {
             <section key={program.id} className={styles.card}>
               <Card as={Link} to={`/hr/dashboard?tab=analytics&training_program_id=${program.id}`}
                 aria-label={program.name} className={`${layout.metricLink} ${styles.programLink}`}>
-                <div className={`${styles.flex} ${styles.programHeading}`}>
-                  <School color="#e60000" size={22} aria-hidden="true" />
-                  <h3>{program.name}</h3>
+                <div className={styles.programHeading}>
+                  <School className={styles.programIcon} color="#e60000" size={22} aria-hidden="true" />
+                  <ProgramName name={program.name} />
+                </div>
+                <div className={styles.phaseRow}>
                   <Badge tone={phaseTones[program.phase]}>{t(`registration.phases.${program.phase}`)}</Badge>
                 </div>
-                {Object.entries(dateLabels).map(([key, label]) => (
-                  <div key={key} className={styles.flex}>
-                    <span className={styles.bold}>{t(`registration.${label}`)}:</span>
-                    <p className={styles.value} dir="ltr">{formatDate(program[key])}</p>
-                  </div>
-                ))}
+                <div className={styles.dateList}>
+                  {Object.entries(dateLabels).map(([key, label]) => (
+                    <div key={key} className={styles.dateRow}>
+                      <span className={styles.bold}>{t(`registration.${label}`)}:</span>
+                      <p className={styles.value} dir="ltr">{formatDate(program[key])}</p>
+                    </div>
+                  ))}
+                </div>
               </Card>
               <ProgramActions program={program} actions={[
                 ...(!program.is_draft && isHistoricalProgram(program) ? [{
