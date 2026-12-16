@@ -124,6 +124,7 @@ const en = {
     year: "Year of Study",
     gpa: "Overall Grade Point Average (GPA)",
     qualification: "Academic Qualification",
+    qualificationGuidance: "If you haven’t graduated yet, upload a photo of your university ID.",
     cv: "CV",
     nationalId: "National ID (Both sides in one file)",
     photo: "Personal Photo",

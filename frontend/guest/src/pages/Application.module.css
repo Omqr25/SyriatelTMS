@@ -126,6 +126,11 @@
 .fileField {
   min-width: 0;
 }
+.fileGuidance {
+  font-size: 12px;
+  line-height: 1.5;
+  color: light-dark(#5b616c, var(--ink-500));
+}
 .fileBox {
   position: relative;
   border: 1px dashed light-dark(#d4d7df, var(--ink-200));
