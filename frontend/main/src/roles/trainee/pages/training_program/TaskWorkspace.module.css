@@ -164,11 +164,7 @@
   color: var(--ink-500);
   text-align: center;
 }
-.upload input {
-  max-width: 100%;
-  font-size: 12px;
-}
-.upload span {
+.upload > span {
   font-size: 12px;
 }
 .filename {
