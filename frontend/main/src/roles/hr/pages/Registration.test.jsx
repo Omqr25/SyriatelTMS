@@ -221,15 +221,15 @@ it("archives and restores the card through separate confirmations", async () => 
   fireEvent.click(action("registration.archive"));
   expect(api.setProgramArchivedApi).not.toHaveBeenCalled();
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "registration.archive" }));
-  await waitFor(() => expect(screen.queryByRole("heading", { name: program.name })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.setProgramArchivedApi).toHaveBeenCalledWith(7, true, 1);
-  fireEvent.click(button("searchFilter.activeFilters"));
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
+  fireEvent.click(await screen.findByRole("button", { name: "searchFilter.activeFilters" }));
+  expect(screen.getByRole("combobox").value).toBe("archived");
   fireEvent.click(action("registration.restore"));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "registration.restore" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.setProgramArchivedApi).toHaveBeenCalledWith(7, false, 2);
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "current" } });
+  await waitFor(() => expect(screen.getByRole("combobox").value).toBe("current"));
   expect(screen.getByRole("heading", { name: program.name })).toBeTruthy();
 });
 
