@@ -308,3 +308,19 @@ test("enables the trainee leave FAB only after eligibility is loaded", async () 
   fireEvent.click(action);
   expect(screen.getByRole("dialog")).toBeTruthy();
 });
+
+test.each(["Request leave", "Edit request"])("%s allows the same 2,000-character reason", async action => {
+  mount("TRAINEE");
+  clickedTab("My Leave Requests");
+  await screen.findByRole("button", { name: "Edit request" });
+  fireEvent.click(screen.getByRole("button", { name: action }));
+  const reason = within(screen.getByRole("dialog")).getByLabelText("Reason");
+  expect(reason.required).toBe(true);
+  expect(reason.maxLength).toBe(2000);
+  expect(screen.getByText("Enter at most 2000 characters.")).toBeTruthy();
+  for (const length of [1999, 2000]) {
+    const value = "س".repeat(length);
+    fireEvent.change(reason, { target: { value } });
+    expect(reason.value).toBe(value);
+  }
+});

@@ -57,7 +57,18 @@
 }
 
 
-.programHeading { padding-inline-end: 32px; }
+.programHeading {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 6px;
+  padding-inline-end: 32px;
+}
+
+.programHeading > span {
+  grid-area: 2 / 2;
+  justify-self: start;
+}
 
 .card h3 { overflow-wrap: anywhere; }
 

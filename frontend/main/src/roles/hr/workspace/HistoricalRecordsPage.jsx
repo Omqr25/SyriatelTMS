@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Archive, Award, ClipboardList, Eye, FileText } from "lucide-react";
+import { Archive, Award, ClipboardList, Eye } from "lucide-react";
 import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import api from "../../../Api/axios";
@@ -270,14 +270,6 @@ export default function HistoricalRecordsPage() {
           <Badge tone="neutral">{t(`registration.phases.${archived ? "archived" : "completed"}`)}</Badge>
           <Badge>{t("workspace.readOnly")}</Badge>
         </div>
-        <div className={styles.links}>
-          <HistoryLink icon={FileText} to={`/hr/reports?${context}`}>{t("nav.reports")}</HistoryLink>
-          {program.lifecycle_phase === "completed" &&
-            <HistoryLink icon={Award} to={`/hr/certificates?tab=issuance&program=${program.id}&${context}`}>{t("workspace.issueCertificates")}</HistoryLink>}
-          <HistoryLink icon={Archive} to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&${context}`}>{t("certificates:archive.open")}</HistoryLink>
-          {!archived && program.lifecycle_phase === "completed" &&
-            <HistoryLink icon={ClipboardList} to="/hr/content?tab=surveys">{label("surveyWorkspace")}</HistoryLink>}
-        </div>
       </Card>
       <div className={styles.tabStrip}>
         <TabBar label={label("title")} tabs={tabs.map(id => ({ id, text: label(id) }))} prefix="historical-records"
@@ -300,8 +292,19 @@ export default function HistoricalRecordsPage() {
               [label("programId"), program.id], [label("description"), program.description],
             ]} />
           </Card>
+          <Card className={styles.links}>
+            <strong>{label("programSurveys")} ({overview.data.survey_count ?? "—"})</strong>
+            <Button icon={ClipboardList} variant="secondary" onClick={() => select("surveys")}>
+              {label("viewSurveys")}
+            </Button>
+          </Card>
           <EnglishScoreImportHistory key={programId} programId={programId} />
         </> : <>
+          {tab === "certificates" && <div className={styles.links}>
+            {overview.data.can_issue_certificates && !archived && program.lifecycle_phase === "completed" &&
+              <HistoryLink icon={Award} to={`/hr/certificates?tab=issuance&program=${program.id}&${context}`}>{t("workspace.issueCertificates")}</HistoryLink>}
+            <HistoryLink icon={Archive} to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&${context}`}>{label("certificateArchive")}</HistoryLink>
+          </div>}
           {tab === "certificates" && <div className={styles.controls}>
             <Field label={t("workspace.records")}>
               <Select value={kind} onChange={(event) => selectRecordView(event.target.value)}>
