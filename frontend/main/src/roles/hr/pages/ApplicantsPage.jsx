@@ -142,7 +142,6 @@ export default function ApplicantsPage() {
     { key: "email", header: c("label.email") },
     {
       key: "gpa",
-      align: "center",
       compact: true,
       ...sortableHeader("gpa", c("label.gpa")),
       render: (a) => (
@@ -157,7 +156,6 @@ export default function ApplicantsPage() {
     },
     {
       key: "english_test_score",
-      align: "center",
       compact: true,
       ...sortableHeader("english_test_score", t("englishScores:score")),
       render: (a) => (
@@ -173,7 +171,6 @@ export default function ApplicantsPage() {
     },
     {
       key: "status",
-      align: "center",
       compact: true,
       ...sortableHeader("status", c("label.status")),
       render: (a) => <StatusBadge status={a.status} />,

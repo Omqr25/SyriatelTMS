@@ -67,12 +67,12 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
       ),
     },
     {
-      key: "seats", align: "center", compact: true, header: t("positions.seats"), render: (row) => t("positions.seatRange", {
+      key: "seats", compact: true, header: t("positions.seats"), render: (row) => t("positions.seatRange", {
         min: number.format(row.min_seats), max: number.format(row.max_seats),
       }),
     },
     {
-      key: "embedding_status", align: "center", compact: true, header: t("positions.indexing"), render: (row) => (
+      key: "embedding_status", compact: true, header: t("positions.indexing"), render: (row) => (
         <div className={styles.rowMeta}>
           <MatchingStatus status={row.embedding_status} namespace="positions.status" />
           {row.embedding_error && <span className={styles.muted}>{t("positions.indexingFailed")}</span>}

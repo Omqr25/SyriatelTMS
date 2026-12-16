@@ -94,20 +94,20 @@ export default function InterviewsPage() {
     },
     { key: 'supervisor', header: t('interviews.supervisor'), render: (row) => row.supervisor?.name ?? '—' },
     {
-      key: 'date', align: 'center', compact: true, header: t('interviews.date'),
+      key: 'date', compact: true, header: t('interviews.date'),
       render: (row) => <bdi>{row.starts_at?.slice(0, 10) || row.time?.split(' ')[0] || '—'}</bdi>,
     },
     {
-      key: 'time', align: 'center', compact: true, header: t('interviews.time'),
+      key: 'time', compact: true, header: t('interviews.time'),
       render: (row) => <bdi>{row.starts_at?.slice(11, 16) || row.time?.split(' ')[1] || '—'}</bdi>,
     },
     { key: 'location', header: t('interviews.location') },
     {
-      key: 'status', align: 'center', compact: true, header: t('common:label.status'),
+      key: 'status', compact: true, header: t('common:label.status'),
       render: (row) => <StatusBadge kind="applicant" status={row.status} />,
     },
     {
-      key: 'rating', align: 'center', compact: true, header: t('interviews.rating'),
+      key: 'rating', compact: true, header: t('interviews.rating'),
       render: (row) => row.evaluation != null ? <span className={styles.good}>{row.evaluation} %</span>
         : <span className={styles.muted}>{t('interviews.pendingRating')}</span>,
     },

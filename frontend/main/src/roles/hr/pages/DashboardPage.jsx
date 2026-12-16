@@ -189,7 +189,7 @@ function DepartmentTable({ rows, supervisor = false, onSelect }) {
         : <bdi>{name}</bdi>;
     } },
     ...["enrolled", "active", "completed", "inactive", "dismissed", "completion"].map((key) => ({
-      key, align: "center",
+      key,
       header: key === "inactive" ? t("inactive") : key === "completion" ? t("completedCohortRate") : label(key),
       render: (row) => value(row[key]),
     })),

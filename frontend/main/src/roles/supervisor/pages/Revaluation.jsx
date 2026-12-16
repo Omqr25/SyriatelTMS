@@ -79,7 +79,6 @@ export default function Revaluation({ requests, refresh }) {
   const columns = [
     {
       key: "id",
-      align: "center",
       compact: true,
       header: t("trainees.traineeId"),
       render: (tr) => <span className={styles.id}>#{tr.trainee.id}</span>,
@@ -91,7 +90,6 @@ export default function Revaluation({ requests, refresh }) {
     },
     {
       key: "status",
-      align: "center",
       compact: true,
       header: t("label.status", { ns: "common" }),
       render: (tr) => t(`evaluation:${requestStatus[tr.status]}`),
@@ -103,14 +101,12 @@ export default function Revaluation({ requests, refresh }) {
     },
     {
       key: "created_at",
-      align: "center",
       compact: true,
       header: t("evaluation:requestDate"),
       render: requestDate,
     },
     {
       key: "score",
-      align: "center",
       compact: true,
       header: t("evaluation:overall"),
       render: ({ evaluation }) => <bdi>{evaluation?.overall_rating == null ? "—" : `${evaluation.overall_rating} / 5`}</bdi>,

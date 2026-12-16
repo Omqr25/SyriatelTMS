@@ -166,6 +166,11 @@ async function downloadReportPdf(report, t, language) {
         margin-top: 20px;
       }
 
+      .pdf-report th, .pdf-report td {
+        text-align: start;
+        overflow-wrap: anywhere;
+      }
+
       .pdf-report th {
         background: #e60000;
         color: #ffffff;
@@ -177,7 +182,7 @@ async function downloadReportPdf(report, t, language) {
         padding: 12px;
       }
 
-      .pdf-report .number {
+      .pdf-report th:last-child, .pdf-report .number {
         text-align: center;
       }
 

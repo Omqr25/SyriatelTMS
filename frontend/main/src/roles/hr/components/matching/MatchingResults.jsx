@@ -169,7 +169,7 @@ function PlacementResults({ run, program, positions, locks, canLock, onLockChang
         ? <span className={styles.muted}>{t([`unassigned.${row.unassigned_reason}`, "unassigned.generic"])}</span>
         : <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi>,
     },
-    { key: "score", align: "center", compact: true, header: t("score"), render: (row) => <bdi>{formatScore(row.score, i18n.language)}</bdi> },
+    { key: "score", compact: true, header: t("score"), render: (row) => <bdi>{formatScore(row.score, i18n.language)}</bdi> },
     {
       key: "flags", align: "center", compact: true, header: t("review"), render: (row) => (
         <div className={styles.controls}>
@@ -205,7 +205,7 @@ function PlacementResults({ run, program, positions, locks, canLock, onLockChang
           <PaginatedTable key={run.id}
             columns={[
               { key: "position_title", header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
-              ...["min_seats", "max_seats", "assigned_count", "deficit"].map((key) => ({ key, align: "center", compact: true, header: t(`positions.${key}`), render: (row) => number.format(row[key]) })),
+              ...["min_seats", "max_seats", "assigned_count", "deficit"].map((key) => ({ key, compact: true, header: t(`positions.${key}`), render: (row) => number.format(row[key]) })),
             ]}
             rows={run.unfilled_positions}
             rowKey="position_id"
