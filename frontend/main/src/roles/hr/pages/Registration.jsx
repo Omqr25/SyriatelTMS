@@ -345,7 +345,7 @@ export default function Registration() {
             <section key={program.id} className={styles.card}>
               <Card as={Link} to={`/hr/dashboard?tab=analytics&training_program_id=${program.id}`}
                 aria-label={program.name} className={`${layout.metricLink} ${styles.programLink}`}>
-                <div className={`${styles.flex} ${styles.programHeading}`}>
+                <div className={styles.programHeading}>
                   <School color="#e60000" size={22} aria-hidden="true" />
                   <h3>{program.name}</h3>
                   <Badge tone={phaseTones[program.phase]}>{t(`registration.phases.${program.phase}`)}</Badge>

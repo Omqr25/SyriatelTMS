@@ -32,6 +32,7 @@ export default function AttendanceDialog({ dialog, close, submit, busy, bounds }
   const participants = useAttendanceData(action === "recordAbsence" ? "absence/eligible-trainees" : null);
   const absence = action === "recordAbsence" || action === "editAbsence";
   const leave = action === "requestLeave" || action === "editLeave";
+  const reasonLimit = leave ? 2000 : 255;
   const confirmation = !absence && !leave;
   const canRecord = action !== "recordAbsence" || Boolean(participants.result?.data.length);
 
@@ -91,13 +92,14 @@ export default function AttendanceDialog({ dialog, close, submit, busy, bounds }
         )}
         {participants.error && <AttendanceError reload={participants.reload} />}
         {!confirmation && (
-          <Field localizeValidation label={t("field.reason")}>
+          <Field localizeValidation label={t("field.reason")}
+            help={leave ? t("common:formValidation.tooLong", { limit: reasonLimit }) : undefined}>
             <Textarea
               name="reason"
               value={values.reason ?? ""}
               onChange={(event) => updateField("reason", event.target.value)}
               required
-              maxLength={action === "editLeave" ? 2000 : 255}
+              maxLength={reasonLimit}
             />
           </Field>
         )}

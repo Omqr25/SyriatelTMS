@@ -65,6 +65,12 @@ final class CertificateIssuanceRoster
         ];
     }
 
+    public function hasIssuanceActions(TrainingProgram $program): bool
+    {
+        return $program->archived_at === null && $program->hasEnded()
+            && $this->query($program)->whereIn('status', ['ready', 'excluded', 'fired', 'failed'])->exists();
+    }
+
     /** Aggregate the issuance roster without loading identities, templates, or certificates. */
     public function statusCounts(TrainingProgram $program): array
     {

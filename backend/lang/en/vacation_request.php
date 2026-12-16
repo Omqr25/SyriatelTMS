@@ -1,5 +1,6 @@
 <?php
 return [
+    'reason_max' => 'Enter a leave reason of at most :max characters.',
     'unauthorized_update'=>'You are not allowed to update this vacation request.',
     'not_pending_update'=>'Only pending vacation requests can be updated.',
     'unauthorized_delete'=>'You are not allowed to cancel this vacation request.',

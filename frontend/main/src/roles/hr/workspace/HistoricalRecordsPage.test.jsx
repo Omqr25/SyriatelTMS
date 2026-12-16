@@ -145,3 +145,35 @@ it("reuses the read-only import report and loads both history and rows through t
   expect(api.get).toHaveBeenCalledWith(`${imports}/8/rows`, expect.anything());
   expect(screen.queryByRole("button", { name: /import scores/i })).toBeNull();
 });
+
+it("keeps all nine tabs and opens surveys within the historical program", async () => {
+  await i18n.changeLanguage("en");
+  sessionStorage.setItem("syriatel-tms:hr-program", "99");
+  api.get.mockImplementation(async url => url === base
+    ? { data: { ...overview, survey_count: 5, can_issue_certificates: true } }
+    : { data: { data: [], meta: { total_pages: 1 }, current_page: 1, last_page: 1 } });
+  open("/hr/historical-records/7");
+  await screen.findByText("Program Surveys (5)");
+  expect(screen.getAllByRole("tab")).toHaveLength(9);
+  expect(screen.queryByRole("link", { name: /reports|certificates|survey/i })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "View Surveys" }));
+  expect(screen.getByTestId("location").textContent).toBe("?tab=surveys");
+  await waitFor(() => expect(api.get.mock.calls.some(([url]) => url.startsWith(base + "/surveys?"))).toBe(true));
+});
+
+it.each([
+  [true, null, true],
+  [false, null, false],
+  [true, "2026-05-01", false],
+])("scopes certificate actions to the selected program (eligible %s, archive %s)", async (eligible, archived, visible) => {
+  await i18n.changeLanguage("en");
+  api.get.mockImplementation(async url => url === base
+    ? { data: { ...overview, program: { ...program, administratively_archived_at: archived }, can_issue_certificates: eligible } }
+    : { data: { data: [], current_page: 1, last_page: 1 } });
+  open("/hr/historical-records/7?tab=certificates");
+  const archive = await screen.findByRole("link", { name: "Certificate Archive" });
+  expect(archive.getAttribute("href")).toBe("/hr/certificates?tab=archive&archiveProgram=7&training_program_id=7");
+  const issue = screen.queryByRole("link", { name: /issue certificates/i });
+  expect(Boolean(issue)).toBe(visible);
+  if (visible) expect(issue.getAttribute("href")).toBe("/hr/certificates?tab=issuance&program=7&training_program_id=7");
+});
