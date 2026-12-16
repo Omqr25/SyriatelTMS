@@ -668,4 +668,20 @@ class ApplicationFormsTest extends TestCase
         ]), QueryException::class);
         $this->assertThrows(fn () => ApplicationForm::findOrFail($form['id'])->delete(), QueryException::class);
     }
+
+    public function test_guest_application_accepts_long_valid_emails_and_rejects_invalid_emails(): void
+    {
+        $program = $this->program(0);
+        $longEmail = str_repeat('a', 64).'@'.str_repeat('b', 60).'.'.str_repeat('c', 60).'.'.str_repeat('d', 60).'.ee.net';
+        $tooLongEmail = str_repeat('a', 64).'@'.str_repeat('b', 60).'.'.str_repeat('c', 60).'.'.str_repeat('d', 60).'.eee.net';
+        $this->assertSame(254, strlen($longEmail));
+        $this->assertSame(255, strlen($tooLongEmail));
+
+        $this->submit($program, ['email' => 'not-an-email'])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->submit($program, ['email' => $tooLongEmail])
+            ->assertUnprocessable()->assertJsonValidationErrors('email');
+        $this->submit($program, ['email' => $longEmail])->assertCreated();
+        $this->assertDatabaseHas('applications', ['email' => $longEmail]);
+    }
 }

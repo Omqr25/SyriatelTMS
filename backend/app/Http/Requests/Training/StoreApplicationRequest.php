@@ -106,7 +106,7 @@ class StoreApplicationRequest extends FormRequest
             'answers.*.option_ids' => ['sometimes', 'array', 'list'],
             'answers.*.option_ids.*' => ['bail', 'required', $identifier, 'integer', 'min:1'],
             'full_name' => ['required', 'string', 'max:30'],
-            'email' => ['required', 'email', 'max:30', 'unique:users,email',
+            'email' => ['required', 'email', 'unique:users,email',
                 Rule::unique('applications', 'email')->where('training_program_id', $programId),
             ],
             'phone_number' => ['required', 'string', 'max:10', 'regex:/^09[0-9]{8}$/',
