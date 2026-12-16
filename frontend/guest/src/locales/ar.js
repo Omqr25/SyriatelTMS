@@ -252,7 +252,6 @@ const ar = {
         label: "خريج",
       },
     ],
-    group: "المجموعة الحالية",
     sourceOptions: [
       { value: "University Workshop", label: "ورشة جامعية" },
       { value: "social media", label: "وسائل التواصل الاجتماعي" },
