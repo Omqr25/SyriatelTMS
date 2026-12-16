@@ -273,10 +273,9 @@
     }
   },
   "supervisors": {
+    "currentTrainees": "Current trainees — {{name}}",
     "loadingTrainees": "Loading trainees…",
-    "viewTrainees": "View trainees",
-    "assigned": "Trainees assigned to {{name}}",
-    "noTrainees": "No trainees are assigned to this supervisor.",
+    "noCurrentTrainees": "No current trainees assigned to this supervisor.",
     "created": "Supervisor created.",
     "listTitle": "Supervisors",
     "add": "Add supervisor",
@@ -509,6 +508,7 @@
     "disableBrowserPush": "Disable browser notifications",
     "disableBrowserPushError": "Could not disable browser notifications. Try again.",
     "browserPushUnavailable": "Browser notifications are unavailable. You can still use your inbox.",
+    "newNotification": "New notification",
     "bellLabel": "Notifications, {{count}} unread",
     "unread": "Unread",
     "markRead": "Mark as read",

@@ -40,6 +40,10 @@ describe('trainee task workspace', () => {
       evidences: [old, { id: 2, submitted_at: '2026-11-17T11:00:00Z', feedback: null }] }; });
     show();
     const input = await screen.findByLabelText('choose');
+    expect(input.hidden).toBe(true);
+    const openPicker = vi.spyOn(input, 'click');
+    fireEvent.click(screen.getByRole('button', { name: 'choose' }));
+    expect(openPicker).toHaveBeenCalledOnce();
     fireEvent.change(input, { target: { files: [new File(['text'], 'work.txt', { type: 'text/plain' })] } });
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'resubmit' }).disabled).toBe(true);

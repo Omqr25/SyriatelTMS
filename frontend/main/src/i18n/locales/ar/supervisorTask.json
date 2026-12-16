@@ -1,4 +1,5 @@
 {
+  "stagingLimit": "يمكنك إضافة {{limit}} مهمة لكل مرحلة عند إنشاء الخطة. احفظ الخطة لإضافة المزيد.",
   "created": "تم إنشاء المهمة.",
   "addAttachmentLink": "إضافة رابط مرفق",
   "attachmentLink": "رابط المرفق {{number}}",

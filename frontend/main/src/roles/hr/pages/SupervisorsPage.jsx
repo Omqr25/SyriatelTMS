@@ -1,6 +1,11 @@
 import { Plus, Users } from "lucide-react";
 import { useId, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import Modal from "../../../components/ui/Modal";
+import Table from "../../../components/ui/Table";
+import TableActionButton from "../../../components/ui/TableActionButton";
+import Pagination from "../../../components/ui/Pagination";
+import useTrainees from "../../../hooks/HrHooks/useTrainees";
 import Button from "../../../components/ui/Button";
 import { Field, Input, Select } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
@@ -140,36 +145,41 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
   );
 }
 
-function SupervisorTrainees({ supervisor, onClose }) {
+function SupervisorTraineesModal({ supervisor, onClose }) {
   const { t } = useTranslation("hr");
-  const [page, setPage] = useState(1);
-  const { data, error, retry } = useHrReport(`trainer/${supervisor.id}/trainees`, { page }, true);
-  const title = t("supervisors.assigned", { name: supervisor.name });
-
-  useEffect(() => {
-    if (data && page > data.last_page) setPage(data.last_page);
-  }, [data, page]);
+  const { trainees, loading, error, page, pagination, setPage, getTrainees } =
+    useTrainees({ trainer_id: supervisor.id, status: "active" });
 
   const columns = [
-    { key: "id", header: t("trainees.traineeId") },
-    { key: "name", header: t("common:label.name"), render: row => <strong>{row.name ?? "—"}</strong> },
-    { key: "program", header: t("nav.trainingPrograms"), render: row => row.program ?? "—" },
-    { key: "status", header: t("common:label.status"), render: row => t(`historicalRecords.status.${row.status}`) },
+    {
+      key: "id",
+      compact: true,
+      header: t("trainees.traineeId"),
+      render: (row) => <span className={styles.id}>#{row.id}</span>,
+    },
+    {
+      key: "name",
+      header: t("common:label.name"),
+      render: (row) => <strong className={styles.strong}>{row.name}</strong>,
+    },
+    { key: "email", header: t("common:label.email") },
   ];
 
   return (
-    <Modal title={title} size="large" onClose={onClose}>
-      {error || (data && !Array.isArray(data.trainees)) ? (
-        <div role="alert">
-          <p>{t("trainees.loadError")}</p>
-          <Button variant="secondary" onClick={retry}>{t("registration.retry")}</Button>
-        </div>
-      ) : !data || page > data.last_page ? (
+    <Modal title={t("supervisors.currentTrainees", { name: supervisor.name })} onClose={onClose}>
+      {loading ? (
         <p role="status">{t("supervisors.loadingTrainees")}</p>
+      ) : error ? (
+        <>
+          <p role="alert">{t("trainees.loadError")}</p>
+          <Button variant="secondary" onClick={() => getTrainees().catch(() => {})}>
+            {t("dashboard.retry")}
+          </Button>
+        </>
       ) : (
         <>
-          <Table columns={columns} rows={data.trainees} emptyText={t("supervisors.noTrainees")} scrollLabel={title} />
-          <Pagination currentPage={data.current_page} totalPages={data.last_page} onPageChange={setPage} />
+          <Table columns={columns} rows={trainees} emptyText={t("supervisors.noCurrentTrainees")} />
+          <Pagination currentPage={page} totalPages={pagination.totalPages} onPageChange={setPage} />
         </>
       )}
     </Modal>
@@ -201,15 +211,13 @@ export default function SupervisorsPage() {
       render: (s) => <span className={styles.accent}>{s.department.name}</span>,
     },
     {
-      key: "trainees",
-      header: t("nav.trainees"),
+      key: "actions",
+      align: "center",
       compact: true,
-      render: supervisor => (
-        <Button size="sm" variant="secondary" icon={Users} aria-haspopup="dialog"
-          aria-label={t("supervisors.assigned", { name: supervisor.name })}
-          onClick={() => setSelectedSupervisor(supervisor)}>
-          {t("supervisors.viewTrainees")}
-        </Button>
+      header: t("common:label.actions"),
+      render: (s) => (
+        <TableActionButton icon={Users} label={t("supervisors.currentTrainees", { name: s.name })}
+          onClick={() => setSelectedSupervisor(s)} />
       ),
     },
   ];
@@ -225,8 +233,13 @@ export default function SupervisorsPage() {
       <PaginatedTable columns={columns} rows={supervisors} />
 
       {selectedSupervisor && (
-        <SupervisorTrainees supervisor={selectedSupervisor} onClose={() => setSelectedSupervisor(null)} />
+        <SupervisorTraineesModal
+          key={selectedSupervisor.id}
+          supervisor={selectedSupervisor}
+          onClose={() => setSelectedSupervisor(null)}
+        />
       )}
+
       {showAdd && (
         <AddSupervisorModal
           departments={Departments}

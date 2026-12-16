@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Button from "./Button";
+import fieldStyles from "./Field.module.css";
 import styles from "./FileUpload.module.css";
 
 function matchesType(file, accept) {
@@ -17,7 +18,7 @@ function matchesType(file, accept) {
   });
 }
 
-export default function FileUpload({ label, accept, maxBytes, file, onSelect, onRemove, disabled = false }) {
+export default function FileUpload({ label, accept, maxBytes, file, onSelect, onRemove, required = false, disabled = false }) {
   const { t, i18n } = useTranslation("common", { keyPrefix: "fileUpload" });
   const inputRef = useRef(null);
   const browseRef = useRef(null);
@@ -66,7 +67,10 @@ export default function FileUpload({ label, accept, maxBytes, file, onSelect, on
         setDragging(false);
         select(event.dataTransfer.files);
       }}>
-      <span className={styles.label} id={labelId}>{label}</span>
+      <span className={styles.label} id={labelId}>
+        {label}
+        {required && <span className={fieldStyles.required} aria-hidden="true" data-required-indicator="" />}
+      </span>
       <input ref={inputRef} type="file" accept={accept} disabled={disabled} hidden
         aria-labelledby={labelId}
         onChange={(event) => {

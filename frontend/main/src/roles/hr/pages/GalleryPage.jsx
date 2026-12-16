@@ -7,6 +7,7 @@ import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
 import Button from "../../../components/ui/Button";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
+import FileUpload from "../../../components/ui/FileUpload";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Loading from "../../../components/ui/Loading";
 import Modal from "../../../components/ui/Modal";
@@ -77,25 +78,16 @@ function PhotoEditor({ photo, onClose, onSaved }) {
       {({ requestClose, markSubmitted }) => (
         <form className={styles.form} onSubmit={(event) => handleSubmit(event, markSubmitted)}>
           {previewUrl && <img className={styles.preview} src={previewUrl} alt={t("preview")} />}
-          <Field label={t(photo ? "replaceImage" : "image")}>
-            <Input
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              required={!photo}
-              disabled={busy}
-              onChange={event => {
-                const selected = event.target.files[0] || null;
-                setError("");
-                if (selected && (selected.size > 8 * 1024 * 1024 || !/\.(jpe?g|png|webp)$/i.test(selected.name))) {
-                  event.target.value = "";
-                  setImage(null);
-                  setError(t("invalidImage"));
-                  return;
-                }
-                setImage(selected);
-              }}
-            />
-          </Field>
+          <FileUpload
+            label={t(photo ? "replaceImage" : "image")}
+            required={!photo}
+            accept=".jpg,.jpeg,.png,.webp"
+            maxBytes={8 * 1024 ** 2}
+            file={image}
+            disabled={busy}
+            onSelect={file => { setError(""); setImage(file); }}
+            onRemove={() => { setError(""); setImage(null); }}
+          />
           <p className={styles.muted}>{t("fileHint")}</p>
           <Field label={t("photoTitle")}>
             <Input value={title} onChange={event => setTitle(event.target.value)}

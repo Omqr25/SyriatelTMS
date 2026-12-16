@@ -14,6 +14,8 @@ export function NotificationProvider({ accessToken, userId, role, children }) {
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
+  const [foregroundPush, setForegroundPush] = useState(null);
+  const dismissPush = useCallback(() => setForegroundPush(null), []);
   const [pushStatus, setPushStatus] = useState("unavailable");
   const pushSession = useRef(null);
   const optOutKey = pushOptOutKey(userId);
@@ -101,7 +103,12 @@ export function NotificationProvider({ accessToken, userId, role, children }) {
       }
     };
 
-    const unsubscribe = subscribeToForegroundPush(receivePush);
+    const unsubscribe = subscribeToForegroundPush((data) => {
+      if (!receivePush(data) || !/^\d+$/.test(data.notification_id)) return false;
+      if (document.visibilityState !== "visible") return true;
+      setForegroundPush(data);
+      return false; // The bell replaces the native notification in a visible tab.
+    });
     navigator.serviceWorker?.addEventListener("message", receiveWorkerMessage);
     window.addEventListener("focus", refreshIfVisible);
     window.addEventListener("online", refreshIfVisible);
@@ -119,7 +126,7 @@ export function NotificationProvider({ accessToken, userId, role, children }) {
   }, [optOutKey, refresh, role, userId]);
 
   return (
-    <NotificationContext.Provider value={{ unreadCount, countUnavailable, revision, announcementRevision, refresh, pushStatus, enableBrowserPush, disableBrowserPush }}>
+    <NotificationContext.Provider value={{ unreadCount, countUnavailable, revision, announcementRevision, refresh, foregroundPush, dismissPush, pushStatus, enableBrowserPush, disableBrowserPush }}>
       {children}
     </NotificationContext.Provider>
   );

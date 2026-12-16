@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -27,6 +27,7 @@ export default function TaskDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const fileInput = useRef(null);
   const [files, setFiles] = useState([]);
   const [success, setSuccess] = useState("");
   const [retry, setRetry] = useState(0);
@@ -338,11 +339,15 @@ export default function TaskDetailsPage() {
                 <p>
                   {t(status === "need fix" ? "revisionHint" : "submitHint")}
                 </p>
-                <label className={styles.upload}>
-                  <UploadCloud size={28} />
-                  <strong>{t("choose")}</strong>
-                  <span>{t("fileHint")}</span>
+                <div className={styles.upload}>
+                  <Button size="sm" icon={UploadCloud} disabled={busy}
+                    aria-describedby="evidence-file-hint" onClick={() => fileInput.current.click()}>
+                    {t("choose")}
+                  </Button>
+                  <span id="evidence-file-hint">{t("fileHint")}</span>
                   <input
+                    ref={fileInput}
+                    hidden
                     aria-label={t("choose")}
                     type="file"
                     accept=".pdf,.jpg,.jpeg,.png,.webp"
@@ -366,7 +371,7 @@ export default function TaskDetailsPage() {
                       setFiles([...files, ...selected]);
                     }}
                   />
-                </label>
+                </div>
                 {files.length > 0 && (
                   <ul className={styles.filename}>
                     {files.map((file, index) => (

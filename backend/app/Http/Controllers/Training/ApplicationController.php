@@ -55,14 +55,11 @@ class ApplicationController extends Controller
 
     public function store(StoreApplicationRequest $request)
     {
-        $application = $this->applicationService->create(
+        $this->applicationService->create(
             $request->validated(), $request->header('X-Application-Session')
         );
-        return $this->success(
-            ApplicationResource::make($application),
-            __('application.create'),
-            ApiCode::CREATED
-        );
+
+        return $this->success(null, __('application.create'), ApiCode::CREATED);
     }
 
 

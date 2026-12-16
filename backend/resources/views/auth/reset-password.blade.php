@@ -64,13 +64,13 @@
             required
         >
 
-        <p>Use at least 12 characters including a letter and a number. Maximum 72 bytes.</p>
+        <p>Use at least {{ config('auth.accounts.password_min') }} characters with uppercase and lowercase letters, a number and a symbol. Maximum 72 bytes.</p>
         <label for="password">New Password</label>
         <input
             type="password"
             id="password"
             name="password"
-            minlength="12"
+            minlength="{{ config('auth.accounts.password_min') }}"
             required
         >
 
@@ -79,7 +79,7 @@
             type="password"
             id="password_confirmation"
             name="password_confirmation"
-            minlength="12"
+            minlength="{{ config('auth.accounts.password_min') }}"
             required
         >
 
@@ -119,13 +119,16 @@
             message.textContent = 'Resetting password...';
 
             try {
+                const nonce = crypto.getRandomValues(new Uint8Array(16));
                 const response = await fetch(
                     '/api/v1/auth/reset-password',
                     {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
-                            'Accept': 'application/json'
+                            'Accept': 'application/json',
+                            'X-Request-Timestamp': String(Math.floor(Date.now() / 1000)),
+                            'X-Request-Nonce': Array.from(nonce, byte => byte.toString(16).padStart(2, '0')).join('')
                         },
                         body: JSON.stringify({
                             email: document.getElementById('email').value,

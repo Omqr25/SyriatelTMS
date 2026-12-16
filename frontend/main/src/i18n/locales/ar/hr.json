@@ -273,10 +273,9 @@
   },
 
   "supervisors": {
+    "currentTrainees": "المتدربون الحاليون لدى {{name}}",
     "loadingTrainees": "جارٍ تحميل المتدربين…",
-    "viewTrainees": "عرض المتدربين",
-    "assigned": "المتدربون التابعون للمشرف {{name}}",
-    "noTrainees": "لا يوجد متدربون لدى هذا المشرف.",
+    "noCurrentTrainees": "لا يوجد متدربون حاليًا لدى هذا المشرف.",
     "created": "تم إنشاء حساب المشرف.",
     "listTitle": "قائمة المشرفين",
     "add": "إضافة مشرف جديد",
@@ -510,6 +509,7 @@
     "disableBrowserPush": "إيقاف إشعارات المتصفح",
     "disableBrowserPushError": "تعذر إيقاف إشعارات المتصفح. حاول مرة أخرى.",
     "browserPushUnavailable": "إشعارات المتصفح غير متاحة. لا يزال بإمكانك استخدام صندوق الإشعارات.",
+    "newNotification": "إشعار جديد",
     "bellLabel": "الإشعارات، غير مقروءة: {{count}}",
     "unread": "غير مقروء",
     "markRead": "تحديد كمقروء",

@@ -185,6 +185,12 @@ describe("Refactored modal forms close guard integration", () => {
     render(<GalleryPage />);
     fireEvent.click(await screen.findByRole("button", { name: "Edit Orientation" }));
 
+    const picker = screen.getByLabelText("Replace photo (optional)", { selector: "input" });
+    expect(picker.hidden).toBe(true);
+    const openPicker = vi.spyOn(picker, "click");
+    fireEvent.click(screen.getByRole("button", { name: "Browse files" }));
+    expect(openPicker).toHaveBeenCalledOnce();
+
     const titleInput = screen.getByLabelText("Title");
     fireEvent.change(titleInput, { target: { value: "Orientation Updated" } });
 
