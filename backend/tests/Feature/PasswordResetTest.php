@@ -23,6 +23,7 @@ class PasswordResetTest extends TestCase
 
         $this->postJson('/api/v1/auth/forgotPassword', ['email' => $user->email])
             ->assertOk()
+            ->assertExactJsonStructure(['message', 'data'])
             ->assertJsonPath('message', __('auth.passwordResetLinkSent'))
             ->assertJsonPath('data', null);
 
@@ -62,6 +63,7 @@ class PasswordResetTest extends TestCase
         $user = User::factory()->create();
         $body = $this->resetBody($user);
         $this->postJson('/api/v1/auth/reset-password', $body)->assertOk()
+            ->assertExactJsonStructure(['message', 'data' => ['user_id', 'session_version']])
             ->assertJsonPath('message', __('auth.passwordResetSuccessfully'));
         $this->assertTrue(Hash::check($body['password'], $user->fresh()->password));
         $this->assertFalse(Hash::check('12345678', $user->fresh()->password));

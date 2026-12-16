@@ -308,7 +308,7 @@ class ApplicantExportTest extends TestCase
         );
         $redeem = fn ($ticket) => $this->post($url, ['ticket' => $ticket], $origin);
         $issue('invalid')->assertUnauthorized();
-        $issued = $issue($token)->assertOk()->assertDontSee($token)->assertCookieMissing('tms_export');
+        $issued = $issue($token)->assertOk()->assertExactJsonStructure(['ticket'])->assertDontSee($token)->assertCookieMissing('tms_export');
         $code = $issued->json('ticket');
         $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/', $code);
         $this->sendFreshnessHeaders = false;

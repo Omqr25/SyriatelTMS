@@ -32,7 +32,7 @@ class GuestTurnstileTest extends TestCase
         $this->getJson($form)->assertForbidden();
         $this->postJson('/api/v1/application', self::TOKEN)->assertForbidden();
         Http::fake(['*' => Http::response(self::VERIFIED)]);
-        $token = $this->postJson(self::URL, self::TOKEN)->assertOk()->json('session');
+        $token = $this->postJson(self::URL, self::TOKEN)->assertOk()->assertExactJsonStructure(['session'])->json('session');
         $this->assertDatabaseHas('guest_application_sessions', ['token_hash' => hash('sha256', $token)]);
         $headers = ['X-Application-Session' => $token];
 

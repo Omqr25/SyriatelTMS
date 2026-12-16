@@ -6,6 +6,7 @@ use App\Models\Absence;
 use App\Models\Notification;
 use App\Models\Trainee;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\Process\Process;
 use Tests\Support\AttendanceFixtures;
@@ -144,6 +145,8 @@ class AttendanceMysqlConcurrencyTest extends TestCase
 
     public function test_dismissal_blocks_waiting_attendance_and_leave_writes(): void
     {
+        // The parent dismissal must use the same in-program date as attendance-request.php.
+        $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Damascus'));
         $trainee = $this->attendanceTrainee();
         $leave = $this->attendanceLeave($trainee);
         $hr = $this->attendanceUser(\App\Enums\UserRole::TRAINING_TEAM);

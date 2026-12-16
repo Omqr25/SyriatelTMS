@@ -14,6 +14,8 @@ class HrAttendanceSummaryTest extends TestCase
 
     public function test_summary_counts_requests_not_days_and_preserves_existing_read_scopes(): void
     {
+        // Exercise role checks during the fixture program, before expiry ends the trainee session.
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2026-12-01 10:00:00', 'Asia/Damascus'));
         config(['jwt.secret' => str_repeat('test-secret-', 8)]);
         $trainee = $this->attendanceTrainee();
         $historical = $this->attendanceTrainee();
