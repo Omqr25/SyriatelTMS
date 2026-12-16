@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
+import PushPreview from "../components/notification/PushPreview";
 import { getUnreadCount } from "../Api/notificationApi";
 import { hasBrowserPush, subscribeToForegroundPush } from "../firebase/firebase";
 import { pushOptOutKey, registerBrowser, revokeBrowserRegistration } from "../firebase/registration";
@@ -14,8 +16,6 @@ export function NotificationProvider({ accessToken, userId, role, children }) {
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
 
-  const [foregroundPush, setForegroundPush] = useState(null);
-  const dismissPush = useCallback(() => setForegroundPush(null), []);
   const [pushStatus, setPushStatus] = useState("unavailable");
   const pushSession = useRef(null);
   const optOutKey = pushOptOutKey(userId);
@@ -106,7 +106,11 @@ export function NotificationProvider({ accessToken, userId, role, children }) {
     const unsubscribe = subscribeToForegroundPush((data) => {
       if (!receivePush(data) || !/^\d+$/.test(data.notification_id)) return false;
       if (document.visibilityState !== "visible") return true;
-      setForegroundPush(data);
+      toast(({ closeToast }) => <PushPreview push={data} role={role} closeToast={closeToast} />, {
+        toastId: `inbox-${userId}-${data.notification_id}`,
+        icon: false,
+        role: "status",
+      });
       return false; // The bell replaces the native notification in a visible tab.
     });
     navigator.serviceWorker?.addEventListener("message", receiveWorkerMessage);
@@ -126,7 +130,7 @@ export function NotificationProvider({ accessToken, userId, role, children }) {
   }, [optOutKey, refresh, role, userId]);
 
   return (
-    <NotificationContext.Provider value={{ unreadCount, countUnavailable, revision, announcementRevision, refresh, foregroundPush, dismissPush, pushStatus, enableBrowserPush, disableBrowserPush }}>
+    <NotificationContext.Provider value={{ unreadCount, countUnavailable, revision, announcementRevision, refresh, pushStatus, enableBrowserPush, disableBrowserPush }}>
       {children}
     </NotificationContext.Provider>
   );

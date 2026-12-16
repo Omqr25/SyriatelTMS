@@ -51,6 +51,8 @@ class NotificationInboxTest extends TestCase
             ->assertOk()->assertJsonCount(2, 'data')->assertJsonPath('data.0.id', $notification->id)
             ->assertJsonPath('data.0.read', false)->assertJsonPath('data.1.read', true)
             ->assertJsonPath('meta.total', 2);
+        $this->getJson("/api/v1/notification/myNotifications?notification_id={$legacy->id}")
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.description', 'Saved earlier');
         $this->getJson('/api/v1/notification/unread-count')->assertJsonPath('data.unread_count', 1);
         $this->assertMatchesRegularExpression('/[+-]\d{2}:\d{2}$/',
             $this->getJson('/api/v1/notification/myNotifications')->json('data.0.created_at'));
@@ -66,6 +68,8 @@ class NotificationInboxTest extends TestCase
         $this->getJson('/api/v1/notification/unread-count')->assertJsonPath('data.unread_count', 0);
 
         $this->actingAs($second, 'api')->getJson('/api/v1/notification/unread-count')->assertJsonPath('data.unread_count', 1);
+        $this->getJson("/api/v1/notification/myNotifications?notification_id={$legacy->id}")
+            ->assertOk()->assertJsonCount(0, 'data');
         $this->patchJson('/api/v1/notification/read-all')->assertOk();
         $this->getJson('/api/v1/notification/unread-count')->assertJsonPath('data.unread_count', 0);
     }

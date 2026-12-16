@@ -152,7 +152,11 @@
 .topbarElevated {
   z-index: 55;
 }
-.titleGroup {
+.titleGroup, .noticeSpace { flex: 1; }
+.noticeSpace { position: relative; }
+.heading { transition: opacity 130ms; }
+.noticeSpace:has(:global(.Toastify__toast)) .heading { opacity: 0; }
+.titleGroup, .noticeSpace, .heading {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -252,7 +256,7 @@
   .menuBtn, .tools { flex-shrink: 0; }
   .tools { gap: 6px; }
   .topbar { gap: 8px; padding-inline: 12px; }
-  .titleGroup { gap: 8px; }
+  .titleGroup, .noticeSpace, .heading { gap: 8px; }
 }
 
 :global([data-theme="dark"]) .logoLink {

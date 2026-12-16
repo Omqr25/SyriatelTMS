@@ -7,10 +7,12 @@ import About from "./pages/About";
 import ApplicationFlow from "./pages/ApplicationFlow";
 import Gallery from "./pages/Gallery";
 import FAQ from "./pages/FAQPage/FAQPage";
-import { ToastContainer } from "react-toastify";
+import BellFeedback from "../../feedback/BellFeedback";
+import { useTranslation } from "react-i18next";
 import ScrollToTop from "./components/ScrollToTop";
 
 export default function App() {
+  const { i18n } = useTranslation();
   return (
     <div className="app-shell">
       <ScrollToTop />
@@ -26,7 +28,7 @@ export default function App() {
         </Routes>
       </main>
       <Footer />
-      <ToastContainer />
+      <BellFeedback rtl={i18n.dir() === "rtl"} />
     </div>
   );
 }

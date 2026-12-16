@@ -38,5 +38,5 @@ function firebaseWorkerAssets() {
 
 export default defineConfig(({ mode, command }) => {
   apiBaseUrl(loadEnv(mode, process.cwd()).VITE_API_URL, command === 'build' || mode === 'production');
-  return { plugins: [react(), firebaseWorkerAssets()] };
+  return { resolve: { dedupe: ['react', 'react-dom', 'react-toastify', 'lucide-react'] }, plugins: [react(), firebaseWorkerAssets()] };
 });

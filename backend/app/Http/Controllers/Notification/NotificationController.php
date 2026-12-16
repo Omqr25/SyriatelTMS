@@ -28,6 +28,7 @@ class NotificationController extends Controller
     {
         $validated = $request->validate([
             'limit' => 'sometimes|integer|min:1|max:100',
+            'notification_id' => 'sometimes|integer|min:1',
             'filter' => 'sometimes|nullable|in:all,unread,action,announcements',
             'search' => 'sometimes|nullable|string|max:120',
         ]);
@@ -38,6 +39,7 @@ class NotificationController extends Controller
                 (int) ($validated['limit'] ?? 10),
                 $validated['filter'] ?? null,
                 $validated['search'] ?? null,
+                $validated['notification_id'] ?? null,
             )
         ));
     }
