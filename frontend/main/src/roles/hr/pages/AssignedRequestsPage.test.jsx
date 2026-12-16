@@ -129,8 +129,17 @@ it("checks Damascus dates and times, and shows validation after blur", async () 
   for (const weekendDate of ["2026-12-04", "2026-12-05"]) {
     fireEvent.change(date, { target: { value: weekendDate } });
     fireEvent.blur(date);
-    expect(screen.getByRole("alert").textContent).toBe("applicants.interviewNonWorkingDay");
+    expect(save.disabled).toBe(false);
+  }
+  for (const invalid of ["08:29", "15:01", "10:00:30"]) {
+    fireEvent.change(time, { target: { value: invalid } });
     expect(save.disabled).toBe(true);
+    fireEvent.submit(save.form);
+  }
+  expect(createInterviewApi).not.toHaveBeenCalled();
+  for (const valid of ["08:30", "15:00", "10:15"]) {
+    fireEvent.change(time, { target: { value: valid } });
+    expect(save.disabled).toBe(false);
   }
 
   fireEvent.change(date, { target: { value: "2026-12-06" } });

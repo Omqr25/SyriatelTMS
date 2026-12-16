@@ -86,7 +86,6 @@
     "interviewTitle": "Schedule an interview for {{name}}",
     "supervisorName": "Supervisor",
     "interviewDate": "Interview date",
-    "interviewNonWorkingDay": "Friday and Saturday are non-working days. Choose an interview date from Sunday to Thursday.",
     "interviewTime": "Interview time",
     "interviewDuration": "Interview duration",
     "interviewDurationMinutes": "{{count}} minutes",

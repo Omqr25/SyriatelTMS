@@ -443,15 +443,14 @@ class ApplicationService
             $supervisor = Trainer::current()->lockForUpdate()->findOrFail($data['trainer_id']);
             $interview_time = Carbon::parse($data['time'])->setTimezone(config('app.timezone'));
             $duration = (int) ($data['duration_minutes'] ?? Interview::DEFAULT_DURATION_MINUTES);
-            $end = $interview_time->copy()->addMinutes($duration);
-            $this->ensureInterviewSlotIsFree($supervisor->id, $interview_time, $end);
+            $this->ensureInterviewSlotIsFree($supervisor->id, $interview_time, $duration);
 
             $interview = Interview::create([
                 'application_id' => $application_id,
                 'trainer_id' => $data['trainer_id'],
                 'time' => $interview_time,
                 'duration_minutes' => $duration,
-                'end_time' => $end,
+                'end_time' => $interview_time->copy()->addMinutes($duration),
                 'location' => $data['location'],
                 'latitude' => isset($data['latitude']) ? round((float) $data['latitude'], 7) : null,
                 'longitude' => isset($data['longitude']) ? round((float) $data['longitude'], 7) : null,
@@ -520,12 +519,11 @@ class ApplicationService
                 return $interview->setRelation('application', $application)->load(['trainer.user.roles', 'trainer.department']);
             }
 
-            $end = $start->copy()->addMinutes($duration);
-            $this->ensureInterviewSlotIsFree($supervisor->id, $start, $end, $interview->id);
+            $this->ensureInterviewSlotIsFree($supervisor->id, $start, $duration, $interview->id);
             $interview->update([
                 'time' => $start,
                 'duration_minutes' => $duration,
-                'end_time' => $end,
+                'end_time' => $start->copy()->addMinutes($duration),
                 'location' => $data['location'],
                 'latitude' => $latitude,
                 'longitude' => $longitude,
@@ -586,8 +584,13 @@ class ApplicationService
         ]);
     }
 
-    private function ensureInterviewSlotIsFree(int $trainerId, Carbon $start, Carbon $end, ?int $exceptId = null): void
+    private function ensureInterviewSlotIsFree(int $trainerId, Carbon $start, int $duration, ?int $exceptId = null): void
     {
+        if (! $start->isFuture()) {
+            throw new ErrorException(__('interview.scheduling_future'), ApiCode::BAD_REQUEST);
+        }
+
+        $end = $start->copy()->addMinutes(max(60, $duration));
         $pending_interviews = Interview::where('trainer_id', $trainerId)
             ->when($exceptId !== null, fn ($query) => $query->where('id', '!=', $exceptId))
             ->whereNull('evaluation')
@@ -599,7 +602,7 @@ class ApplicationService
             ->get(['id', 'time', 'duration_minutes']);
 
         $has_conflict = $pending_interviews->contains(
-            fn (Interview $interview) => $interview->time->addMinutes($interview->durationMinutes())->gt($start),
+            fn (Interview $interview) => $interview->time->addMinutes(max(60, $interview->durationMinutes()))->gt($start),
         );
 
         if ($has_conflict) {
