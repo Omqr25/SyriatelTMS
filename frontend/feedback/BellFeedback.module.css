@@ -1,12 +1,26 @@
-.anchor, .floating {
+/* The last 48px align the panel edge with Settings. Only the panel moves. */
+.anchor {
   position: absolute;
-  inset-inline-start: 0;
-  top: calc(50% - 31px);
-  width: min(100%, 370px);
+  inset-inline-end: -48px;
+  top: calc(100% + 18px);
+  width: min(370px, 100vw - 40px);
   pointer-events: none;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 12%));
 }
 
+.anchor .panel {
+  --origin: translateY(-69px);
+  --closed: inset(11px 48px 11px calc(100% - 88px) round 12px);
+}
+
+.anchor .panel:dir(rtl) {
+  --closed: inset(11px calc(100% - 88px) 11px 48px round 12px);
+}
+
+.anchor .toast:global(.Toastify__toast) { padding-inline-start: 16px; }
+
 .floating {
+  pointer-events: none;
   position: fixed;
   inset-inline-start: 12px;
   top: max(84px, env(safe-area-inset-top));
@@ -107,8 +121,8 @@
 .close:hover { background: var(--ink-100); color: var(--ink-900); }
 
 @keyframes unfold {
-  from { clip-path: var(--closed); animation-timing-function: cubic-bezier(.4,0,.2,1); }
-  70.77%, to { clip-path: inset(0 round 12px); }
+  from { clip-path: var(--closed); transform: var(--origin, none); animation-timing-function: cubic-bezier(.4,0,.2,1); }
+  70.77%, to { clip-path: inset(0 round 12px); transform: none; }
 }
 @keyframes reveal {
   from, 70.77% { opacity: 0; }
@@ -118,8 +132,8 @@
 .panel[data-open="false"] { animation-name: fold; }
 .panel[data-open="false"] .toast { animation-name: conceal; }
 @keyframes fold {
-  from, 29.23% { clip-path: inset(0 round 12px); animation-timing-function: cubic-bezier(.8,0,.6,1); }
-  to { clip-path: var(--closed); }
+  from, 29.23% { clip-path: inset(0 round 12px); transform: none; animation-timing-function: cubic-bezier(.8,0,.6,1); }
+  to { clip-path: var(--closed); transform: var(--origin, none); }
 }
 @keyframes conceal {
   from { opacity: 1; }
