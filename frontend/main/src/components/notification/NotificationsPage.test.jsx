@@ -10,6 +10,7 @@ import {
 import { NotificationProvider, useNotifications } from "../../context/NotificationContext";
 import { ACCESS_TOKEN_KEY } from "../../Api/axios";
 import { subscribeToForegroundPush } from "../../firebase/firebase";
+import NotificationBellMenu from "./NotificationBellMenu";
 import NotificationsPage from "./NotificationsPage";
 import { useAuth } from "../../context/AuthContext";
 import TraineeAnnouncements from "../../roles/trainee/pages/announcement/AnnouncmentPage";
@@ -406,4 +407,31 @@ it("marks all notifications read and disables markAllRead when unreadCount is 0"
 
   await waitFor(() => expect(markAllNotificationsRead).toHaveBeenCalledTimes(1));
   await waitFor(() => expect(markAllBtn.disabled).toBe(true));
+});
+
+it("shows a foreground push at the bell once and keeps silent syncs and opted-out pushes quiet", async () => {
+  getUnreadCount.mockResolvedValue(1);
+  render(
+    <MemoryRouter>
+      <NotificationProvider userId={42}>
+        <NotificationBellMenu basePath="/trainee" />
+      </NotificationProvider>
+    </MemoryRouter>
+  );
+  const receive = subscribeToForegroundPush.mock.calls.at(-1)[0];
+  const push = { recipient_id: "42", notification_id: "7", inbox_path: "/trainee/notification/7" };
+  await act(async () => { expect(receive(push)).toBe(false); });
+  const link = screen.getByRole("link", { name: "hr:notificationsPage.newNotification" });
+  expect(link.getAttribute("href")).toBe(push.inbox_path);
+  fireEvent.animationEnd(link.parentElement);
+  fireEvent.click(screen.getByRole("button", { name: "common:action.close" }));
+  expect(screen.queryByRole("link")).toBeNull();
+
+  await act(async () => {
+    receive(push);
+    receive({ ...push, notification_id: "8", type: "announcement_sync" });
+    localStorage.setItem("syriatel-tms:push-disabled:42", "1");
+    receive({ ...push, notification_id: "9" });
+  });
+  expect(screen.queryByRole("link")).toBeNull();
 });
