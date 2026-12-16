@@ -47,14 +47,12 @@ function EvaluationList() {
     { key: "email", header: t("common:label.email") },
     {
       key: "status",
-      align: "center",
       compact: true,
       header: t("common:label.status"),
       render: (trainee) => t(trainee.evaluation ? "evaluated" : "notEvaluated"),
     },
     {
       key: "rating",
-      align: "center",
       compact: true,
       header: t("overall"),
       render: ({ evaluation }) => <bdi>{evaluation?.overall_rating == null ? "—" : `${evaluation.overall_rating} / 5`}</bdi>,

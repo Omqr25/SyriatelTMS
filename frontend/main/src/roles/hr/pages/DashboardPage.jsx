@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import api from "../../../Api/axios";
+import useHrReport from "../../../hooks/HrHooks/useHrReport";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -25,42 +25,6 @@ const portfolioLabels = ["programs", "applicants", "enrolled", "completion"];
 const palette = ["#527366", "#c52c36", "#708199", "#a9b6c8", "#637b9e", "#906725", "#9e613d", "#78808e"];
 const analyticsPath = "dashboard/hr/analytics";
 const allDepartmentScope = "all";
-
-function useAnalyticsReport(path, filters = {}, live = false) {
-  const key = JSON.stringify([path, filters]);
-  const [result, setResult] = useState(null);
-  const [revision, retry] = useState(0);
-  useEffect(() => {
-    const [url, params] = JSON.parse(key);
-    if (!url) return;
-    const controller = new AbortController();
-    let pending = false;
-    async function load() {
-      if (pending || (live && document.hidden)) return;
-      pending = true;
-      try {
-        const { data } = await api.get(url, { params, signal: controller.signal });
-        if (!controller.signal.aborted) setResult({ key, data: data.data });
-      } catch {
-        if (!controller.signal.aborted) setResult({ key, error: true });
-      } finally {
-        pending = false;
-      }
-    }
-    load();
-    if (!live) return () => controller.abort();
-    const interval = window.setInterval(load, 60_000);
-    window.addEventListener("focus", load);
-    document.addEventListener("visibilitychange", load);
-    return () => {
-      controller.abort();
-      window.clearInterval(interval);
-      window.removeEventListener("focus", load);
-      document.removeEventListener("visibilitychange", load);
-    };
-  }, [key, revision, live]);
-  return { ...(result?.key === key ? result : {}), retry: () => { setResult(null); retry((value) => value + 1); } };
-}
 
 function useLabels() {
   const { t, i18n } = useTranslation("analytics");
@@ -150,7 +114,7 @@ function GeneralOverview() {
   const [params, setParams] = useSearchParams();
   const year = params.get("year") || "";
   const lifecycle = params.get("phase") || "";
-  const { data, error, retry } = useAnalyticsReport("dashboard/hr/overview", {
+  const { data, error, retry } = useHrReport("dashboard/hr/overview", {
     year: year || undefined, phase: lifecycle || undefined,
     timeline_page: params.get("timeline_page") || 1,
     register_page: params.get("register_page") || 1,
@@ -225,7 +189,7 @@ function DepartmentTable({ rows, supervisor = false, onSelect }) {
         : <bdi>{name}</bdi>;
     } },
     ...["enrolled", "active", "completed", "inactive", "dismissed", "completion"].map((key) => ({
-      key, align: "center",
+      key,
       header: key === "inactive" ? t("inactive") : key === "completion" ? t("completedCohortRate") : label(key),
       render: (row) => value(row[key]),
     })),
@@ -236,7 +200,7 @@ function TraineeDistribution({ departments, selected, onSelect, program }) {
   const { t } = useLabels();
   const department = departments.find(({ id }) => id != null && String(id) === selected);
   const open = Boolean(department) || selected === allDepartmentScope;
-  const { data, error, retry } = useAnalyticsReport(open ? `${analyticsPath}/supervisors` : null, {
+  const { data, error, retry } = useHrReport(open ? `${analyticsPath}/supervisors` : null, {
     program_id: program || undefined, department: department?.id,
   }, true);
   return <>
@@ -372,10 +336,10 @@ function AdministrativeAnalytics() {
   const requestedSection = params.get("section");
   const section = sections.includes(requestedSection) ? requestedSection : "overview";
   const timelinePage = scope ? 1 : params.get("timeline_page") || 1;
-  const { data: options, error: optionsError, retry: retryOptions } = useAnalyticsReport(`${analyticsPath}/options`, {}, true);
+  const { data: options, error: optionsError, retry: retryOptions } = useHrReport(`${analyticsPath}/options`, {}, true);
   const selected = options?.find(({ id }) => String(id) === scope);
   const unavailable = Boolean(options && scope && !selected);
-  const { data, error, retry } = useAnalyticsReport(unavailable ? null : analyticsPath, {
+  const { data, error, retry } = useHrReport(unavailable ? null : analyticsPath, {
     program_id: scope || undefined, timeline_page: timelinePage,
   }, true);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "Asia/Damascus" });

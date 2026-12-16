@@ -59,7 +59,7 @@ export default function InterviewsPage() {
         ? <strong ref={record} tabIndex={-1} className={styles.strong}>{row.application.full_name}</strong>
         : <strong className={styles.strong}>{row.application.full_name}</strong>,
     },
-    { key: 'time', align: 'center', compact: true, header: t('interviews.dateTime') },
+    { key: 'time', compact: true, header: t('interviews.dateTime') },
     { key: 'location', header: t('interviews.location') },
     {
       key: 'actions', align: 'center', compact: true, header: t('common:label.actions'),
