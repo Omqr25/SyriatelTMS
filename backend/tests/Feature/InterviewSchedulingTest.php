@@ -120,7 +120,12 @@ class InterviewSchedulingTest extends TestCase
 
         $payload = $original + ['schedule_version' => 0];
         $this->patchJson($url, array_replace($payload, ['time' => '2026-12-02 11:30']))->assertBadRequest();
-        $this->patchJson($url, array_replace($payload, ['time' => '2026-12-04 15:01']))->assertUnprocessable();
+        $this->patchJson($url, array_replace($payload, ['time' => '2026-12-03 15:01']))->assertUnprocessable();
+        foreach (['2026-12-04 10:00', '2026-12-05 10:00', '2026-12-06T00:30:00+14:00'] as $time) {
+            $this->patchJson($url, array_replace($payload, ['time' => $time]))
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.time.0', __('interview.non_working_day'));
+        }
         $this->assertSame('2026-12-02 10:00:00', $interview->fresh()->time->toDateTimeString());
         $this->patchJson($url, $payload)->assertOk();
         Queue::assertNothingPushed();
@@ -257,7 +262,7 @@ class InterviewSchedulingTest extends TestCase
         $trainer = $this->trainer();
         $application = $this->application($trainer);
 
-        foreach (['2026-12-04 08:29', '2026-12-05 15:01', '2026-12-01 09:00', '2026-12-02 12:00 tomorrow', '2026-02-31 10:00', '2026-12-06T08:30:00+14:00'] as $time) {
+        foreach (['2026-12-03 08:29', '2026-12-03 15:01', '2026-12-01 09:00', '2026-12-02 12:00 tomorrow', '2026-02-31 10:00', '2026-12-06T08:30:00+14:00'] as $time) {
             $this->postJson("/api/v1/application/{$application->id}/interview", [
                 'trainer_id' => $trainer->id, 'time' => $time, 'duration_minutes' => 60, 'location' => 'HQ',
             ], ['Accept-Language' => 'ar'])->assertUnprocessable()
@@ -271,10 +276,24 @@ class InterviewSchedulingTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_friday_and_saturday_are_rejected_in_damascus_time(): void
+    {
+        $trainer = $this->trainer();
+        $application = $this->application($trainer);
+
+        foreach (['2026-12-04 10:00', '2026-12-05 10:00', '2026-12-06T00:30:00+14:00'] as $time) {
+            $this->postJson("/api/v1/application/{$application->id}/interview", [
+                'trainer_id' => $trainer->id, 'time' => $time, 'duration_minutes' => 60, 'location' => 'HQ',
+            ])->assertUnprocessable()->assertJsonPath('errors.time.0', __('interview.non_working_day'));
+        }
+
+        $this->assertDatabaseMissing('interviews', ['application_id' => $application->id]);
+    }
+
     public function test_working_days_accept_both_inclusive_scheduling_hour_boundaries(): void
     {
         $trainer = $this->trainer();
-        foreach (['2026-12-04 15:00:00' => '2026-12-04 15:00:00', '2026-12-05T05:30:00Z' => '2026-12-05 08:30:00'] as $time => $expected) {
+        foreach (['2026-12-03 15:00:00' => '2026-12-03 15:00:00', '2026-12-06T05:30:00Z' => '2026-12-06 08:30:00'] as $time => $expected) {
             $application = $this->application($trainer);
             $this->postJson("/api/v1/application/{$application->id}/interview", [
                 'trainer_id' => $trainer->id, 'time' => $time, 'duration_minutes' => 60, 'location' => 'HQ',

@@ -34,6 +34,7 @@ function validationKeys(values, clock) {
   const date = new Date(`${values.date}T00:00:00Z`);
   const validDate = /^[1-9]\d{3}-\d{2}-\d{2}$/.test(values.date)
     && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === values.date;
+  const weekday = date.getUTCDay();
   const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(values.time);
   const outsideHours = values.time < OPENING_TIME || values.time > LAST_START_TIME;
   const pastTime = values.date === clock.date && values.time < clock.minTimeToday;
@@ -44,7 +45,8 @@ function validationKeys(values, clock) {
     || (hasLng && (values.longitude < -180 || values.longitude > 180));
   return {
     trainer_id: !values.trainer_id ? "supervisor" : null,
-    date: !validDate ? "date" : values.date < clock.date ? "pastDate" : null,
+    date: !validDate ? "date" : values.date < clock.date ? "pastDate"
+      : weekday === 5 || weekday === 6 ? "nonWorkingDay" : null,
     time: !validTime ? "time" : outsideHours ? "outsideHours" : pastTime ? "pastTime" : null,
     duration_minutes: !Number.isInteger(values.duration_minutes) || values.duration_minutes < 15 || values.duration_minutes > 180 ? "duration" : null,
     location: !values.location.trim() ? "location" : values.location.length > 255 ? "locationLength" : null,
