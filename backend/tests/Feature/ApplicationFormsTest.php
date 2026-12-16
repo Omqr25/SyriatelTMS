@@ -136,8 +136,7 @@ class ApplicationFormsTest extends TestCase
         $headers = ['X-Application-Session' => GuestApplicationSession::issue()];
         $this->assertGuest('api');
         $this->postJson(self::APPLY, $this->fixedFields($program), $headers)
-            ->assertCreated()->assertJsonPath('data.full_name', 'Test Applicant')
-            ->assertJsonPath('data.supervisors', [])->assertJsonMissingPath('data.answers');
+            ->assertCreated()->assertExactJson(['message' => __('application.create'), 'data' => null]);
         $this->postJson(self::APPLY, $this->fixedFields($program), $headers)
             ->assertForbidden()->assertExactJson(['reason' => 'application_verification_required']);
         $this->assertDatabaseCount('applications', 1);
@@ -232,20 +231,11 @@ class ApplicationFormsTest extends TestCase
             'gpa' => '90.50',
             'commitment' => '1',
             'previous_training' => '0',
-        ])->assertCreated()->assertJsonMissingPath('data.answers');
-        // Record the current guest response for SEC-053 review. Any change needs an inventory update.
-        $response->assertExactJsonStructure(['message', 'data' => [
-            'id', 'training_program_id', 'national_id_number', 'full_name', 'email', 'phone_number',
-            'birth_date', 'city', 'year_of_study', 'field_of_study', 'gpa', 'academic_major', 'university',
-            'home_address', 'commitment', 'previous_training', 'how_heard', 'additional_info',
-            'technical_skills', 'status', 'submission_date', 'cv', 'national_id', 'academic_qualification',
-            'personal_photo', 'supervisors',
-        ]])->assertJsonPath('data.supervisors', []);
+        ])->assertCreated();
+        $response->assertExactJson(['message' => __('application.create'), 'data' => null]);
         $application = Application::sole();
-        $this->assertSame($application->training_program_id, $response->json('data.training_program_id'));
-        $this->assertSame($application->gpa, $response->json('data.gpa'));
-        $this->assertSame($application->commitment, $response->json('data.commitment'));
-        $this->assertSame($application->previous_training, $response->json('data.previous_training'));
+        $this->assertEquals(1, $application->commitment);
+        $this->assertEquals(0, $application->previous_training);
         $this->assertSame($form['id'], $application->application_form_id);
         $this->assertSame($program->id, $application->training_program_id);
         $this->assertSame('Test Applicant', $application->full_name);
@@ -297,13 +287,14 @@ class ApplicationFormsTest extends TestCase
         ]);
         $question = $form['questions'][0];
         $this->travelTo($program->application_start_date);
-        $id = $this->submit($program, [
+        $this->submit($program, [
             'application_form_id' => $form['id'],
             'answers' => json_encode([[
                 'question_id' => $question['id'],
                 'option_ids' => [$question['options'][0]['id']],
             ]], JSON_THROW_ON_ERROR),
-        ])->assertCreated()->json('data.id');
+        ])->assertCreated();
+        $id = Application::sole()->id;
 
         $department = Department::factory()->create();
         $firstSupervisor = $this->login('SUPERVISOR');
@@ -450,7 +441,8 @@ class ApplicationFormsTest extends TestCase
         $this->submit($program, ['application_form_id' => $draft['form']['id'], 'answers' => '[]'])
             ->assertConflict()->assertJsonPath('data.reason', 'application_form_changed');
         $this->postJson($this->url($program).'/publish', ['expected_revision' => 1])->assertConflict();
-        $id = $this->submit($program)->assertCreated()->json('data.id');
+        $this->submit($program)->assertCreated();
+        $id = Application::sole()->id;
         $this->getJson(self::APPLY."/$id/answers")->assertOk()->assertJsonPath('data.application_form_id', null)
             ->assertJsonPath('data.answers', []);
         $this->getJson(self::APPLY."/$id")->assertOk()->assertJsonPath('data.id', $id);

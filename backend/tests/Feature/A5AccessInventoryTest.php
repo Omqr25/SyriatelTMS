@@ -35,11 +35,12 @@ final class A5AccessInventoryTest extends TestCase
 
         $inventory = file_get_contents(base_path('docs/public-access.md'));
         preg_match_all('/^\| `([A-Z\/]+ \/[^`]*)` \|/m', $inventory, $matches);
-        $expected = $matches[1];
-        if (! config('resend.routes')) {
-            $expected = array_diff($expected, ['POST /resend/webhook']);
+        $this->assertEqualsCanonicalizing($matches[1], $actual);
+        foreach ($actual as $route) {
+            $this->assertMatchesRegularExpression(
+                '/^\| `'.preg_quote($route, '/').'` .*\| Pending sign-off \|$/m', $inventory
+            );
         }
-        $this->assertEqualsCanonicalizing($expected, $actual);
     }
 
     public function test_public_program_reads_exclude_hidden_records_and_management_fields(): void

@@ -12,6 +12,14 @@ final class A5VerificationTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_health_negotiation_and_removed_diagnostics(): void
+    {
+        $this->getJson('/up')->assertOk()->assertExactJson(['status' => 'up']);
+        $this->get('/up')->assertOk()->assertHeader('Content-Type', 'text/html; charset=utf-8');
+        $this->assertFileDoesNotExist(public_path('fcm-token-test.html'));
+        $this->postJson('/resend/webhook', ['type' => 'email.sent'])->assertNotFound();
+    }
+
     public function test_user_agent_neither_grants_nor_blocks_access(): void
     {
         $this->sendFreshnessHeaders = false;

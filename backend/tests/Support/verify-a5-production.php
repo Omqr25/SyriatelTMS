@@ -33,6 +33,7 @@ $check = function (string $method, string $path, int $status, array $headers = [
 
 $read = ['HTTP_X_REQUEST_TIMESTAMP' => (string) now()->timestamp];
 $write = $read + ['HTTP_X_REQUEST_NONCE' => bin2hex(random_bytes(16))];
+$check('POST', '/resend/webhook', 404);
 $check('GET', '/api/health-check', 200);
 $check('GET', '/api/v1/gallery', 200, $read);
 $check('GET', '/api/v1/training_program', 200, $read);
@@ -58,3 +59,17 @@ foreach (['/', '/reset-password', '/up'] as $path) {
         }
     }
 }
+
+// A failing health listener must not disclose diagnostics through content negotiation.
+$app['events']->listen(\Illuminate\Foundation\Events\DiagnosingHealth::class, static function () {
+    throw new RuntimeException('synthetic health diagnostic');
+});
+$request = Request::create('https://api.example.test/up', server: ['HTTP_ACCEPT' => 'application/json']);
+$response = $kernel->handle($request);
+$kernel->terminate($request, $response);
+$body = json_decode($response->getContent(), true);
+if ($response->getStatusCode() !== 500 || array_keys($body) !== ['message']
+    || str_contains($body['message'], 'synthetic health diagnostic')) {
+    throw new RuntimeException('Unexpected health failure envelope');
+}
+echo "GET /up application/json 500 sanitized message\n";

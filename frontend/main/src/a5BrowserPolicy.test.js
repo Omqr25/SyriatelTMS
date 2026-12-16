@@ -8,8 +8,8 @@ import { requestHeaders as guestHeaders } from "../../guest/src/requestHeaders";
 const policy = readFileSync(new URL("../../../backend/docs/supported-browsers.md", import.meta.url), "utf8");
 
 it("records the four proposed stable channels and IT decision owner", () => {
-  for (const name of ["Chrome", "Edge", "Firefox", "Safari"]) {
-    expect(policy).toContain("| " + name + " stable |");
+  for (const [name, floor] of Object.entries({ Chrome: 145, Edge: 145, Firefox: 144, Safari: 26.2 })) {
+    expect(policy).toContain("| " + name + " stable | " + floor + " |");
   }
   expect(policy).toContain("| IT / managed endpoints | Pending sign-off |");
   expect(policy).toContain("BroadcastChannel is optional");
