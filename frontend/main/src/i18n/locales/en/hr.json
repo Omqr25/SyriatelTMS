@@ -273,6 +273,9 @@
     }
   },
   "supervisors": {
+    "currentTrainees": "Current trainees — {{name}}",
+    "loadingTrainees": "Loading trainees…",
+    "noCurrentTrainees": "No current trainees assigned to this supervisor.",
     "created": "Supervisor created.",
     "listTitle": "Supervisors",
     "add": "Add supervisor",

@@ -29,6 +29,7 @@ class TraineeService
     public function findAll(Request $request, bool $current = false)
     {
         $filters = $request->validate([
+            'trainer_id' => ['sometimes', 'integer', 'min:1'],
             'search' => ['nullable', 'string', 'max:255'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
@@ -39,6 +40,7 @@ class TraineeService
         $historical = $program && ($program->hasEnded() || ! $program->isVisible());
 
         return Trainee::filter($filters)
+            ->when($filters['trainer_id'] ?? null, fn ($query, $id) => $query->where('trainer_id', $id))
             ->when($current, fn ($query) => $query->whereHas('application', fn ($query) => $query
                 ->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id'))))
             ->when($program, fn ($query) => $query->whereHas('application', fn ($query) => $query->where('training_program_id', $program->id)))

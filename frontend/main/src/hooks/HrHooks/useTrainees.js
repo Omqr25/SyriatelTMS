@@ -10,7 +10,7 @@ const EMPTY_FILTERS = {
   status: "active",
 };
 
-export default function useTrainees() {
+export default function useTrainees(initialFilters = EMPTY_FILTERS) {
   const requestId = useRef(0);
   const invalidate = useCallback(() => { requestId.current += 1; }, []);
 
@@ -28,8 +28,8 @@ export default function useTrainees() {
     total: 0,
     totalPages: 0,
   });
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const [appliedFilters, setAppliedFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState(initialFilters);
+  const [appliedFilters, setAppliedFilters] = useState(initialFilters);
   const [searchPage, setSearchPage] = useState(1);
   const [searchPagination, setSearchPagination] = useState({
     total: 0,
@@ -156,11 +156,11 @@ export default function useTrainees() {
 
   const resetFilters = useCallback(() => {
     cancel();
-    setFilters(EMPTY_FILTERS);
+    setFilters(initialFilters);
     setIsSearchMode(true);
     setPage(1);
-    return applySnapshot(EMPTY_FILTERS);
-  }, [cancel, applySnapshot]);
+    return applySnapshot(initialFilters);
+  }, [cancel, applySnapshot, initialFilters]);
 
   useEffect(() => {
     if (!isSearchMode) getTrainees().catch(() => {});
