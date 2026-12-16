@@ -32,6 +32,13 @@ class TrainerController extends Controller
         return $this->success(TrainerResource::collection($trainers));
     }
 
+    public function trainees(Request $request, int $trainer_id)
+    {
+        $request->validate(['page' => ['sometimes', 'integer', 'min:1']]);
+
+        return $this->success($this->trainerService->trainees($trainer_id));
+    }
+
     public function find(int $id)
     {
         $trainer = $this->trainerService->find($id);

@@ -12,6 +12,10 @@ import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import HrPageActions from "../components/HrPageActions";
+import Modal from "../../../components/ui/Modal";
+import Table from "../../../components/ui/Table";
+import Pagination from "../../../components/ui/Pagination";
+import useHrReport from "../../../hooks/HrHooks/useHrReport";
 import PaginatedTable from "../../../components/ui/PaginatedTable";
 
 import styles from "./Pages.module.css";
