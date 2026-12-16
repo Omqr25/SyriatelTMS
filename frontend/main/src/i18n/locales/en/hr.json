@@ -308,6 +308,8 @@
     "deleteWarning": "Delete “{{title}}”? Trainees will lose access to this announcement.",
     "published": "Published",
     "updated": "Last updated",
+    "empty": "No announcements in this view.",
+    "noActiveProgram": "There is no active training program currently running.",
     "required": "Enter an announcement title and details.",
     "departmentsError": "The department list could not be loaded.",
     "toast": {

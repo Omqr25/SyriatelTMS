@@ -152,6 +152,7 @@ export default function AnnouncementsPage() {
   const [departments, setDepartments] = useState([]);
   const [departmentsError, setDepartmentsError] = useState(false);
   const [programs, setPrograms] = useState([]);
+  const [programsLoading, setProgramsLoading] = useState(true);
   const [programsError, setProgramsError] = useState(false);
   const trainingPrograms = useMemo(() => programs.filter((program) =>
     programPhase(program) === "in_progress" && !isHistoricalProgram(program)), [programs]);
@@ -177,6 +178,8 @@ export default function AnnouncementsPage() {
       if (!controller.signal.aborted) setPrograms(programs);
     }).catch(() => {
       if (!controller.signal.aborted) setProgramsError(true);
+    }).finally(() => {
+      if (!controller.signal.aborted) setProgramsLoading(false);
     });
     return () => controller.abort();
   }, []);
@@ -220,10 +223,19 @@ export default function AnnouncementsPage() {
   return (
     <>
       {programsError && <p role="alert" className={styles.error}>{t("workspace.loadError")}</p>}
-      {trainingPrograms.length > 0 && <FloatingActionButton icon={Megaphone} onClick={() => openDialog("create")}>
+      <FloatingActionButton
+        icon={Megaphone}
+        onClick={() => openDialog("create")}
+        disabled={programsLoading || trainingPrograms.length === 0}
+      >
         {t("announcements.send")}
-      </FloatingActionButton>}
+      </FloatingActionButton>
       <div className={styles.list}>
+        {announcements.length === 0 && !programsLoading && (
+          <Card>
+            <p>{t(!programsError && trainingPrograms.length === 0 ? "announcements.noActiveProgram" : "announcements.empty")}</p>
+          </Card>
+        )}
         {cards.items.map((announcement) => (
           <Card key={announcement.id}>
             <div className={styles.top}>

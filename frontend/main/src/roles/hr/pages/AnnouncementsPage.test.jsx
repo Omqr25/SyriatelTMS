@@ -112,3 +112,23 @@ it("resolves off-page notification records and pages without refetching", async 
   expect(screen.getByText("Notice 9")).toBeTruthy();
   expect(api.getAllAnnouncementsApi).toHaveBeenCalledTimes(1);
 });
+
+it("dims the send button and shows a message when no active program is running", async () => {
+  api.getAllAnnouncementsApi.mockResolvedValue({ data: [] });
+  getProgramsApi.mockResolvedValue({ programs: [
+    { id: 21, name: "Pre-training program", lifecycle_phase: "registration_closed" },
+  ] });
+  render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
+  const send = await screen.findByRole("button", { name: "announcements.send" });
+  expect(send.hasAttribute("data-floating-action")).toBe(true);
+  await waitFor(() => expect(send.disabled).toBe(true));
+  expect(screen.getByText("announcements.noActiveProgram")).toBeTruthy();
+});
+
+it("shows an empty-view message and enables the send button when an active program exists without announcements", async () => {
+  api.getAllAnnouncementsApi.mockResolvedValue({ data: [] });
+  render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
+  const send = await screen.findByRole("button", { name: "announcements.send" });
+  await waitFor(() => expect(send.disabled).toBe(false));
+  expect(screen.getByText("announcements.empty")).toBeTruthy();
+});
