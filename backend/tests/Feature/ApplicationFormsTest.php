@@ -130,6 +130,19 @@ class ApplicationFormsTest extends TestCase
         return $this->post(self::APPLY, $data + $this->fixedFields($program), ['Accept' => 'application/json']);
     }
 
+    public function test_a5_guest_submission_consumes_the_session_without_an_account(): void
+    {
+        $program = $this->program(0);
+        $headers = ['X-Application-Session' => GuestApplicationSession::issue()];
+        $this->assertGuest('api');
+        $this->postJson(self::APPLY, $this->fixedFields($program), $headers)
+            ->assertCreated()->assertJsonPath('data.full_name', 'Test Applicant')
+            ->assertJsonPath('data.supervisors', [])->assertJsonMissingPath('data.answers');
+        $this->postJson(self::APPLY, $this->fixedFields($program), $headers)
+            ->assertForbidden()->assertExactJson(['reason' => 'application_verification_required']);
+        $this->assertDatabaseCount('applications', 1);
+    }
+
     public function test_verified_application_contacts_are_unique_within_the_intake(): void
     {
         $program = $this->program(0);
