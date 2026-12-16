@@ -14,6 +14,7 @@ use Illuminate\Validation\ValidationException;
 use App\Models\User;
 use App\Services\Training\TrainingProgramService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -73,15 +74,16 @@ class ProgramService
         if (!$training_program) {
             throw new ErrorException(__('program.no_open_training'));
         }
+        $this->validateDeadline($training_program, $data['deadline']);
         return DB::transaction(function () use ($user, $data, $training_program) {
             $cycle = $training_program->newQuery()->lockForUpdate()->findOrFail($training_program->id);
             app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup);
+            $this->validateDeadline($cycle, $data['deadline']);
             if (Program::where('training_program_id', $cycle->id)->where('trainer_id', $user->trainer->id)->exists()) {
                 throw new ErrorException(__('program.program_in_this_training_program_exist'), 409);
             }
             $milestones = $data['phases'];
             unset($data['phases']);
-            $data['description'] = $data['description'] ?? '';
             $data=array_merge($data,['department_id'=>$user->trainer->department_id,'training_program_id'=>$training_program->id]);
             $program = $user->trainer->programs()->create($data);
             foreach ($milestones as $index => $phaseData) {
@@ -94,7 +96,12 @@ class ProgramService
                     } catch (ValidationException $exception) {
                         $errors = [];
                         foreach ($exception->errors() as $field => $messages) {
-                            $errors["phases.$index.tasks.$taskIndex.$field"] = $messages;
+                            $errors["phases.$index.tasks.$taskIndex.$field"] = array_map(
+                                fn ($message) => __('plan_validation.location', [
+                                    'phase' => $index + 1, 'task' => $taskIndex + 1, 'message' => $message,
+                                ]),
+                                $messages,
+                            );
                         }
                         throw ValidationException::withMessages($errors);
                     }
@@ -133,14 +140,32 @@ class ProgramService
         return $this->loadDetails($program);
     }
 
+    private function validateDeadline(TrainingProgram $cycle, string $deadline): void
+    {
+        if ($cycle->end_date && !Carbon::parse($deadline)->lt($cycle->end_date)) {
+            throw ValidationException::withMessages([
+                'deadline' => __('plan_validation.cycle_end', ['date' => $cycle->end_date->toDateString()]),
+            ]);
+        }
+    }
+
     public function update(int $programId, array $data): Program
     {
-        return DB::transaction(function () use ($programId, $data) {
-            $cycle = app(ProgramLifecycleGuard::class)->lock(Program::findOrFail($programId)->training_program_id);
+        $plan = Program::findOrFail($programId);
+        Gate::forUser(auth('api')->user())->authorize('update', $plan);
+        if (isset($data['deadline'])) {
+            $this->validateDeadline($plan->trainingProgram, $data['deadline']);
+        }
+
+        return DB::transaction(function () use ($programId, $data, $plan) {
+            $cycle = app(ProgramLifecycleGuard::class)->lock($plan->training_program_id);
             $program = Program::lockForUpdate()->findOrFail($programId);
             Gate::forUser(auth('api')->user())->authorize('update', $program);
             app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup, (int) $program->training_program_id);
 
+            if (isset($data['deadline'])) {
+                $this->validateDeadline($cycle, $data['deadline']);
+            }
             if (isset($data['deadline']) && $program->milestones()
                 ->whereHas('tasks', fn ($query) => $query->where('deadline', '>=', $data['deadline']))->exists()) {
                 throw ValidationException::withMessages(['deadline' => __('task.before_program_deadline')]);
@@ -148,7 +173,6 @@ class ProgramService
 
             $phases = $data['phases'] ?? null;
             unset($data['phases']);
-            if (array_key_exists('description', $data)) $data['description'] ??= '';
             $program->update($data);
 
             if ($phases !== null) {

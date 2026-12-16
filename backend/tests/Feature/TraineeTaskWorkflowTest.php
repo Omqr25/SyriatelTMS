@@ -337,17 +337,18 @@ class TraineeTaskWorkflowTest extends TestCase
         $program = $phase->program;
         $this->actingAs($this->trainer->user, 'api');
         $existing = '/api/v1/program/'.$program->id;
-        $this->putJson($existing, ['phases' => [['id' => $phase->id, 'name' => 'Renamed', 'description' => null]]])
+        $fields = ['title' => 'Plan', 'description' => 'Training'];
+        $this->putJson($existing, $fields + ['phases' => [['id' => $phase->id, 'name' => 'Renamed', 'description' => 'Updated']]])
             ->assertOk();
         $this->assertDatabaseHas('tasks', ['id' => $this->task->id, 'milestone_id' => $phase->id]);
-        $this->putJson($existing, ['phases' => []])->assertUnprocessable();
+        $this->putJson($existing, $fields + ['phases' => []])->assertUnprocessable();
         $this->deleteJson($existing)->assertUnprocessable();
 
         $destination = TrainingProgram::factory()->create(['start_date' => today()->addDay(), 'end_date' => today()->addDays(30)]);
         $this->withHeader('X-Training-Program', (string) $destination->id);
         $task = ['name' => 'Staged draft', 'deadline' => now()->addDays(2)->toIso8601String(), 'priority' => 1, 'trainee_ids' => []];
         $payload = ['title' => 'New program', 'description' => 'Training tasks', 'deadline' => now()->addDays(4)->toDateString(),
-            'phases' => [['name' => 'First phase', 'tasks' => [$task]]]];
+            'phases' => [['name' => 'First phase', 'description' => 'Practice', 'tasks' => [$task]]]];
         $invalid = $payload;
         $invalid['phases'][0]['tasks'][0]['deadline'] = now()->addDays(5)->toIso8601String();
         $this->postJson('/api/v1/program', $invalid)->assertUnprocessable();
@@ -416,8 +417,8 @@ class TraineeTaskWorkflowTest extends TestCase
         $download = '/api/v1/task/'.$evidence.'/download';
         $this->get($download)->assertOk();
 
-        $this->putJson($planUrl, ['title' => 'Changed'])->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
-        $this->putJson($planUrl, ['phases' => []])->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->putJson($planUrl, ['title' => 'Changed', 'description' => 'Updated'])->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        $this->putJson($planUrl, ['title' => 'Changed', 'description' => 'Updated', 'phases' => []])->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
         $this->deleteJson($planUrl)->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
         $this->postJson('/api/v1/task/'.$phase->id.'/tasks', [
             'name' => 'Late task', 'deadline' => now()->addDay()->toIso8601String(), 'priority' => 1,

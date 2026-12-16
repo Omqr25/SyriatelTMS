@@ -28,7 +28,7 @@ function popupPosition(trigger, viewport) {
   };
 }
 
-export default function ProgramSelector({ programs, selected, onSelect, date, emptyLabel }) {
+export default function ProgramSelector({ programs, selected, onSelect, date, emptyLabel, wrapName = false, showSelectedStatus = true }) {
   const { t, i18n } = useTranslation("hr");
   const noSelection = emptyLabel ?? t("workspace.choose");
   const id = useId();
@@ -60,7 +60,7 @@ export default function ProgramSelector({ programs, selected, onSelect, date, em
 
   const clear = { value: "" };
   const allOptions = groups.flatMap(({ rows }) => rows);
-  const closedStatus = allOptions.find(({ value }) => value === selectedId);
+  const closedStatus = showSelectedStatus ? allOptions.find(({ value }) => value === selectedId) : undefined;
   const filteredGroups = term ? groups.map(({ label, rows }) => ({
     label, rows: rows.filter(({ program }) => program.name.toLocaleLowerCase(i18n.language).includes(term)),
   })) : groups;
@@ -167,7 +167,7 @@ export default function ProgramSelector({ programs, selected, onSelect, date, em
     </div>;
   }
 
-  return <div className={styles.selector}>
+  return <div className={styles.selector} data-wrap-name={wrapName ? "" : undefined}>
     <label className={fieldStyles.label} id={`${id}-label`} htmlFor={`${id}-trigger`}>{t("workspace.program")}</label>
     <button ref={trigger} id={`${id}-trigger`} type="button" className={`${fieldStyles.control} ${styles.trigger}`}
       aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? `${id}-list` : undefined}
