@@ -86,7 +86,6 @@
     "interviewTitle": "تحديد موعد مقابلة لـ {{name}}",
     "supervisorName": "المشرف",
     "interviewDate": "تاريخ المقابلة",
-    "interviewNonWorkingDay": "الجمعة والسبت عطلة. اختر موعد المقابلة من الأحد إلى الخميس.",
     "interviewTime": "وقت المقابلة",
     "interviewDuration": "مدة المقابلة",
     "interviewDurationMinutes": "{{count}} دقيقة",

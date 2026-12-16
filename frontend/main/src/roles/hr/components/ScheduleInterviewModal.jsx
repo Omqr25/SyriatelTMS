@@ -31,7 +31,10 @@ function schedulingClock() {
 }
 
 function validationKeys(values, clock) {
-  const weekday = new Date(`${values.date}T00:00:00Z`).getUTCDay();
+  const date = new Date(`${values.date}T00:00:00Z`);
+  const validDate = /^[1-9]\d{3}-\d{2}-\d{2}$/.test(values.date)
+    && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === values.date;
+  const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(values.time);
   const outsideHours = values.time < OPENING_TIME || values.time > LAST_START_TIME;
   const pastTime = values.date === clock.date && values.time < clock.minTimeToday;
   const hasLat = values.latitude != null;
@@ -41,9 +44,8 @@ function validationKeys(values, clock) {
     || (hasLng && (values.longitude < -180 || values.longitude > 180));
   return {
     trainer_id: !values.trainer_id ? "supervisor" : null,
-    date: !values.date ? "date" : values.date < clock.date ? "pastDate"
-      : weekday === 5 || weekday === 6 ? "nonWorkingDay" : null,
-    time: !values.time ? "time" : outsideHours ? "outsideHours" : pastTime ? "pastTime" : null,
+    date: !validDate ? "date" : values.date < clock.date ? "pastDate" : null,
+    time: !validTime ? "time" : outsideHours ? "outsideHours" : pastTime ? "pastTime" : null,
     duration_minutes: !Number.isInteger(values.duration_minutes) || values.duration_minutes < 15 || values.duration_minutes > 180 ? "duration" : null,
     location: !values.location.trim() ? "location" : values.location.length > 255 ? "locationLength" : null,
     latitude: invalidCoords ? "coordinates" : null,
@@ -142,8 +144,7 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
   function errorFor(key) {
     const localError = localErrors[key];
     if (touched[key] && localError) {
-      return localError === "nonWorkingDay" ? t("applicants.interviewNonWorkingDay")
-        : t(`applicants.interviewValidation.${localError}`);
+      return t(`applicants.interviewValidation.${localError}`);
     }
     return serverErrors[key];
   }
@@ -177,6 +178,14 @@ export default function ScheduleInterviewModal({ applicant, appointment, onClose
     setClock(currentClock);
     setTouched(Object.fromEntries(FIELD_NAMES.map((key) => [key, true])));
     if (Object.values(validationKeys(values, currentClock)).some(Boolean)) return;
+
+    for (const key of ["date", "time"]) {
+      const field = event.currentTarget.elements.namedItem(key);
+      if (!field.validity.valid || field.value !== values[key]) {
+        field.reportValidity();
+        return;
+      }
+    }
 
     submitting.current = true;
     setLoading(true);
