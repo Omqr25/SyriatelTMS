@@ -1,9 +1,9 @@
 .wrapper {
   position: relative;
   display: inline-flex;
-  flex: none;
-  z-index: 1;
 }
+
+.wrapper > button { z-index: 1; }
 
 .unreadBadge {
   position: absolute;
@@ -25,7 +25,7 @@
 .popover {
   position: absolute;
   inset-block-start: calc(100% + 10px);
-  inset-inline-start: 0;
+  inset-inline-end: 0;
   z-index: 55;
   display: flex;
   flex-direction: column;

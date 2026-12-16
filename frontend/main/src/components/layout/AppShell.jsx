@@ -4,7 +4,6 @@ import { ChevronLeft, ChevronRight, LogOut, Menu, Settings } from 'lucide-react'
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
-import { BellAnchor } from '../../../../feedback/BellFeedback';
 import NotificationBellMenu from '../notification/NotificationBellMenu';
 import Badge from '../ui/Badge';
 import { PASSWORD_SETTINGS_PATH } from '../../features/auth/auth.utils';
@@ -162,28 +161,21 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
             >
               <Menu size={20} aria-hidden="true" />
             </button>
-            <div className={styles.noticeSpace}>
-              {!passwordChangeRequired && !surveyOnly && <>
-                <BellAnchor />
-                <NotificationBellMenu
-                  basePath={module.basePath}
-                  role={module.role}
-                  open={bellOpen}
-                  onOpenChange={setBellOpen}
-                />
-              </>}
-              <div className={styles.heading}>
-                {current && <h2>{t(current.labelKey)}</h2>}
-                {!module.accountNav?.includes(current) && (
-                  <span className={current ? styles.roleWithHeading : undefined}>
-                    <Badge tone="red">{roleName}</Badge>
-                  </span>
-                )}
-              </div>
-            </div>
+            {current && <h2>{t(current.labelKey)}</h2>}
+            {!module.accountNav?.includes(current) && (
+              <span className={current ? styles.roleWithHeading : undefined}>
+                <Badge tone="red">{roleName}</Badge>
+              </span>
+            )}
           </div>
 
           {!passwordChangeRequired && !surveyOnly && <div className={styles.tools}>
+            <NotificationBellMenu
+              basePath={module.basePath}
+              role={module.role}
+              open={bellOpen}
+              onOpenChange={setBellOpen}
+            />
             <NavLink
               to={`${module.basePath}/settings`}
               state={pathname === `${module.basePath}/settings` ? state : { settingsReturn: pathname + search + hash }}

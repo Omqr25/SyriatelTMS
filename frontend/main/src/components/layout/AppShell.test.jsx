@@ -11,7 +11,7 @@ vi.mock("../../context/AuthContext", () => ({
 vi.mock("../../context/NotificationContext", () => ({
   NotificationProvider: ({ children }) => children,
 }));
-vi.mock("../notification/NotificationBellMenu", () => ({ default: () => null }));
+vi.mock("../notification/NotificationBellMenu", () => ({ default: () => <button>Notifications</button> }));
 
 function mount(role, path = "dashboard") {
   const basePath = "/" + role.toLowerCase();
@@ -37,6 +37,12 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
+});
+
+it.each(["HR", "SUPERVISOR", "TRAINEE"])("keeps the %s bell beside Settings", role => {
+  mount(role);
+  const bell = screen.getByRole("button", { name: "Notifications" });
+  expect(bell.nextElementSibling?.getAttribute("href")).toBe(`/${role.toLowerCase()}/settings`);
 });
 
 it.each(["HR", "SUPERVISOR", "TRAINEE"])("persists the desktop sidebar preference for %s", (role) => {
