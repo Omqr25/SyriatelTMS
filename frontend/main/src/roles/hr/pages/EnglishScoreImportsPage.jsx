@@ -98,12 +98,12 @@ function BatchRows({ batch, programId }) {
   };
 
   const columns = [
-    { key: "row_number", align: "center", compact: true, header: t("row") },
+    { key: "row_number", compact: true, header: t("row") },
     { key: "email", header: t("email"), render: (row) => <bdi>{row.email || "—"}</bdi> },
-    { key: "previous_score", align: "center", compact: true, header: t("previousScore"), render: (row) => <bdi>{row.previous_score ?? "—"}</bdi> },
-    { key: "score", align: "center", compact: true, header: t("workbookScore"), render: (row) => <bdi>{row.score ?? (row.score_input || "—")}</bdi> },
+    { key: "previous_score", compact: true, header: t("previousScore"), render: (row) => <bdi>{row.previous_score ?? "—"}</bdi> },
+    { key: "score", compact: true, header: t("workbookScore"), render: (row) => <bdi>{row.score ?? (row.score_input || "—")}</bdi> },
     {
-      key: "status", align: "center", compact: true, header: t("result"),
+      key: "status", compact: true, header: t("result"),
       render: (row) => <Badge tone={ROW_TONES[row.status] ?? "red"}>{t(`rowStatus.${row.reason ?? row.status}`)}</Badge>,
     },
   ];
@@ -147,8 +147,8 @@ function ImportHistory({ onSelect, refreshKey, programId }) {
     { key: "program_name", header: t("program") },
     { key: "file_name", header: t("workbook"), render: (batch) => <bdi>{batch.file_name}</bdi> },
     { key: "uploader_name", header: t("uploader") },
-    { key: "confirmed_at", align: "center", compact: true, header: t("confirmed"), render: (batch) => date.format(new Date(batch.confirmed_at)) },
-    { key: "applied", align: "center", compact: true, header: t("applied"), render: (batch) => batch.summary.counts.applied ?? 0 },
+    { key: "confirmed_at", compact: true, header: t("confirmed"), render: (batch) => date.format(new Date(batch.confirmed_at)) },
+    { key: "applied", compact: true, header: t("applied"), render: (batch) => batch.summary.counts.applied ?? 0 },
     {
       key: "actions", align: "center", compact: true, header: t("result"),
       render: (batch) => <TableActionButton icon={FileText} label={t("viewReport")} onClick={() => onSelect(batch)} />,

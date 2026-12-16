@@ -63,7 +63,6 @@ export default function EvaluationsPage() {
     },
     {
       key: "rating",
-      align: "center",
       compact: true,
       header: t("evaluation:overall"),
       render: ({ overall_rating }) => <bdi>{overall_rating == null ? "—" : `${overall_rating} / 5`}</bdi>,

@@ -133,9 +133,9 @@ function ArchiveProgram({ program }) {
             checked={selection.isSelected(row.id)} onChange={() => selection.toggle(row.id)} /> },
           { key: 'trainee_name', header: t('trainee'), render: row => <><bdi>{row.trainee_name}</bdi>
             <small className={styles.subtext}><bdi>{row.email}</bdi></small></> },
-          { key: 'trainee_id', align: 'center', compact: true, header: t('archive.traineeId') },
-          { key: 'number', align: 'center', compact: true, header: t('archive.number'), render: row => row.number ? <bdi>{row.number}</bdi> : '—' },
-          { key: 'issue_date', align: 'center', compact: true, header: t('issuedOn') },
+          { key: 'trainee_id', compact: true, header: t('archive.traineeId') },
+          { key: 'number', compact: true, header: t('archive.number'), render: row => row.number ? <bdi>{row.number}</bdi> : '—' },
+          { key: 'issue_date', compact: true, header: t('issuedOn') },
           { key: 'actions', align: 'center', compact: true, header: t('actions'), render: certificate => <CertificateFileButtons certificate={certificate} /> },
         ]} />
         <Pagination currentPage={page} totalPages={archive.results.last_page} onPageChange={setPage} />

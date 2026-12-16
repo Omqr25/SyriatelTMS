@@ -53,7 +53,7 @@ export default function AttendanceTable({
   const direction = sort?.direction || defaultSort[1];
 
   const column = (key, sortKey = key, render) => {
-    const layout = compactColumns.has(key) ? { align: "center", compact: true } : {};
+    const layout = compactColumns.has(key) ? { align: key === "actions" ? "center" : "start", compact: true } : {};
     const active = activeSort === sortKey;
     const label = t(`field.${key}`);
     if (!onSort || !sortKey) return { ...layout, key, header: label, render };

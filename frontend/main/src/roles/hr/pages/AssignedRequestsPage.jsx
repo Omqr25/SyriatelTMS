@@ -52,7 +52,6 @@ export default function AssignedRequestsPage() {
     },
     {
       key: "status",
-      align: "center",
       compact: true,
       header: t("label.status", { ns: "common" }),
       render: (a) => t(`status.applicant.${a.status}`, { ns: "common" }),
