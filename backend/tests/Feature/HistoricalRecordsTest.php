@@ -9,6 +9,8 @@ use App\Models\Application;
 use App\Models\Certificate;
 use App\Models\Evaluation;
 use App\Models\Interview;
+use App\Models\Survey;
+use App\Services\Certificate\CertificateRoster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\AttendanceFixtures;
@@ -43,6 +45,51 @@ class HistoricalRecordsTest extends TestCase
         $this->travelTo($program->completionAt());
         $this->getJson($path)->assertOk()->assertJsonPath('program.lifecycle_phase', 'completed');
         $this->postJson($path.'/applicants')->assertMethodNotAllowed();
+    }
+
+    public function test_overview_counts_only_linked_surveys_including_archived_records(): void
+    {
+        $hr = $this->attendanceUser(UserRole::TRAINING_TEAM);
+        $program = $this->attendanceTrainee()->application->trainingProgram;
+        $other = $this->attendanceTrainee()->application->trainingProgram;
+        $this->travelTo($program->completionAt());
+        $this->actingAs($hr, 'api');
+        $this->getJson($this->path($program->id))->assertOk()->assertJsonPath('survey_count', 0);
+        foreach (['draft', 'scheduled', 'open', 'closed', 'archived'] as $status) {
+            Survey::create(['training_program_id' => $program->id, 'created_by' => $hr->id, 'title' => $status, 'status' => $status]);
+        }
+        Survey::create(['training_program_id' => $other->id, 'created_by' => $hr->id, 'title' => 'Other']);
+        $program->forceFill(['archived_at' => now()])->save();
+        $this->getJson($this->path($program->id))->assertOk()->assertJsonPath('survey_count', 5);
+        $this->getJson($this->path($other->id))->assertOk()->assertJsonPath('survey_count', 1);
+    }
+
+    public function test_issuance_link_supports_individual_exceptions_and_failed_recovery_only_while_unarchived(): void
+    {
+        $hr = $this->attendanceUser(UserRole::TRAINING_TEAM);
+        $trainee = $this->attendanceTrainee();
+        $program = $trainee->application->trainingProgram;
+        $path = $this->path($program->id);
+        $this->travelTo($program->completionAt());
+        $this->actingAs($hr, 'api');
+        $this->getJson($path)->assertOk()->assertJsonPath('can_issue_certificates', true);
+        $roster = app(CertificateRoster::class);
+        $roster->setExcluded($hr, $program, $trainee, true, 'Documented exclusion');
+        $this->getJson($path)->assertOk()->assertJsonPath('can_issue_certificates', true);
+        $roster->setExcluded($hr, $program, $trainee, false, 'Exclusion withdrawn');
+        $trainee->forceFill(['status' => 'fired'])->save();
+        $this->getJson($path)->assertOk()->assertJsonPath('can_issue_certificates', true);
+        $certificate = Certificate::factory()->create([
+            'training_program_id' => $program->id, 'trainee_id' => $trainee->id, 'state' => 'failed',
+        ]);
+        $this->getJson($path)->assertOk()->assertJsonPath('can_issue_certificates', true);
+        $program->forceFill(['archived_at' => now()])->save();
+        $this->getJson($path)->assertOk()->assertJsonPath('can_issue_certificates', false);
+        $program->forceFill(['archived_at' => null])->save();
+        foreach (['queued', 'generating', 'issued'] as $state) {
+            $certificate->forceFill(['state' => $state])->save();
+            $this->getJson($path)->assertOk()->assertJsonPath('can_issue_certificates', false);
+        }
     }
 
     public function test_details_and_downloads_are_program_scoped_and_zero_is_recorded(): void

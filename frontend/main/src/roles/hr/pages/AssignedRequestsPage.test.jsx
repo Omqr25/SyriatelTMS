@@ -9,12 +9,14 @@ import {
 } from "@testing-library/react";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import AssignedRequestsPage from "./AssignedRequestsPage";
+import ScheduleInterviewModal from "../components/ScheduleInterviewModal";
 import useAssign from "../../../hooks/HrHooks/useAssigned";
-import { createInterviewApi } from "../../../Api/HrApi/interviewApi";
+import { createInterviewApi, rescheduleInterviewApi } from "../../../Api/HrApi/interviewApi";
 import { toast } from "react-toastify";
 vi.mock("../../../hooks/HrHooks/useAssigned");
 vi.mock("../../../Api/HrApi/interviewApi", () => ({
   createInterviewApi: vi.fn(),
+  rescheduleInterviewApi: vi.fn(),
 }));
 vi.mock("react-toastify", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -129,8 +131,11 @@ it("checks Damascus dates and times, and shows validation after blur", async () 
   for (const weekendDate of ["2026-12-04", "2026-12-05"]) {
     fireEvent.change(date, { target: { value: weekendDate } });
     fireEvent.blur(date);
-    expect(save.disabled).toBe(false);
+    expect(screen.getByRole("alert").textContent).toBe("applicants.interviewValidation.nonWorkingDay");
+    expect(save.disabled).toBe(true);
+    fireEvent.submit(save.form);
   }
+  fireEvent.change(date, { target: { value: "2026-12-06" } });
   for (const invalid of ["08:29", "15:01", "10:00:30"]) {
     fireEvent.change(time, { target: { value: invalid } });
     expect(save.disabled).toBe(true);
@@ -142,7 +147,6 @@ it("checks Damascus dates and times, and shows validation after blur", async () 
     expect(save.disabled).toBe(false);
   }
 
-  fireEvent.change(date, { target: { value: "2026-12-06" } });
   expect(screen.queryByRole("alert")).toBeNull();
   expect(save.disabled).toBe(false);
   expect(screen.getByText("Sunday, Dec 6")).toBeTruthy();
@@ -326,4 +330,25 @@ it("opens the map in a full-screen dialog and closes only the map on Escape, bac
   expect(screen.queryByRole("dialog", { name: "applicants.mapPickerTitle" })).toBeNull();
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
   expect(screen.getByText("33.51380, 36.27650")).toBeTruthy();
+});
+
+it("rejects Friday and Saturday from the reschedule form", () => {
+  render(
+    <ScheduleInterviewModal applicant={row}
+      appointment={{ interview_id: 1, starts_at: "2026-12-03T11:00:00", location: "HQ" }}
+      onClose={vi.fn()} update={vi.fn()} />,
+  );
+  const date = screen.getByLabelText("applicants.interviewDate");
+  const save = screen.getByRole("button", { name: "interviews.saveReschedule" });
+
+  for (const weekendDate of ["2026-12-04", "2026-12-05"]) {
+    fireEvent.change(date, { target: { value: weekendDate } });
+    fireEvent.blur(date);
+    expect(screen.getByRole("alert").textContent).toBe("applicants.interviewValidation.nonWorkingDay");
+    expect(save.disabled).toBe(true);
+    fireEvent.submit(save.form);
+  }
+  expect(rescheduleInterviewApi).not.toHaveBeenCalled();
+  fireEvent.change(date, { target: { value: "2026-12-06" } });
+  expect(save.disabled).toBe(false);
 });

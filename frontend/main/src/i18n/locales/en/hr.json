@@ -106,6 +106,7 @@
     "interviewValidation": {
       "supervisor": "Select a supervisor.",
       "date": "Select an interview date.",
+      "nonWorkingDay": "Interviews cannot be scheduled on Fridays or Saturdays.",
       "pastDate": "Select today or a later date.",
       "time": "Select an interview time.",
       "pastTime": "Select a time later than now in Damascus.",
@@ -767,7 +768,9 @@
     "attempts": "Generation Attempts",
     "failure": "Failure Code",
     "back": "Back to Training Programs",
-    "surveyWorkspace": "Open Survey Workspace",
+    "programSurveys": "Program Surveys",
+    "viewSurveys": "View Surveys",
+    "certificateArchive": "Certificate Archive",
     "applicantRecord": "Applicant Record",
     "commitment": "Training Commitment",
     "previousTraining": "Previous Training",

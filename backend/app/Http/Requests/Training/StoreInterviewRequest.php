@@ -61,6 +61,12 @@ class StoreInterviewRequest extends FormRequest
 
                 $time = Carbon::parse($this->input('time'))->setTimezone(config('app.timezone'));
 
+                if ($time->isFriday() || $time->isSaturday()) {
+                    $validator->errors()->add('time', __('interview.non_working_day'));
+
+                    return;
+                }
+
                 $start = $time->copy()->setTime(8, 30);
                 $end = $time->copy()->setTime(15, 0);
                 if ($time->lt($start) || $time->gt($end)) {

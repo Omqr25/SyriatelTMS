@@ -28,4 +28,9 @@ class UpdateVacationRequest extends FormRequest
             'reason'     => ['sometimes', 'required', 'string', 'max:2000'],
         ];
     }
+
+    public function messages(): array
+    {
+        return ['reason.max' => __('vacation_request.reason_max')];
+    }
 }

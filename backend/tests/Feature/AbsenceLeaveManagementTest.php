@@ -66,6 +66,30 @@ class AbsenceLeaveManagementTest extends TestCase
         $this->getJson('/api/v1/attendance/absences')->assertOk()->assertJsonPath('data', []);
     }
 
+    public function test_leave_reason_boundaries_match_on_creation_and_partial_update(): void
+    {
+        $this->actingAs($this->attendanceTrainee()->user, 'api');
+        $url = '/api/v1/vacation_request';
+        $dates = ['start_date' => '2026-11-26', 'end_date' => '2026-11-26'];
+        $tooLong = ['reason' => str_repeat('س', 2001)];
+        $this->withHeader('Accept-Language', 'ar')->postJson($url, $dates + $tooLong)
+            ->assertUnprocessable()->assertJsonPath('errors.reason.0', 'أدخل سبب إجازة لا يتجاوز 2000 حرفاً.');
+        foreach ([1999, 2000] as $length) {
+            $reason = str_repeat('س', $length);
+            $id = $this->postJson($url, $dates + ['reason' => $reason])->assertOk()->json('data.id');
+            $this->assertDatabaseHas('vacation_requests', compact('id', 'reason'));
+            $edit = "$url/update/$id";
+            $this->withHeader('Accept-Language', 'en')->putJson($edit, $tooLong)
+                ->assertUnprocessable()->assertJsonPath('errors.reason.0', 'Enter a leave reason of at most 2000 characters.');
+            $this->putJson($edit, ['end_date' => $dates['end_date']])->assertOk();
+            $this->assertDatabaseHas('vacation_requests', compact('id', 'reason'));
+            $reason = str_repeat('a', $length);
+            $this->putJson($edit, compact('reason'))->assertOk();
+            $this->assertDatabaseHas('vacation_requests', compact('id', 'reason'));
+            $this->deleteJson("$url/$id")->assertOk();
+        }
+    }
+
     public function test_leave_approval_and_cancellation_reclassify_existing_absences_and_summary_counts(): void
     {
         $trainee = $this->attendanceTrainee();

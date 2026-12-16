@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'reason_max' => 'أدخل سبب إجازة لا يتجاوز :max حرفاً.',
     'unauthorized_update' => 'لا يمكنك تعديل طلب الإجازة هذا.',
     'not_pending_update' => 'يمكن تعديل طلبات الإجازة قيد الانتظار فقط.',
     'unauthorized_delete' => 'لا يمكنك إلغاء طلب الإجازة هذا.',

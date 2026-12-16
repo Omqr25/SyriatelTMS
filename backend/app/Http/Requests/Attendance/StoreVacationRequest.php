@@ -25,7 +25,12 @@ class StoreVacationRequest extends FormRequest
         return [
             'start_date' => ['required', 'date_format:Y-m-d'],
             'end_date'   => ['required', 'date_format:Y-m-d'],
-            'reason'     => ['required', 'string', 'max:255'],
+            'reason'     => ['required', 'string', 'max:2000'],
         ];
+    }
+
+    public function messages(): array
+    {
+        return ['reason.max' => __('vacation_request.reason_max')];
     }
 }

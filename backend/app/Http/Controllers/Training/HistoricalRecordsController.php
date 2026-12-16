@@ -26,6 +26,7 @@ use App\Models\Trainee;
 use App\Models\TrainingProgram;
 use App\Models\VacationRequest;
 use App\Services\Attendance\AttendanceLists;
+use App\Services\Certificate\CertificateIssuanceRoster;
 use App\Services\Training\ApplicationService;
 use App\Services\Training\EnglishScoreWorkbook;
 use Illuminate\Database\Eloquent\Builder;
@@ -38,12 +39,15 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class HistoricalRecordsController extends Controller
 {
-    public function overview(Request $request, TrainingProgram $program): JsonResponse
+    public function overview(Request $request, TrainingProgram $program, CertificateIssuanceRoster $roster): JsonResponse
     {
         $this->ensureHistorical($program);
 
         return $this->response([
             'program' => TrainingProgramResource::make($program)->resolve($request),
+            'survey_count' => $this->records($program, 'surveys')->count(),
+            'can_issue_certificates' => Gate::forUser($request->user())->allows('manage', Certificate::class)
+                && $roster->hasIssuanceActions($program),
             'applicants' => $program->applications()->count(),
             'trainees' => $program->enrollments()->count(),
             'english_recorded' => $program->applications()->whereNotNull('english_test_score')->count(),
