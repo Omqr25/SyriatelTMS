@@ -260,6 +260,12 @@ class TrainingProgramService
     private function validateCalendar(TrainingProgram $program): void
     {
         $dates = Arr::only($this->snapshot($program), self::DATES);
+        $today = today(TrainingProgram::TIMEZONE)->toDateString();
+        foreach (self::DATES as $field) {
+            if ((! $program->exists || $program->isDirty([$field, 'drafted_at'])) && $dates[$field] < $today) {
+                throw ValidationException::withMessages([$field => __('training_program.date_in_past')]);
+            }
+        }
         $latestStart = $this->latestStartDate();
         if ((! $program->exists || $program->isDirty(['start_date', 'drafted_at'])) && $dates['start_date'] > $latestStart) {
             throw ValidationException::withMessages(['start_date' => __('training_program.planning_horizon', ['date' => $latestStart])]);

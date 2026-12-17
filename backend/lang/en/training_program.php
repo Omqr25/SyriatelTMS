@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'date_in_past' => 'Choose today or a later date (Damascus time).',
     'lifecycle_program_context_unresolved' => 'This record has no verified training program. Its history is read-only.',
     'create' => 'Training program created successfully.',
     'update' => 'Training program updated successfully.',
