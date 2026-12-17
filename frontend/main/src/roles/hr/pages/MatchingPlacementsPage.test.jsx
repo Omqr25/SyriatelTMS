@@ -215,3 +215,37 @@ it("requires a reason for the checked position and clears the warning on selecti
     confirmation: "token", override_reason: "Approved by HR",
   });
 });
+
+it.each([
+  ["en", "Eligibility rules exclude all positions"],
+  ["ar", "لا يستوفي شروط أي شاغر"],
+])("shows the current major exclusion and original service evidence in %s", async (language, heading) => {
+  await i18n.changeLanguage(language);
+  const reason = "Candidate major 'AI' does not match required majors: Artificial Intelligence.";
+  const run = {
+    ...completed,
+    counts: { applications: 1, assigned: 0, unassigned: 1, needs_review: 0 },
+    results: [{
+      application_id: 106, application_name: "Sample", position_id: null,
+      unassigned_reason: "all_ineligible", disqualification_summary: { 81: [reason] },
+    }],
+  };
+  matching.getMatchingRuns.mockResolvedValue({ ...overview, runs: [run] });
+  matching.getMatchingRun.mockResolvedValue(run);
+  showPage("/hr/placements?program=5&run=91");
+  fireEvent.click(await screen.findByRole("button", { name: /Sample/ }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText(heading)).toBeTruthy();
+  fireEvent.click(dialog.getByText(i18n.t("matching:detail.eligibilityChecks")));
+  expect(dialog.getByText(reason).closest("details").open).toBe(true);
+});
+
+it("shows a failed overview and retries without claiming an empty run history", async () => {
+  matching.getMatchingRuns.mockRejectedValueOnce(new Error("offline"));
+  showPage();
+  const error = await screen.findByRole("alert");
+  expect(screen.queryByText(i18n.t("matching:noRuns"))).toBeNull();
+  fireEvent.click(within(error).getByRole("button", { name: "Try again" }));
+  await screen.findByText(i18n.t("matching:noRuns"));
+  expect(matching.getMatchingRuns).toHaveBeenCalledTimes(2);
+});
