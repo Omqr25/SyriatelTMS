@@ -30,6 +30,13 @@ class Application extends Model
         'cv_embeddings', 'embedding_model_version',
     ];
 
+    public const MATCHING_EXCLUDED_STATUSES = [
+        ApplicationStatus::REJECTED,
+        ApplicationStatus::ACTIVE,
+        ApplicationStatus::COMPLETED,
+        ApplicationStatus::FIRED,
+    ];
+
     protected $guarded=['id'];
 
     protected $hidden = self::MATCHING_FIELDS;
@@ -100,6 +107,20 @@ class Application extends Model
     public function scopeWithStoredCv(Builder $query): Builder
     {
         return $query->whereNotNull('applications.cv')->where('applications.cv', '<>', '');
+    }
+
+    public function scopeEligibleForMatching(Builder $query): Builder
+    {
+        return $query->whereNotIn(
+            'applications.status',
+            array_map(static fn (ApplicationStatus $status): string => $status->value, self::MATCHING_EXCLUDED_STATUSES),
+        );
+    }
+
+    public function isEligibleForMatching(): bool
+    {
+        return $this->status instanceof ApplicationStatus
+            && ! in_array($this->status, self::MATCHING_EXCLUDED_STATUSES, true);
     }
 
     public function scopeNeedingTrainingCompletion(Builder $query): Builder

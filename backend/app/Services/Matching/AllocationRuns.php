@@ -16,7 +16,7 @@ class AllocationRuns
 {
     public function readiness(TrainingProgram $program): array
     {
-        $applications = $program->applications()->withStoredCv()
+        $applications = $program->applications()->eligibleForMatching()->withStoredCv()
             ->groupBy('extraction_status')->selectRaw('extraction_status, count(*) as total')
             ->pluck('total', 'extraction_status');
         $positions = $program->positions()
@@ -29,7 +29,8 @@ class AllocationRuns
                 'pending' => (int) ($applications['pending'] ?? 0),
                 'needs_ocr' => (int) ($applications['needs_ocr'] ?? 0),
                 'failed' => (int) ($applications['failed'] ?? 0),
-                'without_cv' => $program->applications()->where(fn ($query) => $query->whereNull('cv')->orWhere('cv', ''))->count(),
+                'without_cv' => $program->applications()->eligibleForMatching()
+                    ->where(fn ($query) => $query->whereNull('cv')->orWhere('cv', ''))->count(),
             ],
             'positions' => [
                 'total' => (int) $positions->sum(),
@@ -89,7 +90,7 @@ class AllocationRuns
             app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
             $application = $program->applications()->lockForUpdate()->findOrFail($applicationId);
             $position = $program->positions()->findOrFail($positionId);
-            if ($application->extraction_status !== 'completed' || blank($application->cv)) {
+            if (! $application->isEligibleForMatching() || $application->extraction_status !== 'completed' || blank($application->cv)) {
                 throw new AllocationProblem('application_not_ready');
             }
             if ($position->embedding_status !== 'completed') {

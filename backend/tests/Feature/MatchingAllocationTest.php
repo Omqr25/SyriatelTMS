@@ -252,6 +252,103 @@ class MatchingAllocationTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_rejected_and_terminal_applications_are_excluded_from_readiness_generation_and_locks(): void
+    {
+        $this->login();
+        $program = TrainingProgram::factory()->create();
+        $position = $this->position($program);
+        $url = $this->url($program);
+
+        $excluded = [];
+        foreach (Application::MATCHING_EXCLUDED_STATUSES as $status) {
+            $excluded[] = $this->candidate($program, 'Excluded '.$status->value, $status);
+        }
+        Application::factory()->forProgram($program)->create([
+            'status' => ApplicationStatus::REJECTED,
+            'extraction_status' => 'pending',
+        ]);
+        Application::factory()->forProgram($program)->create([
+            'status' => ApplicationStatus::REJECTED,
+            'cv' => '',
+            'extraction_status' => 'pending',
+        ]);
+
+        $this->getJson("$url/runs")->assertOk()
+            ->assertJsonPath('data.readiness.applications.completed', 0)
+            ->assertJsonPath('data.readiness.applications.pending', 0)
+            ->assertJsonPath('data.readiness.applications.without_cv', 0);
+        $this->postJson("$url/runs")->assertConflict()->assertJsonPath('data.reason', 'no_completed_applications');
+
+        foreach ($excluded as $application) {
+            $this->putJson("$url/locks/$application->id", ['position_id' => $position->id])
+                ->assertConflict()->assertJsonPath('data.reason', 'application_not_ready');
+        }
+        $this->assertDatabaseCount('allocation_locks', 0);
+
+        $eligible = $this->candidate($program, 'Eligible applicant', ApplicationStatus::INTERVIEWED);
+        $this->getJson("$url/runs")->assertOk()->assertJsonPath('data.readiness.applications.completed', 1);
+        $runId = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
+
+        Http::fake([
+            self::SOLVE => function (Request $request) use ($eligible, $position) {
+                $this->assertSame([(string) $eligible->id], array_column($request['candidates'], 'candidate_id'));
+
+                return Http::response([
+                    'solver_status' => 'OPTIMAL',
+                    'model_version' => 'test-model',
+                    'assignments' => [[
+                        'candidate_id' => (string) $eligible->id,
+                        'position_id' => (string) $position->id,
+                        'score' => 0.8,
+                        'score_breakdown' => self::BREAKDOWN,
+                        'is_locked' => false,
+                        'needs_review' => false,
+                        'review_reasons' => [],
+                        'alternatives' => [],
+                    ]],
+                    'unassigned_candidates' => [],
+                    'unfilled_positions' => [],
+                ]);
+            },
+            self::EXPLAIN => Http::response(['explanations' => [$this->explanation($eligible, $position, null)]]),
+        ]);
+
+        $this->handle($runId);
+
+        $this->getJson("$url/runs/$runId")->assertOk()
+            ->assertJsonPath('data.status', 'completed')
+            ->assertJsonPath('data.counts.applications', 1)
+            ->assertJsonPath('data.results.0.application_id', $eligible->id);
+    }
+
+    public function test_run_rejects_stale_lock_when_locked_applicant_is_rejected_and_allows_unlock(): void
+    {
+        $this->login();
+        $program = TrainingProgram::factory()->create();
+        $rejectedAfterLock = $this->candidate($program, 'Locked then rejected');
+        $eligible = $this->candidate($program, 'Remaining applicant');
+        $position = $this->position($program);
+        $url = $this->url($program);
+
+        $this->putJson("$url/locks/$rejectedAfterLock->id", ['position_id' => $position->id])->assertOk();
+        $rejectedAfterLock->update(['status' => ApplicationStatus::REJECTED]);
+
+        $runId = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
+        $this->handle($runId);
+
+        $this->getJson("$url/runs/$runId")->assertOk()
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.error', 'invalid_locks');
+        Http::assertNothingSent();
+
+        $this->deleteJson("$url/locks/$rejectedAfterLock->id")->assertNoContent();
+        $this->assertDatabaseCount('allocation_locks', 0);
+
+        $eligible->update(['status' => ApplicationStatus::COMPLETED]);
+        $secondRunId = $this->postJson("$url/runs")->assertConflict()->assertJsonPath('data.reason', 'no_completed_applications');
+        $this->assertNull($secondRunId->json('data.id'));
+    }
+
     private function handle(int $runId): void
     {
         $job = new RunAllocationJob($runId);
@@ -269,15 +366,18 @@ class MatchingAllocationTest extends TestCase
         ];
     }
 
-    private function candidate(TrainingProgram $program, string $name = 'Test applicant'): Application
-    {
+    private function candidate(
+        TrainingProgram $program,
+        string $name = 'Test applicant',
+        ApplicationStatus $status = ApplicationStatus::PENDING,
+    ): Application {
         return Application::factory()->forProgram($program)->create([
             'full_name' => $name,
             'extraction_status' => 'completed',
             'cv_structured_data' => ['skills' => ['Networking']],
             'cv_embeddings' => self::VECTORS,
             'embedding_model_version' => 'test-model',
-            'status' => ApplicationStatus::PENDING,
+            'status' => $status,
         ]);
     }
 

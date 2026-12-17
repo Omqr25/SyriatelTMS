@@ -78,7 +78,8 @@ class AllocationSnapshot
             if ($denial = app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
                 throw new AllocationProblem(strtolower($denial));
             }
-            $applications = $program->applications()->where('extraction_status', 'completed')
+            $applications = $program->applications()->eligibleForMatching()
+                ->where('extraction_status', 'completed')
                 ->withStoredCv()->orderBy('id')->get();
             $livePositions = $program->positions()->orderBy('id')->get();
             if ($applications->isEmpty()) {
