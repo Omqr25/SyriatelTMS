@@ -299,6 +299,7 @@ const en = {
   },
 
   faq: {
+    showAll: "Show all",
     back: "Back to Home",
 
     title: "Frequently Asked",
