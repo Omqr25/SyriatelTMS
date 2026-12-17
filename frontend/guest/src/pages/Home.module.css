@@ -2,6 +2,8 @@
 @media(max-width:900px){.heroInner{grid-template-columns:1fr;padding-top:70px}.visual{height:390px}.cards{grid-template-columns:repeat(2,1fr)}.sectionHead{grid-template-columns:1fr}.quote{margin-inline:24px}}@media(max-width:600px){.heroInner{padding:55px 18px 120px}.copy h1{font-size:50px}.stats{gap:15px}.stats div:nth-child(3){display:none}.visual{height:340px}.person{left:18%;transform:scale(.8);transform-origin:bottom}.cards{grid-template-columns:1fr}.benefits{padding:65px 18px}.sectionHead h2{font-size:34px}.quote{padding:26px 22px;flex-direction:column;align-items:flex-start}.quote a{align-self:stretch;justify-content:center}}
 
 .faqPreview {
+  padding-block: clamp(18px, 2vw, 22px);
+  gap: 16px;
   margin-block-start: 24px;
 }
 
@@ -16,11 +18,11 @@
 }
 
 .faqQuestions {
-  margin: 10px 0 0;
+  margin: 6px 0 0;
   padding-inline-start: 1.25em;
   font-size: 1.2rem;
   font-weight: 700;
-  line-height: 1.55;
+  line-height: 1.35;
 }
 
 .faqPreview > a {
