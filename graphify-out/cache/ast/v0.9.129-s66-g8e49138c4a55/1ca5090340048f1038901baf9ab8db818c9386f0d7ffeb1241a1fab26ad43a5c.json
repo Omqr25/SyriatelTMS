@@ -1,1 +1,0 @@
-{"nodes": [{"id": "$graphify-root$_experiments_certificate_rendering_combine_php", "label": "combine.php", "file_type": "code", "source_file": "experiments/certificate-rendering/combine.php", "source_location": "L1"}], "edges": [], "raw_calls": [], "php_type_table": {"path": "$graphify-root$/experiments/certificate-rendering/combine.php", "table": {"pdf": "Mpdf"}}}
