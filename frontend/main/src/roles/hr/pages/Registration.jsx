@@ -457,6 +457,7 @@ export default function Registration() {
         <ApplicationFormEditor
           key={formProgram.id}
           program={formProgram}
+          programs={programs}
           onClose={() => setFormProgram(null)}
           onPublished={() => {
             setFormProgram(null);

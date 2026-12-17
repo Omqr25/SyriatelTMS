@@ -177,3 +177,40 @@ it.each([
   expect(Boolean(issue)).toBe(visible);
   if (visible) expect(issue.getAttribute("href")).toBe("/hr/certificates?tab=issuance&program=7&training_program_id=7");
 });
+
+it("lets HR view and copy application questions from the historical overview", async () => {
+  await i18n.changeLanguage("en");
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  api.get.mockImplementation(async url => {
+    if (url === base) return { data: { ...overview, application_questions_count: 1 } };
+    if (url === `${base}/application-form`) return {
+      data: {
+        form: {
+          id: 9,
+          questions: [{
+            id: 4, prompt: "Preferred track", type: "single_choice", required: true,
+            min_value: null, max_value: null, options: [{ id: 1, label: "Security" }],
+          }],
+        },
+        published_at: "2026-01-01T00:00:00Z",
+      },
+    };
+    return { data: { data: [], meta: { total_pages: 1 }, current_page: 1, last_page: 1 } };
+  });
+
+  open("/hr/historical-records/7");
+  await screen.findByText("Application Questions (1)");
+  fireEvent.click(screen.getByRole("button", { name: "View Questions" }));
+
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(await dialog.findByText("Preferred track")).toBeTruthy();
+  expect(dialog.getByText("Security")).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: "Copy all questions" }));
+
+  expect(writeText).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(sessionStorage.getItem("syriatel-tms:copied-application-questions"))).toEqual([
+    { type: "single_choice", prompt: "Preferred track", required: true, min_value: "", max_value: "", options: ["Security"] },
+  ]);
+  expect(api.get.mock.calls.every(([url]) => url.startsWith(base))).toBe(true);
+});

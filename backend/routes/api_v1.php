@@ -221,6 +221,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
             Route::prefix('hr/historical-records/{program}')->where(['program' => '[0-9]+', 'record' => '[0-9]+'])
                 ->controller(\App\Http\Controllers\Training\HistoricalRecordsController::class)->group(function () {
                     Route::get('/', 'overview');
+                    Route::get('application-form', 'applicationForm');
                     Route::get('applicants/{record}/attachments/{type}', 'attachment');
                     Route::get('certificates/{record}/file/{action}', 'certificateFile')->whereIn('action', ['preview', 'download']);
                     Route::get('english-score-imports', 'englishScoreImports');

@@ -20,6 +20,7 @@ import { CertificateFileProvider } from "../../../features/certificates/Certific
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import { ACADEMIC_YEAR_KEYS, CITY_KEYS, MAJOR_KEYS } from "../../../constants";
 import AdmissionFilters, { admissionFilterGroups } from "../components/AdmissionFilters";
+import { ApplicationQuestionsPreview } from "../components/ApplicationFormEditor";
 import StatusBadge from "../components/StatusBadge";
 import { EnglishScoreImportHistory } from "../pages/EnglishScoreImportsPage";
 import HistoricalRecordDetails, { HistoryLink, RecordFields } from "./HistoricalRecordDetails";
@@ -198,8 +199,10 @@ export default function HistoricalRecordsPage() {
   const { state } = useLocation();
   const { t, i18n } = useTranslation("hr");
   const [params, setParams] = useSearchParams();
+  const [showQuestions, setShowQuestions] = useState(false);
   const path = `hr/historical-records/${programId}`;
   const overview = useRead(validId(programId) ? path : null);
+  const applicationForm = useRead(overview.data && showQuestions ? `${path}/application-form` : null);
   const requestedTab = params.get("tab");
   const tab = tabs.includes(requestedTab) ? requestedTab : "overview";
   const record = params.get("record");
@@ -298,6 +301,12 @@ export default function HistoricalRecordsPage() {
               {label("viewSurveys")}
             </Button>
           </Card>
+          <Card className={styles.links}>
+            <strong>{label("applicationQuestions")} ({overview.data.application_questions_count ?? "—"})</strong>
+            <Button icon={ClipboardList} variant="secondary" onClick={() => setShowQuestions(true)}>
+              {label("viewApplicationQuestions")}
+            </Button>
+          </Card>
           <EnglishScoreImportHistory key={programId} programId={programId} />
         </> : <>
           {tab === "certificates" && <div className={styles.links}>
@@ -323,6 +332,14 @@ export default function HistoricalRecordsPage() {
         : <Modal title={t("workspace.details")} onClose={closeRecord}>
             {details.error || !validId(record) ? <ReadFailure result={details.error ? details : { error: 404 }} record /> : <Loading />}
           </Modal>)}
+      {showQuestions && (
+        <Modal title={t("applicationForm.title", { name: program.name })} onClose={() => setShowQuestions(false)}
+          footer={<Button variant="secondary" onClick={() => setShowQuestions(false)}>{t("common:action.close")}</Button>}>
+          {!applicationForm.data && !applicationForm.error ? <Loading /> : applicationForm.error
+            ? <ReadFailure result={applicationForm} />
+            : <ApplicationQuestionsPreview questions={applicationForm.data.form?.questions ?? []} />}
+        </Modal>
+      )}
     </div>
   </CertificateFileProvider>;
 }

@@ -434,3 +434,62 @@ it("marks overflowing program names for marquee while keeping one accessible hea
     else delete HTMLElement.prototype.scrollWidth;
   }
 });
+
+it("lets HR view and copy application questions from completed or archived programs into a new program", async () => {
+  sessionStorage.clear();
+  const completed = { ...program, id: 8, name: "Completed Cohort", phase: "completed" };
+  const archived = { ...program, id: 9, name: "Archived Cohort", phase: "archived", archived_at: "2030-01-02" };
+  const completedQuestion = {
+    id: 51, prompt: "Preferred track", type: "single_choice", required: true,
+    min_value: null, max_value: null, options: [{ id: 11, label: "Networks" }, { id: 12, label: "Cloud" }],
+  };
+  const archivedQuestion = {
+    id: 52, prompt: "Years of experience", type: "number", required: false,
+    min_value: "0", max_value: "10", options: [],
+  };
+
+  api.getProgramsApi.mockResolvedValue({ can_manage: true, can_archive: true, programs: [program, completed, archived] });
+  api.getApplicationForm.mockImplementation(async (id) => {
+    if (id === 8) return { form: { id: 18, questions: [completedQuestion] }, revision: 1, published_at: "2029-12-01T00:00:00Z", can_edit: false };
+    if (id === 9) return { form: { id: 19, questions: [archivedQuestion] }, revision: 1, published_at: "2028-12-01T00:00:00Z", can_edit: false };
+    return { form: null, revision: 0, published_at: null, can_edit: true, requires_history_confirmation: false };
+  });
+  api.saveApplicationForm.mockResolvedValue({
+    form: { id: 20, questions: [archivedQuestion, completedQuestion] },
+    revision: 1, published_at: null, can_edit: true, requires_history_confirmation: false,
+  });
+
+  render(<MemoryRouter><Registration /></MemoryRouter>);
+  const completedCard = within((await screen.findByRole("heading", { name: "Completed Cohort" })).closest("section"));
+  fireEvent.click(completedCard.getByRole("button", { name: "registration.programActions" }));
+  fireEvent.click(completedCard.getByRole("menuitem", { name: "applicationForm.manage" }));
+
+  const readOnlyDialog = within(screen.getByRole("dialog"));
+  expect(await readOnlyDialog.findByText("Preferred track")).toBeTruthy();
+  expect(readOnlyDialog.getByText("Networks")).toBeTruthy();
+  fireEvent.click(readOnlyDialog.getByRole("button", { name: "applicationForm.copyAll" }));
+  expect(toast.success).toHaveBeenCalledWith("applicationForm.copiedAll");
+  fireEvent.click(readOnlyDialog.getByRole("button", { name: "action.close" }));
+
+  const upcomingCard = within(screen.getByRole("heading", { name: program.name }).closest("section"));
+  fireEvent.click(upcomingCard.getByRole("button", { name: "registration.programActions" }));
+  fireEvent.click(upcomingCard.getByRole("menuitem", { name: "applicationForm.manage" }));
+
+  const editorDialog = within(screen.getByRole("dialog"));
+  fireEvent.click(await editorDialog.findByRole("button", { name: "applicationForm.copyFromProgram" }));
+  fireEvent.change(editorDialog.getByLabelText("applicationForm.sourceProgram"), { target: { value: "9" } });
+  expect(await editorDialog.findByText("Years of experience")).toBeTruthy();
+  fireEvent.click(editorDialog.getByRole("button", { name: "applicationForm.copyAllToForm" }));
+  fireEvent.click(editorDialog.getByRole("button", { name: "applicationForm.pasteCopied" }));
+
+  expect(editorDialog.getByDisplayValue("Years of experience")).toBeTruthy();
+  expect(editorDialog.getByDisplayValue("Preferred track")).toBeTruthy();
+  fireEvent.click(editorDialog.getByRole("button", { name: "applicationForm.saveDraft" }));
+  await waitFor(() => expect(api.saveApplicationForm).toHaveBeenCalledWith(7, {
+    expected_revision: 0,
+    questions: [
+      { prompt: "Years of experience", type: "number", required: false, min_value: "0", max_value: "10", options: [] },
+      { prompt: "Preferred track", type: "single_choice", required: true, min_value: null, max_value: null, options: ["Networks", "Cloud"] },
+    ],
+  }, "en"));
+});

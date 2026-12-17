@@ -684,4 +684,23 @@ class ApplicationFormsTest extends TestCase
         $this->submit($program, ['email' => $longEmail])->assertCreated();
         $this->assertDatabaseHas('applications', ['email' => $longEmail]);
     }
+
+    public function test_hr_can_read_application_questions_for_completed_and_archived_programs(): void
+    {
+        $program = $this->program();
+        $this->publishedForm($program, [
+            self::question('single_choice', ['prompt' => 'Preferred track', 'options' => ['Networks', 'Software']]),
+        ]);
+
+        $this->travelTo($program->completionAt());
+        $this->getJson($this->url($program))->assertOk()
+            ->assertJsonPath('data.can_edit', false)
+            ->assertJsonPath('data.form.questions.0.prompt', 'Preferred track')
+            ->assertJsonPath('data.form.questions.0.options.1.label', 'Software');
+
+        $program->forceFill(['archived_at' => now()])->save();
+        $this->getJson($this->url($program))->assertOk()
+            ->assertJsonPath('data.can_edit', false)
+            ->assertJsonPath('data.form.questions.0.prompt', 'Preferred track');
+    }
 }

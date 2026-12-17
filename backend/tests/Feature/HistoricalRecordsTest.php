@@ -185,4 +185,37 @@ class HistoricalRecordsTest extends TestCase
         $this->getJson('/api/v1/attendance/leaves?training_program_id='.$program->id.'&trainee_id='.$trainee->id)
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $accepted->id);
     }
+
+    public function test_historical_application_form_is_readable_for_completed_and_archived_programs(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        $program = $trainee->application->trainingProgram;
+        $form = $program->applicationForm()->create(['published_at' => now()]);
+        $question = $form->questions()->create([
+            'type' => 'single_choice',
+            'prompt' => 'Preferred track',
+            'display_order' => 0,
+            'required' => true,
+        ]);
+        $question->options()->create(['label' => 'Backend', 'display_order' => 0]);
+
+        $hr = $this->attendanceUser(UserRole::TRAINING_TEAM);
+        $path = $this->path($program->id);
+
+        $this->travelTo($program->completionAt()->subSecond());
+        $this->actingAs($hr, 'api')->getJson($path.'/application-form')->assertNotFound();
+
+        $this->travelTo($program->completionAt());
+        $this->getJson($path)->assertOk()->assertJsonPath('application_questions_count', 1);
+        $this->getJson($path.'/application-form')->assertOk()
+            ->assertJsonPath('form.questions.0.prompt', 'Preferred track')
+            ->assertJsonPath('form.questions.0.options.0.label', 'Backend');
+
+        $program->forceFill(['archived_at' => now()])->save();
+        $this->getJson($path.'/application-form')->assertOk()
+            ->assertJsonPath('form.questions.0.prompt', 'Preferred track');
+
+        $program->forceFill(['drafted_at' => now()])->save();
+        $this->getJson($path.'/application-form')->assertNotFound();
+    }
 }

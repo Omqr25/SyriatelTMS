@@ -12,6 +12,7 @@ use App\Http\Resources\Attendance\AbsenceResource;
 use App\Http\Resources\Attendance\VacationRequestResource;
 use App\Http\Resources\Evaluation\EvaluationResource;
 use App\Http\Resources\Training\ApplicationAnswerResource;
+use App\Http\Resources\Training\ApplicationFormResource;
 use App\Http\Resources\Training\ApplicationResource;
 use App\Http\Resources\Training\TrainingProgramResource;
 use App\Models\Absence;
@@ -46,12 +47,24 @@ final class HistoricalRecordsController extends Controller
         return $this->response([
             'program' => TrainingProgramResource::make($program)->resolve($request),
             'survey_count' => $this->records($program, 'surveys')->count(),
+            'application_questions_count' => $program->applicationForm()->withCount('questions')->first()?->questions_count ?? 0,
             'can_issue_certificates' => Gate::forUser($request->user())->allows('manage', Certificate::class)
                 && $roster->hasIssuanceActions($program),
             'applicants' => $program->applications()->count(),
             'trainees' => $program->enrollments()->count(),
             'english_recorded' => $program->applications()->whereNotNull('english_test_score')->count(),
             'english_missing' => $program->applications()->whereNull('english_test_score')->count(),
+        ]);
+    }
+
+    public function applicationForm(Request $request, TrainingProgram $program): JsonResponse
+    {
+        $this->ensureHistorical($program);
+        $form = $program->applicationForm()->with('questions.options')->first();
+
+        return $this->response([
+            'form' => $form ? ApplicationFormResource::make($form)->resolve($request) : null,
+            'published_at' => $form?->published_at?->toIso8601String(),
         ]);
     }
 
