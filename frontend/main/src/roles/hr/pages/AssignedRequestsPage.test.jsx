@@ -329,7 +329,7 @@ it("opens the map in a full-screen dialog and closes only the map on Escape, bac
   fireEvent.click(screen.getByRole("button", { name: "applicants.confirmLocation" }));
   expect(screen.queryByRole("dialog", { name: "applicants.mapPickerTitle" })).toBeNull();
   expect(screen.getAllByRole("dialog")).toHaveLength(1);
-  expect(screen.getByText("33.51380, 36.27650")).toBeTruthy();
+  expect(screen.getByText("33.43969, 36.26045")).toBeTruthy();
 });
 
 it("rejects Friday and Saturday from the reschedule form", () => {

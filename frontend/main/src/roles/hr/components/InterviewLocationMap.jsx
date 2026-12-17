@@ -11,8 +11,8 @@ import Button from "../../../components/ui/Button";
 import Modal from "../../../components/ui/Modal";
 import styles from "./ScheduleInterviewModal.module.css";
 
-const DEFAULT_LATITUDE = 33.5138;
-const DEFAULT_LONGITUDE = 36.2765;
+const DEFAULT_LATITUDE = 33.43969;
+const DEFAULT_LONGITUDE = 36.26045;
 
 const pinIcon = L.icon({
   iconUrl: markerIcon,
