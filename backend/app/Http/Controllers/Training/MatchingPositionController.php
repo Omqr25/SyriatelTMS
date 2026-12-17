@@ -31,7 +31,7 @@ class MatchingPositionController extends Controller
     {
         $position = DB::transaction(function () use ($request, $program) {
             $position = $this->programForWrite($program)->positions()->make($request->validated());
-            $this->validateSeats($position);
+            $this->validatePosition($position);
             $position->save();
 
             return $position;
@@ -49,7 +49,7 @@ class MatchingPositionController extends Controller
                 $data['constraints'] = array_replace($position->constraints ?? [], $data['constraints']);
             }
             $position->fill($data);
-            $this->validateSeats($position);
+            $this->validatePosition($position);
             $position->save();
 
             return $position;
@@ -74,6 +74,7 @@ class MatchingPositionController extends Controller
         $position = DB::transaction(function () use ($program, $position) {
             $position = $this->positionForWrite($program, $position);
             abort_unless(MatchingServiceClient::configured(), 503, __('matching_positions.unavailable'));
+            $this->validatePosition($position);
             $position->resetEmbedding();
             $position->save();
 
@@ -98,8 +99,15 @@ class MatchingPositionController extends Controller
         return $this->programForWrite($program)->positions()->lockForUpdate()->findOrFail($position->id);
     }
 
-    private function validateSeats(Position $position): void
+    private function validatePosition(Position $position): void
     {
+        if (blank($position->description) && blank($position->responsibilities)
+            && blank($position->academic_level) && blank($position->experience_level)
+            && blank($position->required_skills) && blank($position->preferred_skills)
+            && blank($position->target_majors)) {
+            throw ValidationException::withMessages(['description' => __('matching_positions.details_required')]);
+        }
+
         if ($position->min_seats > $position->max_seats) {
             throw ValidationException::withMessages(['min_seats' => __('matching_positions.seat_bounds')]);
         }

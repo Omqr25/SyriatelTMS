@@ -170,13 +170,13 @@ def compose_position_academic_text(position: PositionEmbedRequest) -> str:
 
 
 def compose_position_practical_text(position: PositionEmbedRequest) -> str:
-    """Combine responsibilities (or description fallback) and experience level."""
+    """Combine the title, responsibilities (or description fallback) and experience level."""
     body = (
         position.responsibilities
         if position.responsibilities.strip()
         else position.description
     )
-    return _join_non_empty(body, position.experience_level)
+    return _join_non_empty(position.title, body, position.experience_level)
 
 
 # ── Faceted vector builders ────────────────────────────────────────────────

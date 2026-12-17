@@ -50,3 +50,9 @@ To run the Python solver, parser, and HTTP contract tests from `matching-service
 ```sh
 python -m pytest -q
 ```
+
+## Upgrading position matching
+
+Deploy the matching service before updating Laravel and restart the matching worker. Run migrations to flag previously indexed all-zero positions as failed. Edit those positions to add matching details and save them to reindex. Reindex other existing positions to include their titles in practical similarity. Candidate embeddings are unchanged.
+
+The solver considers every eligible position scoring at or above the threshold. It still accepts the legacy `top_k_per_candidate` field from queued runs but ignores the cutoff. Larger cycles may require more solver memory and time.

@@ -517,7 +517,7 @@ class TestBilingualAndLanguageConsistency:
             _embedded_position(
                 "p_bilingual_h",
                 model,
-                title="مهندس شبكات",
+                title="مهندس برمجيات",
                 required_skills=["English", "Arabic", "هندسه معلوماتيه", "بايثون"],
                 preferred_skills=["العربيه", "امن المعلومات"],
                 target_majors=["هندسه معلوماتيه"],
@@ -603,7 +603,7 @@ class TestCrossPositionActiveWeightRenormalization:
                 "technical_skills": ["Python", "SQL"],
             },
             cv_kwargs={
-                "experience_summary": "Build scalable backend APIs",
+                "experience_summary": "Backend Intern Build scalable backend APIs",
             },
         )
 

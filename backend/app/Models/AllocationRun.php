@@ -21,7 +21,6 @@ class AllocationRun extends Model
             'preferred_skills_lexical' => 0.10,
         ],
         'min_match_threshold' => 0.45,
-        'top_k_per_candidate' => 12,
     ];
 
     protected $guarded = ['id'];

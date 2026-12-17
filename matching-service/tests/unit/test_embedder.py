@@ -101,17 +101,17 @@ class TestPositionTextComposition:
             description="General team description",
             experience_level="Junior",
         )
-        assert compose_position_practical_text(with_resp) == "Build backend APIs Junior"
+        assert compose_position_practical_text(with_resp) == "Intern Build backend APIs Junior"
 
         fallback_desc = self._req(
             responsibilities="   ",
             description="Develop microservices",
             experience_level="Junior",
         )
-        assert compose_position_practical_text(fallback_desc) == "Develop microservices Junior"
+        assert compose_position_practical_text(fallback_desc) == "Intern Develop microservices Junior"
 
         minimal = self._req()
-        assert compose_position_practical_text(minimal) == ""
+        assert compose_position_practical_text(minimal) == "Intern"
 
 
 class TestEmbeddingModel:
@@ -178,7 +178,7 @@ class TestEmbeddingModel:
         # Missing facets must evaluate to exact 0.0 in dot products.
         assert empty_pos_vecs.skills == [0.0] * 8
         assert empty_pos_vecs.academic == [0.0] * 8
-        assert empty_pos_vecs.practical == [0.0] * 8
+        assert any(empty_pos_vecs.practical)
         assert cand_vecs.academic == [0.0] * 8
         assert cand_vecs.practical == [0.0] * 8
         assert float(np.dot(cand_vecs.skills, empty_pos_vecs.skills)) == 0.0
@@ -232,7 +232,7 @@ class TestEmbeddingModel:
             e5_model,
         )
 
-        assert backend.calls[0]["sentences"] == ["query: Python"]
+        assert backend.calls[0]["sentences"] == ["query: Python", "query: Backend"]
         assert backend.calls[1]["sentences"] == ["passage: Python", "passage: Built APIs"]
 
     def test_different_inputs_produce_different_vectors(self, model: EmbeddingModel):

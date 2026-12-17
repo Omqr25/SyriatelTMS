@@ -93,7 +93,7 @@ class AllocationSnapshot
             $positions = [];
             foreach ($livePositions as $position) {
                 $payload = $position->allocationPayload();
-                if ($position->embedding_status !== 'completed' || ! MatchingServiceClient::validVectors($payload['vectors'])) {
+                if ($position->embedding_status !== 'completed' || ! MatchingServiceClient::validVectors($payload['vectors'], requireNonZero: true)) {
                     throw new AllocationProblem('positions_not_ready');
                 }
                 $index = $this->checkIndex($index, $position->embedding_model_version, $payload['vectors']);

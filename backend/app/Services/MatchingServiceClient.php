@@ -45,12 +45,13 @@ class MatchingServiceClient
         return $this->json('/ready');
     }
 
-    public static function validVectors(mixed $vectors): bool
+    public static function validVectors(mixed $vectors, bool $requireNonZero = false): bool
     {
         if (! is_array($vectors) || count($vectors) !== 3) {
             return false;
         }
 
+        $nonZero = false;
         $dimensions = null;
         foreach (['skills', 'academic', 'practical'] as $facet) {
             $values = $vectors[$facet] ?? null;
@@ -65,10 +66,11 @@ class MatchingServiceClient
                 if ((! is_float($value) && ! is_int($value)) || ! is_finite($value)) {
                     return false;
                 }
+                $nonZero = $nonZero || $value != 0;
             }
         }
 
-        return true;
+        return ! $requireNonZero || $nonZero;
     }
 
     private function json(string $path, ?array $payload = null, ?callable $configure = null): array

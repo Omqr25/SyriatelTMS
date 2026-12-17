@@ -46,7 +46,10 @@ class AllocationSolveRequest(BaseModel):
     locked_overrides: list[LockedOverride] = Field(default_factory=list)
     weights: ScoringWeights = Field(default_factory=ScoringWeights)
     min_match_threshold: float = Field(default=0.45, ge=0.0, le=1.0)
-    top_k_per_candidate: int = Field(default=12, ge=1, le=50)
+    top_k_per_candidate: int = Field(
+        default=12, ge=1, le=50, json_schema_extra={"deprecated": True},
+        description="Ignored during allocation. All qualifying positions are considered."
+    )
 
 
 class ScoreBreakdown(BaseModel):
