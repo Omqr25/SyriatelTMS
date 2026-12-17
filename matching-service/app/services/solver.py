@@ -1,6 +1,6 @@
 """Phase 6: Global candidate-to-position allocation via OR-Tools CP-SAT.
 
-Orchestrates Phase 5 hard eligibility gating, hybrid scoring, and sparse graph
+Orchestrates Phase 5 hard eligibility gating, hybrid scoring, and threshold
 pruning, then solves a deterministic global integer program with hard position
 caps, soft minimum-seat targets (slack + penalty), human-in-the-loop locked
 overrides, and audit/review flagging for downstream HR review and explanation.
@@ -388,7 +388,8 @@ def solve_allocations(
         scoring,
         eligibility.eligibility_matrix,
         min_match_threshold=request.min_match_threshold,
-        top_k_per_candidate=request.top_k_per_candidate,
+        # A lower-ranked seat may be the only one left after competing assignments.
+        top_k_per_candidate=len(request.positions),
         locked_overrides=request.locked_overrides,
     )
 

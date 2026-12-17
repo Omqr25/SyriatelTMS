@@ -40,7 +40,7 @@ class SyncPositionEmbeddingJob implements ShouldQueue
         $version = $response['model_version'] ?? null;
         if (($response['position_id'] ?? null) !== (string) $position->id
             || ! is_string($version) || trim($version) === '' || strlen($version) > 255
-            || ! MatchingServiceClient::validVectors($response['vectors'] ?? null)) {
+            || ! MatchingServiceClient::validVectors($response['vectors'] ?? null, requireNonZero: true)) {
             throw new RuntimeException('The matching service returned an invalid position embedding.');
         }
 

@@ -20,6 +20,13 @@ router = APIRouter(
 async def embed_position(
     payload: PositionEmbedRequest, request: Request
 ) -> PositionEmbedResponse:
+    if not any(value.strip() for value in (
+        payload.description, payload.responsibilities, payload.academic_level,
+        payload.experience_level, *payload.required_skills, *payload.preferred_skills,
+        *payload.target_majors,
+    )):
+        raise HTTPException(status_code=422, detail="Provide matching details beyond the position title.")
+
     model = getattr(request.app.state, "embedding_model", None)
     if model is None:
         raise HTTPException(
@@ -38,6 +45,9 @@ async def embed_position(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Position embedding generation failed.",
         ) from exc
+
+    if not any(any(facet) for facet in (vectors.skills, vectors.academic, vectors.practical)):
+        raise HTTPException(status_code=500, detail="Position embedding contains only zeros.")
 
     return PositionEmbedResponse(
         position_id=payload.position_id,

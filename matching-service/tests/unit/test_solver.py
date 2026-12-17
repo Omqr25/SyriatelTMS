@@ -822,3 +822,17 @@ class TestValidationErrors:
         assert res.unfilled_positions[0].deficit == 2
         assert len(res.unassigned_candidates) == 1
         assert res.unassigned_candidates[0].reason == "below_threshold"
+
+
+@pytest.mark.parametrize("options", [{}, {"top_k_per_candidate": 12}])
+def test_competing_candidates_can_fill_seats_beyond_the_old_cutoff(options):
+    request = AllocationSolveRequest(
+        candidates=[_candidate(str(i), skills_vec=[1.0]) for i in range(13)],
+        positions=[_position(str(i), skills_vec=[1.0], min_seats=1) for i in range(13)],
+        **options,
+    )
+    result = solve_allocations(request)
+    assert result.solver_status == "OPTIMAL"
+    assert len({a.position_id for a in result.assignments}) == 13
+    assert not result.unassigned_candidates
+    assert not result.unfilled_positions

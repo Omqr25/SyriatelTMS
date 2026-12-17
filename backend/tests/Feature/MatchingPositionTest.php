@@ -180,10 +180,53 @@ class MatchingPositionTest extends TestCase
         $this->assertModelMissing($position);
     }
 
+    public function test_matching_details_are_required_after_merging_position_edits(): void
+    {
+        $this->login('HR');
+        $position = $this->position();
+        $url = $this->url($position->trainingProgram);
+        $this->postJson($url, $position->only(['title', 'department_id', 'max_seats']))
+            ->assertUnprocessable()->assertJsonValidationErrors('description');
+        $this->patchJson("$url/$position->id", ['description' => null])
+            ->assertUnprocessable()->assertJsonValidationErrors('description');
+        $this->patchJson("$url/$position->id", ['description' => null, 'required_skills' => ['TCP/IP']])
+            ->assertOk();
+    }
+
+    public function test_all_zero_vectors_cannot_complete_position_indexing(): void
+    {
+        $position = $this->position();
+        $response = $this->response($position);
+        $response['vectors'] = array_fill_keys(array_keys(self::VECTORS), [0, 0]);
+        Http::fake([self::EMBED => Http::response($response)]);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('invalid position embedding');
+        (new SyncPositionEmbeddingJob($position->id, $position->embedding_revision))
+            ->handle(app(MatchingServiceClient::class));
+    }
+
+    public function test_upgrade_flags_only_completed_positions_with_empty_vectors(): void
+    {
+        $empty = $this->position();
+        $ready = $this->position();
+        $pending = $this->position();
+        $empty->forceFill(['embedding_status' => 'completed', 'embeddings' => array_fill_keys(array_keys(self::VECTORS), [0, 0])])->save();
+        $ready->forceFill(['embedding_status' => 'completed', 'embeddings' => self::VECTORS])->save();
+
+        $migration = require database_path('migrations/2026_12_17_000001_flag_empty_position_embeddings.php');
+        $migration->up();
+
+        $this->assertSame('failed', $empty->refresh()->embedding_status);
+        $this->assertSame('completed', $ready->refresh()->embedding_status);
+        $this->assertSame('pending', $pending->refresh()->embedding_status);
+    }
+
     private function position(): Position
     {
         return TrainingProgram::factory()->create()->positions()->create([
             'title' => 'Networks',
+            'description' => 'Plan network upgrades.',
             'department_id' => Department::factory()->create()->id,
             'max_seats' => 3,
         ]);

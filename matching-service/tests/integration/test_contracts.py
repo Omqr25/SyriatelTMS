@@ -209,6 +209,27 @@ def test_position_embed_rejects_invalid_payload(client):
     assert bad.status_code == 422
 
 
+def test_position_embed_requires_more_than_a_title(client):
+    response = client.post(
+        "/api/v1/positions/embed",
+        json={"position_id": "p", "title": "Intern", "required_skills": ["  "]},
+        headers=AUTH_HEADERS,
+    )
+    assert response.status_code == 422
+
+
+def test_position_embed_rejects_all_zero_result(client, monkeypatch):
+    monkeypatch.setattr(
+        app.state.embedding_model, "encode_texts", lambda *args, **kwargs: [[0.0]] * 3
+    )
+    response = client.post(
+        "/api/v1/positions/embed",
+        json={"position_id": "p", "title": "Intern", "description": "Build APIs"},
+        headers=AUTH_HEADERS,
+    )
+    assert response.status_code == 500
+
+
 def test_position_embed_returns_503_without_model(client):
     saved = app.state.embedding_model
     app.state.embedding_model = None

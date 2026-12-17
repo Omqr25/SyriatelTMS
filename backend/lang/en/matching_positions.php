@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'details_required' => 'Add a description, responsibilities, skills, target majors, academic level or experience level for matching.',
     'archived' => 'Positions in an archived training cycle cannot be changed.',
     'deleted' => 'Position deleted.',
     'locked' => 'Remove the active placement locks before deleting this position.',
