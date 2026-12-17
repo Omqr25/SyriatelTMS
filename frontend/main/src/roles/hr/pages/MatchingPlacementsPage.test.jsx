@@ -114,7 +114,7 @@ it("queues a run and polls its results, then locks an alternate position for the
   expect(within(dialog).getByText("Linux certification")).toBeTruthy();
   fireEvent.change(within(dialog).getByLabelText("Position to lock for future runs"), { target: { value: "82" } });
   await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Lock placement" })));
-  expect(matching.savePlacementLock).toHaveBeenCalledWith(5, 106, 82, "en");
+  expect(matching.savePlacementLock).toHaveBeenCalledWith(5, 106, 82, "en", undefined);
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Remove lock" })));
   expect(matching.removePlacementLock).toHaveBeenCalledWith(5, 106, "en");
   expect(screen.queryByRole("button", { name: "Remove lock" })).toBeNull();
@@ -174,4 +174,44 @@ it("keeps position setup available with matching disabled and sends typed eligib
     required_skills: ["Linux", "Python"],
     constraints: expect.objectContaining({ allowed_cities: ["damascus"], min_gpa: 70.5, requires_full_time_commitment: true }),
   }), "en");
+});
+
+it("blocks generation while a CV is pending, even with other completed CVs", async () => {
+  matching.getMatchingRuns.mockResolvedValue({
+    ...overview,
+    readiness: { ...overview.readiness, applications: { ...overview.readiness.applications, pending: 1 } },
+  });
+  showPage();
+  await screen.findByText(/Wait for all pending CVs/);
+  const generate = screen.getByRole("button", { name: "Generate placements" });
+  expect(generate.disabled).toBe(true);
+  fireEvent.click(generate);
+  expect(matching.generatePlacements).not.toHaveBeenCalled();
+});
+
+it("requires a reason for the checked position and clears the warning on selection changes", async () => {
+  matching.getMatchingRuns.mockResolvedValue({ ...overview, runs: [completed] });
+  matching.getMatchingRun.mockResolvedValue(completed);
+  const conflict = { response: { status: 409, data: { data: {
+    reason: "override_required", failed_rules: ["min_gpa"], score: 0.44999, threshold: 0.45, confirmation: "token",
+  } } } };
+  matching.savePlacementLock.mockRejectedValueOnce(conflict).mockRejectedValueOnce(conflict).mockResolvedValueOnce({});
+  showPage("/hr/placements?program=5&run=91");
+  fireEvent.click(await screen.findByRole("button", { name: "View placement details for Sara" }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(dialog.getByRole("button", { name: "Lock placement" }));
+  expect((await dialog.findByRole("alert")).textContent).toContain("Minimum GPA");
+  expect(dialog.getByRole("alert").textContent).toContain("44.99% is below the minimum of 45%");
+  expect(dialog.getByRole("button", { name: "Confirm override and lock" }).disabled).toBe(true);
+  fireEvent.change(dialog.getByLabelText("Reason for override"), { target: { value: "First reason" } });
+  fireEvent.change(dialog.getByLabelText("Position to lock for future runs"), { target: { value: "82" } });
+  expect(dialog.queryByRole("alert")).toBeNull();
+  fireEvent.click(dialog.getByRole("button", { name: "Lock placement" }));
+  const reason = await dialog.findByLabelText("Reason for override");
+  expect(reason.value).toBe("");
+  fireEvent.change(reason, { target: { value: "Approved by HR" } });
+  await act(async () => fireEvent.click(dialog.getByRole("button", { name: "Confirm override and lock" })));
+  expect(matching.savePlacementLock).toHaveBeenLastCalledWith(5, 106, 82, "en", {
+    confirmation: "token", override_reason: "Approved by HR",
+  });
 });

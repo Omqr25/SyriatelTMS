@@ -56,3 +56,11 @@ python -m pytest -q
 Deploy the matching service before updating Laravel and restart the matching worker. Run migrations to flag previously indexed all-zero positions as failed. Edit those positions to add matching details and save them to reindex. Reindex other existing positions to include their titles in practical similarity. Candidate embeddings are unchanged.
 
 The solver considers every eligible position scoring at or above the threshold. It still accepts the legacy `top_k_per_candidate` field from queued runs but ignores the cutoff. Larger cycles may require more solver memory and time.
+
+## Pending CVs and placement overrides
+
+Generation waits for every pending CV in the eligible application pool. The worker checks again when it takes the snapshot. If a new pending CV appears before then, the run fails with `applications_pending`. Generate again after processing finishes. Review failed, OCR and missing CV counts separately. These applications remain outside the run.
+
+When HR saves a lock, Laravel checks the current applicant and position using FastAPI’s `POST /api/v1/allocations/check-lock`. Unmet eligibility rules or a score below the minimum require HR to review the warning, enter a reason (up to 500 characters) and confirm. The reason is visible on the active lock and is removed when the lock is deleted or replaced. This check runs when saving a lock. Review existing locks after changing requirements.
+
+Deploy the matching service first, run Laravel migrations and update the web app and matching worker together. Existing locks keep their current behavior and have no recorded reason.

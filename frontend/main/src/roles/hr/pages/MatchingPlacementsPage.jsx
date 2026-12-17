@@ -103,6 +103,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
   let generationBlock = "";
   if (readiness) {
     if (active) generationBlock = "run_in_progress";
+    else if (readiness.applications.pending > 0) generationBlock = "applications_pending";
     else if (!readiness.applications.completed) generationBlock = "no_completed_applications";
     else if (!readiness.positions.total) generationBlock = "no_positions";
     else if (readiness.positions.ready < readiness.positions.total) generationBlock = "positions_not_ready";

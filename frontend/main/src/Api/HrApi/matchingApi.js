@@ -35,8 +35,8 @@ export async function deleteMatchingPosition(program, position, language) {
   await api.delete(`${positionsPath(program)}/${position}`, languageHeader(language));
 }
 
-export async function savePlacementLock(program, application, position, language) {
-  await api.put(`${matchingPath(program)}/locks/${application}`, { position_id: position }, languageHeader(language));
+export async function savePlacementLock(program, application, position, language, override) {
+  await api.put(`${matchingPath(program)}/locks/${application}`, { position_id: position, ...override }, languageHeader(language));
 }
 
 export async function removePlacementLock(program, application, language) {

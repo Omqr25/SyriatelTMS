@@ -30,6 +30,12 @@ class MatchingServiceClient
         return $this->json('/api/v1/positions/embed', $payload);
     }
 
+    public function checkLock(array $payload): array
+    {
+        return $this->json('/api/v1/allocations/check-lock', $payload,
+            fn (PendingRequest $request) => $request->timeout(8)->retry(1, throw: false));
+    }
+
     public function solve(array $payload): array
     {
         return $this->json('/api/v1/allocations/solve', $payload);

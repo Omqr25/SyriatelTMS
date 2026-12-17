@@ -8,6 +8,16 @@ use App\Models\Application;
 
 final class CandidateMetadata
 {
+    public static function allocationPayload(Application $application): array
+    {
+        return [
+            'candidate_id' => (string) $application->id,
+            'metadata' => self::for($application),
+            'parsed_cv' => $application->cv_structured_data,
+            'vectors' => $application->cv_embeddings,
+        ];
+    }
+
     public static function for(Application $application): array
     {
         $fields = $application->getAttributes();

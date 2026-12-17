@@ -112,6 +112,22 @@ def _sample_position(position_id: str = "p1", min_seats: int = 0, max_seats: int
 # ── Health, Lifespan & Auth ────────────────────────────────────────────────
 
 
+def test_lock_check_uses_current_rules_and_unlocked_score(client):
+    candidate = _sample_candidate()
+    position = _sample_position()
+    payload = {"candidate": candidate, "position": position, "weights": {}}
+    url = "/api/v1/allocations/check-lock"
+    assert client.post(url, json=payload).status_code == 401
+    assert client.post(url, json=payload, headers=AUTH_HEADERS).json() == {
+        "failed_rules": [], "score": 1.0,
+    }
+    position["constraints"] = {"min_gpa": 80, "must_have_keywords": ["Python"]}
+    candidate["vectors"] = {key: [0.0] for key in candidate["vectors"]}
+    assert client.post(url, json=payload, headers=AUTH_HEADERS).json() == {
+        "failed_rules": ["min_gpa", "must_have_keywords"], "score": 0.0,
+    }
+
+
 def test_health_and_ready_probes(client):
     health_res = client.get("/health")
     assert health_res.status_code == 200
