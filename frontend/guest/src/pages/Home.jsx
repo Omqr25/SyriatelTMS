@@ -17,6 +17,7 @@ export default function Home() {
   const { t, i18n } = useTranslation();
   const Arrow = i18n.dir() === "rtl" ? ArrowLeft : ArrowRight;
   const benefits = ["real", "mentor", "skills", "career"];
+  const faqPreview = t("faq.questions", { returnObjects: true }).slice(0, 3);
 
   return (
     <>
@@ -121,6 +122,18 @@ export default function Home() {
         </div>
         <Link to="/apply/verify">
           {t("nav.apply")} <Arrow size={17} />
+        </Link>
+      </section>
+
+      <section className={`${styles.quote} ${styles.faqPreview}`} aria-labelledby="home-faq-title">
+        <div className={styles.faqCopy}>
+          <h2 id="home-faq-title">{t("faq.title")} {t("faq.titleAccent")}</h2>
+          <ul className={styles.faqQuestions}>
+            {faqPreview.map(({ question }) => <li key={question}>{question}</li>)}
+          </ul>
+        </div>
+        <Link to="/faq" aria-describedby="home-faq-title">
+          {t("faq.showAll")} <Arrow size={17} aria-hidden="true" />
         </Link>
       </section>
     </>
