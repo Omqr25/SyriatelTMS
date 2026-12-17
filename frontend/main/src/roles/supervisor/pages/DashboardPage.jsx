@@ -11,33 +11,54 @@ import styles from "./DashboardPage.module.css";
 
 import { useEffect, useState } from "react";
 
-import { toast } from "react-toastify";
+import Button from "../../../components/ui/Button";
 import Loading from "../../../components/ui/Loading";
 import { getDashboardDataSupervisorApi } from "../../../Api/SupervisorApi/supervisorApi";
 export default function DashboardPage() {
   const { t } = useTranslation("hr");
 
-  const [loading, setLoading] = useState(false);
-  const [Data, setData] = useState({ tasks_count: 0, trainees_count: 0 });
-
-  const getDashboardData = async () => {
-    setLoading(true);
-    try {
-      const data = await getDashboardDataSupervisorApi();
-      setData(data.data);
-    } catch {
-      toast.error(t("common:toast.error"));
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [loading, setLoading] = useState(true);
+  const [Data, setData] = useState(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    getDashboardData();
-  }, []);
+    let controller;
+    let pending = false;
+    async function refresh() {
+      if (pending || document.visibilityState === "hidden") return;
+      pending = true;
+      controller = new AbortController();
+      setError(false);
+      try {
+        const response = await getDashboardDataSupervisorApi(controller.signal);
+        if (!controller.signal.aborted) setData(response.data);
+      } catch {
+        if (!controller.signal.aborted) setError(true);
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false);
+          pending = false;
+        }
+      }
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      controller?.abort();
+      window.removeEventListener("focus", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [attempt]);
 
   return <div className={`${layout.stack} ${layout.sections}`} data-page-scroll="">
-    {loading ? (
+    {error ? (
+      <Card role="alert">
+        <p>{t("common:toast.error")}</p>
+        <Button onClick={() => { setLoading(true); setAttempt((value) => value + 1); }}>{t("dashboard.retry")}</Button>
+      </Card>
+    ) : loading ? (
       <Loading />
     ) : (
       <>
