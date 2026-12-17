@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Gallery;
 use App\Http\Controllers\Controller;
 use App\Models\GalleryPhoto;
 use App\Services\Gallery\GalleryImage;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +17,22 @@ class GalleryController extends Controller
     {
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        return GalleryPhoto::latest('id')->paginate(config('card_pages.gallery'))->through($this->metadata(...));
+        $timezone = config('app.timezone');
+        $filters = $request->validate([
+            'year' => ['sometimes', 'required', 'integer', 'min:2000', 'max:'.now($timezone)->year],
+            'per_page' => ['sometimes', 'required', 'integer', 'min:1', 'max:'.config('card_pages.gallery')],
+        ]);
+
+        $photos = GalleryPhoto::latest('created_at')->orderByDesc('id');
+        if (isset($filters['year'])) {
+            $start = CarbonImmutable::create((int) $filters['year'], 1, 1, 0, 0, 0, $timezone);
+            $photos->where('created_at', '>=', $start)->where('created_at', '<', $start->addYear());
+        }
+
+        return $photos->paginate($filters['per_page'] ?? config('card_pages.gallery'))
+            ->appends($filters)->through($this->metadata(...));
     }
 
     public function image(GalleryPhoto $photo)

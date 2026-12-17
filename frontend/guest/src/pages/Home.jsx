@@ -10,6 +10,7 @@ import {
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import styles from "./Home.module.css";
+import { GalleryPreview } from "./Gallery";
 
 const icons = [Network, GraduationCap, Target, UsersRound];
 
@@ -124,6 +125,8 @@ export default function Home() {
           {t("nav.apply")} <Arrow size={17} />
         </Link>
       </section>
+
+      <GalleryPreview />
 
       <section className={`${styles.quote} ${styles.faqPreview}`} aria-labelledby="home-faq-title">
         <div className={styles.faqBody}>

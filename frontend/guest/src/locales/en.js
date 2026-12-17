@@ -1,6 +1,13 @@
 const en = {
   notFound: {"title": "Page not found", "description": "This page may have moved or the address may be incorrect.", "home": "Back to home"},
   gallery: {
+    "viewAll": "View all photos",
+    "allYears": "All years",
+    "uploadYear": "Upload year",
+    "earlierYears": "Earlier years",
+    "laterYears": "Later years",
+    "emptyYear": "No photos available for this year.",
+    "imageUnavailable": "Photo unavailable",
     "title": "Training gallery",
     "heading": "Moments that",
     "accent": "stay",

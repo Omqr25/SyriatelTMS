@@ -1,6 +1,13 @@
 const ar = {
   notFound: {"title": "الصفحة غير موجودة", "description": "ربما تم نقل هذه الصفحة أو أن عنوانها غير صحيح.", "home": "العودة إلى الصفحة الرئيسية"},
   gallery: {
+    "viewAll": "عرض جميع الصور",
+    "allYears": "جميع السنوات",
+    "uploadYear": "سنة رفع الصور",
+    "earlierYears": "سنوات سابقة",
+    "laterYears": "سنوات لاحقة",
+    "emptyYear": "لا توجد صور متاحة لهذه السنة.",
+    "imageUnavailable": "الصورة غير متاحة",
     "title": "معرض صور التدريب",
     "heading": "لحظات",
     "accent": "تبقى",
