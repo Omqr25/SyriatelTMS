@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom";
 import { toast } from "react-toastify";
 import { afterEach, expect, it, vi } from "vitest";
-import BellFeedback, { BellAnchor } from "../../../../feedback/BellFeedback";
+import BellFeedback, { BellAnchor } from "../../feedback/BellFeedback";
 import { getInbox } from "../../Api/notificationApi";
 import PushPreview from "./PushPreview";
 

@@ -17,7 +17,7 @@ import {
   formatNotificationTime,
   getNotificationMeta,
 } from "./notificationMeta";
-import { BellAnchor } from "../../../../feedback/BellFeedback";
+import { BellAnchor } from "../../feedback/BellFeedback";
 import styles from "./NotificationBellMenu.module.css";
 
 const POPOVER_LIMIT = 5;

@@ -7,7 +7,7 @@ import About from "./pages/About";
 import ApplicationFlow from "./pages/ApplicationFlow";
 import Gallery from "./pages/Gallery";
 import FAQ from "./pages/FAQPage/FAQPage";
-import BellFeedback from "../../feedback/BellFeedback";
+import BellFeedback from "./feedback/BellFeedback";
 import { useTranslation } from "react-i18next";
 import ScrollToTop from "./components/ScrollToTop";
 

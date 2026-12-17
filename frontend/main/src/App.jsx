@@ -1,6 +1,6 @@
 import { BrowserRouter } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
-import BellFeedback from "../../feedback/BellFeedback";
+import BellFeedback from "./feedback/BellFeedback";
 import { useTranslation } from "react-i18next";
 import { DataProvider } from "./data/DataContext";
 import AppRouter from "./routes/AppRouter";
