@@ -28,7 +28,7 @@ function popupPosition(trigger, viewport) {
   };
 }
 
-export default function ProgramSelector({ programs, selected, onSelect, date, emptyLabel, wrapName = false, showSelectedStatus = true }) {
+export default function ProgramSelector({ programs, selected, onSelect, date, emptyLabel, wrapName = false, showSelectedStatus = true, showOptionDates = true }) {
   const { t, i18n } = useTranslation("hr");
   const noSelection = emptyLabel ?? t("workspace.choose");
   const id = useId();
@@ -158,7 +158,7 @@ export default function ProgramSelector({ programs, selected, onSelect, date, em
       onMouseDown={(event) => event.preventDefault()} onClick={() => choose(option)}>
       <div className={styles.optionText}>
         <bdi>{program?.name ?? noSelection}</bdi>
-        {program && <span className={styles.dates}>
+        {program && showOptionDates && <span className={styles.dates}>
           <bdi dir="ltr"><bdi>{formatProgramDate(date, program.start_date)}</bdi> – <bdi>{formatProgramDate(date, program.end_date)}</bdi></bdi>
         </span>}
       </div>
