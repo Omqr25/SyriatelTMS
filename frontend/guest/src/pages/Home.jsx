@@ -126,11 +126,14 @@ export default function Home() {
       </section>
 
       <section className={`${styles.quote} ${styles.faqPreview}`} aria-labelledby="home-faq-title">
-        <div className={styles.faqCopy}>
-          <h2 id="home-faq-title">{t("faq.title")} {t("faq.titleAccent")}</h2>
-          <ul className={styles.faqQuestions}>
-            {faqPreview.map(({ question }) => <li key={question}>{question}</li>)}
-          </ul>
+        <div className={styles.faqBody}>
+          <span aria-hidden="true">“</span>
+          <div className={styles.faqCopy}>
+            <h2 id="home-faq-title">{t("faq.title")} {t("faq.titleAccent")}</h2>
+            <ul className={styles.faqQuestions}>
+              {faqPreview.map(({ question }) => <li key={question}>{question}</li>)}
+            </ul>
+          </div>
         </div>
         <Link to="/faq" aria-describedby="home-faq-title">
           {t("faq.showAll")} <Arrow size={17} aria-hidden="true" />

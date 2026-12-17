@@ -7,6 +7,11 @@
   margin-block-start: 24px;
 }
 
+.faqPreview .faqBody {
+  align-items: flex-start;
+  min-inline-size: 0;
+}
+
 .faqPreview .faqCopy {
   display: block;
   min-inline-size: 0;
@@ -27,11 +32,6 @@
 
 .faqPreview > a {
   flex-shrink: 0;
-  background: rgba(0, 0, 0, .12);
-}
-
-.faqPreview > a:hover {
-  background: rgba(0, 0, 0, .22);
 }
 
 .faqPreview > a:focus-visible {
