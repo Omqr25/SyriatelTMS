@@ -6,7 +6,7 @@ import { getMatchingRun, removePlacementLock, savePlacementLock } from "../../..
 import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
 import Card from "../../../../components/ui/Card";
-import { Field, Select } from "../../../../components/ui/Field";
+import { Field, Select, Textarea } from "../../../../components/ui/Field";
 import GuardedFormModal from "../../../../components/ui/GuardedFormModal";
 import Pagination from "../../../../components/ui/Pagination";
 import Table from "../../../../components/ui/Table";
@@ -62,19 +62,28 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
   const [selected, setSelected] = useState(initialSelected);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const dirty = Boolean(canLock && choices.length > 0 && selected !== initialSelected);
+  const [warning, setWarning] = useState(null);
+  const [reason, setReason] = useState("");
+  const dirty = Boolean(canLock && choices.length > 0 && (selected !== initialSelected || reason.trim()));
 
   async function lockPlacement(event, forceClose) {
     event.preventDefault();
-    if (!selected || busy) return;
+    if (!selected || busy || (warning && !reason.trim())) return;
     setBusy(true);
     setError("");
     try {
-      await savePlacementLock(program, result.application_id, Number(selected), i18n.language);
+      const override = warning ? { confirmation: warning.confirmation, override_reason: reason.trim() } : undefined;
+      await savePlacementLock(program, result.application_id, Number(selected), i18n.language, override);
       onLockChange();
       forceClose();
     } catch (failure) {
-      setError(matchingError(t, failure));
+      const problem = failure.response?.data?.data;
+      if (problem?.reason === "override_required") {
+        setWarning(problem);
+        setReason("");
+      } else {
+        setError(matchingError(t, failure));
+      }
     } finally {
       setBusy(false);
     }
@@ -143,11 +152,38 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
             <form className={styles.lockForm} onSubmit={(event) => lockPlacement(event, forceClose)}>
               {locked && <p className={styles.muted}>{t("locks.currentTarget", { title: positionName(locked.position_id, locked.position_title) })}</p>}
               <Field label={t("locks.nextPosition")}>
-                <Select value={selected} onChange={(event) => setSelected(event.target.value)} disabled={busy}>
+                <Select value={selected} onChange={(event) => {
+                  setSelected(event.target.value);
+                  setWarning(null);
+                  setReason("");
+                  setError("");
+                }} disabled={busy}>
                   {choices.map((position) => <option key={position.id} value={position.id}>{position.title}</option>)}
                 </Select>
               </Field>
-              <Button type="submit" icon={LockKeyhole} loading={busy} disabled={String(locked?.position_id) === selected}>{t("locks.save")}</Button>
+              {warning && (
+                <>
+                  <div role="alert" className={styles.error}>
+                    <strong>{t("locks.warning")}</strong>
+                    {warning.failed_rules.map((rule) => <p key={rule}>{t("locks.unmet", { rule: t(`positions.${rule}`) })}</p>)}
+                    {warning.score < warning.threshold && (
+                      <p>{t("locks.lowScore", {
+                        score: new Intl.NumberFormat(i18n.language, {
+                          style: "percent", maximumFractionDigits: 2, roundingMode: "floor",
+                        }).format(warning.score),
+                        threshold: formatScore(warning.threshold, i18n.language),
+                      })}</p>
+                    )}
+                  </div>
+                  <Field label={t("locks.reason")}>
+                    <Textarea required maxLength={500} value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} />
+                  </Field>
+                </>
+              )}
+              <Button type="submit" icon={LockKeyhole} loading={busy}
+                disabled={String(locked?.position_id) === selected || Boolean(warning && !reason.trim())}>
+                {t(warning ? "locks.confirm" : "locks.save")}
+              </Button>
               {error && <p role="alert" className={styles.error}>{error}</p>}
             </form>
           )}
@@ -275,6 +311,10 @@ export function MatchingLocks({ program, locks, canEdit, onChange }) {
     { key: "application_name", header: t("applicant"), render: (row) => <bdi>{row.application_name ?? t("applicationById", { id: row.application_id })}</bdi> },
     { key: "position_title", header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
   ];
+
+  if (locks.some((lock) => lock.override_reason)) columns.push({
+    key: "override_reason", header: t("locks.reason"), render: (row) => <bdi>{row.override_reason || "—"}</bdi>,
+  });
 
   if (canEdit) columns.push({
     key: "action", align: "center", compact: true, header: t("actions"), render: (row) => (

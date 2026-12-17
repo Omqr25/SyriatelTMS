@@ -67,10 +67,17 @@ class MatchingAllocationController extends Controller
 
     public function lock(Request $request, TrainingProgram $program, int $application): JsonResponse
     {
-        $data = $request->validate(['position_id' => ['required', 'integer', 'min:1']]);
+        $data = $request->validate([
+            'position_id' => ['required', 'integer', 'min:1'],
+            'confirmation' => ['nullable', 'string', 'size:64'],
+            'override_reason' => ['required_with:confirmation', 'nullable', 'string', 'max:500'],
+        ]);
 
         try {
-            $lock = $this->allocations->lock($program, $application, (int) $data['position_id'], $request->user()->id);
+            $lock = $this->allocations->lock(
+                $program, $application, (int) $data['position_id'], $request->user()->id,
+                $data['confirmation'] ?? null, $data['override_reason'] ?? null,
+            );
         } catch (AllocationProblem $error) {
             return $this->problem($error);
         }
@@ -110,11 +117,12 @@ class MatchingAllocationController extends Controller
             'application_name' => $lock->application->full_name,
             'position_id' => $lock->position_id,
             'position_title' => $lock->position->title,
+            'override_reason' => $lock->override_reason,
         ];
     }
 
     private function problem(AllocationProblem $error): JsonResponse
     {
-        return $this->error(__('matching.'.$error->reason), $error->status, ['reason' => $error->reason]);
+        return $this->error(__('matching.'.$error->reason), $error->status, ['reason' => $error->reason, ...$error->details]);
     }
 }

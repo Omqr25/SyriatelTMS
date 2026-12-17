@@ -78,9 +78,11 @@ class AllocationSnapshot
             if ($denial = app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
                 throw new AllocationProblem(strtolower($denial));
             }
-            $applications = $program->applications()->eligibleForMatching()
-                ->where('extraction_status', 'completed')
-                ->withStoredCv()->orderBy('id')->get();
+            $pool = $program->applications()->eligibleForMatching()->withStoredCv();
+            if ((clone $pool)->where('extraction_status', 'pending')->exists()) {
+                throw new AllocationProblem('applications_pending');
+            }
+            $applications = $pool->where('extraction_status', 'completed')->orderBy('id')->get();
             $livePositions = $program->positions()->orderBy('id')->get();
             if ($applications->isEmpty()) {
                 throw new AllocationProblem('no_completed_applications');
@@ -102,19 +104,15 @@ class AllocationSnapshot
 
             $names = $candidates = [];
             foreach ($applications as $application) {
-                $vectors = $application->cv_embeddings;
-                $parsed = $application->cv_structured_data;
+                $candidate = CandidateMetadata::allocationPayload($application);
+                $vectors = $candidate['vectors'];
+                $parsed = $candidate['parsed_cv'];
                 if (! MatchingServiceClient::validVectors($vectors) || ! is_array($parsed) || array_is_list($parsed)) {
                     throw new AllocationProblem('application_not_ready');
                 }
                 $this->checkIndex($index, $application->embedding_model_version, $vectors);
                 $names[$application->id] = $application->full_name;
-                $candidates[$application->id] = [
-                    'candidate_id' => (string) $application->id,
-                    'metadata' => CandidateMetadata::for($application),
-                    'parsed_cv' => $parsed,
-                    'vectors' => $vectors,
-                ];
+                $candidates[$application->id] = $candidate;
             }
 
             $locked = $seatCounts = [];

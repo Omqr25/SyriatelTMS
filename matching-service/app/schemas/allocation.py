@@ -38,6 +38,19 @@ class ScoringWeights(BaseModel):
         return self
 
 
+class LockCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    candidate: CandidateForAllocation
+    position: PositionForAllocation
+    weights: ScoringWeights
+
+
+class LockCheckResponse(BaseModel):
+    failed_rules: list[str]
+    score: float = Field(ge=0, le=1)
+
+
 class AllocationSolveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

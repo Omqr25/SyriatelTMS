@@ -55,6 +55,9 @@ class AllocationRuns
             }
 
             $readiness = $this->readiness($program);
+            if ($readiness['applications']['pending'] > 0) {
+                throw new AllocationProblem('applications_pending');
+            }
             if ($readiness['applications']['completed'] === 0) {
                 throw new AllocationProblem('no_completed_applications');
             }
@@ -79,35 +82,81 @@ class AllocationRuns
         });
     }
 
-    public function lock(TrainingProgram $program, int $applicationId, int $positionId, int $userId): AllocationLock
-    {
+    public function lock(
+        TrainingProgram $program, int $applicationId, int $positionId, int $userId,
+        ?string $confirmation = null, ?string $reason = null,
+    ): AllocationLock {
         if (! MatchingServiceClient::configured()) {
             throw new AllocationProblem('matching_disabled', 503);
         }
 
-        return DB::transaction(function () use ($program, $applicationId, $positionId, $userId) {
+        app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
+        [$payload] = $this->lockInputs($program, $applicationId, $positionId);
+        // Keep network I/O outside the write transaction.
+        try {
+            $check = app(MatchingServiceClient::class)->checkLock($payload);
+        } catch (MatchingServiceException) {
+            throw new AllocationProblem('service_unavailable');
+        }
+
+        $rules = $check['failed_rules'] ?? null;
+        $score = $check['score'] ?? null;
+        if (! is_array($rules) || ! array_is_list($rules) || count(array_filter($rules, 'is_string')) !== count($rules)
+            || (! is_int($score) && ! is_float($score)) || $score < 0 || $score > 1) {
+            throw new AllocationProblem('invalid_response');
+        }
+
+        $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
+        $override = $rules !== [] || $score < $threshold;
+        if ($override) {
+            $token = hash_hmac('sha256', json_encode([$userId, $payload, $rules, $score, $threshold], JSON_THROW_ON_ERROR), config('app.key'));
+            if (blank($reason) || ! hash_equals($token, $confirmation ?? '')) {
+                throw new AllocationProblem('override_required', 409, [
+                    'failed_rules' => $rules, 'score' => $score, 'threshold' => $threshold, 'confirmation' => $token,
+                ]);
+            }
+        }
+
+        return DB::transaction(function () use ($program, $applicationId, $positionId, $userId, $payload, $override, $reason) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
             app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
-            $application = $program->applications()->lockForUpdate()->findOrFail($applicationId);
-            $position = $program->positions()->findOrFail($positionId);
-            if (! $application->isEligibleForMatching() || $application->extraction_status !== 'completed' || blank($application->cv)) {
-                throw new AllocationProblem('application_not_ready');
-            }
-            if ($position->embedding_status !== 'completed') {
-                throw new AllocationProblem('position_not_ready');
-            }
-
-            $otherLocks = AllocationLock::query()->where('position_id', $positionId)
-                ->where('application_id', '<>', $applicationId)->count();
-            if ($otherLocks >= $position->max_seats) {
-                throw new AllocationProblem('lock_capacity');
+            [$current, $application, $position] = $this->lockInputs($program, $applicationId, $positionId, true);
+            if ($current !== $payload) {
+                throw new AllocationProblem('lock_inputs_changed');
             }
 
             return AllocationLock::updateOrCreate(
                 ['program_id' => $program->id, 'application_id' => $applicationId],
-                ['position_id' => $positionId, 'locked_by' => $userId],
+                ['position_id' => $positionId, 'locked_by' => $userId, 'override_reason' => $override ? $reason : null],
             )->setRelation('application', $application)->setRelation('position', $position);
         });
+    }
+
+    private function lockInputs(TrainingProgram $program, int $applicationId, int $positionId, bool $forUpdate = false): array
+    {
+        $application = $program->applications()->when($forUpdate, fn ($query) => $query->lockForUpdate())->findOrFail($applicationId);
+        $position = $program->positions()->when($forUpdate, fn ($query) => $query->lockForUpdate())->findOrFail($positionId);
+        if (! $application->isEligibleForMatching() || $application->extraction_status !== 'completed' || blank($application->cv)) {
+            throw new AllocationProblem('application_not_ready');
+        }
+        if ($position->embedding_status !== 'completed') {
+            throw new AllocationProblem('position_not_ready');
+        }
+        if ($application->embedding_model_version !== $position->embedding_model_version) {
+            throw new AllocationProblem('embedding_version_mismatch');
+        }
+
+        $otherLocks = AllocationLock::query()->where('position_id', $positionId)
+            ->where('application_id', '<>', $applicationId)->count();
+        if ($otherLocks >= $position->max_seats) {
+            throw new AllocationProblem('lock_capacity');
+        }
+
+        return [[
+            'candidate' => CandidateMetadata::allocationPayload($application),
+            'position' => $position->allocationPayload(),
+            'weights' => AllocationRun::SCORING_CONFIGURATION['weights'],
+        ], $application, $position];
     }
 
     public function unlock(TrainingProgram $program, int $applicationId): void

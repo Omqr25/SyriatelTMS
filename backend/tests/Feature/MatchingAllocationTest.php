@@ -24,6 +24,8 @@ class MatchingAllocationTest extends TestCase
 {
     use RefreshDatabase;
 
+    private const CHECK = 'https://matching.test/api/v1/allocations/check-lock';
+
     private const SOLVE = 'https://matching.test/api/v1/allocations/solve';
 
     private const EXPLAIN = 'https://matching.test/api/v1/allocations/explain';
@@ -54,7 +56,7 @@ class MatchingAllocationTest extends TestCase
 
     public function test_hr_can_queue_only_one_run_per_cycle_without_contacting_fastapi(): void
     {
-        $program = TrainingProgram::factory()->create();
+        $program = $this->recruitingProgram();
         $url = $this->url($program).'/runs';
         $this->postJson($url)->assertUnauthorized();
         $this->login('SUPERVISOR');
@@ -98,8 +100,8 @@ class MatchingAllocationTest extends TestCase
     public function test_run_honors_locks_and_freezes_placements_alternatives_deficits_and_explanations(): void
     {
         $hr = $this->login();
-        $program = TrainingProgram::factory()->create();
-        $otherProgram = TrainingProgram::factory()->create();
+        $program = $this->recruitingProgram();
+        $otherProgram = $this->recruitingProgram();
         $application = $this->candidate($program, 'Sample applicant');
         $unassigned = $this->candidate($program, 'Another applicant');
         Application::factory()->forProgram($program)->create(['extraction_status' => 'needs_ocr']);
@@ -110,6 +112,7 @@ class MatchingAllocationTest extends TestCase
         $otherPosition = $this->position($otherProgram);
         $url = $this->url($program);
 
+        Http::fake([self::CHECK => Http::response(['failed_rules' => [], 'score' => 0.8])]);
         $this->putJson("$url/locks/$application->id", ['position_id' => $otherPosition->id])->assertNotFound();
         $this->putJson("$url/locks/$application->id", ['position_id' => $position->id])->assertOk()
             ->assertJsonPath('data.application_name', 'Sample applicant');
@@ -207,7 +210,7 @@ class MatchingAllocationTest extends TestCase
     public function test_incomplete_explanations_leave_no_partial_results_and_allow_a_new_run(): void
     {
         $this->login();
-        $program = TrainingProgram::factory()->create();
+        $program = $this->recruitingProgram();
         $application = $this->candidate($program);
         $this->position($program);
         $url = $this->url($program).'/runs';
@@ -240,7 +243,7 @@ class MatchingAllocationTest extends TestCase
     public function test_a_mix_of_embedding_versions_is_rejected_before_solving(): void
     {
         $this->login();
-        $program = TrainingProgram::factory()->create();
+        $program = $this->recruitingProgram();
         $this->candidate($program)->update(['embedding_model_version' => 'old-model']);
         $this->position($program);
         $url = $this->url($program).'/runs';
@@ -255,7 +258,7 @@ class MatchingAllocationTest extends TestCase
     public function test_rejected_and_terminal_applications_are_excluded_from_readiness_generation_and_locks(): void
     {
         $this->login();
-        $program = TrainingProgram::factory()->create();
+        $program = $this->recruitingProgram();
         $position = $this->position($program);
         $url = $this->url($program);
 
@@ -324,12 +327,13 @@ class MatchingAllocationTest extends TestCase
     public function test_run_rejects_stale_lock_when_locked_applicant_is_rejected_and_allows_unlock(): void
     {
         $this->login();
-        $program = TrainingProgram::factory()->create();
+        $program = $this->recruitingProgram();
         $rejectedAfterLock = $this->candidate($program, 'Locked then rejected');
         $eligible = $this->candidate($program, 'Remaining applicant');
         $position = $this->position($program);
         $url = $this->url($program);
 
+        Http::fake([self::CHECK => Http::response(['failed_rules' => [], 'score' => 0.8])]);
         $this->putJson("$url/locks/$rejectedAfterLock->id", ['position_id' => $position->id])->assertOk();
         $rejectedAfterLock->update(['status' => ApplicationStatus::REJECTED]);
 
@@ -339,7 +343,7 @@ class MatchingAllocationTest extends TestCase
         $this->getJson("$url/runs/$runId")->assertOk()
             ->assertJsonPath('data.status', 'failed')
             ->assertJsonPath('data.error', 'invalid_locks');
-        Http::assertNothingSent();
+        Http::assertSentCount(1);
 
         $this->deleteJson("$url/locks/$rejectedAfterLock->id")->assertNoContent();
         $this->assertDatabaseCount('allocation_locks', 0);
@@ -347,6 +351,97 @@ class MatchingAllocationTest extends TestCase
         $eligible->update(['status' => ApplicationStatus::COMPLETED]);
         $secondRunId = $this->postJson("$url/runs")->assertConflict()->assertJsonPath('data.reason', 'no_completed_applications');
         $this->assertNull($secondRunId->json('data.id'));
+    }
+
+    public function test_pending_cvs_block_queue_and_worker_until_processed(): void
+    {
+        $this->login();
+        $program = $this->recruitingProgram();
+        $this->candidate($program);
+        $this->position($program);
+        $url = $this->url($program).'/runs';
+        $candidate = $this->candidate($program);
+        $candidate->update(['extraction_status' => 'pending']);
+        $this->postJson($url)->assertConflict()->assertJsonPath('data.reason', 'applications_pending');
+        $this->assertDatabaseCount('allocation_runs', 0);
+        $candidate->update(['extraction_status' => 'completed']);
+        $run = $this->postJson($url)->assertAccepted()->json('data.id');
+        $candidate->update(['extraction_status' => 'pending']);
+        $this->handle($run);
+        $this->getJson("$url/$run")->assertJsonPath('data.error', 'applications_pending');
+        Http::assertNothingSent();
+    }
+
+    public function test_overrides_require_a_current_confirmation_and_reason(): void
+    {
+        $this->login();
+        $program = $this->recruitingProgram();
+        $candidate = $this->candidate($program);
+        $position = $this->position($program);
+        $url = $this->url($program);
+        $lock = "$url/locks/$candidate->id";
+        $body = ['position_id' => $position->id];
+        Http::fake([self::CHECK => Http::response(['failed_rules' => ['min_gpa'], 'score' => 0.3])]);
+        $token = $this->putJson($lock, $body)->assertConflict()
+            ->assertJsonPath('data.reason', 'override_required')
+            ->assertJsonPath('data.failed_rules', ['min_gpa'])
+            ->assertJsonPath('data.threshold', 0.45)->json('data.confirmation');
+        $this->putJson($lock, $body + ['confirmation' => $token, 'override_reason' => '  '])
+            ->assertUnprocessable()->assertJsonValidationErrors('override_reason');
+        $candidate->update(['gpa' => $candidate->gpa == 58 ? 59 : 58]);
+        $body['override_reason'] = 'Exception approved by department';
+        $fresh = $this->putJson($lock, $body + ['confirmation' => $token])->assertConflict()->json('data.confirmation');
+        $this->assertNotSame($token, $fresh);
+        $this->assertDatabaseCount('allocation_locks', 0);
+        $this->putJson($lock, $body + ['confirmation' => $fresh])->assertOk();
+        $this->getJson("$url/runs")->assertJsonPath('data.locks.0.override_reason', $body['override_reason']);
+    }
+
+    public function test_low_score_alone_requires_confirmation_and_bad_responses_cannot_create_locks(): void
+    {
+        $this->login();
+        $program = $this->recruitingProgram();
+        $candidate = $this->candidate($program);
+        $body = ['position_id' => $this->position($program)->id];
+        $url = $this->url($program)."/locks/$candidate->id";
+        Http::fake([self::CHECK => Http::sequence()
+            ->push(['failed_rules' => [], 'score' => 0.44])
+            ->push(['failed_rules' => ['required_majors'], 'score' => 0.9])
+            ->push(['score' => 0.9])
+            ->push([], 503)]);
+        $this->putJson($url, $body)->assertConflict()->assertJsonPath('data.reason', 'override_required');
+        $this->putJson($url, $body)->assertConflict()->assertJsonPath('data.failed_rules', ['required_majors']);
+        $this->putJson($url, $body)->assertConflict()->assertJsonPath('data.reason', 'invalid_response');
+        $this->putJson($url, $body)->assertConflict()->assertJsonPath('data.reason', 'service_unavailable');
+        $this->assertDatabaseCount('allocation_locks', 0);
+    }
+
+    public function test_changing_the_candidate_during_a_lock_check_prevents_the_write(): void
+    {
+        $this->login();
+        $program = $this->recruitingProgram();
+        $candidate = $this->candidate($program);
+        $position = $this->position($program);
+        Http::fake([self::CHECK => function (Request $request) use ($candidate) {
+            $this->assertSame((string) $candidate->id, $request['candidate']['candidate_id']);
+            $this->assertArrayNotHasKey('full_name', $request['candidate']['metadata']);
+            $candidate->update(['technical_skills' => 'Updated skills']);
+            return Http::response(['failed_rules' => [], 'score' => 0.8]);
+        }]);
+
+        $this->putJson($this->url($program)."/locks/$candidate->id", ['position_id' => $position->id])
+            ->assertConflict()->assertJsonPath('data.reason', 'lock_inputs_changed');
+        $this->assertDatabaseCount('allocation_locks', 0);
+    }
+
+    private function recruitingProgram(): TrainingProgram
+    {
+        return TrainingProgram::factory()->create([
+            'application_start_date' => today()->subWeek(),
+            'application_end_date' => today()->addDay(),
+            'start_date' => today()->addWeek(),
+            'end_date' => today()->addMonth(),
+        ]);
     }
 
     private function handle(int $runId): void
@@ -419,8 +514,7 @@ class MatchingAllocationTest extends TestCase
         $this->withToken($jwt);
         $department = Department::factory()->create();
         $send = function () use ($department) {
-            $program = TrainingProgram::factory()->create(['application_start_date' => today()->subWeek(),
-                'application_end_date' => today()->addDay(), 'start_date' => today()->addWeek(), 'end_date' => today()->addMonth()]);
+            $program = $this->recruitingProgram();
             $this->candidate($program);
             $position = $program->positions()->create([
                 'department_id' => $department->id, 'title' => 'Networks', 'max_seats' => 1,

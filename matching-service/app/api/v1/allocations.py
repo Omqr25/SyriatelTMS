@@ -8,9 +8,13 @@ from app.schemas.allocation import (
     AllocationExplainResponse,
     AllocationSolveRequest,
     AllocationSolveResponse,
+    LockCheckRequest,
+    LockCheckResponse,
 )
 from app.services import explainer as explainer_service
 from app.services import solver as solver_service
+from app.services.constraints import evaluate_eligibility
+from app.services.scorer import score_pairs
 
 router = APIRouter(
     prefix="/api/v1/allocations",
@@ -24,6 +28,21 @@ def _resolve_model_version(request: Request) -> str:
     if isinstance(state_version, str) and state_version and state_version != "none":
         return state_version
     return settings.EMBEDDING_MODEL
+
+
+@router.post("/check-lock")
+def check_lock(payload: LockCheckRequest) -> LockCheckResponse:
+    candidates, positions = [payload.candidate], [payload.position]
+    try:
+        eligibility = evaluate_eligibility(candidates, positions)
+        scoring = score_pairs(candidates, positions, weights=payload.weights)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    return LockCheckResponse(
+        failed_rules=[reason.rule for reason in eligibility.disqualifications.get((0, 0), [])],
+        score=float(scoring.total_scores[0, 0]),
+    )
 
 
 @router.post("/solve", response_model=AllocationSolveResponse)
