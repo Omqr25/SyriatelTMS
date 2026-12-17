@@ -70,7 +70,7 @@ function ErrorMessage({ id, children }) {
   );
 }
 
-function ProgramDateField({ name, label, value, onChange, disabled, error, max }) {
+function ProgramDateField({ name, label, value, onChange, disabled, error, min, max }) {
   const { t } = useTranslation("hr");
   const id = useId();
   const picker = useRef(null);
@@ -88,7 +88,7 @@ function ProgramDateField({ name, label, value, onChange, disabled, error, max }
           onBlur={() => { if (isoDate && isoDate !== value) onChange(isoDate); }} />
         {hasPicker && (
           <>
-            <input ref={picker} className={styles.nativeDate} type="date" value={isoDate} max={max}
+            <input ref={picker} className={styles.nativeDate} type="date" value={isoDate} min={min} max={max}
               tabIndex={-1} aria-hidden="true" disabled={disabled}
               onChange={(event) => onChange(event.target.value)} />
             <button type="button" className={styles.calendarButton} disabled={disabled}
@@ -133,6 +133,10 @@ function ProgramEditor({ program, latestStartDate, onClose, onSave, reload }) {
   const [hasApplicants, setHasApplicants] = useState(program?.has_applicants);
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
+  const clockParts = Object.fromEntries(new Intl.DateTimeFormat("en", {
+    timeZone: "Asia/Damascus", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const today = `${clockParts.year}-${clockParts.month}-${clockParts.day}`;
   const dates = Object.fromEntries(Object.keys(dateLabels).map((key) => [key, parseDate(fields[key])]));
   const initialDates = Object.fromEntries(Object.keys(dateLabels).map((key) => [key, parseDate(initialFields[key])]));
   const changedDates = program && Object.keys(dateLabels).some((key) => dates[key] !== program[key]);
@@ -161,6 +165,11 @@ function ProgramEditor({ program, latestStartDate, onClose, onSave, reload }) {
     setSaveError(null);
     const draft = !program && event.nativeEvent.submitter?.value === "draft";
     const validation = validateDates(dates, t);
+    for (const key of Object.keys(dateLabels)) {
+      if (dates[key] && (!program || dates[key] !== initialDates[key]) && dates[key] < today) {
+        validation[key] = t("registration.dateInPast");
+      }
+    }
     if (latestStartDate && dates.start_date !== initialDates.start_date && dates.start_date > latestStartDate) {
       validation.start_date = t("registration.planningHorizon", { date: latestStartDate });
     }
@@ -219,7 +228,7 @@ function ProgramEditor({ program, latestStartDate, onClose, onSave, reload }) {
           {Object.entries(dateLabels).map(([key, label]) => (
             <ProgramDateField key={key} name={key} label={t(`registration.${label}`)}
               value={fields[key]} onChange={(value) => change(key, value)}
-              disabled={saving} error={errors[key]} max={key === "start_date" ? latestStartDate ?? undefined : undefined} />
+              disabled={saving} error={errors[key]} min={today} max={key === "start_date" ? latestStartDate ?? undefined : undefined} />
           ))}
           {needsConfirmation && (
             <label className={styles.warning}>

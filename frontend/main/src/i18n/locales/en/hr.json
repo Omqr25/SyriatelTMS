@@ -442,6 +442,7 @@
     "openCalendar": "Open calendar for {{field}}",
     "registrationOrder": "Registration must end on or after it starts.",
     "trainingAfterRegistration": "Training must start after registration ends.",
+    "dateInPast": "Choose today or a later date (Damascus time).",
     "planningHorizon": "Training must start on or before {{date}}.",
     "trainingOrder": "Training must end on or after it starts.",
     "phases": {

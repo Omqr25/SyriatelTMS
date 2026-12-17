@@ -68,6 +68,25 @@ class TrainingProgramManagementTest extends TestCase
         return $user;
     }
 
+    public function test_calendar_rejects_past_dates_on_create_and_update_in_damascus(): void
+    {
+        $this->login('HR', true);
+        $this->travelTo(Carbon::parse('2030-01-01 22:30:00', 'UTC'));
+        // Damascus has already crossed midnight while UTC is still January 1.
+        foreach (array_diff(array_keys(self::FIELDS), ['name']) as $field) {
+            $this->postJson(self::API, array_replace(self::FIELDS, [$field => '2030-01-01']))
+                ->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+        $program = $this->createProgram();
+        foreach (array_diff(array_keys(self::FIELDS), ['name']) as $field) {
+            $this->putJson(self::API.'/'.$program->id, [$field => '2030-01-01'])
+                ->assertUnprocessable()->assertJsonValidationErrors($field);
+        }
+        $this->assertSame('2030-02-01', $program->fresh()->start_date->toDateString());
+        $this->putJson(self::API.'/'.$program->id, ['application_start_date' => '2030-01-02'])
+            ->assertOk();
+    }
+
     private function advanceToArchiveReview(): void
     {
         // The January-to-March interval exceeds the account inactivity window.
@@ -146,8 +165,8 @@ class TrainingProgramManagementTest extends TestCase
         $this->travelTo(Carbon::parse('2030-02-05', TrainingProgram::TIMEZONE));
         $this->assertSame('in_progress', $active->phase());
         $overlap = array_replace(self::FIELDS, [
-            'name' => 'Second cohort', 'application_start_date' => '2030-01-21',
-            'application_end_date' => '2030-01-31', 'start_date' => '2030-02-05',
+            'name' => 'Second cohort', 'application_start_date' => '2030-02-05',
+            'application_end_date' => '2030-02-05', 'start_date' => '2030-02-06',
         ]);
         $this->postJson(self::API, $overlap)->assertUnprocessable()->assertJsonValidationErrors('start_date');
         $draft = $this->createProgram($overlap + ['draft' => true]);
