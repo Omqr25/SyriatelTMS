@@ -70,20 +70,18 @@ class DashboardService
     public function trainer(User $user): array
     {
         $trainer = $user->trainer;
-        $training_program = $this->trainingProgramService->currentTrainingProgram();
-        if (! $training_program) {
-            return [
-                'trainees_count' => 0,
-                'tasks_count' => 0,
-            ];
+        if (! $trainer) {
+            return ['trainees_count' => 0, 'tasks_count' => 0];
         }
-        $trainees_count = Trainee::whereHas('application', function ($query) use ($training_program) {
-            $query->where('training_program_id', $training_program->id); })
-            ->where('trainer_id',$trainer->id)->count();
-        $tasks_count = Task::whereHas('milestone.program', function ($query) use ($training_program) {
-                $query->where('training_program_id', $training_program->id);})
-            ->whereHas('milestone.program.trainer', function ($query) use ($trainer) {
-                $query->where('id', $trainer->id);})->count();
+        $programs = TrainingProgram::operational()->select('id');
+        $trainees_count = $trainer->trainees()
+            ->where('status', TraineeStatus::ACTIVE)
+            ->whereHas('application', fn ($query) => $query->whereIn('training_program_id', $programs))
+            ->count();
+        $tasks_count = Task::whereHas('milestone.program', fn ($query) => $query
+            ->where('trainer_id', $trainer->id)
+            ->whereIn('training_program_id', $programs))
+            ->count();
 
         return [
             'trainees_count' => $trainees_count,
