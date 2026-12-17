@@ -1,23 +1,24 @@
-/* The last 48px align the panel edge with Settings. Only the panel moves. */
+/* Grow into the free side of the toolbar, leaving Settings and the menu accessible. */
 .anchor {
   position: absolute;
-  inset-inline-end: -48px;
-  top: calc(100% + 18px);
-  width: min(370px, 100vw - 40px);
+  inset-inline-end: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: min(370px, 100vw - 178px);
   pointer-events: none;
-  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 12%));
 }
 
 .anchor .panel {
-  --origin: translateY(-69px);
-  --closed: inset(11px 48px 11px calc(100% - 88px) round 12px);
+  --origin: translateX(8px);
+  --closed: inset(11px 0 11px 100% round 12px);
 }
 
 .anchor .panel:dir(rtl) {
-  --closed: inset(11px calc(100% - 88px) 11px 48px round 12px);
+  --origin: translateX(-8px);
+  --closed: inset(11px 100% 11px 0 round 12px);
 }
 
-.anchor .toast:global(.Toastify__toast) { padding-inline-start: 16px; }
+.anchor .toast:global(.Toastify__toast) { padding-inline-start: 12px; }
 
 .floating {
   pointer-events: none;
