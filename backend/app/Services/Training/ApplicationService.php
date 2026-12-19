@@ -20,6 +20,7 @@ use App\Mail\ApplicationDecisionMail;
 use App\Models\Application;
 use App\Models\ApplicationAssign;
 use App\Models\Interview;
+use App\Models\FormQuestion;
 use App\Models\Role;
 use App\Models\Trainee;
 use App\Models\Trainer;
@@ -209,11 +210,42 @@ class ApplicationService
         return $application->load(self::RESOURCE_RELATIONS);
     }
 
+    public function supplement(int $id, array $answers, string $source): void
+    {
+        DB::transaction(function () use ($id, $answers, $source) {
+            $application = $this->lockedApplication($id);
+            $this->ensureRecruitmentOpen($application);
+            if (! $application->reassignment()->exists() || ! $application->application_form_id
+                || in_array($application->status, [ApplicationStatus::REJECTED, ApplicationStatus::FIRED, ApplicationStatus::COMPLETED], true)) {
+                throw new ErrorException(__('reuse.ineligible'), 409);
+            }
+            $form = $this->applicationAnswers->resolveForm($application->trainingProgram, $application->application_form_id, $answers);
+            $values = $this->applicationAnswers->validate($form, $answers, partial: true);
+            if (count($values) !== count($answers)) {
+                throw ValidationException::withMessages(['answers' => __('reuse.empty')]);
+            }
+            if ($application->answers()->whereIn('form_question_id', array_keys($values))->lockForUpdate()->first()) {
+                throw new ErrorException(__('reuse.answered'), 409);
+            }
+
+            $this->applicationAnswers->save($application, $values, $source);
+            app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'answers_supplemented', 'application_answers',
+                $id, $application->training_program_id, ['affected_count' => count($values)]);
+        }, 3);
+    }
+
     public function findAll(Request $request, bool $current = false)
     {
         $program = $current ? null : ProgramWorkspace::selected();
         $historical = $program && ($program->hasEnded() || ! $program->isVisible());
         $query = Application::query()
+            ->addSelect(['missing_questions_count' => FormQuestion::selectRaw('count(*)')
+                ->whereColumn('form_questions.application_form_id', 'applications.application_form_id')
+                ->whereExists(fn ($q) => $q->selectRaw('1')->from('application_reassignments')
+                    ->whereColumn('target_application_id', 'applications.id'))
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('application_answers')
+                    ->whereColumn('application_answers.form_question_id', 'form_questions.id')
+                    ->whereColumn('application_answers.application_id', 'applications.id'))])
             ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
             ->when($program, fn ($query) => $query->where('training_program_id', $program->id))
             ->when(! $historical, fn ($query) => $query->whereNotIn('status', [

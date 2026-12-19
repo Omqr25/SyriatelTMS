@@ -213,4 +213,60 @@ class ApplicantReuseTest extends TestCase
         $this->assertSame($id, $this->destination->enrollments()->sole()->application_id);
         $this->assertSame('qualified', $source->fresh()->status->value);
     }
+
+    public function test_destination_answers_are_optional_append_only_scoped_and_attributed(): void
+    {
+        $old = $this->past->applicationForm()->create(['published_at' => now()->subDays(100)]);
+        $original = $old->questions()->create(['prompt' => 'Original', 'type' => 'text', 'display_order' => 0, 'required' => true]);
+        $source = $this->source('interviewed', ['application_form_id' => $old->id]);
+        $this->interview($source, 'accepted');
+        $source->answers()->create(['application_form_id' => $old->id, 'form_question_id' => $original->id, 'text_value' => 'History']);
+        $form = $this->destination->applicationForm()->create(['published_at' => now()]);
+        foreach (['text', 'number', 'single_choice', 'multiple_choice'] as $index => $type) {
+            $questions[] = $form->questions()->create([
+                'prompt' => $type, 'display_order' => $index, 'type' => $type, 'required' => true,
+                'min_value' => $type === 'number' ? 0 : null, 'max_value' => $type === 'number' ? 10 : null,
+            ]);
+        }
+        [$text, $number, $single, $multi] = $questions;
+        $singleOption = $single->options()->create(['label' => 'A', 'display_order' => 0]);
+        $options = $multi->options()->createMany([['label' => 'B', 'display_order' => 0], ['label' => 'C', 'display_order' => 1]]);
+        $id = $this->reuse($source)->assertCreated()->json('data.id');
+        $url = self::API."/$id/answers";
+        $this->getJson($url)->assertOk()->assertJsonPath('data.application_form_id', $form->id)
+            ->assertJsonPath('data.answers', [])->assertJsonCount(4, 'data.missing_questions');
+        $this->getJson('/api/v1/hr/current/applicants')->assertOk()->assertJsonPath('data.0.missing_questions_count', 4);
+        $this->assertDatabaseCount('application_answers', 1);
+        $this->postJson(self::API."/$id/admit-recognized", ['training_supervisor_id' => $this->trainer->id])->assertOk();
+        $valid = ['verification_source' => 'phone', 'answers' => [
+            ['question_id' => $number->id, 'numeric_value' => '0'],
+            ['question_id' => $single->id, 'option_ids' => [$singleOption->id]],
+            ['question_id' => $multi->id, 'option_ids' => $options->modelKeys()],
+        ]];
+        $this->actingAs($this->trainer->user, 'api')->postJson($url, $valid)->assertForbidden();
+        $this->actingAs($this->hr, 'api')->postJson(self::API."/{$source->id}/answers", $valid)->assertConflict();
+        $this->postJson($url, ['verification_source' => 'unknown'] + $valid)->assertUnprocessable();
+        $this->postJson($url, ['answers' => $valid['answers']])->assertUnprocessable();
+        foreach ([
+            ['question_id' => $original->id, 'text_value' => 'overwrite'],
+            ['question_id' => $single->id, 'option_ids' => $options->modelKeys()],
+            ['question_id' => $multi->id, 'option_ids' => [$singleOption->id]],
+            ['question_id' => $text->id, 'numeric_value' => '1'],
+            ['question_id' => $text->id, 'text_value' => '   '],
+            ['question_id' => $number->id, 'numeric_value' => '10.0001'],
+        ] as $invalid) {
+            $this->postJson($url, ['answers' => [$invalid]] + $valid)->assertUnprocessable();
+        }
+        $this->postJson($url, $valid)->assertOk()->assertJsonCount(3, 'data.answers')
+            ->assertJsonPath('data.missing_questions.0.id', $text->id);
+        $this->postJson($url, $valid)->assertConflict();
+        $this->getJson('/api/v1/hr/current/applicants')->assertOk()->assertJsonPath('data.0.missing_questions_count', 1);
+        $this->assertDatabaseHas('application_answers', ['application_id' => $id, 'form_question_id' => $number->id,
+            'supplemented_by' => $this->hr->id, 'verification_source' => 'phone', 'created_at' => now(), 'numeric_value' => 0]);
+        $this->assertSame('History', $source->answers()->sole()->text_value);
+        $this->assertDatabaseCount('answer_options', 3);
+        $this->assertDatabaseHas('security_audit_events', ['action' => 'answers_supplemented', 'actor_id' => $this->hr->id]);
+        $this->destination->forceFill(['completed_on' => today()])->save();
+        $this->postJson($url, ['answers' => [['question_id' => $text->id, 'text_value' => 'too late']]] + $valid)->assertConflict();
+    }
 }

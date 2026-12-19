@@ -309,6 +309,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
 
             Route::prefix('application')->group(function () {
                 Route::get('/', [ApplicationController::class, 'findAll']);
+                Route::post('{application_id}/answers', [ApplicationController::class, 'supplement'])->whereNumber('application_id');
                 Route::post('{application_id}/reuse', [ApplicationController::class, 'reuse'])->whereNumber('application_id');
                 Route::post('{application_id}/admit-recognized', [ApplicationController::class, 'admitRecognized'])->whereNumber('application_id');
                 Route::get('assignedAndQualifiedApplications', [ApplicationController::class, 'assignedAndQualifiedApplications']);

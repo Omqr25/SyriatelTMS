@@ -21,6 +21,7 @@ class AllApplicationResource extends JsonResource
             'status'=>$this->status,
             'gpa'=>$this->gpa,
             'english_test_score' => $this->english_test_score,
+            'missing_questions_count' => $this->whenHas('missing_questions_count'),
             'source_program' => $this->whenLoaded('trainingProgram', fn () => $this->trainingProgram->name),
         ];
     }
