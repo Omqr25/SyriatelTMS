@@ -267,3 +267,16 @@
   padding: 4px 8px;
   border-radius: var(--radius-sm);
 }
+
+@media (max-width: 960px) {
+  .sidebar { height: 100dvh; }
+  .nav { overscroll-behavior: contain; }
+  body:has(.sidebarOpen),
+  .shell > .main[inert][data-page-scroll-frame] { overflow-y: hidden; }
+  .backdrop { touch-action: none; }
+}
+
+@media (max-width: 960px) and (max-height: 420px) {
+  .sidebar { overflow-y: auto; overscroll-behavior: contain; }
+  .nav { flex: none; overflow: visible; }
+}

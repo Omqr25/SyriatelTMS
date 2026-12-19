@@ -48,6 +48,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
   const [desktopHidden, setDesktopHidden] = useState(readDesktopSidebarPreference);
   const [menuOpen, setMenuOpen] = useState(false);
   const main = useRef(null);
+  const drawer = useRef(null);
   const openButton = useRef(null);
   const closeButton = useRef(null);
   const focusNext = useRef(null);
@@ -59,6 +60,9 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
     const media = window.matchMedia?.(MOBILE_SIDEBAR);
     if (!media) return;
     const update = () => {
+      if (drawer.current?.contains(document.activeElement) || document.activeElement === openButton.current) {
+        focusNext.current = true;
+      }
       setIsMobile(media.matches);
       setMenuOpen(false);
     };
@@ -70,7 +74,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
     if (!focusNext.current) return;
     (sidebarVisible ? closeButton : openButton).current?.focus();
     focusNext.current = null;
-  }, [sidebarVisible]);
+  }, [sidebarVisible, isMobile]);
 
   function changeSidebar(visible) {
     focusNext.current = true;
@@ -86,9 +90,33 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
     }
   }
 
+  function dismissLink(event) {
+    if (menuOpen && !event.defaultPrevented && event.button === 0 &&
+        !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) changeSidebar(false);
+  }
+
+  function trapDrawer(event) {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      changeSidebar(false);
+    }
+    if (event.key !== 'Tab') return;
+    const controls = [...drawer.current.querySelectorAll('a[href], button:enabled')]
+      .filter(node => !node.closest('[hidden]'));
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+
   const [bellOpen, setBellOpen] = useState(false);
   useEffect(() => {
-    setMenuOpen(false);
+    if (menuOpen) changeSidebar(false);
+  }, [pathname, search, hash]);
+
+  useEffect(() => {
     setBellOpen(false);
   }, [pathname]);
 
@@ -105,7 +133,9 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
     <div className={styles.shell}>
       {menuOpen && <div className={styles.backdrop} onClick={() => changeSidebar(false)} />}
 
-      <aside id="staff-sidebar" inert={!sidebarVisible ? '' : undefined}
+      <aside id="staff-sidebar" ref={drawer} role={menuOpen ? 'dialog' : undefined}
+        aria-modal={menuOpen || undefined} aria-label={menuOpen ? roleName : undefined}
+        onKeyDown={menuOpen ? trapDrawer : undefined} inert={!sidebarVisible ? '' : undefined}
         className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ''} ${desktopHidden ? styles.desktopHidden : ''}`}>
         <div className={styles.brand}>
           <div className={styles.brandRow}>
@@ -113,7 +143,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
               className={styles.logoLink}
               to={`${module.basePath}/${entryPath}`}
               aria-label={passwordChangeRequired || surveyOnly ? t('appTitle') : `${t('appTitle')} · ${t('hr:nav.dashboard')}`}
-              onClick={() => setMenuOpen(false)}
+              onClick={dismissLink}
             >
               <Logo height={50} />
             </Link>
@@ -128,7 +158,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
         {!passwordChangeRequired && <nav className={styles.nav}>
           {navigation.map(({ path, icon: Icon, labelKey }) => (
             <NavLink
-              key={path}
+              key={path} onClick={dismissLink}
               to={`${module.basePath}/${path}`}
               className={({ isActive }) => `${styles.link} ${isActive ? styles.active : ''}`}
             >
@@ -144,7 +174,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
         </button>
       </aside>
 
-      <div ref={main} className={styles.main} data-page-scroll-frame="">
+      <div ref={main} inert={menuOpen ? '' : undefined} className={styles.main} data-page-scroll-frame="">
         <header className={`${styles.topbar} ${bellOpen ? styles.topbarElevated : ''}`}>
           <div className={styles.titleGroup}>
             <button
