@@ -102,7 +102,7 @@ export default function ApplicantDetailsModal({
 
         <div>
           <dt>{c("label.additionalInfo")}</dt>
-          <dd>{applicant.additional_info ||"empty "}</dd>
+          <dd>{applicant.additional_info || t("applicants.notSpecified")}</dd>
         </div>
       </dl>
 
@@ -124,7 +124,7 @@ export default function ApplicantDetailsModal({
 
       {readOnly && attachments?.length === 0 && <p>—</p>}
       {!readOnly && applicant.status === "active" && <p>{t("applicants.activeTraineeHelp")} <Link to="/hr/trainees">{t("nav.trainees")}</Link></p>}
-      {!readOnly && applicant.status === "accepted" && <p>{t("applicants.acceptedHelp")} <Link to="/hr/interviews">{t("nav.interviews")}</Link></p>}
+      {!readOnly && !applicant.reuse?.recognized_interview && applicant.status === "accepted" && <p>{t("applicants.acceptedHelp")} <Link to="/hr/interviews">{t("nav.interviews")}</Link></p>}
       {!readOnly && <div className={styles.actions}>
         {applicant.status=="pending" && <Button onClick={onAssign}>{t("applicants.assignToDept")}</Button>}
 

@@ -40,3 +40,41 @@
 }
 
 .historical > div { min-inline-size: 0; }
+
+.grid { overflow-wrap: anywhere; }
+.grid > div { min-inline-size: 0; }
+
+.missing {
+  margin-block-start: 10px;
+  padding: 14px;
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.missingRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.incomplete { color: var(--red-700); font-size: 13px; }
+.supplement { margin-block-start: 12px; display: grid; gap: 12px; }
+.supplement p { margin: 0; font-size: 13px; }
+.supplement fieldset {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.supplement legend { font-weight: 600; margin-block-end: 8px; }
+.supplement fieldset label { display: flex; align-items: center; gap: 6px; }
+
+@media (max-width: 520px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+}

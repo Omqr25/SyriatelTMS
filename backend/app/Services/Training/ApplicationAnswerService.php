@@ -23,7 +23,7 @@ class ApplicationAnswerService
         return $form;
     }
 
-    public function validate(ApplicationForm $form, array $answers): array
+    public function validate(ApplicationForm $form, array $answers, bool $partial = false): array
     {
         $questions = $form->questions()->with('options')->get()->keyBy('id');
         $values = [];
@@ -70,7 +70,7 @@ class ApplicationAnswerService
         }
 
         foreach ($questions as $id => $question) {
-            if ($question->required && ! isset($values[$id])) {
+            if (! $partial && $question->required && ! isset($values[$id])) {
                 $errors["questions.$id"] = __('application_form.required');
             }
         }
@@ -127,7 +127,7 @@ class ApplicationAnswerService
         return [$key => $ids];
     }
 
-    public function save(Application $application, array $values): void
+    public function save(Application $application, array $values, ?string $source = null): void
     {
         foreach ($values as $questionId => $value) {
             $answer = $application->answers()->create([
@@ -135,6 +135,8 @@ class ApplicationAnswerService
                 'form_question_id' => $questionId,
                 'text_value' => $value['text_value'] ?? null,
                 'numeric_value' => $value['numeric_value'] ?? null,
+                'supplemented_by' => $source === null ? null : auth('api')->id(),
+                'verification_source' => $source,
             ]);
             if (isset($value['option_ids'])) {
                 $answer->options()->attach($value['option_ids'], ['form_question_id' => $questionId]);

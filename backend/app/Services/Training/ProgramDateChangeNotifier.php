@@ -22,7 +22,7 @@ class ProgramDateChangeNotifier
         $schedule = ['id' => $program->id] + Arr::only($snapshot, ['name', 'application_start_date', 'application_end_date', 'start_date', 'end_date']);
         $program->applications()
             ->whereNotIn('status', [ApplicationStatus::REJECTED, ApplicationStatus::FIRED, ApplicationStatus::COMPLETED])
-            ->with(['latestAssignment.trainer', 'trainee.trainer'])
+            ->with(['latestAssignment.trainer', 'trainee.trainer', 'reassignment.trainingSupervisor'])
             ->chunkById(100, function ($applications) use ($program, $actor, $schedule) {
                 $recipients = [];
                 foreach ($applications as $application) {
@@ -42,7 +42,8 @@ class ProgramDateChangeNotifier
                             }
                         });
                     }
-                    $recipients[] = $application->trainee?->trainer?->user_id ?? $application->latestAssignment?->trainer?->user_id;
+                    $recipients[] = $application->trainee?->trainer?->user_id ?? $application->reassignment?->trainingSupervisor?->user_id
+                        ?? $application->latestAssignment?->trainer?->user_id;
                 }
 
                 $recipients = array_unique(array_filter($recipients));

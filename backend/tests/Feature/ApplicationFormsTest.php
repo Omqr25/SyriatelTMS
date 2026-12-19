@@ -168,6 +168,18 @@ class ApplicationFormsTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['email', 'phone_number']);
     }
 
+    public function test_guest_cannot_reuse_a_national_id_across_intakes(): void
+    {
+        $program = $this->program(0);
+        $source = Application::factory()->forProgram($this->program())->create(['national_id_number' => '01234567890']);
+        $this->submit($program, [
+            'national_id_number' => $source->national_id_number,
+            'applicant_identity_id' => $source->applicant_identity_id,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['national_id_number']);
+        $this->assertDatabaseCount('applications', 1);
+        $this->assertDatabaseCount('applicant_identities', 1);
+    }
+
     public function test_intake_lock_rechecks_contacts_before_inserting(): void
     {
         $program = $this->program(0);

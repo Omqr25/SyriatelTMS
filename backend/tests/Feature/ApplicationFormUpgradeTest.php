@@ -36,7 +36,7 @@ class ApplicationFormUpgradeTest extends TestCase
         $this->assertFalse(Schema::hasColumn('applications', 'application_form_id'));
 
         $program = TrainingProgram::factory()->create();
-        $application = Application::factory()->forProgram($program)->accepted()->create([
+        $application = Application::factory()->forProgram($program)->accepted()->createQuietly([
             'english_test_score' => '47.25',
             'cv' => 'applications/legacy/cv.pdf',
             'commitment' => true,
@@ -56,8 +56,12 @@ class ApplicationFormUpgradeTest extends TestCase
         $legacy = (array) DB::table('applications')->find($application->id);
 
         $this->artisan('migrate', ['--database' => 'form_upgrade', '--path' => $feature->values()->all()])->assertSuccessful();
+        $this->assertDatabaseHas('applicant_identities', [
+            'national_id_number' => $legacy['national_id_number'], 'cv' => $legacy['cv'], 'email' => $legacy['email'],
+        ]);
         $this->assertEquals($legacy + [
             'application_form_id' => null,
+            'applicant_identity_id' => DB::table('applicant_identities')->sole()->id,
             'cv_hash' => null,
             'extraction_status' => 'pending',
             'extraction_error' => null,

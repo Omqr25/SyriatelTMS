@@ -73,3 +73,32 @@
   gap: 8px;
   flex-wrap: wrap;
 }
+
+.program, .warning {
+  margin-block-start: 4px;
+  font-size: 12px;
+  color: var(--ink-500);
+}
+
+.warning {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--red-700);
+  font-weight: 600;
+}
+
+.warning svg { flex: none; }
+
+.destination, .recognized {
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--red-600);
+  border-radius: var(--radius-md);
+  background: var(--ink-100);
+  overflow-wrap: anywhere;
+}
+
+.destination bdi { font-weight: 700; }
+.recognized { margin-block-start: 16px; }
+.recognized h5 { margin: 0; font-size: 15px; }
+.recognized p { margin-block: 8px; }

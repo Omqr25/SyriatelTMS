@@ -15,6 +15,8 @@ use App\Http\Requests\Training\StoreInterviewRequest;
 use App\Http\Resources\Training\AllApplicationResource;
 use App\Http\Resources\Training\ApplicationAnswerResource;
 use App\Http\Resources\Training\ApplicationResource;
+use App\Http\Resources\Training\ApplicationFormResource;
+use Illuminate\Validation\Rule;
 use App\Http\Resources\Training\ApplicationSummaryResource;
 use App\Http\Resources\Training\AssignedApplicationResource;
 use App\Http\Resources\Training\InterviewApplicationResource;
@@ -23,6 +25,10 @@ use App\Models\Application;
 use App\Models\Interview;
 use App\Services\File\FileStorageService;
 use App\Services\Training\ApplicationService;
+use App\Services\Training\ApplicantReuse;
+use App\Services\Training\ProgramWorkspace;
+use App\Services\Training\TrainingProgramService;
+use App\Enums\UserRole;
 use App\Services\Training\CurrentProgramRecords;
 use App\Services\Training\GuestApplicationSession;
 use Illuminate\Database\QueryException;
@@ -75,6 +81,9 @@ class ApplicationController extends Controller
     {
         $application = $this->applicationService->find($application_id);
         $this->authorize('view', $application);
+        if (auth('api')->user()->roles->containsStrict('role', UserRole::TRAINING_TEAM)) {
+            $application->load('reassignment.recognizedInterview', 'reassignment.trainingSupervisor.user');
+        }
         app(SecurityAudit::class)->access('view', 'application', $application->id, $application->training_program_id);
         return $this->success(ApplicationResource::make($application));
     }
@@ -83,7 +92,17 @@ class ApplicationController extends Controller
     {
         $application = Application::findOrFail($application_id);
         $this->authorize('view', $application);
+        ProgramWorkspace::verifyOwner($application->training_program_id);
         $application->load('answers.question', 'answers.options');
+        $extra = [];
+        if (auth('api')->user()->roles->containsStrict('role', UserRole::TRAINING_TEAM)
+            && $application->application_form_id && $application->reassignment()->exists()) {
+            $form = $application->applicationForm()->where('training_program_id', $application->training_program_id)
+                ->whereNotNull('published_at')->with('questions.options')->firstOrFail();
+            $answered = $application->answers->pluck('form_question_id');
+            $form->setRelation('questions', $form->questions->whereNotIn('id', $answered)->values());
+            $extra['missing_questions'] = ApplicationFormResource::make($form)->resolve(request())['questions'];
+        }
         app(SecurityAudit::class)->access('view', 'application_answers', $application->id, $application->training_program_id);
 
         return $this->success([
@@ -91,13 +110,58 @@ class ApplicationController extends Controller
             'answers' => ApplicationAnswerResource::collection(
                 $application->answers->sortBy(fn ($answer) => [$answer->question->display_order, $answer->question->id])->values(),
             ),
+        ] + $extra)->header('Cache-Control', 'private, no-store');
+    }
+
+    public function supplement(int $application_id, Request $request)
+    {
+        $data = $request->validate([
+            ...StoreApplicationRequest::answerRules(),
+            'application_form_id' => ['prohibited'],
+            'answers' => ['required', 'array', 'list', 'min:1'],
+            'verification_source' => ['required', 'string', Rule::in(['phone', 'email', 'in_person', 'document'])],
         ]);
+        $this->applicationService->supplement($application_id, $data['answers'], $data['verification_source']);
+
+        return $this->answers($application_id);
     }
 
     public function findAll(Request $request, bool $current = false)
     {
         $applications = $this->applicationService->findAll($request, $current);
         return $this->successWithPagination(AllApplicationResource::collection($applications),['total_number'=>$applications->total()]);
+    }
+
+    public function previous(Request $request, TrainingProgramService $programs, ApplicantReuse $reuse)
+    {
+        $destination = ProgramWorkspace::selected() ?? $programs->openForRegistration();
+        if (! $destination) {
+            return $this->success([], __('training_program.no_open_program'));
+        }
+        $query = $reuse->candidates($destination)->with('trainingProgram:id,name');
+        $rows = $this->applicationService->paginateApplicants($request, $query);
+
+        return $this->successWithPagination(AllApplicationResource::collection($rows), [
+            'destination' => $destination->only('id', 'name'),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function reuse(int $application_id, Request $request, ApplicantReuse $reuse)
+    {
+        $data = $request->validate(['training_program_id' => ['required', 'integer', 'min:1']]);
+        $target = $reuse->create($application_id, (int) $data['training_program_id']);
+
+        return $this->success($target->only('id', 'status', 'training_program_id'), __('application.create'), ApiCode::CREATED);
+    }
+
+    public function admitRecognized(int $application_id, Request $request)
+    {
+        $data = $request->validate(['training_supervisor_id' => ['required', 'integer', 'min:1']]);
+        $target = $this->applicationService->acceptOrRejectApplicant(
+            $application_id, ApplicationStatus::ACCEPTED, (int) $data['training_supervisor_id']
+        );
+
+        return $this->success(ApplicationResource::make($target));
     }
 
     public function assignedAndQualifiedApplications(bool $current = false)

@@ -33,6 +33,7 @@ export const acceptApplicant = async (id) => {
 
 export const searchApplicants = async ({
   filters,
+  previous = false,
   sort,
   page = 1,
   limit = 10,
@@ -54,7 +55,7 @@ export const searchApplicants = async ({
     params.sort_direction = sort.direction;
   }
 
-  const response = await api.get("/hr/current/applicants", {
+  const response = await api.get(previous ? "/hr/current/previous-applicants" : "/hr/current/applicants", {
     params,
     signal,
   });
@@ -70,3 +71,12 @@ export const assignApplicant = async (applicationID, supervisorID) => {
 
 export const getApplicantAnswers = async (id, signal) =>
   (await api.get(`/application/${id}/answers`, { signal })).data.data;
+
+export const reuseApplicant = async (id, programId) =>
+  (await api.post(`/application/${id}/reuse`, { training_program_id: programId })).data;
+
+export const admitRecognized = async (id, supervisorId) =>
+  (await api.post(`/application/${id}/admit-recognized`, { training_supervisor_id: supervisorId })).data;
+
+export const supplementAnswers = async (id, answers, source) =>
+  (await api.post(`/application/${id}/answers`, { answers, verification_source: source })).data.data;

@@ -226,3 +226,38 @@ it("connects the filter bar to live search, filters, chips, pagination and reset
     searchApplicants.mockReset();
   }
 });
+
+it("creates in the listed destination and returns to current applications", async () => {
+  const changeView = vi.fn();
+  const reuse = vi.fn().mockResolvedValue({ data: { id: 88 } });
+  useApplicants.mockReturnValue({
+    previous: true, changeView, reuse, clearApplicant: vi.fn(),
+    destination: { id: 7, name: "Winter" },
+    applicants: [{ id: 42, full_name: "Alice", source_program: "Spring", gpa: 89, status: "interviewed" }],
+    filters: {}, pagination: { totalPages: 1 }, page: 1,
+  });
+  render(<MemoryRouter><ApplicantsPage /></MemoryRouter>);
+  expect(screen.getByRole("button", { name: "reuse.previous" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByText("Winter")).toBeTruthy();
+  expect(screen.getByText("Spring")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "applicants.reject" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "reuse.create" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("reuse.carryInterview")).toBeTruthy();
+  expect(reuse).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole("button", { name: "reuse.create" }));
+  await waitFor(() => expect(changeView).toHaveBeenCalledWith(false, true));
+  expect(reuse).toHaveBeenCalledWith(42, 7);
+});
+
+it("shows missing answer counts on the current list and switches to previous applicants", () => {
+  const changeView = vi.fn();
+  useApplicants.mockReturnValue({
+    previous: false, changeView, filters: {}, pagination: { totalPages: 1 }, page: 1,
+    applicants: [{ id: 42, full_name: "Alice", gpa: 80, status: "pending", missing_questions_count: 3 }],
+  });
+  render(<MemoryRouter><ApplicantsPage /></MemoryRouter>);
+  expect(screen.getByText("reuse.missing (3)")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "reuse.previous" }));
+  expect(changeView).toHaveBeenCalledWith(true);
+});
