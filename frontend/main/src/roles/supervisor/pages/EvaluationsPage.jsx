@@ -3,7 +3,8 @@ import { Eye, Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import TabBar from "../../../components/ui/TabBar";
+import PrimaryTabs from "../../../components/layout/PrimaryTabs";
+import Badge from "../../../components/ui/Badge";
 import Loading from "../../../components/ui/Loading";
 import PaginatedTable from "../../../components/ui/PaginatedTable";
 import evaluationStyles from "../../../features/evaluation/Evaluation.module.css";
@@ -15,7 +16,10 @@ import EvaluationDetailsModal from "../../hr/components/EvaluationDetailsModal";
 import Revaluation from "./Revaluation";
 import styles from "./Pages.module.css";
 
-const tabs = ["evaluation", "reevaluation"];
+export const evaluationTabs = [
+  { id: "evaluation", label: "evaluation:tabs.evaluation" },
+  { id: "reevaluation", label: "evaluation:tabs.reevaluation", Count: PendingCount },
+];
 
 function EvaluationList() {
   const { t, i18n } = useTranslation("evaluation");
@@ -91,10 +95,8 @@ function EvaluationList() {
   );
 }
 
-export default function EvaluationsPage() {
-  const { t, i18n } = useTranslation("evaluation");
-  const [query, setQuery] = useSearchParams();
-  const active = query.get("tab") === "reevaluation" ? "reevaluation" : "evaluation";
+function useRequests() {
+  const { i18n } = useTranslation("evaluation");
   const { ReevaluationRequests: requests, getReevaluationRequests, loading, error } = useAssigned();
 
   const locale = i18n.resolvedLanguage;
@@ -103,6 +105,19 @@ export default function EvaluationsPage() {
   }, [getReevaluationRequests, locale]);
 
   const pending = requests.filter((request) => request.status === "pending" && request.actionable === true && !request.historical).length;
+  return { requests, pending, loading, error, refresh: () => getReevaluationRequests(locale) };
+}
+
+function PendingCount() {
+  const { pending } = useRequests();
+  return pending > 0 ? <Badge tone="red">{pending}</Badge> : null;
+}
+
+export default function EvaluationsPage() {
+  const { t } = useTranslation("evaluation");
+  const [query, setQuery] = useSearchParams();
+  const active = query.get("tab") === "reevaluation" ? "reevaluation" : "evaluation";
+  const { requests, pending, loading, error, refresh } = useRequests();
   function select(tab) {
     if (tab === active) return false;
     setQuery(tab === "reevaluation" ? { tab } : {});
@@ -111,13 +126,13 @@ export default function EvaluationsPage() {
 
   return (
     <div className={layout.tabbed} data-page-scroll="">
-      <TabBar label={t("hr:nav.evaluations")} prefix="evaluations" panelId="evaluations-panel"
-        selected={active} select={select} tabs={tabs.map((id) => ({
-          id, text: t(`tabs.${id}`), count: id === "reevaluation" && pending > 0 ? pending : undefined,
+      <PrimaryTabs label={t("hr:nav.evaluations")} prefix="evaluations" panelId="evaluations-panel"
+        selected={active} select={select} tabs={evaluationTabs.map(({ id, label }) => ({
+          id, text: t(label), count: id === "reevaluation" && pending > 0 ? pending : undefined,
         }))} />
       <div id="evaluations-panel" role="tabpanel" aria-labelledby={`evaluations-tab-${active}`} className={`${layout.stack} ${evaluationStyles.historyPanel}`}>
         {active === "evaluation" ? <EvaluationList /> : loading ? <Loading /> : error && requests.length === 0 ? <p role="alert">{t("loadError")}</p>
-          : <Revaluation requests={requests} refresh={() => getReevaluationRequests(locale)} />}
+          : <Revaluation requests={requests} refresh={refresh} />}
       </div>
     </div>
   );

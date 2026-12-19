@@ -1,5 +1,5 @@
 import { Navigate } from "react-router-dom";
-import { TraineeAttendancePage } from "../../features/attendance/AttendancePage";
+import { TraineeAttendancePage, traineeTabs } from "../../features/attendance/AttendancePage";
 import CertificatesPage from '../../features/certificates/CertificatesPage';
 import { accountRoutes } from '../../features/account/accountRoutes';
 import TraineeSurveysPage from '../../features/surveys/TraineeSurveysPage';
@@ -39,6 +39,7 @@ export const traineeModule = {
       labelKey: 'hr:nav.evaluation', 
       Component: EvaluationPage },
     { path: 'attendance',
+      tabs: traineeTabs,
       icon: CalendarX,
       labelKey: 'attendance:title',
       Component: TraineeAttendancePage },

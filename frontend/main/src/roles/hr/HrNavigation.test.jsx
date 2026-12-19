@@ -21,7 +21,7 @@ vi.mock("./workspace/ProgramWorkspace", () => ({
   ProgramWorkspace: ({ children }) => children,
   useProgramWorkspace: () => null,
 }));
-vi.mock("./pages/DashboardPage", () => ({ default: () => <p>Dashboard content</p> }));
+vi.mock("./pages/DashboardPage", async original => ({ ...await original(), default: () => <p>Dashboard content</p> }));
 vi.mock("./pages/ApplicantsPage", () => ({ default: () => <p>Applicant list content</p> }));
 vi.mock("./pages/MatchingPlacementsPage", () => ({ default: () => <p>Matching content</p> }));
 vi.mock("./pages/EnglishScoreImportsPage", () => ({ default: () => <p>Imports content</p> }));
@@ -54,6 +54,7 @@ afterEach(() => {
   cleanup();
   sessionStorage.clear();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const sidebar = [
@@ -309,4 +310,43 @@ it("resolves the signed-in notification link at click time and keeps record cont
   } finally {
     request.mockRestore();
   }
+});
+
+function mobileDrawer() {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  getUnreadCount.mockResolvedValue(0);
+  return () => fireEvent.click(document.querySelector('[aria-controls="staff-sidebar"]'));
+}
+
+it.each(["en", "ar"])("uses the current HR tab handler and preserves the previous URL in %s", async language => {
+  const show = mobileDrawer();
+  const path = "/hr/applicants?tab=list&page=3#row";
+  await open(path, language);
+  show();
+  const drawer = screen.getByRole("dialog");
+  expect(drawer.querySelectorAll("nav button[aria-expanded]")).toHaveLength(7);
+  expect(screen.queryByRole("tablist")).toBeNull();
+  const children = drawer.querySelector("#sidebar-applicants");
+  expect(children.firstElementChild.getAttribute("aria-current")).toBe("page");
+  fireEvent.click(children.lastElementChild);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("Imports content")).toBeTruthy();
+  show();
+  fireEvent.click(children.firstElementChild);
+  expect(screen.getByTestId("location").textContent).toBe(path);
+  expect(screen.getByRole("tabpanel").getAttribute("aria-labelledby")).toBe("hr-tab-list");
+});
+
+it("keeps the drawer open after cancelling a template switch and closes on acceptance", async () => {
+  const show = mobileDrawer();
+  await open("/hr/certificates?tab=invalid");
+  show();
+  const archive = document.querySelector("#sidebar-certificates").lastElementChild;
+  confirmTemplateSwitch.mockReturnValueOnce(false).mockReturnValueOnce(true);
+  fireEvent.click(archive);
+  expect(screen.getByRole("dialog")).toBeTruthy();
+  expect(screen.getByText("Templates content")).toBeTruthy();
+  fireEvent.click(archive);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.getByText("Archive content")).toBeTruthy();
 });

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, Outlet, useLocation } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, LogOut, Menu, Settings } from 'lucide-react';
+import { MobileTabs } from "./PrimaryTabs";
+import { ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, Settings } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
 import { NotificationProvider } from '../../context/NotificationContext';
@@ -39,7 +40,7 @@ export default function AppShell({ module }) {
 function ShellContent({ module, passwordChangeRequired = false, surveyOnly = false }) {
   const { t, i18n } = useTranslation();
   const ClosePanel = i18n.dir() === "rtl" ? ChevronRight : ChevronLeft;
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const { pathname, search, hash, state } = useLocation();
   const params = new URLSearchParams(search);
   const pageView = JSON.stringify(["tab", "trainee", "program", "archiveProgram", "view", "group"]
@@ -47,7 +48,9 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
   const [isMobile, setIsMobile] = useState(() => window.matchMedia?.(MOBILE_SIDEBAR)?.matches ?? false);
   const [desktopHidden, setDesktopHidden] = useState(readDesktopSidebarPreference);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [tabTarget, setTabTarget] = useState(null);
   const main = useRef(null);
+  const drawer = useRef(null);
   const openButton = useRef(null);
   const closeButton = useRef(null);
   const focusNext = useRef(null);
@@ -59,6 +62,9 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
     const media = window.matchMedia?.(MOBILE_SIDEBAR);
     if (!media) return;
     const update = () => {
+      if (drawer.current?.contains(document.activeElement) || document.activeElement === openButton.current) {
+        focusNext.current = true;
+      }
       setIsMobile(media.matches);
       setMenuOpen(false);
     };
@@ -70,7 +76,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
     if (!focusNext.current) return;
     (sidebarVisible ? closeButton : openButton).current?.focus();
     focusNext.current = null;
-  }, [sidebarVisible]);
+  }, [sidebarVisible, isMobile]);
 
   function changeSidebar(visible) {
     focusNext.current = true;
@@ -86,9 +92,34 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
     }
   }
 
+  function dismissLink(event) {
+    if (menuOpen && !event.defaultPrevented && event.button === 0 &&
+        !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey) changeSidebar(false);
+  }
+
+  function trapDrawer(event) {
+    if (event.key === 'Escape') {
+      event.stopPropagation();
+      event.preventDefault();
+      changeSidebar(false);
+    }
+    if (event.key !== 'Tab') return;
+    const controls = [...drawer.current.querySelectorAll('a[href], button:enabled')]
+      .filter(node => !node.closest('[hidden]'));
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  }
+
   const [bellOpen, setBellOpen] = useState(false);
   useEffect(() => {
-    setMenuOpen(false);
+    if (menuOpen) changeSidebar(false);
+  }, [pathname, search, hash]);
+
+  useEffect(() => {
     setBellOpen(false);
   }, [pathname]);
 
@@ -99,13 +130,18 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
   const current = [...module.nav, ...(module.accountNav ?? []), ...(module.extraRoutes ?? [])].find(
     ({ path, labelKey }) => labelKey && matchPath({ path: `${module.basePath}/${path}`, end: false }, pathname),
   );
+  const nestedTab = isMobile && module.extraRoutes?.find(route =>
+    route.parentTab && matchPath(`${module.basePath}/${route.path}`, pathname),
+  )?.parentTab;
   const roleName = t(`role.${module.role}`);
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} onKeyDownCapture={menuOpen ? trapDrawer : undefined}>
       {menuOpen && <div className={styles.backdrop} onClick={() => changeSidebar(false)} />}
 
-      <aside id="staff-sidebar" inert={!sidebarVisible ? '' : undefined}
+      <aside id="staff-sidebar" ref={drawer} role={menuOpen ? 'dialog' : undefined}
+        aria-modal={menuOpen || undefined} aria-label={menuOpen ? roleName : undefined}
+        inert={!sidebarVisible ? '' : undefined}
         className={`${styles.sidebar} ${menuOpen ? styles.sidebarOpen : ''} ${desktopHidden ? styles.desktopHidden : ''}`}>
         <div className={styles.brand}>
           <div className={styles.brandRow}>
@@ -113,7 +149,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
               className={styles.logoLink}
               to={`${module.basePath}/${entryPath}`}
               aria-label={passwordChangeRequired || surveyOnly ? t('appTitle') : `${t('appTitle')} · ${t('hr:nav.dashboard')}`}
-              onClick={() => setMenuOpen(false)}
+              onClick={dismissLink}
             >
               <Logo height={50} />
             </Link>
@@ -126,9 +162,24 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
         </div>
 
         {!passwordChangeRequired && <nav className={styles.nav}>
-          {navigation.map(({ path, icon: Icon, labelKey }) => (
+          {navigation.map(({ path, icon: Icon, labelKey, tabs }) => isMobile && tabs ? (
+            <SidebarGroup key={path} path={path} icon={Icon} label={t(labelKey)}
+              active={current?.path === path} nestedTab={current?.path === path && nestedTab}
+              open={menuOpen} setTarget={setTabTarget}>
+              {selected => tabs.map(({ id, label, Count }) => {
+                const url = `${module.basePath}/${path}`;
+                const to = module.tabTarget?.(url, id, user, search) ?? { pathname: url, search: `?tab=${id}` };
+                return <Link key={id} to={to} onClick={dismissLink}
+                  aria-current={selected === id ? 'page' : undefined}
+                  className={`${styles.link} ${selected === id ? styles.active : ''}`}>
+                  {t(label, { ns: module.role.toLowerCase() })}
+                  {Count && <Count />}
+                </Link>;
+              })}
+            </SidebarGroup>
+          ) : (
             <NavLink
-              key={path}
+              key={path} onClick={dismissLink}
               to={`${module.basePath}/${path}`}
               className={({ isActive }) => `${styles.link} ${isActive ? styles.active : ''}`}
             >
@@ -144,7 +195,7 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
         </button>
       </aside>
 
-      <div ref={main} className={styles.main} data-page-scroll-frame="">
+      <div ref={main} inert={menuOpen ? '' : undefined} className={styles.main} data-page-scroll-frame="">
         <header className={`${styles.topbar} ${bellOpen ? styles.topbarElevated : ''}`}>
           <div className={styles.titleGroup}>
             <button
@@ -189,8 +240,33 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
         </header>
 
         <main className={styles.content}>
-          <Outlet />
+          <MobileTabs.Provider value={isMobile ? { target: tabTarget, close: () => changeSidebar(false) } : null}>
+            <Outlet />
+          </MobileTabs.Provider>
         </main>
+      </div>
+    </div>
+  );
+}
+
+function SidebarGroup({ path, icon: Icon, label, active, nestedTab, open, setTarget, children }) {
+  const [expanded, setExpanded] = useState(active);
+  useLayoutEffect(() => {
+    if (active && open) setExpanded(true);
+  }, [active, open]);
+
+  const hasPageTabs = active && !nestedTab;
+  const id = `sidebar-${path}`;
+  return (
+    <div className={styles.group}>
+      <button type="button" className={styles.link} aria-expanded={expanded} aria-controls={id}
+        onClick={() => setExpanded(!expanded)}>
+        <Icon size={19} aria-hidden="true" />
+        <span>{label}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      <div id={id} hidden={!expanded} ref={hasPageTabs ? setTarget : null}>
+        {!hasPageTabs && expanded && open && children(nestedTab)}
       </div>
     </div>
   );

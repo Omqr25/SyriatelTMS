@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import HrTabBar, { useHrTabs } from '../../roles/hr/components/HrTabs';
+import PrimaryTabs from "../../components/layout/PrimaryTabs";
+import { useHrTabs } from '../../roles/hr/components/HrTabs';
 import { useTranslation } from 'react-i18next';
 import layout from "../../components/layout/PageLayout.module.css";
 import Button from '../../components/ui/Button';
@@ -53,15 +54,15 @@ export default function CertificatesPage() {
   </section></CertificateFileProvider>;
 }
 
-const tabs = ['templates', 'issuance', 'archive'];
+export const certificateTabs = ['templates', 'issuance', 'archive'].map(id => ({ id, label: `certificates:tabs.${id}` }));
 
 export function HrCertificatesPage() {
   const { t } = useTranslation('certificates');
   const guard = useRef(null);
-  const { selected: tab, select } = useHrTabs(tabs, () => !guard.current || guard.current());
+  const { selected: tab, select } = useHrTabs(certificateTabs.map(tab => tab.id), () => !guard.current || guard.current());
 
   return <section className={layout.tabbed}>
-    <HrTabBar label={t('title')} tabs={tabs.map(id => ({ id, text: t(`tabs.${id}`) }))}
+    <PrimaryTabs label={t('title')} tabs={certificateTabs.map(({ id, label }) => ({ id, text: t(label) }))}
       prefix="certificates" panelId="certificates-panel" selected={tab} select={select} />
     <section id="certificates-panel" role="tabpanel" aria-labelledby={`certificates-tab-${tab}`}>
       {tab === 'templates' ? <CertificateTemplatesTab guard={guard} />
