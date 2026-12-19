@@ -10,6 +10,7 @@ import Loading from "../../../components/ui/Loading";
 import Modal from "../../../components/ui/Modal";
 import Pagination from "../../../components/ui/Pagination";
 import Table from "../../../components/ui/Table";
+import PrimaryTabs from "../../../components/layout/PrimaryTabs";
 import HrTabBar, { useHrTabs } from "../components/HrTabs";
 import ProgramHistory from "../workspace/ProgramHistory";
 import ProgramSelector from "../workspace/ProgramSelector";
@@ -19,7 +20,10 @@ import PortfolioYearPicker, { MIN_PORTFOLIO_YEAR } from "../analytics/PortfolioY
 import styles from "../analytics/AnalyticsDashboard.module.css";
 
 const phases = ["upcoming", "registration_open", "registration_closed", "in_progress", "completed"];
-const views = { general: "hr:workspace.general", analytics: "administrative" };
+export const dashboardTabs = [
+  { id: "general", label: "hr:workspace.general" },
+  { id: "analytics", label: "analytics:administrative" },
+];
 const sections = ["overview", "recruitment", "training", "departments", "feedback"];
 const portfolioLabels = ["programs", "applicants", "enrolled", "completion"];
 const palette = ["#527366", "#c52c36", "#708199", "#a9b6c8", "#637b9e", "#906725", "#9e613d", "#78808e"];
@@ -415,11 +419,11 @@ function AdministrativeAnalytics() {
 
 function DashboardViews() {
   const { t } = useTranslation("analytics");
-  const ids = Object.keys(views);
+  const ids = dashboardTabs.map(tab => tab.id);
   const { selected, select } = useHrTabs(ids);
   return <div className={styles.stack} data-page-scroll="">
-    <HrTabBar label={t("hr:nav.dashboard")} prefix="dashboard" panelId="dashboard-panel" selected={selected} select={select}
-      tabs={ids.map((id) => ({ id, text: t(views[id]) }))} />
+    <PrimaryTabs label={t("hr:nav.dashboard")} prefix="dashboard" panelId="dashboard-panel" selected={selected} select={select}
+      tabs={dashboardTabs.map(({ id, label }) => ({ id, text: t(label) }))} />
     <div id="dashboard-panel" role="tabpanel" aria-labelledby={`dashboard-tab-${selected}`} className={styles.stack}>
       {selected === "general" && <GeneralOverview />}
       {selected === "analytics" && <AdministrativeAnalytics />}

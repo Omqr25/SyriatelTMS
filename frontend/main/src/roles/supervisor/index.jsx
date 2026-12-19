@@ -1,6 +1,6 @@
 import EvaluationEditor from "../../features/evaluation/EvaluationEditor";
 import { Navigate } from "react-router-dom";
-import { SupervisorAttendancePage } from "../../features/attendance/AttendancePage";
+import { SupervisorAttendancePage, staffTabs } from "../../features/attendance/AttendancePage";
 import {
   Building2,
   CalendarCheck,
@@ -22,7 +22,7 @@ import AssignedRequestsPage from "./pages/AssignedRequestsPage";
 import DashboardPage from "./pages/DashboardPage";
 import InterviewsPage from "./pages/InterviewsPage";
 import TraineesPage from "./pages/TraineesPage";
-import EvaluationsPage from './pages/EvaluationsPage';
+import EvaluationsPage, { evaluationTabs } from './pages/EvaluationsPage';
 import ProgramsPage from "./pages/ProgramsPage";
 import MilestoneWorkspace from "./pages/MilestoneWorkspace";
 import TaskDetailsPage from "./pages/TaskDetailsPage";
@@ -73,12 +73,14 @@ export const supervisorModule = {
     },
     {
       path: "evaluations",
+      tabs: evaluationTabs,
       icon: Star,
       labelKey: "hr:nav.evaluations",
       Component: EvaluationsPage,
     },
     {
       path: "attendance",
+      tabs: staffTabs,
       icon: CalendarX,
       labelKey: "attendance:title",
       Component: SupervisorAttendancePage,
@@ -95,8 +97,8 @@ export const supervisorModule = {
 
   extraRoutes: [
     { path: "notification", labelKey: "hr:nav.notification", Component: NotificationsPage },
-    { path: "evaluations/:id/evaluate", Component: EvaluationEditor },
-    { path: "evaluations/re-evaluations/:id/evaluate", Component: () => <EvaluationEditor isReevaluation /> },
+    { path: "evaluations/:id/evaluate", parentTab: "evaluation", Component: EvaluationEditor },
+    { path: "evaluations/re-evaluations/:id/evaluate", parentTab: "reevaluation", Component: () => <EvaluationEditor isReevaluation /> },
     { path: "re-evaluations", Component: () => <Navigate to="/supervisor/evaluations?tab=reevaluation" replace /> },
     { path: "trainees/:id/evaluate", Component: EvaluationEditor },
     { path: "re-evaluations/:id/evaluate", Component: () => <EvaluationEditor isReevaluation /> },

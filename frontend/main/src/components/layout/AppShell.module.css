@@ -222,9 +222,13 @@
 /* ---------- Mobile ---------- */
 @media (max-width: 960px) {
   .shell { --page-gutter: 16px; }
+  body:has(.sidebarOpen),
+  .shell > .main[inert][data-page-scroll-frame] { overflow-y: hidden; }
+  .nav { overscroll-behavior: contain; }
 
   .sidebar {
     position: fixed;
+    height: 100dvh;
     inset-block: 0;
     inset-inline-start: 0;
     transform: translateX(calc(-100% * var(--dir)));
@@ -235,6 +239,7 @@
     transform: none;
   }
   .backdrop {
+    touch-action: none;
     display: block;
     position: fixed;
     inset: 0;
@@ -268,15 +273,30 @@
   border-radius: var(--radius-sm);
 }
 
-@media (max-width: 960px) {
-  .sidebar { height: 100dvh; }
-  .nav { overscroll-behavior: contain; }
-  body:has(.sidebarOpen),
-  .shell > .main[inert][data-page-scroll-frame] { overflow-y: hidden; }
-  .backdrop { touch-action: none; }
-}
-
 @media (max-width: 960px) and (max-height: 420px) {
   .sidebar { overflow-y: auto; overscroll-behavior: contain; }
   .nav { flex: none; overflow: visible; }
+}
+
+.pageHeading {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+@media (max-width: 960px) {
+  .nav button.link {
+    width: 100%;
+    border: 0;
+    font-family: inherit;
+    text-align: start;
+  }
+  .nav button.link:not(.active, :hover) { background: transparent; }
+  .group > button > :last-child { margin-inline-start: auto; }
+  .group > button[aria-expanded="true"] > :last-child { transform: rotate(180deg); }
+  .group > div .link { padding-inline-start: 45px; }
+  .group > button[aria-expanded] > svg { flex-shrink: 0; }
 }

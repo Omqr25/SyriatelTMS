@@ -6,7 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
-import TabBar from "../../components/ui/TabBar";
+import PrimaryTabs from "../../components/layout/PrimaryTabs";
 import FloatingActionButton from "../../components/ui/FloatingActionButton";
 import SearchFilterBar from "../../components/ui/SearchFilterBar";
 import { Field, Input, Select } from "../../components/ui/Field";
@@ -20,8 +20,11 @@ import useAttendanceData from "./useAttendanceData";
 import styles from "./AttendancePage.module.css";
 import layout from "../../components/layout/PageLayout.module.css";
 
-const staffTabs = ["absence", "leave", "records"];
-const traineeTabs = ["absence", "leave"];
+export const staffTabs = ["absence", "leave", "records"].map(id => ({ id, label: `attendance:tabs.${id}` }));
+export const traineeTabs = [
+  { id: "absence", label: "attendance:tabs.myAbsences" },
+  { id: "leave", label: "attendance:tabs.myLeave" },
+];
 const queries = ["search", "sort", "direction", "page", "program_id", "supervisor_id", "date", "classification", "status", "recorded"];
 const summaryQueries = [...queries, "record_type", "trainee_id"];
 const summarySorts = ["name", "total_absences", "excused_absences", "unexcused_absences", "approved_leaves"];
@@ -179,9 +182,9 @@ export function AttendancePage({ role }) {
   const [revision, setRevision] = useState(0);
   const [dialog, setDialog] = useState(null);
   const [busy, setBusy] = useState(false);
-  const ids = role === "TRAINEE" ? traineeTabs : staffTabs;
+  const destinations = role === "TRAINEE" ? traineeTabs : staffTabs;
   const prefix = role === "HR" ? "hr/current/" : "";
-  const tab = role === "HR" ? "summary" : ids.includes(query.get("tab")) ? query.get("tab") : "absence";
+  const tab = role === "HR" ? "summary" : destinations.some(({ id }) => id === query.get("tab")) ? query.get("tab") : "absence";
   const recordId = role !== "TRAINEE" && /^\d+$/.test(query.get("trainee") ?? "") ? query.get("trainee") : null;
   const options = useAttendanceData(role === "TRAINEE" || recordId ? null : prefix + "attendance/options");
   const params = new URLSearchParams();
@@ -223,11 +226,8 @@ export function AttendancePage({ role }) {
   };
 
   const tabs = role !== "HR" && (
-    <TabBar embedded label={t("title")} prefix="attendance" panelId="attendance-panel" selected={tab}
-      tabs={ids.map((id) => ({
-        id,
-        text: t(`tabs.${role === "TRAINEE" ? (id === "leave" ? "myLeave" : "myAbsences") : id}`),
-      }))}
+    <PrimaryTabs embedded label={t("title")} prefix="attendance" panelId="attendance-panel" selected={tab}
+      tabs={destinations.map(({ id, label }) => ({ id, text: t(label) }))}
       select={(next) => {
         if (next !== tab) setQuery({ tab: next });
         else if (recordId) configure({ trainee: "" });

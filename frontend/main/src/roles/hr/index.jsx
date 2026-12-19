@@ -1,7 +1,7 @@
 import HistoricalRecordsPage from "./workspace/HistoricalRecordsPage";
 import { ProgramWorkspace } from "./workspace/ProgramWorkspace";
 import { HrAttendancePage } from "../../features/attendance/AttendancePage";
-import { HrCertificatesPage } from "../../features/certificates/CertificatesPage";
+import { HrCertificatesPage, certificateTabs } from "../../features/certificates/CertificatesPage";
 import { accountRoutes } from "../../features/account/accountRoutes";
 import {
   Building2, FileText, GraduationCap, LayoutDashboard, ListChecks, Megaphone, Users, BookLock,
@@ -12,7 +12,8 @@ import AnnouncementsPage from "./pages/AnnouncementsPage";
 import ApplicantsPage from "./pages/ApplicantsPage";
 import EnglishScoreImportsPage from "./pages/EnglishScoreImportsPage";
 import AssignedRequestsPage from "./pages/AssignedRequestsPage";
-import DashboardPage from "./pages/DashboardPage";
+import { hrTabTarget } from "./components/HrTabs";
+import DashboardPage, { dashboardTabs } from "./pages/DashboardPage";
 import MatchingPlacementsPage from "./pages/MatchingPlacementsPage";
 import DepartmentsPage from "./pages/DepartmentsPage";
 import GalleryPage from "./pages/GalleryPage";
@@ -67,21 +68,22 @@ const legacyRoutes = [
 export const hrModule = {
   role: "HR",
   basePath: "/hr",
+  tabTarget: hrTabTarget,
   nav: [
-    { path: "dashboard", icon: LayoutDashboard, labelKey: "hr:nav.dashboard", Component: DashboardPage },
-    { path: "applicants", icon: Users, labelKey: "hr:navigation.applicants",
+    { path: "dashboard", tabs: dashboardTabs, icon: LayoutDashboard, labelKey: "hr:nav.dashboard", Component: DashboardPage },
+    { path: "applicants", tabs: applicantsTabs, icon: Users, labelKey: "hr:navigation.applicants",
       Component: () => <HrTabbedPage title="navigation.applicants" tabs={applicantsTabs} /> },
-    { path: "admissions", icon: ListChecks, labelKey: "hr:navigation.admissions",
+    { path: "admissions", tabs: admissionsTabs, icon: ListChecks, labelKey: "hr:navigation.admissions",
       Component: () => <HrTabbedPage title="navigation.admissions" tabs={admissionsTabs} /> },
-    { path: "trainees", icon: GraduationCap, labelKey: "hr:navigation.trainees",
+    { path: "trainees", tabs: traineesTabs, icon: GraduationCap, labelKey: "hr:navigation.trainees",
       Component: () => <HrTabbedPage title="navigation.trainees" tabs={traineesTabs} /> },
-    { path: "content", icon: Megaphone, labelKey: "hr:navigation.content",
+    { path: "content", tabs: contentTabs, icon: Megaphone, labelKey: "hr:navigation.content",
       Component: () => <HrTabbedPage title="navigation.content" tabs={contentTabs} /> },
-    { path: "organization", icon: Building2, labelKey: "hr:navigation.organization",
+    { path: "organization", tabs: organizationTabs, icon: Building2, labelKey: "hr:navigation.organization",
       Component: () => <HrTabbedPage title="navigation.organization" tabs={organizationTabs} /> },
     { path: "training-programs", icon: BookLock, labelKey: "hr:navigation.trainingPrograms", Component: Registration },
     { path: "reports", icon: FileText, labelKey: "hr:nav.reports", Component: () => <ProgramWorkspace><ReportsPage /></ProgramWorkspace> },
-    { path: "certificates", icon: FileText, labelKey: "certificates:title", Component: HrCertificatesPage },
+    { path: "certificates", tabs: certificateTabs, icon: FileText, labelKey: "certificates:title", Component: HrCertificatesPage },
   ],
   accountNav: accountRoutes(ProfilePage),
   extraRoutes: [

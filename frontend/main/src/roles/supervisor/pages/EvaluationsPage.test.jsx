@@ -32,6 +32,7 @@ const request = { id: 9, trainee: trainees[0], reason: "Please review my evaluat
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
+  vi.unstubAllGlobals();
 });
 
 async function open(path, { roster = trainees, requests = [request] } = {}) {
@@ -186,4 +187,32 @@ it("shows historical expired and pending requests as read-only and excludes them
     expect(within(review).queryByRole("button", { name: /reject|approve/i })).toBeNull();
     fireEvent.click(within(review).getByRole("button", { name: "Close" }));
   }
+});
+
+it("shows only actionable requests in the mobile group and handles Escape from its children", async () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  await open("/supervisor/evaluations?tab=reevaluation", {
+    requests: [request, { ...request, id: 10, historical: true }, { ...request, id: 11, actionable: false }],
+  });
+  const trigger = document.querySelector('[aria-controls="staff-sidebar"]');
+  fireEvent.click(trigger);
+  const drawer = screen.getByRole("dialog");
+  expect(drawer.querySelectorAll("nav button[aria-expanded]")).toHaveLength(2);
+  const child = await within(drawer).findByRole("button", { name: /Re-evaluation 1/ });
+  expect(child.getAttribute("aria-current")).toBe("page");
+  child.focus();
+  fireEvent.keyDown(child, { key: "Escape" });
+  expect(document.activeElement).toBe(trigger);
+  expect(trigger.getAttribute("aria-expanded")).toBe("false");
+});
+
+it.each([
+  ["evaluations/2/evaluate", "evaluation"],
+  ["evaluations/re-evaluations/9/evaluate", "reevaluation"],
+])("marks the parent destination for the nested editor %s", async (path, tab) => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  await open(`/supervisor/${path}`);
+  fireEvent.click(document.querySelector('[aria-controls="staff-sidebar"]'));
+  const current = document.querySelector('#sidebar-evaluations a[aria-current="page"]');
+  expect(current.getAttribute("href")).toBe(`/supervisor/evaluations?tab=${tab}`);
 });
