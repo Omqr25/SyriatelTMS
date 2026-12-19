@@ -133,8 +133,7 @@ class StoreApplicationRequest extends FormRequest
             'field_of_study' => ['required', 'string',Rule::enum(FieldOfStudy::class)],
             'academic_major' => ['required', 'string', 'max:30'],
             'technical_skills' => ['required', 'string','max:100'],
-//            'national_id_number' => ['required', 'integer', 'digits:11', 'unique:applications,national_id_number'],
-            'national_id_number' => ['required', 'numeric', 'regex:/^[0-9]{11}$/', 'unique:applications,national_id_number'],
+            'national_id_number' => ['required', 'numeric', 'regex:/^[0-9]{11}$/', 'unique:applicant_identities,national_id_number'],
         ];
     }
 

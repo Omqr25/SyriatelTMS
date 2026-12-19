@@ -30,6 +30,7 @@ use App\Services\MatchingServiceClient;
 use App\Services\Notification\InboxPublisher;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -164,6 +165,10 @@ class ApplicationService
                 } catch (Throwable $cleanupError) {
                     report($cleanupError);
                 }
+            }
+
+            if ($error instanceof UniqueConstraintViolationException && str_contains($error->getMessage(), 'national_id_number')) {
+                throw ValidationException::withMessages(['national_id_number' => __('validation.unique', ['attribute' => 'national ID'])]);
             }
 
             throw $error;
