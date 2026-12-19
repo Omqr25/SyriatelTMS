@@ -152,15 +152,27 @@ class ApplicantReuseTest extends TestCase
 
     public function test_latest_submission_wins_even_when_an_older_record_was_imported_later(): void
     {
-        $latest = $this->source('qualified', ['created_at' => now()->subDays(90)]);
+        $latest = $this->source('qualified', ['created_at' => now()->subDays(90), 'english_test_score' => '81.25']);
         $earlierProgram = $this->past->replicate();
         $earlierProgram->save();
         $imported = Application::factory()->forProgram($earlierProgram)->create($latest->applicantIdentity->snapshot() + [
             'applicant_identity_id' => $latest->applicant_identity_id, 'created_at' => now()->subYear(), 'status' => 'assigned',
+            'english_test_score' => '70.00',
         ]);
         $this->reuse($imported)->assertConflict();
         $this->getJson(self::PREVIOUS)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $latest->id);
-        $this->reuse($latest)->assertCreated();
+        $id = $this->reuse($latest)->assertCreated()->json('data.id');
+        $this->assertSame('81.25', Application::findOrFail($id)->english_test_score);
+        $this->assertSame('81.25', $latest->fresh()->english_test_score);
+        $this->assertSame('70.00', $imported->fresh()->english_test_score);
+    }
+
+    public function test_reuse_preserves_a_missing_english_score(): void
+    {
+        $source = $this->source('pending', ['english_test_score' => null]);
+        $id = $this->reuse($source)->assertCreated()->json('data.id');
+        $this->assertNull(Application::findOrFail($id)->english_test_score);
+        $this->assertNull($source->fresh()->english_test_score);
     }
 
     public function test_destination_contact_collisions_do_not_create_ambiguous_applications(): void
@@ -206,7 +218,7 @@ class ApplicantReuseTest extends TestCase
         $this->assertSame($this->hr->id, $link->created_by);
         $this->assertSame($interview->id, $link->recognized_interview_id);
         $this->assertNull($target->commitment);
-        $this->assertNull($target->english_test_score);
+        $this->assertSame('80.00', $target->english_test_score);
         $this->assertSame($source->cv, $target->cv);
         $this->assertFalse(CandidateMetadata::for($target)['full_time_commitment']);
         $this->assertArrayNotHasKey('national_id_number', CandidateMetadata::for($target));

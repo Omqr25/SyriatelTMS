@@ -106,6 +106,7 @@ final class ApplicantReuse
                 'applicant_identity_id' => $identity->id,
                 'training_program_id' => $destination->id,
                 'application_form_id' => $destination->publishedApplicationForm()->value('id'),
+                'english_test_score' => $source->english_test_score,
                 'commitment' => null,
                 'previous_training' => $source->previous_training,
                 'status' => $interview ? Status::INTERVIEWED : Status::PENDING,

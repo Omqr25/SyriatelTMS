@@ -128,7 +128,7 @@ class EnglishScoreImportTest extends TestCase
         $this->actingAs($this->user('SUPERVISOR'), 'api')->getJson($history)->assertForbidden();
     }
 
-    public function test_import_for_a_reused_identity_only_changes_the_destination_score(): void
+    public function test_import_replaces_a_copied_score_only_in_the_destination_when_authorized(): void
     {
         $past = TrainingProgram::factory()->create(['end_date' => today()->subDay()]);
         $program = TrainingProgram::factory()->create([
@@ -141,10 +141,19 @@ class EnglishScoreImportTest extends TestCase
         $this->actingAs($this->user('HR'), 'api');
         $targetId = $this->postJson("/api/v1/application/{$source->id}/reuse", ['training_program_id' => $program->id])
             ->assertCreated()->json('data.id');
-        $id = $this->preview($program, [['Applicant', $source->email, 90]])->assertCreated()->json('data.id');
+        $target = Application::findOrFail($targetId);
+        $this->assertSame('70.00', $target->english_test_score);
+
+        $rows = [['Applicant', $source->email, 90]];
+        $id = $this->preview($program, $rows)->assertCreated()->assertJsonPath('data.summary.counts.replacement', 1)->json('data.id');
         $this->postJson(self::URL."/$id/confirm", ['replace_existing' => false])
+            ->assertOk()->assertJsonPath('data.summary.counts.replacement_skipped', 1);
+        $this->assertSame('70.00', $target->fresh()->english_test_score);
+
+        $id = $this->preview($program, $rows)->assertCreated()->json('data.id');
+        $this->postJson(self::URL."/$id/confirm", ['replace_existing' => true])
             ->assertOk()->assertJsonPath('data.summary.counts.applied', 1);
-        $this->assertSame('90.00', Application::findOrFail($targetId)->english_test_score);
+        $this->assertSame('90.00', $target->fresh()->english_test_score);
         $this->assertSame('70.00', $source->fresh()->english_test_score);
     }
 
