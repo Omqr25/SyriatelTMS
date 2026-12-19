@@ -45,10 +45,10 @@ final class ApplicantReuse
                     ->where('birth_date', '<', $date->subYears(StoreApplicationRequest::MINIMUM_AGE)->toDateString())
                     ->whereBetween('gpa', [0, 100])
                     ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('users')
-                        ->whereRaw('LOWER(users.email) = LOWER(applicant_identities.email)'))
+                        ->whereRaw('LOWER(TRIM(users.email)) = LOWER(TRIM(applicant_identities.email))'))
                     ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('applications as dest')
                         ->where('dest.training_program_id', $destination->id)
-                        ->where(fn ($contact) => $contact->whereRaw('LOWER(dest.email) = LOWER(applicant_identities.email)')
+                        ->where(fn ($contact) => $contact->whereRaw('LOWER(TRIM(dest.email)) = LOWER(TRIM(applicant_identities.email))')
                             ->orWhereColumn('dest.phone_number', 'applicant_identities.phone_number')));
                 foreach (['cv', 'national_id', 'personal_photo', 'academic_qualification'] as $path) {
                     $identity->where($path, '<>', '');
@@ -56,16 +56,19 @@ final class ApplicantReuse
             })
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('application_reassignments')
                 ->whereColumn('application_reassignments.applicant_identity_id', 'applications.applicant_identity_id'))
+            ->where('applications.id', DB::table('applications as recent')->select('recent.id')
+                ->whereColumn('recent.applicant_identity_id', 'applications.applicant_identity_id')
+                ->orderByDesc('recent.created_at')->orderByDesc('recent.id')->limit(1))
             // Recruitment can continue until training ends. Check every intake, including archived records.
             ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('applications as history')
                 ->join('training_programs as cycle', 'cycle.id', '=', 'history.training_program_id')
                 ->whereColumn('history.applicant_identity_id', 'applications.applicant_identity_id')
                 ->where(fn ($conflict) => $conflict
-                    ->whereColumn('history.id', '>', 'applications.id')
-                    ->orWhereNotIn('history.status', [...self::UNDECIDED, Status::INTERVIEWED])
+                    ->whereNotIn('history.status', [...self::UNDECIDED, Status::INTERVIEWED])
+                    ->orWhere('history.previous_training', true)
                     ->orWhereNotNull('cycle.drafted_at')
                     ->orWhere(fn ($live) => $live->whereNull('cycle.completed_on')->where('cycle.end_date', '>=', $today))
-                    ->orWhere('cycle.completed_on', '>', $today)
+                    ->orWhereDate('cycle.completed_on', '>', $today)
                     ->orWhereExists(fn ($enrollment) => $enrollment->selectRaw('1')->from('trainees')
                         ->whereColumn('trainees.application_id', 'history.id'))
                     ->orWhereExists(fn ($negative) => $negative->selectRaw('1')->from('interviews')

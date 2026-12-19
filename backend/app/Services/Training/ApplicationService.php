@@ -155,7 +155,7 @@ class ApplicationService
                 }
             }
 
-            if ($error instanceof UniqueConstraintViolationException && str_contains($error->getMessage(), 'national_id_number')) {
+            if ($error instanceof UniqueConstraintViolationException && str_contains($error->getSql(), 'applicant_identities')) {
                 throw ValidationException::withMessages(['national_id_number' => __('validation.unique', ['attribute' => 'national ID'])]);
             }
 

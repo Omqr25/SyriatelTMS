@@ -150,6 +150,46 @@ class ApplicantReuseTest extends TestCase
         $this->assertDatabaseCount('applications', 1);
     }
 
+    public function test_latest_submission_wins_even_when_an_older_record_was_imported_later(): void
+    {
+        $latest = $this->source('qualified', ['created_at' => now()->subDays(90)]);
+        $earlierProgram = $this->past->replicate();
+        $earlierProgram->save();
+        $imported = Application::factory()->forProgram($earlierProgram)->create($latest->applicantIdentity->snapshot() + [
+            'applicant_identity_id' => $latest->applicant_identity_id, 'created_at' => now()->subYear(), 'status' => 'assigned',
+        ]);
+        $this->reuse($imported)->assertConflict();
+        $this->getJson(self::PREVIOUS)->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $latest->id);
+        $this->reuse($latest)->assertCreated();
+    }
+
+    public function test_destination_contact_collisions_do_not_create_ambiguous_applications(): void
+    {
+        $existing = Application::factory()->forProgram($this->destination)->create(['email' => ' Existing@example.test ']);
+        $this->reuse($this->source('qualified', ['email' => 'existing@example.test']))->assertConflict();
+        $this->reuse($this->source('pending', ['phone_number' => $existing->phone_number]))->assertConflict();
+        $this->getJson(self::PREVIOUS)->assertOk()->assertJsonCount(0, 'data');
+        $this->assertDatabaseCount('application_reassignments', 0);
+    }
+
+    public function test_recognition_is_rechecked_for_admission_and_activation(): void
+    {
+        $source = $this->source('interviewed');
+        $interview = $this->interview($source, 'accepted');
+        $id = $this->reuse($source)->assertCreated()->json('data.id');
+        $url = self::API."/$id/admit-recognized";
+        $selection = ['training_supervisor_id' => $this->trainer->id];
+        $this->actingAs($this->trainer->user, 'api')->postJson($url, $selection)->assertForbidden();
+        $this->actingAs($this->hr, 'api');
+        $this->trainer->forceFill(['current_profile' => false])->save();
+        $this->postJson($url, $selection)->assertConflict();
+        $this->trainer->forceFill(['current_profile' => true])->save();
+        $this->postJson($url, $selection)->assertOk();
+        $interview->forceFill(['cancelled_at' => now()])->save();
+        $this->getJson(self::API."/activateTrainee/$id")->assertConflict();
+        $this->assertDatabaseCount('trainees', 0);
+    }
+
     public function test_recognition_keeps_interview_and_documents_on_the_source_and_activates_destination(): void
     {
         $source = $this->source('interviewed');

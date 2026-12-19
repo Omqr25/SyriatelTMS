@@ -127,7 +127,7 @@ class ApplicantExportTest extends TestCase
 
         $workbook = IOFactory::load(app(ExportFiles::class)->directory($id).'/'.$file->file);
         $worksheet = $workbook->getActiveSheet();
-        $columns = array_values(array_diff(Schema::getColumnListing('applications'), array_keys(ExportStore::DOCUMENTS), Application::MATCHING_FIELDS));
+        $columns = array_values(array_diff(Schema::getColumnListing('applications'), array_keys(ExportStore::DOCUMENTS), Application::MATCHING_FIELDS, ['applicant_identity_id']));
         $rows = $worksheet->toArray();
         $this->assertSame($columns, $rows[3]);
         $this->assertSame('سارة الشام', $rows[4][array_search('full_name', $columns)]);
@@ -629,7 +629,8 @@ class ApplicantExportTest extends TestCase
     public function test_reviewed_snapshot_fields_cover_the_current_application_schema(): void
     {
         $this->assertEqualsCanonicalizing(Schema::getColumnListing('applications'),
-            [...ExportStore::EXCEL_FIELDS, ...array_keys(ExportStore::DOCUMENTS), ...Application::MATCHING_FIELDS]);
+            [...ExportStore::EXCEL_FIELDS, ...array_keys(ExportStore::DOCUMENTS), ...Application::MATCHING_FIELDS, 'applicant_identity_id']);
+        $this->assertNotContains('applicant_identity_id', ExportStore::EXCEL_FIELDS);
     }
 
     public function test_real_database_queue_uses_one_worker_order_for_both_deliverables(): void
