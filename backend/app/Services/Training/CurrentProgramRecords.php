@@ -13,8 +13,8 @@ final class CurrentProgramRecords
         $today = today(TrainingProgram::TIMEZONE)->toDateString();
 
         return TrainingProgram::operational()->where(fn (Builder $query) => $query
-            ->where('application_start_date', '<=', $today)
-            ->orWhere('start_date', '<=', $today));
+            ->whereDate('application_start_date', '<=', $today)
+            ->orWhereDate('start_date', '<=', $today));
     }
 
     public static function evaluationProgramIds(): array

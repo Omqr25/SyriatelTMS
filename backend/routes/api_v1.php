@@ -202,6 +202,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
             Route::prefix('hr/current')->group(function () {
                 Route::get('surveys', [HrSurveyController::class, 'index'])->defaults('current', true);
                 Route::get('english-score-imports', [EnglishScoreImportController::class, 'index'])->defaults('current', true);
+                Route::get('previous-applicants', [ApplicationController::class, 'previous']);
                 Route::get('applicants', [ApplicationController::class, 'findAll'])->defaults('current', true);
                 Route::get('trainees', [TraineeController::class, 'findAll'])->defaults('current', true);
                 Route::get('announcements', [AnnoncementController::class, 'getSentByMe'])->defaults('current', true);
@@ -308,6 +309,8 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
 
             Route::prefix('application')->group(function () {
                 Route::get('/', [ApplicationController::class, 'findAll']);
+                Route::post('{application_id}/reuse', [ApplicationController::class, 'reuse'])->whereNumber('application_id');
+                Route::post('{application_id}/admit-recognized', [ApplicationController::class, 'admitRecognized'])->whereNumber('application_id');
                 Route::get('assignedAndQualifiedApplications', [ApplicationController::class, 'assignedAndQualifiedApplications']);
                 Route::get('interviewApplications', [ApplicationController::class, 'interviewApplications']);
                 Route::get('interviews/{interview}/feedback', [ApplicationController::class, 'interviewFeedback'])

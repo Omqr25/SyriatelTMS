@@ -17,9 +17,9 @@ use stdClass;
 
 class StoreApplicationRequest extends FormRequest
 {
-    private const MINIMUM_AGE = 20;
+    public const MINIMUM_AGE = 20;
 
-    private const MAXIMUM_AGE = 120;
+    public const MAXIMUM_AGE = 120;
 
     protected function prepareForValidation(): void
     {

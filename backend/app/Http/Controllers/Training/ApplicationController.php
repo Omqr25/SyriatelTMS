@@ -23,6 +23,10 @@ use App\Models\Application;
 use App\Models\Interview;
 use App\Services\File\FileStorageService;
 use App\Services\Training\ApplicationService;
+use App\Services\Training\ApplicantReuse;
+use App\Services\Training\ProgramWorkspace;
+use App\Services\Training\TrainingProgramService;
+use App\Enums\UserRole;
 use App\Services\Training\CurrentProgramRecords;
 use App\Services\Training\GuestApplicationSession;
 use Illuminate\Database\QueryException;
@@ -75,6 +79,9 @@ class ApplicationController extends Controller
     {
         $application = $this->applicationService->find($application_id);
         $this->authorize('view', $application);
+        if (auth('api')->user()->roles->containsStrict('role', UserRole::TRAINING_TEAM)) {
+            $application->load('reassignment.recognizedInterview', 'reassignment.trainingSupervisor.user');
+        }
         app(SecurityAudit::class)->access('view', 'application', $application->id, $application->training_program_id);
         return $this->success(ApplicationResource::make($application));
     }
@@ -98,6 +105,38 @@ class ApplicationController extends Controller
     {
         $applications = $this->applicationService->findAll($request, $current);
         return $this->successWithPagination(AllApplicationResource::collection($applications),['total_number'=>$applications->total()]);
+    }
+
+    public function previous(Request $request, TrainingProgramService $programs, ApplicantReuse $reuse)
+    {
+        $destination = ProgramWorkspace::selected() ?? $programs->openForRegistration();
+        if (! $destination) {
+            return $this->success([], __('training_program.no_open_program'));
+        }
+        $query = $reuse->candidates($destination)->with('trainingProgram:id,name');
+        $rows = $this->applicationService->paginateApplicants($request, $query);
+
+        return $this->successWithPagination(AllApplicationResource::collection($rows), [
+            'destination' => $destination->only('id', 'name'),
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function reuse(int $application_id, Request $request, ApplicantReuse $reuse)
+    {
+        $data = $request->validate(['training_program_id' => ['required', 'integer', 'min:1']]);
+        $target = $reuse->create($application_id, (int) $data['training_program_id']);
+
+        return $this->success($target->only('id', 'status', 'training_program_id'), __('application.create'), ApiCode::CREATED);
+    }
+
+    public function admitRecognized(int $application_id, Request $request)
+    {
+        $data = $request->validate(['training_supervisor_id' => ['required', 'integer', 'min:1']]);
+        $target = $this->applicationService->acceptOrRejectApplicant(
+            $application_id, ApplicationStatus::ACCEPTED, (int) $data['training_supervisor_id']
+        );
+
+        return $this->success(ApplicationResource::make($target));
     }
 
     public function assignedAndQualifiedApplications(bool $current = false)
