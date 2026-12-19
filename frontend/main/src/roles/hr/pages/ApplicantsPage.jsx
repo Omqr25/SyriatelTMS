@@ -1,6 +1,6 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { useEffect, useRef, useState } from "react";
-import { Eye, X, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
+import { History, UserPlus, TriangleAlert, Eye, X, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import { ENGLISH_SCORES_CHANGED } from "../../../Api/HrApi/englishScoreImportsApi";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -30,12 +30,18 @@ import Pagination from "../../../components/ui/Pagination";
 const ADMISSION_MINIMUMS = { gpa: 70, english: 45 };
 
 export default function ApplicantsPage() {
-  const { t } = useTranslation("hr");
+  const { t, i18n } = useTranslation("hr");
   const navigate = useNavigate();
   const c = (key, opts) => t(key, { ns: "common", ...opts });
 
   const {
     applicants,
+    previous,
+    changeView,
+    destination,
+    reuse,
+    admit,
+    activate,
     loading,
     loadApplicants,
     // Applicant
@@ -124,19 +130,25 @@ export default function ApplicantsPage() {
     };
   };
 
+  const recognized = applicant?.reuse?.recognized_interview;
   const columns = [
     {
       key: "name",
       ...sortableHeader("name", c("label.name")),
       render: (a) => (
-        <button
-          type="button"
-          className={styles.nameBtn}
-          onClick={() => handleViewDetails(a.id)}
-          disabled={!!applicantLoading || actionLoading}
-        >
-          {a.full_name}
-        </button>
+        <>
+          <button type="button" className={styles.nameBtn} onClick={() => handleViewDetails(a.id)}
+            disabled={!!applicantLoading || actionLoading}>
+            {a.full_name}
+          </button>
+          {previous && <div className={styles.program} dir="auto">{a.source_program}</div>}
+          {a.missing_questions_count > 0 && (
+            <div className={styles.warning}>
+              <TriangleAlert size={15} aria-hidden="true" />
+              {t("reuse.missing", { count: a.missing_questions_count })}
+            </div>
+          )}
+        </>
       ),
     },
     { key: "email", header: c("label.email") },
@@ -189,7 +201,11 @@ export default function ApplicantsPage() {
             loading={applicantLoading === a.id}
             disabled={!!applicantLoading || actionLoading}
           />
-          {[
+          {previous ? (
+            <TableActionButton icon={UserPlus} variant="success" label={t("reuse.create")}
+              disabled={!destination || actionLoading || !!applicantLoading || loading}
+              onClick={() => setModal({ type: "reuse", applicant: a, destination })} />
+          ) : [
             "pending",
             "assigned",
             "qualified",
@@ -228,7 +244,13 @@ export default function ApplicantsPage() {
   return (
     <>
       <div className={layout.stack}>
-        <SearchFilterBar search={{
+        <SearchFilterBar rowEnd={
+          <Button icon={History} variant={previous ? "soft" : "secondary"}
+            aria-pressed={!!previous} disabled={actionLoading}
+            onClick={() => changeView(!previous)}>
+            {t("reuse.previous")}
+          </Button>
+        } search={{
           label: c("label.search"),
           value: filters.search ?? "",
           onChange: (value) => updateFilter("search", value),
@@ -251,11 +273,14 @@ export default function ApplicantsPage() {
           </div>
         </SearchFilterBar>
 
+        {previous && destination && (
+          <div className={styles.destination}>{t("reuse.destination")} <bdi>{destination.name}</bdi></div>
+        )}
         <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
           <Table
             columns={columns}
             rows={applicants}
-            emptyText={t("applicants.empty")}
+            emptyText={t(previous && !loading && !destination ? "reuse.closed" : "applicants.empty")}
           />
         </div>
 
@@ -266,6 +291,22 @@ export default function ApplicantsPage() {
         />
       </div>
 
+      {modal?.type === "reuse" && (
+        <Modal size="small" title={t("reuse.create")} onClose={() => !actionLoading && closeModal()}
+          footer={<>
+            <Button variant="secondary" disabled={actionLoading} onClick={closeModal}>{c("action.cancel")}</Button>
+            <Button loading={actionLoading} onClick={async () => {
+              const result = await reuse(modal.applicant.id, modal.destination.id);
+              if (!result) return;
+              closeModal();
+              changeView(false, true);
+              toast.success(t("reuse.created"));
+            }}>{t("reuse.create")}</Button>
+          </>}>
+          <p>{t("reuse.prompt", { name: modal.applicant.full_name, program: modal.destination.name })}</p>
+          <p>{t(modal.applicant.status === "interviewed" ? "reuse.carryInterview" : "reuse.screen")}</p>
+        </Modal>
+      )}
       {modal?.type === "reject" && (
         <Modal
           size="small"
@@ -298,10 +339,31 @@ export default function ApplicantsPage() {
       {modal?.type === "details" && applicant && (
         <ApplicantDetailsModal
           applicant={applicant}
-          extraDetails={<ApplicantAnswers key={applicant.id} applicationId={applicant.id} />}
-          onClose={closeModal}
-          // onAssign={() => open("assign", modal.applicant)}
-          // onSchedule={() => open("schedule", modal.applicant)}
+          readOnly={previous}
+          extraDetails={<>
+            {recognized && (
+              <section className={styles.recognized}>
+                <h5>{t("reuse.recognized")}</h5>
+                <p>{t("reuse.interview", { source: applicant.reuse.source_application_id,
+                  date: recognized.date, score: recognized.evaluation })}</p>
+                {applicant.reuse.training_supervisor && <p>{t("applicants.chooseSupervisor")} · {applicant.reuse.training_supervisor}</p>}
+                {!previous && applicant.status === "interviewed" && (
+                  <Button onClick={() => openModal("admit")}>{t("reuse.admit")}</Button>
+                )}
+                {!previous && applicant.status === "accepted" && (
+                  <Button loading={actionLoading} onClick={async () => {
+                    if (await activate(applicant.id, i18n.language)) {
+                      toast.success(t("interviews.toast.activated"));
+                      closeModal();
+                    }
+                  }}>{t("interviews.activateAccount")}</Button>
+                )}
+              </section>
+            )}
+            <ApplicantAnswers key={applicant.id} applicationId={applicant.id}
+              onSaved={!previous && applicant.reuse ? loadApplicants : undefined} />
+          </>}
+          onClose={() => !actionLoading && closeModal()}
           onAssign={() => openModal("assign")}
           onSchedule={() => {
             if (applicant.status !== "qualified") return;
@@ -309,11 +371,12 @@ export default function ApplicantsPage() {
           }}
         />
       )}
-      {modal?.type === "assign" && applicant && (
+      {["admit", "assign"].includes(modal?.type) && applicant && (
         <AssignDepartmentModal
           applicant={applicant}
           onClose={closeModal}
-          assign={assign}
+          admission={modal.type === "admit"}
+          assign={modal.type === "admit" ? admit : assign}
           actionLoading={actionLoading}
         />
       )}
