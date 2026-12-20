@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
-import { Check, X } from 'lucide-react';
+import { Check, Eye, X } from 'lucide-react';
 import { getMyInterview } from '../../../Api/SupervisorApi/supervisorApi';
 import Loading from '../../../components/ui/Loading';
 import PaginatedTable from '../../../components/ui/PaginatedTable';
+import InterviewFeedbackModal from '../../../features/interviews/InterviewFeedbackModal';
 import InterviewEvaluationModal from '../../../features/interviews/InterviewEvaluationModal';
 import evaluationStyles from '../../../features/interviews/InterviewEvaluation.module.css';
 import styles from './Pages.module.css';
@@ -64,6 +65,10 @@ export default function InterviewsPage() {
     {
       key: 'actions', align: 'center', compact: true, header: t('common:label.actions'),
       render: (row) => {
+        if (row.evaluation != null) {
+          return <TableActionButton icon={Eye} label={t('interviewEvaluation:view')}
+            onClick={() => setSelection({ interview: row })} />;
+        }
         if (row.application.status !== 'for interview') return t('common:status.applicant.interviewed');
         const start = Date.parse(row.starts_at);
         if (!Number.isFinite(start)) return t('interviewEvaluation:startUnavailable');
@@ -87,7 +92,9 @@ export default function InterviewsPage() {
   return (
     <div className={layout.stack} data-page-scroll="">
       <PaginatedTable targetId={recordId} columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
-      {selection && <InterviewEvaluationModal key={selection.interview.id} interview={selection.interview}
+      {selection?.interview.evaluation != null ? (
+        <InterviewFeedbackModal savedRecord={selection.interview} onClose={() => setSelection(null)} />
+      ) : selection && <InterviewEvaluationModal key={selection.interview.id} interview={selection.interview}
         initialRecommendation={selection.recommendation}
         onClose={() => setSelection(null)} onSaved={(saved) => {
           setInterviews((rows) => rows.map((row) => row.id === saved.id ? saved : row));

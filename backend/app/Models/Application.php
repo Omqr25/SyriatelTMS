@@ -117,6 +117,12 @@ class Application extends Model
         return $this->hasMany(ApplicationAnswer::class);
     }
 
+    public function scopeVisibleToSupervisor(Builder $query, Trainer $trainer): Builder
+    {
+        return $query->whereRelation('latestAssignment', 'trainer_id', $trainer->id)
+            ->whereHas('trainingProgram', fn (Builder $program) => $program->operational());
+    }
+
     public function scopeAssignedTo(Builder $query, Trainer $trainer): Builder
     {
         return $query->where('applications.status', ApplicationStatus::ASSIGNED)
