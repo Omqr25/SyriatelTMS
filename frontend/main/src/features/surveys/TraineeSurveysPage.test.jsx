@@ -1,5 +1,5 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import i18n from "../../i18n";
 import { listTraineeSurveys } from "./traineeSurveyApi";
@@ -26,4 +26,16 @@ it.each(["ar", "en"])("keeps the correct survey action and complete content in %
     expect(card.getByRole("link", { name: i18n.t(`traineeSurvey:${action}`) }).getAttribute("href"))
       .toBe(`/trainee/surveys/${index + 1}`);
   });
+});
+
+it("opens the survey with Space on its single primary link", async () => {
+  await i18n.changeLanguage("en");
+  listTraineeSurveys.mockResolvedValue([{ id: 8, title: "Feedback", status: "closed" }]);
+  render(<MemoryRouter initialEntries={["/trainee/surveys"]}><Routes>
+    <Route path="/trainee/surveys" element={<TraineeSurveysPage />} />
+    <Route path="/trainee/surveys/8" element={<p>Selected survey</p>} />
+  </Routes></MemoryRouter>);
+  const link = await screen.findByRole("link");
+  fireEvent.keyDown(link, { key: " " });
+  expect(await screen.findByText("Selected survey")).toBeTruthy();
 });

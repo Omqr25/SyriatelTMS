@@ -5,7 +5,7 @@
   min-inline-size: 0;
 }
 
-.card, .banner {
+.card {
   position: relative;
   min-inline-size: 0;
   border-radius: var(--radius-lg);
@@ -16,27 +16,6 @@
   overflow-wrap: anywhere;
 }
 
-.banner {
-  display: flex;
-  align-items: center;
-  gap: clamp(14px, 3vw, 40px);
-  min-height: 140px;
-  padding: 22px 3% 22px 46%;
-}
-
-.banner:dir(ltr) { flex-direction: row-reverse; justify-content: space-between; }
-.banner svg, .art svg {
-  color: #d90008;
-  width: 64px;
-  height: auto;
-  flex: none;
-  filter: drop-shadow(0 1px 1px white);
-  pointer-events: none;
-}
-
-.banner h2 { font-size: clamp(24px, 2vw, 32px); line-height: 1.4; font-weight: 800; }
-.banner p { margin: 6px 0 0; font-size: 16px; font-weight: 600; }
-
 .card {
   container-type: inline-size;
 }
@@ -46,33 +25,25 @@
   position: absolute;
   inset: -1px -1px -1px auto;
   width: 24px;
-  border-right: 5px solid var(--red-600);
+  border-right: 3px solid var(--red-600);
   border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
   pointer-events: none;
 }
 
-.art {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-}
+/* Keep the announcement icon at the physical right edge in either direction. */
+.badges:dir(ltr) { flex-direction: row-reverse; }
 
-.art svg {
-  position: absolute;
-  left: min(8%, 104px);
-  top: 50%;
-  transform: translate(-50%, -50%);
-  width: clamp(48px, 5cqi, 62px);
+.icon {
+  color: var(--red-700);
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 
 .content {
-  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  min-height: 174px;
-  padding: 14px clamp(22px, 3cqi, 42px) 14px min(17%, 225px);
+  padding: 12px 18px;
   gap: 6px;
 }
 
@@ -84,14 +55,14 @@
 
 .content h4 { font-size: clamp(19px, 2cqi, 24px); font-weight: 800; line-height: 1.45; }
 .content p { font-size: 16px; line-height: 1.7; font-weight: 600; color: var(--ink-700); }
-.badges, .publisher, .date, .metadata, .actions, .footer {
+.badges, .surveyHeader, .publisher, .date, .metadata, .actions, .footer {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px 12px;
 }
 
-.badges > span, .date, .metadata > *, .actions > * {
+.badges > span, .surveyHeader > span, .date, .metadata > *, .actions > * {
   min-width: 0;
   max-width: 100%;
   white-space: normal;
@@ -107,7 +78,9 @@
 
 .publisher { background: var(--ink-100); gap: 8px; flex-wrap: nowrap; }
 .publisher svg { flex: none; color: var(--red-700); }
-.audience { background: var(--red-600); color: white; margin-inline-start: auto; }
+.audience { background: var(--red-600); color: white; }
+.badges > .publisher { max-width: calc(100% - 32px); }
+.surveyHeader h4 { flex: 1 1 10rem; min-inline-size: 0; }
 .footer {
   margin-block-start: 4px;
   padding-block-start: 10px;
@@ -118,48 +91,38 @@
 .metadata { font-size: 14px; font-weight: 600; color: var(--ink-700); }
 .date { gap: 4px 8px; }
 .actions { gap: 8px; }
-.card :is(button, a) { min-height: 44px; display: inline-flex; align-items: center; white-space: normal; }
+.card :is(button, a) { max-inline-size: 100%; min-height: 44px; display: inline-flex; align-items: center; white-space: normal; }
 .card a { color: var(--red-700); font-weight: 700; text-underline-offset: 4px; }
 
-[data-theme="dark"] :is(.card, .banner) {
+:global([data-theme="dark"]) .card {
   border-color: var(--ink-200);
   box-shadow: var(--shadow-sm), var(--shadow-md);
 }
 
-[data-theme="dark"] :is(.banner, .art) svg {
-  color: var(--red-700);
-  filter: none;
+/* Stretch the primary control without adding a second tab stop or click handler. */
+.surveyAction > :is(a, button:enabled)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
 }
 
-@container (max-width: 620px) {
-  .art svg { left: 52px; top: 44px; width: 44px; }
-  .content { padding: 12px 20px 16px 16px; gap: 10px; }
-  .badges { min-height: 66px; padding-left: 84px; gap: 6px; align-content: center; }
-  .audience { margin-inline-start: 0; }
+.card:has(.surveyAction > :is(a, button:enabled):hover) {
+  border-color: var(--red-700);
+  background-color: color-mix(in srgb, var(--surface) 93%, var(--red-700));
+}
+
+.card:has(.surveyAction > :focus-visible) {
+  outline: 2px solid var(--red-700);
+  outline-offset: 2px;
+}
+
+@container (max-width: 420px) {
+  .content { padding: 10px 14px; }
   .publisher, .audience { padding: 4px 10px; font-size: 13px; }
-  .footer, .metadata { flex-direction: column; align-items: stretch; }
-  .actions > * { flex: 1 1 130px; justify-content: center; }
+  .actions > * { flex: 1 1 120px; justify-content: center; }
 }
 
-@media (max-width: 850px) {
-  .banner { padding: 18px 18px 18px 32%; min-height: 120px; }
-  .banner svg { width: 48px; }
-}
-
-@media (max-width: 560px) {
-  .list { gap: 16px; }
-  .banner {
-    display: block;
-    padding: 18px 18px 46px;
-  }
-  .banner svg { float: inline-start; width: 36px; margin-inline-end: 10px; }
-  .banner h2 { font-size: clamp(20px, 6vw, 24px); }
-  .banner p { clear: both; font-size: 15px; }
-}
-
-.list > [data-floating-action] {
-  position: static;
-  justify-self: end;
-  max-inline-size: 100%;
-  white-space: normal;
-}
+/* A filter would contain the stretched target while the pointer is pressed. */
+.surveyAction > button:enabled:active { filter: none; }

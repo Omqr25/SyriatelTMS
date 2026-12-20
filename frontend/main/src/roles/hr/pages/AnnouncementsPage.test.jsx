@@ -38,7 +38,10 @@ it("publishes to exactly the selected ongoing program when several are available
   ] });
   api.sendAnnouncementsApi.mockResolvedValue({ data: { ...announcement, id: 8, training_program_id: 19 } });
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole("button", { name: "announcements.send" }));
+  const create = await screen.findByRole("button", { name: "announcements.send" });
+  expect(create.hasAttribute("data-floating-action")).toBe(true);
+  expect(screen.queryByRole("heading", { name: "nav.announcements" })).toBeNull();
+  fireEvent.click(create);
   const dialog = within(screen.getByRole("dialog"));
   const program = dialog.getByLabelText("workspace.program");
   expect(program.value).toBe("");

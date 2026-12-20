@@ -224,13 +224,6 @@ export default function AnnouncementsPage() {
     <>
       {programsError && <p role="alert" className={styles.error}>{t("workspace.loadError")}</p>}
       <AnnouncementList>
-        <FloatingActionButton
-          icon={Megaphone}
-          onClick={() => openDialog("create")}
-          disabled={programsLoading || trainingPrograms.length === 0}
-        >
-          {t("announcements.send")}
-        </FloatingActionButton>
         {announcements.length === 0 && !programsLoading && (
           <Card>
             <p>{t(!programsError && trainingPrograms.length === 0 ? "announcements.noActiveProgram" : "announcements.empty")}</p>
@@ -255,6 +248,13 @@ export default function AnnouncementsPage() {
         ))}
       </AnnouncementList>
       <Pagination {...cards.pagination} />
+      <FloatingActionButton
+        icon={Megaphone}
+        onClick={() => openDialog("create")}
+        disabled={programsLoading || trainingPrograms.length === 0}
+      >
+        {t("announcements.send")}
+      </FloatingActionButton>
 
       {(dialog?.type === "create" || dialog?.type === "edit") && (
         <AnnouncementFormModal
