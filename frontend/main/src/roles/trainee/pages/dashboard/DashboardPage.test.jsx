@@ -1,6 +1,6 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { getDahshboard } from "../../../../Api/Trainee/dashboardApi";
 import DashboardPage from "./DashboardPage";
 
@@ -25,4 +25,27 @@ it("uses the full open task count even when the preview shows only part of the l
     expect(within(header).getByText("6")).toBeTruthy();
     expect(screen.getByRole("link", { name: "dashboard.viewAllTasks" }).getAttribute("href"))
         .toBe("/trainee/training-programs");
+});
+
+it("navigates to the training program when all open tasks fit in the preview", async () => {
+    getDahshboard.mockResolvedValue({
+        data: {
+            assigned_tasks_count: 1,
+            completed_tasks_count: 0,
+            open_tasks_count: 1,
+            open_tasks: [{ id: 2, name: "One task" }],
+        },
+    });
+    render(
+        <MemoryRouter initialEntries={["/trainee/dashboard"]}>
+            <Routes>
+                <Route path="/trainee/dashboard" element={<DashboardPage />} />
+                <Route path="/trainee/training-programs" element={<h1>Training program</h1>} />
+            </Routes>
+        </MemoryRouter>,
+    );
+
+    await screen.findByText("One task");
+    fireEvent.click(screen.getByRole("link", { name: "dashboard.viewAllTasks" }));
+    expect(screen.getByRole("heading", { name: "Training program" })).toBeTruthy();
 });

@@ -45,26 +45,31 @@ class ProgramService
             && ! Program::where('training_program_id', $cycle->id)->where('trainer_id', $user->trainer->id)->exists();
     }
 
-    public function myProgram(User $user)
+    public function myProgram(User $user): Program
     {
+        $program = $this->traineePlan($user);
+        if (! $program) {
+            throw new ErrorException(__('program.no_program_for_you'), ApiCode::NOT_FOUND);
+        }
 
+        return $this->loadDetails($program->loadCount('milestones'), $user->trainee->id);
+    }
+
+    public function traineePlan(User $user): ?Program
+    {
         $trainee = $user->trainee;
         $trainingProgramId = $trainee?->application?->training_program_id;
 
-        if (!$trainee || !$trainingProgramId || $trainee->status !== \App\Enums\TraineeStatus::ACTIVE || $user->status !== \App\Enums\UserStatus::ACTIVE) {
-            throw new ErrorException(__('program.no_program_for_you'), ApiCode::NOT_FOUND);
+        if (! $trainingProgramId || $trainee->status !== \App\Enums\TraineeStatus::ACTIVE
+            || $user->status !== \App\Enums\UserStatus::ACTIVE) {
+            return null;
         }
 
         // Team membership requires the same supervisor, department and training cycle.
-        $program = Program::withCount('milestones')
-            ->where('training_program_id', $trainingProgramId)
+        return Program::where('training_program_id', $trainingProgramId)
             ->where('department_id', $trainee->department_id)
-            ->where('trainer_id', $trainee->trainer_id)->first();
-
-        if (!$program) {
-            throw new ErrorException(__('program.no_program_for_you'), ApiCode::NOT_FOUND);
-        }
-        return $this->loadDetails($program, $trainee->id);
+            ->where('trainer_id', $trainee->trainer_id)
+            ->orderBy('id')->first();
     }
 
     public function store(User $user, array $data)

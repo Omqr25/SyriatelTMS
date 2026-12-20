@@ -132,18 +132,19 @@ export default function TaskDetailsPage() {
   const step = status === "need fix" ? 2 : steps.indexOf(status);
   return (
     <section className={styles.page} data-page-scroll="">
-      <div><BackLink to="/trainee/training-programs">{t("back")}</BackLink></div>
+      <div className={styles.navigation}><BackLink to="/trainee/training-programs">{t("back")}</BackLink></div>
       <header className={styles.header}>
         <div>
           <p className={styles.eyebrow}>
             {t(task.is_mine ? "myTask" : "teamTask")}
           </p>
-          <h1>{task.name}</h1>
-          {!task.historical && <p>{t("intro")}</p>}
+          <div className={styles.titleRow}>
+            <h1 dir="auto">{task.name}</h1>
+            <span className={styles.badge} data-status={status}>
+              {t(`statuses.${status}`)}
+            </span>
+          </div>
         </div>
-        <span className={styles.badge} data-status={status}>
-          {t(`statuses.${status}`)}
-        </span>
       </header>
       <ol className={styles.steps} aria-label={t("progress")}>
         {steps.map((value, index) => (
@@ -231,7 +232,7 @@ export default function TaskDetailsPage() {
           </section>
           {task.is_mine && (
             <section className={styles.panel}>
-              <h2>
+              <h2 className={styles.panelHeading}>
                 {t("history")}{" "}
                 <span className={styles.count}>{history.length}</span>
               </h2>
@@ -294,21 +295,6 @@ export default function TaskDetailsPage() {
           )}
         </div>
         <aside className={styles.side}>
-          <section className={styles.panel}>
-            <h2>{t("details")}</h2>
-            <dl className={styles.facts}>
-              <dt>{t("assignee")}</dt>
-              <dd>{task.trainee?.name || "—"}</dd>
-              <dt>{t("deadline")}</dt>
-              <dd>{date(task.deadline_iso || task.deadline)}</dd>
-              <dt>{t("priority")}</dt>
-              <dd>{task.priority ?? "—"}</dd>
-              <dt>{t("started")}</dt>
-              <dd>{date(task.started_at)}</dd>
-              <dt>{t("completed")}</dt>
-              <dd>{date(task.completed_at)}</dd>
-            </dl>
-          </section>
           <section className={`${styles.panel} ${styles.actionPanel}`}>
             <h2>{t("next")}</h2>
             {task.historical ? (
@@ -414,6 +400,21 @@ export default function TaskDetailsPage() {
                 )}
               </p>
             )}
+          </section>
+          <section className={styles.panel}>
+            <h2>{t("details")}</h2>
+            <dl className={styles.facts}>
+              <dt>{t("assignee")}</dt>
+              <dd>{task.trainee?.name || "—"}</dd>
+              <dt>{t("deadline")}</dt>
+              <dd>{date(task.deadline_iso || task.deadline)}</dd>
+              <dt>{t("priority")}</dt>
+              <dd>{task.priority ?? "—"}</dd>
+              <dt>{t("started")}</dt>
+              <dd>{date(task.started_at)}</dd>
+              <dt>{t("completed")}</dt>
+              <dd>{date(task.completed_at)}</dd>
+            </dl>
           </section>
         </aside>
       </div>

@@ -48,6 +48,15 @@ class TraineeTaskWorkflowTest extends TestCase
         }
         Task::factory()->create(['milestone_id' => $this->task->milestone_id]);
 
+        $unrelatedPlan = Program::factory()->create([
+            'training_program_id' => $this->trainee->application->training_program_id,
+            'department_id' => $this->trainee->department_id,
+        ]);
+        $unrelatedPhase = Milestone::factory()->for($unrelatedPlan)->create();
+        Task::factory()->for($unrelatedPhase)->for($this->trainee)->create();
+
+        $this->getJson('/api/v1/myProgram')->assertOk()
+            ->assertJsonPath('data.phases.0.id', $this->task->milestone_id);
         $this->getJson('/api/v1/dashboard/trainee')->assertOk()
             ->assertJsonPath('data.assigned_tasks_count', 4)
             ->assertJsonPath('data.completed_tasks_count', 1)

@@ -15,6 +15,7 @@ use App\Models\Task;
 use App\Models\Trainee;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Task\ProgramService;
 use App\Services\Training\TrainingProgramService;
 use App\Services\Training\ProgramWorkspace;
 use Illuminate\Support\Facades\App;
@@ -24,10 +25,10 @@ class DashboardService
     /**
      * Create a new class instance.
      */
-    public function __construct(protected TrainingProgramService $trainingProgramService)
-    {
-        //
-    }
+    public function __construct(
+        protected TrainingProgramService $trainingProgramService,
+        protected ProgramService $programService,
+    ) {}
 
     public function HR()
     {
@@ -91,9 +92,20 @@ class DashboardService
 
     public function trainee(User $user)
     {
-        $trainee = $user->trainee;
+        $program = $this->programService->traineePlan($user);
+        if (! $program) {
+            return [
+                'open_tasks_count' => 0,
+                'open_tasks' => collect(),
+                'assigned_tasks_count' => 0,
+                'completed_tasks_count' => 0,
+                'in_progress_task' => null,
+                'upcoming_deadline_tasks' => collect(),
+            ];
+        }
 
-        $tasks = $trainee->tasks()->where('status', '!=', TaskStatus::DRAFT);
+        $tasks = $user->trainee->tasks()->where('status', '!=', TaskStatus::DRAFT)
+            ->whereHas('milestone', fn ($query) => $query->where('program_id', $program->id));
         $openTasks = (clone $tasks)->whereNotIn('status', [TaskStatus::COMPLETED, TaskStatus::CANCELLED]);
         $assigned_tasks_count = (clone $tasks)->count();
         $completed_tasks_count = (clone $tasks)->where('status',TaskStatus::COMPLETED)->count();
