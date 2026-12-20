@@ -61,8 +61,19 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: url("./ribbons.svg") left top / clamp(148px, 19cqi, 250px) auto no-repeat;
   pointer-events: none;
+}
+
+.art::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: clamp(148px, 19cqi, 250px);
+  aspect-ratio: 250 / 156;
+  border-top-left-radius: inherit;
+  background: url("./ribbons.svg") left top / contain no-repeat;
+  mask-image: radial-gradient(ellipse 96% 96% at top left, black 62%, transparent);
 }
 
 .art svg {
@@ -134,8 +145,7 @@
 }
 
 [data-theme="dark"] .banner {
-  background-image: url("./banner.svg"), linear-gradient(115deg, #ff4851, var(--red-100) 23%, var(--surface) 44%);
-  background-blend-mode: multiply, normal;
+  background-image: url("./banner.svg");
 }
 
 [data-theme="dark"] :is(.banner, .art) svg {
@@ -144,7 +154,7 @@
 }
 
 @container (max-width: 620px) {
-  .art { background-size: 102px auto; }
+  .art::before { width: 102px; }
   .art svg { left: 52px; top: 44px; width: 44px; }
   .content { padding: 12px 20px 16px 16px; gap: 10px; }
   .badges { min-height: 66px; padding-left: 84px; gap: 6px; align-content: center; }
@@ -168,13 +178,9 @@
     background-size: 92% 36px, cover;
   }
   [data-theme="dark"] .banner {
-    background-image:
-      linear-gradient(to top, transparent, var(--surface) 36px),
-      url("./banner.svg"),
-      linear-gradient(90deg, #ff4851, var(--red-100) 40%, var(--surface) 80%);
-    background-size: cover, 92% 36px, cover;
+    background-image: linear-gradient(to top, transparent, var(--surface) 36px), url("./banner.svg");
+    background-size: cover, 92% 36px;
     background-position: left bottom;
-    background-blend-mode: normal, multiply, normal;
   }
   .banner svg { float: inline-start; width: 36px; margin-inline-end: 10px; }
   .banner h2 { font-size: clamp(20px, 6vw, 24px); }

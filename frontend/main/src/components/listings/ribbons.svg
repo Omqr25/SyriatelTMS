@@ -1,4 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 156">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      #wash stop { stop-color: #9c142e; }
+      #fold stop:first-child { stop-color: #970010; }
+      #fold stop:nth-child(2) { stop-color: #b4081c; }
+      #fold stop:nth-child(3) { stop-color: #75152c; }
+      #fold stop:last-child { stop-color: #441627; }
+      #shine stop { stop-color: #ef5262; }
+      #shine stop:nth-child(2) { stop-opacity: .55; }
+    }
+  </style>
   <defs>
     <!-- Fade inside both exposed edges so the corner blends into any surface. -->
     <radialGradient id="wash" cx="0" cy="0" r=".98">
