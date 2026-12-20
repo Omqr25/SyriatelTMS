@@ -2,9 +2,8 @@ import Pagination from "../../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../../hooks/useCardPage";
 import layout from "../../../../components/layout/PageLayout.module.css";
 import { useCallback } from "react";
-import { AnnouncementCard } from "../../../../components/listings/ListingCard";
+import { AnnouncementCard, ListingAction, ListingDate } from "../../../../components/listings/ListingCard";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
 import Badge from "../../../../components/ui/Badge";
 import styles from "./AnnouncementPage.module.css";
 import useAnnouncements from "../../../../hooks/useAnnouncements.js";
@@ -13,20 +12,6 @@ import Loading from "../../../../components/ui/Loading.jsx";
 import { useNotifications } from "../../../../context/NotificationContext";
 import { getAnnouncementsTraineeApi } from "../../../../Api/Trainee/announcementApi";
 import { effectiveSurveyStatus, statusTone, surveyTimeFormatter, traineeSurveyPath } from "../../../../features/surveys/surveyPresentation";
-
-function SurveyAnnouncement({ announcement, locale, t }) {
-  const path = traineeSurveyPath(announcement.survey_id);
-  if (!path) return null;
-  const closesAt = announcement.survey_closes_at;
-  const status = effectiveSurveyStatus({ status: announcement.survey_status ?? "open", closes_at: closesAt });
-  return (
-    <div className={styles.surveyActions}>
-      <Badge tone={statusTone(status)}>{t(`traineeSurvey:status.${status}`)}</Badge>
-      {closesAt && <span>{t("traineeSurvey:closesAt", { date: surveyTimeFormatter(locale).format(new Date(closesAt)) })}</span>}
-      <Link to={path}>{t(status === "open" ? "traineeSurvey:open" : "traineeSurvey:view")}</Link>
-    </div>
-  );
-}
 
 export default function AnnouncementsPage() {
   const { t, i18n } = useTranslation("hr");
@@ -47,11 +32,19 @@ export default function AnnouncementsPage() {
     <div className={layout.stack} data-page-scroll="">
       {loading ? <Loading /> : <>
         <section className={styles.list} aria-label={t("announcements.listTitle")}>
-          {cards.items.map((a) => (
-            <AnnouncementCard key={a.id} announcement={a} dateFormat={dateFormat}>
-              <SurveyAnnouncement announcement={a} locale={i18n.language} t={t} />
-            </AnnouncementCard>
-          ))}
+          {cards.items.map((announcement) => {
+            const path = traineeSurveyPath(announcement.survey_id);
+            const closesAt = announcement.survey_closes_at;
+            const status = path && effectiveSurveyStatus({ status: announcement.survey_status ?? "open", closes_at: closesAt });
+            return <AnnouncementCard key={announcement.id} announcement={announcement} dateFormat={dateFormat}
+              status={path && <Badge tone={statusTone(status)}>{t(`traineeSurvey:status.${status}`)}</Badge>}
+              deadline={path && closesAt && <ListingDate>
+                {t("traineeSurvey:closesAt", { date: surveyTimeFormatter(i18n.language).format(new Date(closesAt)) })}
+              </ListingDate>}
+              primaryAction={path && <ListingAction to={path}>
+                {t(status === "open" ? "traineeSurvey:open" : "traineeSurvey:view")}
+              </ListingAction>} />;
+          })}
         </section>
         <Pagination {...cards.pagination} />
       </>}

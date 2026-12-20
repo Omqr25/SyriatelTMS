@@ -1,65 +1,85 @@
 .card {
   position: relative;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: start;
-  gap: clamp(8px, 2vw, 14px);
+  gap: clamp(10px, 1.3vw, 15px);
   min-inline-size: 0;
-  padding: clamp(10px, 2vw, 18px);
+  padding: clamp(14px, 1.5vw, 20px);
   border: 1px solid var(--ink-200);
-  border-inline-start: 2px solid var(--red-600);
+  border-inline-end: 2px solid var(--red-600);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
   overflow-wrap: anywhere;
-}
-
-.icon {
-  display: grid;
-  place-items: center;
-  inline-size: clamp(32px, 6vw, 44px);
-  aspect-ratio: 1;
-  border-radius: var(--radius-md);
-  background: var(--red-50);
-  color: var(--red-700);
-}
-
-.body {
-  display: grid;
-  min-inline-size: 0;
-  gap: 6px;
 }
 
 .header {
   display: flex;
   justify-content: space-between;
   align-items: start;
-  gap: 6px;
+  gap: 8px;
 }
 
-.metadata {
+.metadata, .footerDetails {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 10px;
+  gap: 6px 12px;
   min-inline-size: 0;
   color: var(--ink-700);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
-.metadata > * {
+.metadata > *, .footerDetails > * {
   min-inline-size: 0;
   max-inline-size: 100%;
   white-space: normal;
 }
 
 .sender {
-  padding: 2px 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
   border-radius: 999px;
+  background: var(--ink-100);
+  color: var(--ink-900);
+  font-weight: 800;
+}
+
+.sender svg {
+  color: var(--red-700);
+  flex: none;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(12px, 2vw, 20px);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(50px, 6vw, 64px);
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
   background: var(--red-50);
   color: var(--red-700);
-  font-weight: 700;
 }
+
+.icon svg {
+  inline-size: clamp(26px, 4vw, 32px);
+  block-size: auto;
+}
+
+.body {
+  display: grid;
+  gap: 5px;
+  min-inline-size: 0;
+}
+
+.body > :is(h4, p) { text-align: match-parent; }
 
 .body h4 {
   font-size: clamp(1.05rem, 2vw, 1.25rem);
@@ -73,8 +93,59 @@
   white-space: pre-wrap;
 }
 
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  border-block-start: 1px solid var(--ink-200);
+  padding-block-start: 10px;
+}
+
+.date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.date svg, .arrow { flex: none; }
+
+.footerAction, .surveyAction {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.card .action,
+.action > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.card .action {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: 8px 13px;
+  border: 1px solid var(--red-200);
+  border-radius: var(--radius-sm);
+  background: var(--red-50);
+  color: var(--red-700);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: normal;
+}
+
+.card .action:hover:not(:disabled) { background: var(--red-100); }
+.action:focus-visible { outline: 2px solid var(--red-700); outline-offset: 3px; }
+.card:dir(rtl) .arrow { transform: scaleX(-1); }
+
 /* Extend the existing survey action without introducing another tab stop. */
-.primaryAction > :is(a, button:enabled)::after {
+.surveyAction > :is(a, button:enabled)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -82,23 +153,10 @@
   cursor: pointer;
 }
 
-.primaryAction > :is(a, button) {
-  min-block-size: 44px;
-  max-inline-size: 100%;
-  display: inline-flex;
-  align-items: center;
-  white-space: normal;
-}
-
 /* The shared pressed-state filter would shrink the stretched hit area. */
-.primaryAction > button:enabled:active { filter: none; }
+.surveyAction > button:enabled:active { filter: none; }
 
-.card:has(.primaryAction > :is(a, button:enabled):hover) {
-  border-color: var(--red-700);
-  background: color-mix(in srgb, var(--surface) 93%, var(--red-700));
-}
-
-.card:has(.primaryAction > :focus-visible) {
+.card:has(.surveyAction > :focus-visible) {
   outline: 2px solid var(--red-700);
   outline-offset: 2px;
 }

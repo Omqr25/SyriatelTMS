@@ -1,4 +1,4 @@
-import { ListingCard } from "../../../components/listings/ListingCard";
+import { ListingAction, ListingCard } from "../../../components/listings/ListingCard";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
@@ -95,13 +95,13 @@ export default function HrSurveyHistory({ programs, currentProgramId, onClose, o
         {!history && !error && <p role="status">{t("loading")}</p>}
         {history?.data.length === 0 && <p>{t("noHistory")}</p>}
         {history?.data.map((item) => (
-          <ListingCard survey key={item.id} title={item.title} metadata={<>
+          <ListingCard survey key={item.id} title={item.title} description={item.description} metadata={<>
             <SurveyStatus survey={item} t={t} />
             <bdi>{item.training_program?.name}</bdi>
             {item.questions_count != null && <span>{t("questionCount", { count: item.questions_count })}</span>}
             {item.published_at && item.counts && <span>{t("completionRatio", item.counts)}</span>}
           </>} primaryAction={
-            <Button variant="secondary" size="sm" disabled={cloning} onClick={() => setPreviewId(item.id)}>{t("preview")}</Button>
+            <ListingAction disabled={cloning} onClick={() => setPreviewId(item.id)}>{t("preview")}</ListingAction>
           } />
         ))}
         {history && <Pagination currentPage={history.current_page} totalPages={history.last_page}

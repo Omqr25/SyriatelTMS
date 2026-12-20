@@ -1,9 +1,8 @@
-import { ListingCard } from "../../components/listings/ListingCard";
+import { ListingAction, ListingCard, ListingDate } from "../../components/listings/ListingCard";
 import Pagination from "../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../hooks/useCardPage";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
 import layout from "../../components/layout/PageLayout.module.css";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -49,16 +48,17 @@ export default function TraineeSurveysPage() {
         const status = effectiveSurveyStatus(survey);
         const action = survey.can_respond ? { draft: "resume", pending: "open" }[status] : undefined;
         return (
-          <ListingCard survey key={survey.id} title={survey.title} description={survey.description} metadata={<>
+          <ListingCard survey key={survey.id} title={survey.title} description={survey.description} metadata={
             <Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>
-            {survey.closes_at && <span>{t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}</span>}
-          </>} primaryAction={
-            <Link className={styles.link} to={traineeSurveyPath(survey.id)}
+          } footer={survey.closes_at && <ListingDate>
+            {t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}
+          </ListingDate>} primaryAction={
+            <ListingAction to={traineeSurveyPath(survey.id)}
               onKeyDown={(event) => {
                 if (event.key !== " ") return;
                 event.preventDefault();
                 if (!event.repeat) event.currentTarget.click();
-              }}>{t(action ?? "view")}</Link>
+              }}>{t(action ?? "view")}</ListingAction>
           } />
         );
       })}

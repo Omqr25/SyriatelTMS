@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AnnouncementCard } from "../../../components/listings/ListingCard";
+import { AnnouncementCard, ListingAction } from "../../../components/listings/ListingCard";
 import ProgramActions from "../components/ProgramActions";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -248,10 +248,8 @@ export default function AnnouncementsPage() {
                 { icon: Eye, label: t("workspace.details"), run: details },
                 { icon: Pencil, label: t("announcements.edit"), run: () => openDialog("edit", announcement) },
                 { icon: Trash2, label: t("announcements.delete"), run: () => openDialog("delete", announcement), destructive: true },
-              ]} />}>
-              {!canManage && <div><Button size="sm" variant="secondary" icon={Eye}
-                onClick={details}>{t("workspace.details")}</Button></div>}
-            </AnnouncementCard>
+              ]} />}
+              primaryAction={!canManage && <ListingAction onClick={details}>{t("workspace.details")}</ListingAction>} />
           );
         })}
       </div>
