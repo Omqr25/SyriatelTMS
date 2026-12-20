@@ -110,9 +110,14 @@ class GalleryController extends Controller
     {
         $required = $create ? ['required'] : ['sometimes', 'required'];
 
+        $description = $request->input('description');
+        if (is_string($description)) {
+            $request->merge(['description' => str_replace(["\r\n", "\r"], "\n", $description)]);
+        }
+
         return $request->validate([
-            'title' => [...$required, 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:1000'],
+            'title' => [...$required, 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:250'],
             'image' => [...$required, 'file', 'mimes:jpeg,jpg,png,webp', 'max:8192', 'dimensions:max_width=6000,max_height=6000'],
         ]);
     }
