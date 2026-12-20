@@ -1,8 +1,10 @@
 # Matching Phase 0 — why a perfect score can still exclude an applicant
 
-**Handoff status — HOLD.** The rejection is reproducible with synthetic data. A keyboard-only reviewer cannot expand the evidence in the all-ineligible dialog. Phase 0 permits only tests and documentation. Keep Phase 1 on hold pending an independently authorized accessibility fix and a browser retest.
+**Handoff status — GO for Phase 1 development after merge or explicit base approval.** The original major rejection remains reproducible with synthetic data. The keyboard blocker is resolved in both English and Arabic.
 
-This is the first phase. There is no predecessor or prior phase report. The branch `codex/matching-phase-0-baseline` starts at verified main `3f946db55b337e34cde441533674e826a086558b`. Graphify indexed an older revision, so the trace follows the checkout. The tested fixture commit is `df1447fdff86e12541c89b29af40111e6f519574`. This report is the only subsequent change. No production code, translations, API contracts, schema, flags, admission states, model or registry revisions changed.
+This is the first phase. There is no predecessor. [PR #221](https://github.com/Omqr25/SyriatelTMS/pull/221) on `codex/matching-phase-0-baseline` began at main `3f946db`. The original tests and documentation recorded a keyboard blocker at `d202968`. The separately authorized accessibility follow-up incorporated main `6fc2002182fefe56cc72b1b1f25bc0acc68be460`, including applicant identity changes. The retest covers `53d6e96bc7ff3d60dde536efbe8d1f6ec7c3723f`.
+
+The only runtime change is in [Modal.jsx](../frontend/main/src/components/ui/Modal.jsx). The focus trap now includes the first native summary in each disclosure. The matching logic, translations, API contracts, schema, flags, admission states, model and registry revisions are unchanged by this PR.
 
 ## Reproduce on an isolated checkout
 
@@ -13,7 +15,7 @@ Use project dependencies from `matching-service/pyproject.toml` including pytest
 (cd matching-service && python -m pytest -q && python -m tests.unit.test_golden_eval)
 (cd backend && APP_KEY="base64:$(openssl rand -base64 32)" DB_CONNECTION=sqlite DB_DATABASE=:memory: php vendor/bin/phpunit --filter Matching --display-skipped)
 (cd frontend/main && npm ci && npm test -- Matching && npm run build)
-git diff --check 3f946db55b337e34cde441533674e826a086558b HEAD
+git diff --check 6fc2002182fefe56cc72b1b1f25bc0acc68be460 HEAD
 ```
 
 Set `QPDF_BINARY` if qpdf is outside /usr/bin. For the simplest comparison, run just `-k phase_zero_exclusion` in the first command. The assertions capture both HTTP responses and the counterfactual for each input. The test names in the matrix below refer to the following files.
@@ -92,27 +94,30 @@ Local Linux development checkout with Python 3.12.14, pytest 9.2.0, FastAPI 0.14
 | Check | Expected | Observed |
 |---|---|---|
 | P focused | Pin current outputs independently of proposed policy | PASS 44/44 including solve, explain and check-lock |
-| P full | No regressions, including the 13-seat case | PASS 402/402 and four subtests. One AnyIO pytest deprecation warning |
+| P full | No regressions, including the 13-seat case | PASS 402/402 and four subtests. One AnyIO pytest deprecation warning. See timing note below |
 | Offline golden evaluation | Compare the 24 synthetic CVs and six positions with fixture labels | PASS top-1 and top-3 both 19/19, MRR 1.0, placement 18/18, coverage 18/19, expected unassigned 5/5. Default offline-concept-encoder and hybrid-v1 weights |
 | L broad filter | No matching failures | 30 passed, 397 assertions. One unrelated AttendanceMysqlConcurrencyTest skipped on SQLite because “matching” appears in its method name |
 | L matching classes only | Verify actual matching suites without incidental name matches | PASS 26/26, 309 assertions with `php vendor/bin/phpunit --filter 'Tests\\Feature\\Matching'` |
 | F clean install, Matching and production build | Install lock file, render localized results and recover from errors, compile | PASS 330 packages installed, 9/9 tests and successful build. Vite warned about chunks over 500 kB |
 | Chromium 156.0.8078.79 | English LTR and Arabic RTL loading, error, keyboard retry, open and dismiss | PASS 2/2 locales with synthetic API responses |
-| Chromium disclosure | Tab to the summary and activate with Enter | FAIL 0/2 reachable. Pointer expansion showed expected evidence in 2/2 |
-| Git diff check against source | Clean whitespace and tests/docs only | PASS |
+| Modal regression | `npm test -- Modal` and the bilingual Matching tests | PASS 35/35 modal tests. Both Matching keyboard cases failed before the selector change and passed afterwards |
+| Chromium disclosure | Reach the summary in both directions, expand and close it, restore focus | PASS 2/2 locales after the fix. Previously 0/2 reachable. Pointer expansion also passed in both |
+| Git diff check against source | Clean whitespace and only the authorized modal change, tests and report | PASS |
+
+The first concurrent verification run passed 401/402 Python tests. The existing `test_queued_items_do_not_time_out_waiting_for_semaphore` returned fallback evidence for some simulated calls with a 40 ms timeout. The full suite passed when run alone on the same commit with no changes to Python, tests or timeouts. Timing under contention remains a test reliability risk.
 
 ### Browser replay
 
 Use an isolated Vite session and mount MatchingPlacementsPage under BrowserRouter with the normal i18n initializer. Mock only the shell and HTTP boundary. In each language use the program and completed run shape in the F test above with one completed position, no locks, one all_ineligible row, no alternatives and the major summary. Open the run by program and run query parameters.
 
 1. Delay the program list, check the loading text and document direction, then respond with HTTP 503. Tab to retry, press Enter and return the program list and run data successfully.
-2. Tab to the sample row's details button and press Enter. Verify the localized exclusion heading. Starting on Close, press Tab twice and Shift+Tab. Focus stays on Close. In this case there is no lock selector, and the focus trap in `components/ui/Modal.jsx` omits the native summary element.
-3. Click “Eligibility checks” or “نتائج التحقق من الأهلية” to verify the English service message. Escape closes the dialog. A passing retest must reach and expand this disclosure using the keyboard alone in both languages.
+2. Tab to the sample row's details button and press Enter. Verify the localized exclusion heading. From Close, press Tab twice and then Shift+Tab twice. Focus should cycle between Close and “Eligibility checks” or “نتائج التحقق من الأهلية” in both directions. Previously focus stayed on Close because the dialog has no lock selector and the focus trap omitted the summary.
+3. Tab to the summary and press Enter. Check the English service message. Press Space to collapse, verify the message is hidden, then click the summary to reopen. Escape must close the dialog and restore focus to the opening button.
 
 ### Limits and recovery
 
 These are separate contract tests. Connected Laravel, worker, FastAPI and authenticated HR staging, disposable MySQL concurrency, real BGE-M3 embeddings, external explanation services and production data remain unverified. No persistence or locking behavior changed. The small synthetic sample cannot establish real-world accuracy or review volume.
 
-No rollout occurred. Exercised recovery by clearing only the hard rule on the controlled request and by retrying the failed UI read. Neither is a production workaround. Discarding this branch leaves the original runtime intact. Preserve this evidence, obtain an authorized keyboard fix from the frontend owner and repeat the failed browser procedure. Proceed to Phase 1 only after the gate passes on a merged or explicitly approved base.
+No rollout occurred. Exercised recovery by clearing only the hard rule on the controlled request and by retrying the failed UI read. Neither is a production workaround. Reverting the isolated accessibility commit would restore the old focus loop without changing stored results. No rollback was needed.
 
-**HOLD** — keyboard-only HR reviewers cannot inspect the exclusion evidence.
+**GO** — the Phase 0 baseline is reproducible and the previously blocked keyboard path passed in both languages. Begin Phase 1 only from the merged commit or an explicitly approved base. This verdict does not authorize production use.
