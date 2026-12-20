@@ -132,9 +132,7 @@ export default function DashboardPage() {
                                 ))}
                             </ul>
                         )}
-                        {!error && openTaskCount > taskDeadline.length && (
-                            <Link to="/trainee/training-programs">{t("dashboard.viewAllTasks")}</Link>
-                        )}
+                        <Link to="/trainee/training-programs">{t("dashboard.viewAllTasks")}</Link>
                     </div>
                 </section>
             </Card>
