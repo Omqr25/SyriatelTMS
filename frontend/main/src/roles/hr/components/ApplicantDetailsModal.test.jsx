@@ -13,3 +13,21 @@ it.each(['pending', 'assigned', 'qualified', 'for interview', 'interviewed', 'ac
   expect(!!screen.queryByRole('button', { name: 'applicants.assignToDept' })).toBe(status === 'pending');
   if (status === 'active') expect(screen.getByRole('link').getAttribute('href')).toBe('/hr/trainees');
 });
+
+it.each(['pending', 'qualified', 'accepted', 'active'])('keeps the same grid and hides HR actions when reading a %s applicant', (status) => {
+  const applicant = { id: 1, status, full_name: 'Applicant' };
+  const modal = (readOnly) => (
+    <MemoryRouter>
+      <ApplicantDetailsModal applicant={applicant} readOnly={readOnly} extraDetails={<p>Submitted answer</p>} />
+    </MemoryRouter>
+  );
+  const { container, rerender } = render(modal(false));
+  const grid = container.querySelector('dl').className;
+  rerender(modal(true));
+  expect(container.querySelector('dl').className).toBe(grid);
+  expect(screen.getByText('Submitted answer')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'label.cv' }).disabled).toBe(false);
+  expect(screen.queryByText('applicants.assignToDept')).toBeNull();
+  expect(screen.queryByText('applicants.scheduleInterview')).toBeNull();
+  expect(screen.queryByRole('link')).toBeNull();
+});

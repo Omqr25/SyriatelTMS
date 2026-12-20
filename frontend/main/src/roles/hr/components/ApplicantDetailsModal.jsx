@@ -24,7 +24,7 @@ export default function ApplicantDetailsModal({
       onClose={onClose}
     > 
       
-      <dl className={`${styles.grid} ${readOnly ? styles.historical : ""}`}>
+      <dl className={styles.grid}>
 
           <div>
           <dt>{c("label.status")}</dt>
