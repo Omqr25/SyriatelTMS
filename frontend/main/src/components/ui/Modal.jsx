@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { DialogFeedbackSlot } from '../../feedback/BellFeedback';
 import styles from './Modal.module.css';
 
 export default function Modal({
@@ -117,6 +118,7 @@ export default function Modal({
             </button>
           )}
         </header>
+        <DialogFeedbackSlot layer={zIndex} />
         <div className={styles.body}>{children}</div>
         {footer && <footer className={styles.footer}>{footer}</footer>}
       </div>
