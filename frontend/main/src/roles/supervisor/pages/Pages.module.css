@@ -5,3 +5,12 @@
 .muted { color: var(--ink-500); }
 .id { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 700; color: var(--red-700); }
 .searchCard { padding: 16px; }
+
+/* Reserve the shell's floating-action space outside the scrolling list. */
+[data-page-scroll-frame]:has(.announcements > [data-floating-action]) {
+  max-block-size: calc(100dvh - var(--page-action-space) - 8px);
+}
+
+.announcements {
+  margin-block-end: calc(-1 * var(--page-action-space, 0px));
+}

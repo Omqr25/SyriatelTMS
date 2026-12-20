@@ -22,10 +22,6 @@
   gap: clamp(14px, 3vw, 40px);
   min-height: 140px;
   padding: 22px 3% 22px 46%;
-  background-image: url("./banner.svg"), linear-gradient(138deg, white 82%, #fff8f8 90%, #fbeaea 90%, white);
-  background-repeat: no-repeat;
-  background-position: left center, center;
-  background-size: 64% 100%, cover;
 }
 
 .banner:dir(ltr) { flex-direction: row-reverse; justify-content: space-between; }
@@ -50,10 +46,8 @@
   position: absolute;
   inset: -1px -1px -1px auto;
   width: 24px;
-  border-right: 5px solid transparent;
+  border-right: 5px solid var(--red-600);
   border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-  background: linear-gradient(#c40000 15%, #e40008 58%, var(--red-200) 83%, transparent) border-box;
-  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
 }
 
@@ -62,18 +56,6 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-}
-
-.art::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: clamp(148px, 19cqi, 250px);
-  aspect-ratio: 250 / 156;
-  border-top-left-radius: inherit;
-  background: url("./ribbons.svg") left top / contain no-repeat;
-  mask-image: radial-gradient(ellipse 96% 96% at top left, black 62%, transparent);
 }
 
 .art svg {
@@ -123,9 +105,9 @@
   line-height: 1.55;
 }
 
-.publisher { background: linear-gradient(90deg, var(--ink-100) 70%, var(--red-100)); gap: 8px; flex-wrap: nowrap; }
+.publisher { background: var(--ink-100); gap: 8px; flex-wrap: nowrap; }
 .publisher svg { flex: none; color: var(--red-700); }
-.audience { background: linear-gradient(115deg, #b40000, #ea0000); color: white; margin-inline-start: auto; }
+.audience { background: var(--red-600); color: white; margin-inline-start: auto; }
 .footer {
   margin-block-start: 4px;
   padding-block-start: 10px;
@@ -144,17 +126,12 @@
   box-shadow: var(--shadow-sm), var(--shadow-md);
 }
 
-[data-theme="dark"] .banner {
-  background-image: url("./banner.svg");
-}
-
 [data-theme="dark"] :is(.banner, .art) svg {
   color: var(--red-700);
   filter: none;
 }
 
 @container (max-width: 620px) {
-  .art::before { width: 102px; }
   .art svg { left: 52px; top: 44px; width: 44px; }
   .content { padding: 12px 20px 16px 16px; gap: 10px; }
   .badges { min-height: 66px; padding-left: 84px; gap: 6px; align-content: center; }
@@ -165,7 +142,7 @@
 }
 
 @media (max-width: 850px) {
-  .banner { padding: 18px 18px 18px 32%; min-height: 120px; background-size: 54% 100%, cover; }
+  .banner { padding: 18px 18px 18px 32%; min-height: 120px; }
   .banner svg { width: 48px; }
 }
 
@@ -174,13 +151,6 @@
   .banner {
     display: block;
     padding: 18px 18px 46px;
-    background-position: left bottom, center;
-    background-size: 92% 36px, cover;
-  }
-  [data-theme="dark"] .banner {
-    background-image: linear-gradient(to top, transparent, var(--surface) 36px), url("./banner.svg");
-    background-size: cover, 92% 36px;
-    background-position: left bottom;
   }
   .banner svg { float: inline-start; width: 36px; margin-inline-end: 10px; }
   .banner h2 { font-size: clamp(20px, 6vw, 24px); }

@@ -3,6 +3,7 @@ import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
+import styles from "./Pages.module.css";
 import { Megaphone } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,17 +47,17 @@ export default function AnnouncementsPage() {
   };
 
   return (
-    <div className={layout.stack} data-page-scroll="">
+    <div className={`${layout.stack} ${styles.announcements}`} data-page-scroll="">
       {loading ? <Loading /> : <>
         <AnnouncementList>
-          <FloatingActionButton icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
-            {t("announcements.send")}
-          </FloatingActionButton>
           {cards.items.map((a) => (
             <AnnouncementCard key={a.id} announcement={a} audience={t("announcements.assignedTrainees")} />
           ))}
         </AnnouncementList>
         <Pagination {...cards.pagination} />
+        <FloatingActionButton icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
+          {t("announcements.send")}
+        </FloatingActionButton>
 
         {showAdd && (
           <GuardedFormModal
