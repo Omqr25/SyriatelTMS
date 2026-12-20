@@ -11,6 +11,16 @@ use App\Enums\TrainingProgramStatus;
  */
 class TrainingProgramFactory extends Factory
 {
+    public function recruiting(): static
+    {
+        return $this->state([
+            'application_start_date' => today()->subWeek(),
+            'application_end_date' => today()->addDay(),
+            'start_date' => today()->addWeek(),
+            'end_date' => today()->addMonth(),
+        ]);
+    }
+
     /**
      * Define the model's default state.
      *

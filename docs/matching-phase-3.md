@@ -2,7 +2,7 @@
 
 This is a development workflow for synthetic cycles. Phases [0](matching-phase-0.md),
 [1](matching-phase-1.md) and [2](matching-phase-2.md) merged in #221, #228 and #229.
-The original checkout was 37a9b68. The changes through the updated base 4cbca21
+The original checkout was 37a9b68. The changes through the updated base 6e5f5ae
 are frontend-only. The Phase 2 contract and its test-only registry still apply.
 HR owns operational approval of both the registry and review policy.
 

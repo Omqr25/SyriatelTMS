@@ -41,8 +41,8 @@ class MatchingPositionTest extends TestCase
 
     public function test_positions_are_hr_only_scoped_to_a_cycle_and_queue_embedding_on_create(): void
     {
-        $program = TrainingProgram::factory()->create();
-        $other = TrainingProgram::factory()->create();
+        $program = TrainingProgram::factory()->recruiting()->create();
+        $other = TrainingProgram::factory()->recruiting()->create();
         $department = Department::factory()->create();
         $url = $this->url($program);
         $fields = [
@@ -224,7 +224,7 @@ class MatchingPositionTest extends TestCase
 
     private function position(): Position
     {
-        return TrainingProgram::factory()->create()->positions()->create([
+        return TrainingProgram::factory()->recruiting()->create()->positions()->create([
             'title' => 'Networks',
             'description' => 'Plan network upgrades.',
             'department_id' => Department::factory()->create()->id,

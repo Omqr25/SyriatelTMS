@@ -40,10 +40,7 @@ trait MatchingReviewFixtures
         ]);
         $this->hr = $this->reviewer();
         $this->actingAs($this->hr, 'api');
-        $this->program = TrainingProgram::factory()->create([
-            'application_start_date' => today()->subWeek(), 'application_end_date' => today()->addDay(),
-            'start_date' => today()->addWeek(), 'end_date' => today()->addMonth(),
-        ]);
+        $this->program = TrainingProgram::factory()->recruiting()->create();
         $this->applicant = Application::factory()->forProgram($this->program)->create([
             'academic_major' => 'Invented Degree', 'technical_skills' => 'JavaScript', 'gpa' => 65,
             'extraction_status' => 'completed', 'cv_structured_data' => ['skills' => ['private-extraction']],

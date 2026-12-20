@@ -131,10 +131,7 @@ class MatchingReviewTest extends TestCase
         $this->postJson("$path/approve", $this->body($case))->assertForbidden();
         $this->postJson("$this->url/assessments")->assertForbidden();
         $this->actingAs($this->hr, 'api');
-        $other = TrainingProgram::factory()->create([
-            'application_start_date' => today()->subWeek(), 'application_end_date' => today()->addDay(),
-            'start_date' => today()->addWeek(), 'end_date' => today()->addMonth(),
-        ]);
+        $other = TrainingProgram::factory()->recruiting()->create();
         $this->postJson("/api/v1/training-programs/$other->id/matching/reviews/{$case['id']}/approve", $this->body($case))
             ->assertConflict();
         $this->postJson("$path/approve", $this->body($case), ['X-Training-Program' => $other->id])

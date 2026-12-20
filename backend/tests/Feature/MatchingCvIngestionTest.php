@@ -249,7 +249,7 @@ class MatchingCvIngestionTest extends TestCase
         Storage::disk('private')->put($path, self::CV);
 
         return Application::factory()->create($attributes + [
-            'training_program_id' => $attributes['training_program_id'] ?? TrainingProgram::factory(),
+            'training_program_id' => $attributes['training_program_id'] ?? TrainingProgram::factory()->recruiting(),
             'full_name' => 'Private Name',
             'national_id_number' => '12345678901',
             'email' => fake()->unique()->safeEmail(),
