@@ -1520,3 +1520,231 @@ def test_phase_zero_skill_credit_is_for_normalized_phrases_only(client):
     result = _allocation(client, "solve", candidates=[candidate], positions=[position])
     assigned, = result["assignments"]
     assert assigned["score_breakdown"]["required_skills_lexical"] == 0.5
+
+
+ASSESS = "/api/v1/allocations/assess"
+
+
+@pytest.fixture
+def shadow(client, monkeypatch):
+    monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", True)
+
+    def evaluate(candidates, positions):
+        body = _allocation(client, "assess", policy_version="shadow-v1",
+                           candidates=candidates, positions=positions)
+        assert set(body) == {"pairs"}
+        assert len(body["pairs"]) == len(candidates) * len(positions)
+        return body["pairs"]
+
+    return evaluate
+
+
+@pytest.mark.parametrize("major", [
+    "AI", "Invented Degree", "Intelligent Systems Engineering", "Machine Learning",
+])
+@pytest.mark.parametrize("similarity", [0.0, 1.0])
+def test_shadow_unknowns_survive_without_suggestions(shadow, major, similarity):
+    candidate = _ai_candidate(major)
+    position = {**_sample_position(), "constraints": AI_RULE}
+    for facet in candidate["vectors"]:
+        candidate["vectors"][facet] = [similarity, 1 - similarity]
+        position["vectors"][facet] = [1.0, 0.0]
+    pair, = shadow([candidate], [position])
+    assert pair == {
+        "candidate_id": "c1", "position_id": "p1", "policy_version": "shadow-v1",
+        "state": "needs_review", "primary_reason": "required_majors",
+        "rules": [{
+            "rule": "required_majors", "state": "needs_review",
+            "reason": "unresolved_major", "evidence_source": "metadata.major",
+            "match_method": "exact_term", "keyword_index": None,
+        }],
+    }
+
+
+@pytest.mark.parametrize("metadata,rule,state", [
+    ({"gpa": 65}, {"min_gpa": 80}, "ineligible"),
+    ({"gpa": 80}, {"min_gpa": 80}, "eligible"),
+    ({"gpa": 0}, {"min_gpa": 0}, "eligible"),
+    ({"gpa": 0}, {"min_gpa": 80}, "ineligible"),
+    ({"year_of_study": 2}, {"min_year_of_study": 3}, "ineligible"),
+    ({"year_of_study": 3}, {"min_year_of_study": 3}, "eligible"),
+    ({"city": "damascus"}, {"allowed_cities": ["damascus"]}, "eligible"),
+    ({"city": "aleppo"}, {"allowed_cities": ["damascus"]}, "ineligible"),
+    ({"full_time_commitment": False}, {"requires_full_time_commitment": True}, "ineligible"),
+    ({"full_time_commitment": True}, {"requires_full_time_commitment": True}, "eligible"),
+    ({"major": "ai"}, {"required_majors": ["Physics", "AI"]}, "eligible"),
+    ({"major": "الذَّكاء الاصطناعي"}, {"required_majors": ["الذكاء الاصطناعي"]}, "eligible"),
+    ({"major": "AI Engineering"}, {"required_majors": ["AI"]}, "needs_review"),
+    ({"major": "AI", "field": AI_DEGREE}, AI_RULE, "needs_review"),
+    ({"major": None, "field": AI_DEGREE}, AI_RULE, "eligible"),
+    ({"major": " ", "field": AI_DEGREE}, AI_RULE, "eligible"),
+    ({"major": "unknown", "field": AI_DEGREE}, AI_RULE, "needs_review"),
+    ({"technical_skills": ["JavaScript"]}, {"must_have_keywords": ["Java"]}, "needs_review"),
+    ({"technical_skills": ["C++"]}, {"must_have_keywords": ["C"]}, "needs_review"),
+    ({"additional_info": "I use it daily"}, {"must_have_keywords": ["IT"]}, "needs_review"),
+    ({"technical_skills": ["it"]}, {"must_have_keywords": ["IT"]}, "needs_review"),
+    ({"technical_skills": ["No Python experience"]}, {"must_have_keywords": ["Python"]}, "needs_review"),
+    ({"technical_skills": ["python"]}, {"must_have_keywords": ["Python"]}, "eligible"),
+    ({"technical_skills": ["Python"], "additional_info": "No Python experience"},
+     {"must_have_keywords": ["Python"]}, "needs_review"),
+    ({"technical_skills": ["بايثون"], "additional_info": "لا أجيد بايثون"},
+     {"must_have_keywords": ["بايثون"]}, "needs_review"),
+] + [
+    ({field: value}, {rule: constraint}, "needs_review")
+    for field, rule, constraint, invalid in [
+        ("city", "allowed_cities", ["damascus"], ["Damascus", "invented"]),
+        ("gpa", "min_gpa", 80, [-1, 101, False]),
+        ("year_of_study", "min_year_of_study", 3, [0, 7, 2.5, True]),
+        ("full_time_commitment", "requires_full_time_commitment", True, [0, 1, "yes"]),
+    ] for value in [None, "", "unknown", *invalid]
+])
+def test_shadow_evidence(shadow, metadata, rule, state):
+    candidate = _sample_candidate()
+    candidate["metadata"].update(metadata)
+    pair, = shadow([candidate], [{**_sample_position(), "constraints": rule}])
+    result, = pair["rules"]
+    assert pair["state"] == result["state"] == state
+    assert pair["primary_reason"] == (None if state == "eligible" else result["rule"])
+    if "field" in metadata and state == "eligible":
+        assert result["evidence_source"] == "metadata.field"
+
+
+def test_shadow_complete_batch_precedence_and_permutations(shadow):
+    candidate = _ai_candidate("Invented Degree")
+    candidate["metadata"].update(gpa=65, year_of_study=3, technical_skills=["Python"])
+    candidate["parsed_cv"]["skills"] = ["SQL"]
+    conflict = _sample_candidate("c2")
+    conflict["metadata"].update(gpa=65, full_time_commitment=True)
+    conflict["conflicting_rules"] = ["min_gpa", "requires_full_time_commitment"]
+    required = {**_sample_position(), "constraints": {
+        "allowed_cities": ["damascus"], "min_gpa": 80, "min_year_of_study": 3,
+        "requires_full_time_commitment": True, **AI_RULE, "must_have_keywords": ["Python", "SQL"],
+    }}
+    scoring_only = {**_sample_position("p2"), "responsibilities": AI_DEGREE,
+                    "required_skills": ["SQL"], "preferred_skills": ["Java"], "constraints": {}}
+
+    def by_id(candidates, positions):
+        return {(p["candidate_id"], p["position_id"]): p for p in shadow(candidates, positions)}
+
+    pairs = by_id([candidate, conflict], [required, scoring_only])
+    assert len(pairs) == 4
+    assert pairs == by_id([conflict, candidate], [scoring_only, required])
+    assert pairs["c1", "p2"]["state"] == "eligible"
+    assert pairs["c1", "p2"]["rules"] == []
+    pair = pairs["c1", "p1"]
+    assert (pair["state"], pair["primary_reason"]) == ("ineligible", "min_gpa")
+    assert [(r["rule"], r["reason"], r["keyword_index"]) for r in pair["rules"]] == [
+        ("allowed_cities", "missing_or_invalid", None),
+        ("min_gpa", "below_minimum", None),
+        ("min_year_of_study", "matched", None),
+        ("requires_full_time_commitment", "missing_or_invalid", None),
+        ("required_majors", "unresolved_major", None),
+        ("must_have_keywords", "matched", 0),
+        ("must_have_keywords", "unverified_keyword", 1),
+    ]
+    other = pairs["c2", "p1"]
+    assert (other["state"], other["primary_reason"]) == ("needs_review", "allowed_cities")
+    assert [r["rule"] for r in other["rules"] if r["reason"] == "conflicting_evidence"] == [
+        "min_gpa", "requires_full_time_commitment",
+    ]
+
+
+def test_shadow_is_read_only_and_disable_restores_contract(client, monkeypatch):
+    candidate = _ai_candidate()
+    position = {**_sample_position(), "constraints": AI_RULE}
+    batch = {"candidates": [candidate], "positions": [position]}
+    request = {**batch, "policy_version": "shadow-v1"}
+
+    def legacy():
+        return (
+            _allocation(client, "solve", **batch),
+            _allocation(client, "check-lock", candidate=candidate, position=position, weights={}),
+        )
+
+    assert client.post(ASSESS, json=request, headers=AUTH_HEADERS).status_code == 404
+    before = legacy()
+    assert before[1] == {"failed_rules": MAJOR_FAILURE, "score": 1.0}
+    monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", True)
+    assert client.post(ASSESS, json=request).status_code == 401
+    with monkeypatch.context() as patch:
+        def forbidden(*args, **kwargs):
+            pytest.fail("Assessment must not score, assign, explain or write files")
+
+        patch.setattr("app.services.solver.solve_allocations", forbidden)
+        patch.setattr("app.api.v1.allocations.score_pairs", forbidden)
+        patch.setattr("app.services.explainer.explain_allocations", forbidden)
+        patch.setattr("pathlib.Path.write_text", forbidden)
+        patch.setattr("pathlib.Path.write_bytes", forbidden)
+        pair, = _allocation(client, "assess", **request)["pairs"]
+        assert pair["state"] == "needs_review"
+        assert "needs_review" not in pair and "assignments" not in pair
+    assert legacy() == before
+    monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", False)
+    assert client.post(ASSESS, json=request, headers=AUTH_HEADERS).status_code == 404
+    assert legacy() == before
+
+
+def test_shadow_invalid_batch_never_returns_partial_success(client, shadow):
+    candidate = _ai_candidate()
+    position = {**_sample_position(), "constraints": AI_RULE}
+    batch = {"candidates": [candidate], "positions": [position]}
+    request = {**batch, "policy_version": "shadow-v1"}
+    for bad in (
+        batch, {**request, "policy_version": "future"}, {**request, "registry_version": "unknown"},
+        {**request, "candidates": [candidate, candidate]}, {**request, "positions": [position, position]},
+        {**request, "candidates": []}, {**request, "locked_overrides": []},
+        {**request, "positions": [{**position, "constraints": {"allowed_cities": ["invalid"]}}]},
+        {**request, "positions": [{**position, "constraints": {"min_gpa": False}}]},
+        {**request, "positions": [{**position, "constraints": {"required_major": ["AI"]}}]},
+    ):
+        response = client.post(ASSESS, json=bad, headers=AUTH_HEADERS)
+        assert response.status_code == 422
+        assert "pairs" not in response.json()
+
+
+def test_shadow_ingest_keeps_missing_declarations_separate_from_cv(client, shadow, monkeypatch):
+    candidate = _sample_candidate()
+    candidate["metadata"].update(full_time_commitment=None, gpa=None, year_of_study=None)
+    captured = []
+    original = candidate_routes.build_candidate_vectors
+
+    def capture(metadata, parsed_cv, model):
+        captured.append(metadata)
+        return original(metadata, parsed_cv, model)
+
+    monkeypatch.setattr(candidate_routes, "build_candidate_vectors", capture)
+    response = client.post(
+        "/api/v1/candidates/ingest", headers=AUTH_HEADERS,
+        files={"cv_file": ("cv.docx", make_docx(), "application/octet-stream")},
+        data={"metadata": json.dumps(candidate["metadata"])},
+    )
+    assert response.status_code == 200
+    metadata, = captured
+    assert metadata.full_time_commitment is metadata.gpa is metadata.year_of_study is None
+    candidate["parsed_cv"] = response.json()["parsed_cv"]
+    assert "Python" in candidate["parsed_cv"]["skills"]
+    pair, = shadow([candidate], [{**_sample_position(), "constraints": {
+        "required_majors": ["Computer Science"], "must_have_keywords": ["Python"],
+        "requires_full_time_commitment": True, "min_gpa": 0, "min_year_of_study": 1,
+    }}])
+    assert pair["state"] == "needs_review"
+    assert [rule["reason"] for rule in pair["rules"]] == ["missing_or_invalid"] * 5
+
+
+def test_shadow_multiple_failures_and_score_warnings_are_independent(client, shadow):
+    candidate = _ai_candidate()
+    candidate["metadata"].update(city="homs", gpa=65, full_time_commitment=False)
+    position = {**_sample_position(), "constraints": {
+        "allowed_cities": ["damascus"], "min_gpa": 80, "requires_full_time_commitment": True,
+        "required_majors": ["AI"],
+    }}
+    pair, = shadow([candidate], [position])
+    assert pair["primary_reason"] == "allowed_cities"
+    assert [rule["reason"] for rule in pair["rules"]] == [
+        "city_not_allowed", "below_minimum", "commitment_declined", "matched",
+    ]
+    position["constraints"] = {"required_majors": ["AI"]}
+    pair, = shadow([candidate], [position])
+    assigned, = _allocation(client, "solve", candidates=[candidate], positions=[position])["assignments"]
+    assert assigned["needs_review"] is True  # Low CV completeness
+    assert pair["state"] == "eligible" and pair["primary_reason"] is None

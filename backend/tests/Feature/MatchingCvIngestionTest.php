@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\IngestApplicationCvJob;
 use App\Models\Application;
 use App\Models\TrainingProgram;
+use App\Services\Matching\CandidateMetadata;
 use App\Services\Matching\MatchingServiceException;
 use App\Services\MatchingServiceClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -120,6 +121,20 @@ class MatchingCvIngestionTest extends TestCase
 
         $this->ingest($application);
         Http::assertSentCount(1);
+    }
+
+    public function test_shadow_extraction_does_not_fill_in_a_missing_commitment(): void
+    {
+        config(['services.matching.shadow_enabled' => true]);
+        $application = $this->application(['commitment' => null]);
+        Http::fake([self::INGEST_URL => Http::response($this->completedResponse($application))]);
+
+        $this->ingest($application);
+        Http::assertSent(fn (Request $request) => str_contains($request->body(), '"full_time_commitment":null'));
+        $this->assertSame('completed', $application->refresh()->extraction_status);
+        $this->assertNull(CandidateMetadata::allocationPayload($application)['metadata']['full_time_commitment']);
+        config(['services.matching.shadow_enabled' => false]);
+        $this->assertFalse(CandidateMetadata::for($application)['full_time_commitment']);
     }
 
     public function test_ocr_and_permanent_rejection_leave_no_vectors_or_upstream_error_body(): void

@@ -11,8 +11,10 @@ from app.schemas.allocation import (
     LockCheckRequest,
     LockCheckResponse,
 )
+from app.schemas.assessment import AssessmentRequest, AssessmentResponse
 from app.services import explainer as explainer_service
 from app.services import solver as solver_service
+from app.services.assessment import assess
 from app.services.constraints import evaluate_eligibility
 from app.services.scorer import score_pairs
 
@@ -28,6 +30,19 @@ def _resolve_model_version(request: Request) -> str:
     if isinstance(state_version, str) and state_version and state_version != "none":
         return state_version
     return settings.EMBEDDING_MODEL
+
+
+def _require_shadow() -> None:
+    if not settings.ELIGIBILITY_SHADOW_ENABLED:
+        raise HTTPException(status_code=404, detail="shadow_disabled")
+
+
+@router.post("/assess", dependencies=[Depends(_require_shadow)])
+def assess_allocations(payload: AssessmentRequest) -> AssessmentResponse:
+    try:
+        return assess(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="invalid_assessment_batch") from exc
 
 
 @router.post("/check-lock")

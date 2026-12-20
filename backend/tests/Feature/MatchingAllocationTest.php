@@ -121,6 +121,29 @@ class MatchingAllocationTest extends TestCase
         $this->assertSame('', $metadata['field']);
     }
 
+    public function test_shadow_preserves_unknown_evidence_and_verified_negatives(): void
+    {
+        config(['services.matching.shadow_enabled' => true]);
+        $application = new Application;
+        foreach ([
+            [null, null], ['', null], ['unknown', null], ['yes', null], [2, null],
+            [false, false], [0, false], ['0', false], [true, true], [1, true], ['1', true],
+        ] as [$value, $expected]) {
+            $application->setRawAttributes(['commitment' => $value, 'gpa' => '0']);
+            $metadata = CandidateMetadata::allocationPayload($application)['metadata'];
+            $this->assertSame($expected, $metadata['full_time_commitment']);
+            $this->assertSame(0.0, $metadata['gpa']);
+        }
+        foreach ([null, '', 'unknown', false, -1, 101] as $invalid) {
+            $application->setRawAttributes(['gpa' => $invalid, 'city' => 'unknown', 'year_of_study' => 'unknown']);
+            $metadata = CandidateMetadata::for($application);
+            $this->assertNull($metadata['full_time_commitment']);
+            $this->assertNull($metadata['gpa']);
+            $this->assertNull($metadata['city']);
+            $this->assertNull($metadata['year_of_study']);
+        }
+    }
+
     public function test_hr_can_queue_only_one_run_per_cycle_without_contacting_fastapi(): void
     {
         $program = $this->recruitingProgram();

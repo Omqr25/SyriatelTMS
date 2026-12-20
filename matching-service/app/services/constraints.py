@@ -72,7 +72,7 @@ class _PreparedCandidate:
     city_norm: str
     gpa: float | None
     year_of_study: int | None
-    full_time_commitment: bool
+    full_time_commitment: bool | None
     effective_major_display: str
     effective_major_norm: str
     corpus_chunks_norm: tuple[str, ...]
@@ -124,7 +124,10 @@ def _prepare_candidate(candidate: CandidateForAllocation) -> _PreparedCandidate:
         city_norm=normalize_text(meta.city),
         gpa=meta.gpa,
         year_of_study=meta.year_of_study,
-        full_time_commitment=meta.full_time_commitment is True,
+        # Only the legacy contract treats an omitted commitment as affirmative.
+        full_time_commitment=(
+            meta.full_time_commitment if "full_time_commitment" in meta.model_fields_set else True
+        ),
         effective_major_display=effective_major_display,
         effective_major_norm=effective_major_norm,
         corpus_chunks_norm=build_candidate_corpus_segments(candidate),

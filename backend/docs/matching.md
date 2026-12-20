@@ -64,3 +64,9 @@ Generation waits for every pending CV in the eligible application pool. The work
 When HR saves a lock, Laravel checks the current applicant and position using FastAPI’s `POST /api/v1/allocations/check-lock`. Unmet eligibility rules or a score below the minimum require HR to review the warning, enter a reason (up to 500 characters) and confirm. The reason is visible on the active lock and is removed when the lock is deleted or replaced. This check runs when saving a lock. Review existing locks after changing requirements.
 
 Deploy the matching service first, run Laravel migrations and update the web app and matching worker together. Existing locks keep their current behavior and have no recorded reason.
+
+## Shadow eligibility
+
+The [Phase 1 internal assessment contract and verification guide](../../docs/matching-phase-1.md)
+covers the disabled-by-default `ELIGIBILITY_SHADOW_ENABLED` switch, synthetic comparisons
+and recovery. Existing placement generation and lock checks continue to use the legacy policy.
