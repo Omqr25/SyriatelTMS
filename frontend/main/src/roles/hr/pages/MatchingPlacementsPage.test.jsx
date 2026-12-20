@@ -236,7 +236,15 @@ it.each([
   fireEvent.click(await screen.findByRole("button", { name: /Sample/ }));
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByText(heading)).toBeTruthy();
-  fireEvent.click(dialog.getByText(i18n.t("matching:detail.eligibilityChecks")));
+  const close = dialog.getByRole("button");
+  const summary = dialog.getByText(i18n.t("matching:detail.eligibilityChecks"));
+  expect(document.activeElement).toBe(close);
+  expect(fireEvent.keyDown(close, { key: "Tab" })).toBe(true);
+  fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(summary);
+  fireEvent.keyDown(summary, { key: "Tab" });
+  expect(document.activeElement).toBe(close);
+  fireEvent.click(summary);
   expect(dialog.getByText(reason).closest("details").open).toBe(true);
 });
 
