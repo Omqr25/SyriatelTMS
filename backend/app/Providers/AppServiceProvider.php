@@ -107,9 +107,9 @@ class AppServiceProvider extends ServiceProvider
 
         Mail::extend('gmail-api', fn (array $config) => new GmailApiTransport($config));
 
-        if ($proxies = array_diff(config('app.trusted_proxy_ips'), ['REMOTE_ADDR', '*', '**', '0.0.0.0/0', '::/0'])) {
+        if ($proxies = config('app.trusted_proxy_ips')) {
             TrustProxies::at($proxies);
-            TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_FOR);
+            TrustProxies::withHeaders(Request::HEADER_X_FORWARDED_PROTO);
         }
 
         URL::forceRootUrl(config('app.url'));
