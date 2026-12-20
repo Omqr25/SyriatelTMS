@@ -79,7 +79,9 @@
   min-inline-size: 0;
 }
 
-.body > :is(h4, p) { text-align: match-parent; }
+/* The card follows the interface. The heading and paragraph use dir="auto" for bidi text. */
+.card:dir(ltr) .body > :is(h4, p) { text-align: left; }
+.card:dir(rtl) .body > :is(h4, p) { text-align: right; }
 
 .body h4 {
   font-size: clamp(1.05rem, 2vw, 1.25rem);
