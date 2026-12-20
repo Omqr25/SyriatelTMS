@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Str;
 
 class Application extends Model
 {
@@ -26,7 +27,7 @@ class Application extends Model
     public const MIN_ADMISSION_ENGLISH_SCORE = 45;
 
     public const MATCHING_FIELDS = [
-        'cv_hash', 'extraction_status', 'extraction_error', 'cv_structured_data',
+        'matching_revision', 'cv_hash', 'extraction_status', 'extraction_error', 'cv_structured_data',
         'cv_embeddings', 'embedding_model_version',
     ];
 
@@ -43,6 +44,16 @@ class Application extends Model
 
     protected static function booted(): void
     {
+        static::updating(function (Application $application) {
+            if (! $application->isDirty('matching_revision') && $application->isDirty([
+                ...self::MATCHING_FIELDS, 'cv', 'status', 'training_program_id',
+                'academic_major', 'field_of_study', 'technical_skills', 'additional_info', 'university',
+                'city', 'gpa', 'year_of_study', 'commitment',
+            ])) {
+                $application->matching_revision = (string) Str::uuid();
+            }
+        });
+
         static::creating(function (Application $application) {
             if (! $application->applicant_identity_id) {
                 $application->applicant_identity_id = ApplicantIdentity::create(Arr::only($application->getAttributes(), ApplicantIdentity::PROFILE))->id;

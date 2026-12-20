@@ -119,8 +119,15 @@ class MatchingCvIngestionTest extends TestCase
         $this->assertEquals($response['vectors'], $application->cv_embeddings);
         $this->assertArrayNotHasKey('cv_structured_data', $application->toArray());
 
+        $revision = $application->matching_revision;
+        $this->assertNotNull($revision);
+        $this->assertArrayNotHasKey('matching_revision', $application->toArray());
         $this->ingest($application);
         Http::assertSentCount(1);
+        $this->assertSame($revision, $application->refresh()->matching_revision);
+
+        (new IngestApplicationCvJob($application->id, force: true))->handle(app(MatchingServiceClient::class));
+        $this->assertNotSame($revision, $application->refresh()->matching_revision);
     }
 
     public function test_shadow_extraction_does_not_fill_in_a_missing_commitment(): void

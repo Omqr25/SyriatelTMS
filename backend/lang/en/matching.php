@@ -1,6 +1,19 @@
 <?php
 
 return [
+    'assessment_queued' => 'Eligibility assessment queued.',
+    'assessment_completed' => 'Eligibility assessment complete.',
+    'assessment_required' => 'Complete a new eligibility assessment before reviewing cases.',
+    'assessment_pending' => 'An eligibility assessment is already in progress.',
+    'assessment_unavailable' => 'Check the assessment inputs, policy and terminology registry before retrying.',
+    'assessment_failed' => 'The eligibility assessment failed. Run a new assessment.',
+    'review_forbidden' => 'Only active HR reviewers can access these cases.',
+    'review_detail' => 'Eligibility review details.',
+    'review_stale' => 'The case or its evidence has changed. Refresh the assessment before deciding.',
+    'review_saved' => 'Review saved for this rule only. No seat was reserved.',
+    'review_invalid' => 'Provide the current case version, fingerprint and a reason of up to 500 characters.',
+    'review_page_invalid' => 'Choose a positive page number and a page size from 1 to 100.',
+    'program_unavailable' => 'This cycle is no longer available for review.',
     'applications_pending' => 'Wait for all pending CVs to finish processing before generating placements.',
     'lock_inputs_changed' => 'The applicant or position changed. Review the placement and try again.',
     'override_required' => 'Review this exception and provide a reason before locking.',
