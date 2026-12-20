@@ -4,6 +4,7 @@ namespace App\Services\Organization;
 
 use App\Enums\ApplicationStatus;
 use App\Models\Application;
+use App\Models\ApplicationReassignment;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Exceptions\ErrorException;
@@ -124,6 +125,7 @@ class TrainerService
                 $this->releaseScreening($trainer);
                 // Historical foreign keys must never grant access in the new department.
                 if ($trainer->assigns()->exists() || $trainer->trainees()->exists()
+                    || ApplicationReassignment::where('training_supervisor_id', $trainer->id)->exists()
                     || $trainer->programs()->exists() || $trainer->interviews()->exists()
                     || $trainer->evaluations()->exists() || $trainer->feedbacks()->exists()
                     || $trainer->absences()->exists() || $trainer->vacationRequests()->exists()

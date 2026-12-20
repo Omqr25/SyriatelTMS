@@ -3,11 +3,47 @@ import { apiBase } from "../apiBase";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Expand, Images, Pause, Play, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import YearPicker from "./GalleryYearPicker";
 import styles from "./Gallery.module.css";
 
 
 function imageUrl(photo) {
   return apiBase + "/gallery/" + photo.id + "/image?v=" + encodeURIComponent(photo.image_version);
+}
+
+function PhotoImage({ photo, ...props }) {
+  const { t } = useTranslation();
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <span className={styles.imageFallback} role={props.alt ? "img" : undefined}
+      aria-label={props.alt ? t("gallery.imageUnavailable") : undefined}>
+      <Images aria-hidden="true" size={22} />
+    </span>
+  ) : <img {...props} src={imageUrl(photo)} onError={() => setFailed(true)} />;
+}
+
+async function fetchPhotos(params, signal) {
+  const response = await fetch(apiBase + "/gallery?" + new URLSearchParams(params), {
+    signal,
+    headers: { ...requestHeaders(), Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error("Gallery request failed");
+  return response.json();
+}
+
+function GalleryHeading({ preview = false }) {
+  const { t } = useTranslation();
+  const Heading = preview ? "h2" : "h1";
+  return (
+    <header className={styles.heading}>
+      <span className={styles.kicker}>{t("gallery.title")}</span>
+      <Heading id={preview ? "gallery-preview-heading" : "gallery-heading"}>
+        {t("gallery.heading")} <em>{t("gallery.accent")}</em>
+      </Heading>
+      <p>{t("gallery.intro")}</p>
+    </header>
+  );
 }
 
 function Lightbox({ photo, onClose }) {
@@ -27,7 +63,7 @@ function Lightbox({ photo, onClose }) {
           <X size={22} aria-hidden="true" />
         </button>
       </div>
-      <img className={styles.fullImage} src={imageUrl(photo)} alt={photo.title} />
+      <PhotoImage className={styles.fullImage} photo={photo} alt={photo.title} />
       {photo.description && <p dir="auto">{photo.description}</p>}
     </dialog>
   );
@@ -35,7 +71,7 @@ function Lightbox({ photo, onClose }) {
 
 const SLIDE_MS = 7000;
 
-function Slideshow({ photos }) {
+function Slideshow({ photos, preview = false }) {
   const { t, i18n } = useTranslation();
   const rtl = i18n.dir() === "rtl";
   // Keep the track moving through wraparound without changing the selection when photos are appended.
@@ -49,6 +85,7 @@ function Slideshow({ photos }) {
   const multiple = count > 1;
   const photo = photos[active];
   const running = playing && multiple && visible && !expanded;
+  const slots = !multiple ? [0] : preview ? (count === 2 ? [-1, 0] : [-1, 0, 1]) : [-2, -1, 0, 1, 2];
 
   useEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -96,7 +133,7 @@ function Slideshow({ photos }) {
 
   return (
     <div role="group" aria-label={t("gallery.title")} onKeyDown={handleKeys}>
-      <div className={styles.stage} data-running={running} style={{ "--duration": SLIDE_MS + "ms" }}
+      <div className={preview ? `${styles.stage} ${styles.previewStage}` : styles.stage} data-running={running} style={{ "--duration": SLIDE_MS + "ms" }}
         onTouchStart={event => { touch.current = event.touches[0]; }}
         onTouchEnd={event => {
           if (!multiple || !touch.current) return;
@@ -105,13 +142,14 @@ function Slideshow({ photos }) {
           if (Math.abs(dx) > Math.max(45, Math.abs(dy))) move((dx < 0) !== rtl ? 1 : -1);
           touch.current = null;
         }}>
-        {(multiple ? [-2, -1, 0, 1, 2] : [0]).map(offset => {
+        {slots.map(offset => {
           const item = photos[(active + offset + count) % count];
           return (
-            <div key={position + offset} className={styles.slide} aria-hidden="true"
+            <div key={preview ? item.id : `${position + offset}-${item.id}`} className={styles.slide} aria-hidden={preview && offset === 0 ? undefined : true}
               data-current={offset === 0} style={{ "--slot": rtl ? -offset : offset }}>
-              <img src={imageUrl(item)} alt="" decoding="async"
-                fetchPriority={offset === 0 ? "high" : "low"}
+              <PhotoImage photo={item} alt={preview ? item.title : ""} decoding="async"
+                loading={preview || Math.abs(offset) > 1 ? "lazy" : undefined}
+                fetchPriority={!preview && offset === 0 ? "high" : "low"}
                 onLoad={event => {
                   const image = event.currentTarget;
                   image.classList.toggle(styles.portrait, image.naturalHeight > image.naturalWidth);
@@ -119,16 +157,18 @@ function Slideshow({ photos }) {
             </div>
           );
         })}
-        <button className={styles.expand} type="button" onClick={() => setExpanded(true)}
-          aria-label={t("gallery.view", { title: photo.title })}>
-          <span><Expand size={18} aria-hidden="true" /></span>
-        </button>
-        <div className={styles.caption} aria-live={running ? "off" : "polite"}>
-          <div key={photo.id}>
-            <h2 dir="auto">{photo.title}</h2>
-            {photo.description && <p dir="auto">{photo.description}</p>}
+        {!preview && <>
+          <button className={styles.expand} type="button" onClick={() => setExpanded(true)}
+            aria-label={t("gallery.view", { title: photo.title })}>
+            <span><Expand size={18} aria-hidden="true" /></span>
+          </button>
+          <div className={styles.caption} aria-live={running ? "off" : "polite"}>
+            <div key={photo.id}>
+              <h2 dir="auto">{photo.title}</h2>
+              {photo.description && <p dir="auto">{photo.description}</p>}
+            </div>
           </div>
-        </div>
+        </>}
         {multiple && <>
           <button type="button" className={styles.play} onClick={() => setPlaying(!playing)}
             aria-label={t(playing ? "gallery.pause" : "gallery.play")}>
@@ -145,18 +185,18 @@ function Slideshow({ photos }) {
           <button type="button" className={styles.next} onClick={() => move(1)} aria-label={t("gallery.next")}>
             <ChevronRight />
           </button>
-          <span className={styles.counter} dir="ltr">
+          {!preview && <span className={styles.counter} dir="ltr">
             {String(active + 1).padStart(2, "0")} <span>/</span> {String(count).padStart(2, "0")}
-          </span>
+          </span>}
         </>}
       </div>
-      {multiple && (
+      {!preview && multiple && (
         <div className={styles.strip} ref={strip}>
           {photos.map((item, index) => (
             <button key={item.id} type="button" aria-current={index === active ? "true" : undefined}
               aria-label={t("gallery.select", { number: index + 1, title: item.title })}
               onClick={() => move(index - active)}>
-              <img src={imageUrl(item)} alt="" loading="lazy" />
+              <PhotoImage photo={item} alt="" loading="lazy" />
             </button>
           ))}
         </div>
@@ -166,7 +206,7 @@ function Slideshow({ photos }) {
   );
 }
 
-export default function Gallery() {
+function GalleryResults({ year, clearYear }) {
   const { t } = useTranslation();
   const [photos, setPhotos] = useState([]);
   const [page, setPage] = useState(1);
@@ -179,14 +219,7 @@ export default function Gallery() {
     const controller = new AbortController();
     setLoading(true);
     setFailed(false);
-    fetch(apiBase + "/gallery?page=" + page, {
-      signal: controller.signal,
-      headers: { ...requestHeaders(), Accept: "application/json" },
-    })
-      .then(response => {
-        if (!response.ok) throw new Error("Gallery request failed");
-        return response.json();
-      })
+    fetchPhotos(year ? { year, page } : { page }, controller.signal)
       .then(result => {
         if (controller.signal.aborted) return;
         setLastPage(result.last_page);
@@ -197,15 +230,10 @@ export default function Gallery() {
       .catch(() => { if (!controller.signal.aborted) setFailed(true); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [page, retry]);
+  }, [year, page, retry]);
 
   return (
-    <section className={styles.page} aria-labelledby="gallery-heading">
-      <header className={styles.heading}>
-        <span className={styles.kicker}>{t("gallery.title")}</span>
-        <h1 id="gallery-heading">{t("gallery.heading")} <em>{t("gallery.accent")}</em></h1>
-        <p>{t("gallery.intro")}</p>
-      </header>
+    <>
       {photos.length > 0 && <Slideshow photos={photos} />}
       {failed ? (
         <div className={styles.message} role="alert">
@@ -217,14 +245,60 @@ export default function Gallery() {
       ) : photos.length === 0 ? (
         <div className={styles.empty}>
           <Images size={30} aria-hidden="true" />
-          <h2>{t("gallery.empty")}</h2>
-          <p>{t("gallery.emptyHint")}</p>
+          <h2>{t(year ? "gallery.emptyYear" : "gallery.empty")}</h2>
+          {year ? <button className={styles.secondary} onClick={clearYear}>{t("gallery.allYears")}</button>
+            : <p>{t("gallery.emptyHint")}</p>}
         </div>
       ) : page < lastPage && (
         <div className={styles.message}>
           <button className={styles.secondary} onClick={() => { setLoading(true); setPage(value => value + 1); }}>{t("gallery.more")}</button>
         </div>
       )}
+    </>
+  );
+}
+
+export default function Gallery() {
+  const [year, setYear] = useState("");
+  return (
+    <section className={styles.page} aria-labelledby="gallery-heading">
+      <GalleryHeading />
+      <YearPicker value={year} onChange={setYear} />
+      <GalleryResults key={year} year={year} clearYear={() => setYear("")} />
+    </section>
+  );
+}
+
+export function GalleryPreview() {
+  const { t } = useTranslation();
+  const [photos, setPhotos] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPhotos({ per_page: 3 }, controller.signal)
+      .then(result => { if (!controller.signal.aborted) setPhotos(result.data); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => controller.abort();
+  }, [retry]);
+
+  return (
+    <section className={styles.preview} aria-labelledby="gallery-preview-heading">
+      <GalleryHeading preview />
+      {photos?.length ? <Slideshow photos={photos} preview /> : (
+        <div className={styles.previewStatus}>
+          {failed ? (
+            <div role="alert">
+              <p>{t("gallery.failed")}</p>
+              <button className={styles.secondary} onClick={() => { setFailed(false); setRetry(value => value + 1); }}>
+                {t("gallery.retry")}
+              </button>
+            </div>
+          ) : <p role="status">{t(photos ? "gallery.empty" : "gallery.loading")}</p>}
+        </div>
+      )}
+      <Link to="/gallery" className={styles.viewAll}>{t("gallery.viewAll")}</Link>
     </section>
   );
 }

@@ -387,7 +387,7 @@ class InterviewSchedulingTest extends TestCase
             ->assertJsonPath('data.0.evaluation_context.university', $application->university)
             ->assertJsonPath('data.0.evaluation_context.specialization', $application->academic_major)
             ->assertJsonPath('data.0.location', 'HQ meeting room');
-        $this->getJson("/api/v1/application/{$application->id}")->assertForbidden();
+        $this->getJson("/api/v1/application/{$application->id}")->assertOk();
         $this->travelTo($interview->time);
         $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
             'evaluation' => 90,
@@ -464,7 +464,15 @@ class InterviewSchedulingTest extends TestCase
         $this->assertSame('for interview', $application->fresh()->status->value);
         $this->assertDatabaseMissing('notifications', ['type' => 'interview_evaluated']);
 
-        $this->patchJson($write, $input)->assertOk()->assertJsonPath('data.application.status', 'interviewed');
+        $this->patchJson($write, $input)->assertOk()->assertJsonPath('data.application.status', 'interviewed')
+            ->assertJsonPath('data.feedback.reason', $feedback['reason']);
+        $this->getJson('/api/v1/application/trainer/interview')->assertOk()
+            ->assertJsonPath('data.0.evaluation', '0.00')
+            ->assertJsonPath('data.0.feedback.recommendation', 'not_accepted')
+            ->assertJsonPath('data.0.feedback.strengths', $feedback['strengths']);
+        $this->actingAs($otherTrainer->user, 'api')->getJson('/api/v1/application/trainer/interview')
+            ->assertOk()->assertJsonPath('data', []);
+        $this->actingAs($trainer->user, 'api');
         $this->patchJson($write, $input)->assertBadRequest();
         $this->getJson($read)->assertForbidden();
         $notification = Notification::where('event_key', "interview_evaluated:{$interview->id}")->sole();

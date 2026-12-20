@@ -20,6 +20,7 @@ use App\Mail\ApplicationDecisionMail;
 use App\Models\Application;
 use App\Models\ApplicationAssign;
 use App\Models\Interview;
+use App\Models\FormQuestion;
 use App\Models\Role;
 use App\Models\Trainee;
 use App\Models\Trainer;
@@ -30,6 +31,7 @@ use App\Services\MatchingServiceClient;
 use App\Services\Notification\InboxPublisher;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
@@ -138,20 +140,7 @@ class ApplicationService
                 ]));
                 $this->applicationAnswers->save($application, $values);
 
-                if ($application->cv && MatchingServiceClient::configured()) {
-                    $applicationId = $application->id;
-                    DB::afterCommit(static function () use ($applicationId): void {
-                        try {
-                            Bus::dispatch(new IngestApplicationCvJob($applicationId));
-                        } catch (Throwable $error) {
-                            Log::warning('Could not queue CV ingestion for a committed application.', [
-                                'application_id' => $applicationId,
-                                'exception' => $error::class,
-                            ]);
-                        }
-                    });
-                }
-
+                self::queueCv($application);
                 $commitAttempted = true;
 
                 return $application;
@@ -166,10 +155,31 @@ class ApplicationService
                 }
             }
 
+            if ($error instanceof UniqueConstraintViolationException && str_contains($error->getSql(), 'applicant_identities')) {
+                throw ValidationException::withMessages(['national_id_number' => __('validation.unique', ['attribute' => 'national ID'])]);
+            }
+
             throw $error;
         }
 
         return $application->fresh();
+    }
+
+    public static function queueCv(Application $application): void
+    {
+        if ($application->cv && MatchingServiceClient::configured()) {
+            $applicationId = $application->id;
+            DB::afterCommit(static function () use ($applicationId): void {
+                try {
+                    Bus::dispatch(new IngestApplicationCvJob($applicationId));
+                } catch (Throwable $error) {
+                    Log::warning('Could not queue CV ingestion for a committed application.', [
+                        'application_id' => $applicationId,
+                        'exception' => $error::class,
+                    ]);
+                }
+            });
+        }
     }
 
     public function delete(int $application_id): void
@@ -177,7 +187,7 @@ class ApplicationService
         DB::transaction(function () use ($application_id) {
             $application = $this->lockedApplication($application_id);
             $this->ensureRecruitmentOpen($application);
-            if ($application->interviews()->exists()) {
+            if ($application->interviews()->exists() || $application->reassignment()->exists()) {
                 throw new ErrorException(__('application.delete_error'), ApiCode::BAD_REQUEST);
             }
 
@@ -200,7 +210,56 @@ class ApplicationService
         return $application->load(self::RESOURCE_RELATIONS);
     }
 
+    public function supplement(int $id, array $answers, string $source): void
+    {
+        DB::transaction(function () use ($id, $answers, $source) {
+            $application = $this->lockedApplication($id);
+            $this->ensureRecruitmentOpen($application);
+            if (! $application->reassignment()->exists() || ! $application->application_form_id
+                || in_array($application->status, [ApplicationStatus::REJECTED, ApplicationStatus::FIRED, ApplicationStatus::COMPLETED], true)) {
+                throw new ErrorException(__('reuse.ineligible'), 409);
+            }
+            $form = $this->applicationAnswers->resolveForm($application->trainingProgram, $application->application_form_id, $answers);
+            $values = $this->applicationAnswers->validate($form, $answers, partial: true);
+            if (count($values) !== count($answers)) {
+                throw ValidationException::withMessages(['answers' => __('reuse.empty')]);
+            }
+            if ($application->answers()->whereIn('form_question_id', array_keys($values))->lockForUpdate()->first()) {
+                throw new ErrorException(__('reuse.answered'), 409);
+            }
+
+            $this->applicationAnswers->save($application, $values, $source);
+            app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'answers_supplemented', 'application_answers',
+                $id, $application->training_program_id, ['affected_count' => count($values)]);
+        }, 3);
+    }
+
     public function findAll(Request $request, bool $current = false)
+    {
+        $program = $current ? null : ProgramWorkspace::selected();
+        $historical = $program && ($program->hasEnded() || ! $program->isVisible());
+        $query = Application::query()
+            ->addSelect(['missing_questions_count' => FormQuestion::selectRaw('count(*)')
+                ->whereColumn('form_questions.application_form_id', 'applications.application_form_id')
+                ->whereExists(fn ($q) => $q->selectRaw('1')->from('application_reassignments')
+                    ->whereColumn('target_application_id', 'applications.id'))
+                ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('application_answers')
+                    ->whereColumn('application_answers.form_question_id', 'form_questions.id')
+                    ->whereColumn('application_answers.application_id', 'applications.id'))])
+            ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
+            ->when($program, fn ($query) => $query->where('training_program_id', $program->id))
+            ->when(! $historical, fn ($query) => $query->whereNotIn('status', [
+                ApplicationStatus::FIRED->value,
+                ApplicationStatus::REJECTED->value,
+                ApplicationStatus::COMPLETED->value,
+            ])->where(fn ($available) => $available->where('commitment', true)
+                ->orWhere(fn ($reused) => $reused->whereNull('commitment')->has('reassignment')))
+                ->where('previous_training', false));
+
+        return $this->paginateApplicants($request, $query);
+    }
+
+    public function paginateApplicants(Request $request, Builder $query)
     {
         $options = $request->validate([
             'gpa_eligibility' => ['sometimes', 'required', 'string', Rule::in(['eligible', 'not_eligible'])],
@@ -209,19 +268,7 @@ class ApplicationService
             'sort_direction' => ['sometimes', 'required', 'string', Rule::in(['asc', 'desc'])],
         ]);
 
-        $program = $current ? null : ProgramWorkspace::selected();
-        $historical = $program && ($program->hasEnded() || ! $program->isVisible());
-        $query = Application::filter($request->query())
-            ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
-            ->when($program, fn ($query) => $query->where('training_program_id', $program->id))
-            ->when(! $historical, fn ($query) => $query->whereNotIn('status', [
-                ApplicationStatus::FIRED->value,
-                ApplicationStatus::REJECTED->value,
-                ApplicationStatus::COMPLETED->value,
-            ])
-            ->where('commitment', true)
-            ->where('previous_training', false));
-
+        $query->filter($request->query());
         $direction = $options['sort_direction'] ?? 'asc';
         switch ($options['sort_by'] ?? null) {
             case 'name':
@@ -697,8 +744,9 @@ class ApplicationService
     public function acceptOrRejectApplicant(
         int $application_id,
         ApplicationStatus $type,
+        ?int $trainingSupervisorId = null,
     ) {
-        return DB::transaction(function () use ($application_id, $type) {
+        return DB::transaction(function () use ($application_id, $type, $trainingSupervisorId) {
             $application = $this->lockedApplication($application_id);
             $this->ensureRecruitmentOpen($application);
             if (
@@ -727,6 +775,9 @@ class ApplicationService
                 );
             }
 
+            if ($type === ApplicationStatus::ACCEPTED) {
+                ApplicantReuse::recognizedSupervisor($application, $trainingSupervisorId, false);
+            }
             $application->update([
                 'status' => $type == ApplicationStatus::ACCEPTED
                         ? ApplicationStatus::ACCEPTED
@@ -735,7 +786,7 @@ class ApplicationService
             $application->fresh();
             app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM,
                 $type === ApplicationStatus::ACCEPTED ? 'admission_accepted' : 'admission_rejected',
-                'application', $application->id, $application->training_program_id);
+                'application', $application->id, $application->training_program_id, ['supervisor_id' => $trainingSupervisorId]);
             $decisionMail = new ApplicationDecisionMail($application);
             $decisionMail->afterCommit();
             Mail::to($application->email)->queue($decisionMail);
@@ -756,7 +807,8 @@ class ApplicationService
                     ApiCode::BAD_REQUEST,
                 );
             }
-            $trainer = Trainer::current()->lockForUpdate()->find($application->assigns()->latest('id')->value('trainer_id'));
+            $trainer = ApplicantReuse::recognizedSupervisor($application, null, true)
+                ?? Trainer::current()->lockForUpdate()->find($application->assigns()->latest('id')->value('trainer_id'));
             $department = $trainer?->department;
             if (
                 ! $trainer ||
@@ -801,18 +853,15 @@ class ApplicationService
 
     public function trainerApplications(Trainer $trainer)
     {
-        $training_program = $this->trainingProgramService->upcomingTrainingProgram();
-
-        if (! $training_program) {
-            return collect();
-        }
-
         return Application::query()
-            ->assignedTo($trainer)
-            ->where('training_program_id', $training_program->id)
-            ->with('assigns.trainer.user')
+            ->visibleToSupervisor($trainer)
+            ->with([...self::RESOURCE_RELATIONS, 'trainingProgram'])
             ->latest('created_at')
-            ->get();
+            ->get()
+            ->each(function (Application $application) {
+                $application->can_screen = $application->status === ApplicationStatus::ASSIGNED
+                    && $this->lifecycle->allows($application->trainingProgram, TrainingProgramOperation::Recruit);
+            });
     }
 
     public function trainerInterviews(Trainer $trainer)

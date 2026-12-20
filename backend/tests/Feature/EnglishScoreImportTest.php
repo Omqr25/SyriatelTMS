@@ -128,6 +128,35 @@ class EnglishScoreImportTest extends TestCase
         $this->actingAs($this->user('SUPERVISOR'), 'api')->getJson($history)->assertForbidden();
     }
 
+    public function test_import_replaces_a_copied_score_only_in_the_destination_when_authorized(): void
+    {
+        $past = TrainingProgram::factory()->create(['end_date' => today()->subDay()]);
+        $program = TrainingProgram::factory()->create([
+            'application_start_date' => today()->subDay(), 'application_end_date' => today()->addDays(6),
+            'start_date' => today()->addDays(7), 'end_date' => today()->addDays(60),
+        ]);
+        $source = Application::factory()->forProgram($past)->create([
+            'birth_date' => today()->subYears(25), 'status' => 'pending', 'english_test_score' => '70.00',
+        ]);
+        $this->actingAs($this->user('HR'), 'api');
+        $targetId = $this->postJson("/api/v1/application/{$source->id}/reuse", ['training_program_id' => $program->id])
+            ->assertCreated()->json('data.id');
+        $target = Application::findOrFail($targetId);
+        $this->assertSame('70.00', $target->english_test_score);
+
+        $rows = [['Applicant', $source->email, 90]];
+        $id = $this->preview($program, $rows)->assertCreated()->assertJsonPath('data.summary.counts.replacement', 1)->json('data.id');
+        $this->postJson(self::URL."/$id/confirm", ['replace_existing' => false])
+            ->assertOk()->assertJsonPath('data.summary.counts.replacement_skipped', 1);
+        $this->assertSame('70.00', $target->fresh()->english_test_score);
+
+        $id = $this->preview($program, $rows)->assertCreated()->json('data.id');
+        $this->postJson(self::URL."/$id/confirm", ['replace_existing' => true])
+            ->assertOk()->assertJsonPath('data.summary.counts.applied', 1);
+        $this->assertSame('90.00', $target->fresh()->english_test_score);
+        $this->assertSame('70.00', $source->fresh()->english_test_score);
+    }
+
     public function test_report_retains_excel_rows_and_distinguishes_conflicts_invalid_values_and_stale_matches(): void
     {
         $program = TrainingProgram::factory()->create();
@@ -160,7 +189,8 @@ class EnglishScoreImportTest extends TestCase
         ])->assertCreated()->assertJsonPath('data.summary.fully_matched', false)->json('data.id');
 
         $staleScore->update(['english_test_score' => '40.00']);
-        $this->applicant($program, 'NEW-DUPLICATE@example.test');
+        // MySQL's per-intake index rejects case-only duplicates before import normalization.
+        $this->applicant($program, ' NEW-DUPLICATE@example.test ');
         $this->postJson(self::URL."/$id/confirm", ['replace_existing' => false])
             ->assertOk()->assertJsonPath('data.summary.counts.stale', 2)
             ->assertJsonPath('data.summary.counts.duplicate', 1)

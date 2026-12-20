@@ -83,6 +83,68 @@ class GalleryTest extends TestCase
         $this->getJson('/api/v1/gallery')->assertJsonCount(0, 'data');
     }
 
+    public function test_public_gallery_filters_upload_year_before_paginating(): void
+    {
+        $this->travelTo(\Illuminate\Support\Carbon::parse('2030-12-31 22:00:00', 'UTC'));
+        $add = function (string $timestamp): GalleryPhoto {
+            $photo = new GalleryPhoto(['title' => 'Photo', 'image_path' => 'gallery/photo.webp']);
+            $photo->created_at = $timestamp;
+            $photo->save();
+
+            return $photo;
+        };
+        $lastYear = $add('2030-12-31 23:59:59');
+        $first = $add('2031-01-01 00:00:00');
+        $second = $add('2031-01-01 00:00:00');
+        $latest = $add('2031-01-01 00:30:00');
+
+        $this->getJson('/api/v1/gallery?year=2031&per_page=2')->assertOk()
+            ->assertJsonPath('total', 3)->assertJsonPath('last_page', 2)
+            ->assertJsonPath('data.0.id', $latest->id)->assertJsonPath('data.1.id', $second->id);
+        $this->getJson('/api/v1/gallery?year=2031&per_page=2&page=2')->assertOk()
+            ->assertJsonPath('current_page', 2)->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $first->id);
+        $this->getJson('/api/v1/gallery?year=2030')->assertOk()
+            ->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $lastYear->id);
+        $this->getJson('/api/v1/gallery?year=2000')->assertOk()->assertJsonPath('total', 0);
+        $this->getJson('/api/v1/gallery')->assertOk()->assertJsonPath('total', 4);
+        foreach (['1999', '2032', '2031-01-01'] as $invalid) {
+            $this->getJson('/api/v1/gallery?year='.$invalid)->assertUnprocessable()->assertJsonValidationErrors('year');
+        }
+        $this->getJson('/api/v1/gallery?per_page=13')->assertUnprocessable()->assertJsonValidationErrors('per_page');
+    }
+
+    public function test_gallery_text_limits_apply_to_new_and_edited_text(): void
+    {
+        Storage::fake('private');
+        $this->actingAs($this->user('HR'), 'api');
+        $title = str_repeat('أ', 80);
+        $description = str_repeat('📷', 248)."\r\n".'أ';
+
+        $this->postJson('/api/v1/gallery', [
+            'title' => $title.'أ',
+            'description' => $description.'أ',
+            'image' => $this->photo(),
+        ])->assertUnprocessable()->assertJsonValidationErrors(['title', 'description']);
+        $this->assertDatabaseCount('gallery_photos', 0);
+
+        $legacy = GalleryPhoto::create([
+            'title' => str_repeat('أ', 120),
+            'description' => str_repeat('أ', 1000),
+            'image_path' => 'gallery/old.webp',
+        ]);
+        $path = '/api/v1/gallery/'.$legacy->id;
+
+        $this->patchJson($path, ['title' => $title.'أ', 'description' => $description.'أ'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'description']);
+        $this->patchJson($path, ['title' => $title])->assertOk()
+            ->assertJsonPath('data.title', $title)->assertJsonPath('data.description', $legacy->description);
+        $this->patchJson($path, ['description' => $description])->assertOk()
+            ->assertJsonPath('data.description', str_replace("\r\n", "\n", $description));
+        $this->patchJson($path, ['description' => ''])->assertOk()
+            ->assertJsonPath('data.description', null);
+    }
+
     public function test_only_hr_can_change_the_gallery_and_uploads_require_safe_image_formats(): void
     {
         $disk = Storage::fake('private');

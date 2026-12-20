@@ -13,6 +13,7 @@ export default function AssignDepartmentModal({
   onClose,
   assign,
   actionLoading,
+  admission = false,
 }) {
   const { t } = useTranslation("hr");
   const formId = useId();
@@ -48,7 +49,7 @@ export default function AssignDepartmentModal({
     try {
       const data = await assign(applicant.id, supervisorId);
       if (!data) return;
-      toast.success(t("applicants.toast.assigned"));
+      toast.success(t(admission ? "reuse.accepted" : "applicants.toast.assigned"));
       forceClose();
     } catch (error) {
       toast.error(error.response?.data?.message || error.message);
@@ -57,12 +58,12 @@ export default function AssignDepartmentModal({
 
   return (
     <GuardedFormModal
-      title={t("applicants.assignTitle", { name: applicant.full_name })}
+      title={t(admission ? "reuse.admitTitle" : "applicants.assignTitle", { name: applicant.full_name })}
       footer={({ requestClose }) => (
         <>
           <Button variant="secondary" disabled={actionLoading} onClick={requestClose}>{t("common:action.cancel")}</Button>
           <Button type="submit" form={formId} loading={actionLoading}>
-            {t("action.save", { ns: "common" })}
+            {admission ? t("interviews.finalAccept") : t("action.save", { ns: "common" })}
           </Button>
         </>
       )}

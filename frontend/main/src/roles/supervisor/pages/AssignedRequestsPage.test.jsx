@@ -33,3 +33,23 @@ it("shows the submitted question and choice in the assigned application details"
   expect(details.getByText("Networks")).toBeTruthy();
   expect(getApplicantAnswers).toHaveBeenCalledWith(42, expect.any(AbortSignal));
 });
+
+it("keeps details and files available while limiting screening to eligible rows", async () => {
+  getMyAssignApi.mockResolvedValue({ data: [
+    { id: 1, full_name: "Eligible", status: "assigned", can_screen: true },
+    { id: 2, full_name: "Locked", status: "assigned", can_screen: false },
+    { id: 3, full_name: "Reviewed", status: "qualified", can_screen: false },
+  ] });
+  getApplicantAnswers.mockResolvedValue({ answers: [] });
+  render(<MemoryRouter><AssignedRequestsPage /></MemoryRouter>);
+
+  const views = await screen.findAllByRole("button", { name: "action.viewDetails" });
+  expect(views).toHaveLength(3);
+  expect(screen.getAllByRole("button", { name: "assigned.accept" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "assigned.reject" })).toHaveLength(1);
+  fireEvent.click(views[2]);
+  const details = within(await screen.findByRole("dialog"));
+  expect(details.getByRole("button", { name: "label.cv" })).toBeTruthy();
+  expect(details.queryByText("applicants.scheduleInterview")).toBeNull();
+  expect(getApplicantAnswers).toHaveBeenCalledWith(3, expect.any(AbortSignal));
+});

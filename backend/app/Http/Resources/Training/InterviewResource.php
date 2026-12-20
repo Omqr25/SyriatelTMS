@@ -27,6 +27,7 @@ class InterviewResource extends JsonResource
             'google_maps_url' => $this->googleMapsUrl(),
             'supervisor' =>TrainerResource::make($this->trainer),
             'evaluation' => $this->evaluation,
+            'feedback' => $this->when($this->evaluation !== null, fn () => $this->evaluation_feedback),
             'interview_note' => $this->interview_note,
             'evaluation_context' => $this->evaluationContext(),
             'starts_at' => $this->time->toIso8601String(),

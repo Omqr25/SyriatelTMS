@@ -5,7 +5,11 @@ import {
   rejectApplicant,
   searchApplicants,
   assignApplicant,
+  reuseApplicant,
+  admitRecognized,
 } from "../../Api/HrApi/applicantsApi";
+
+import { activeTraineeAccountApi } from "../../Api/HrApi/traineesApi";
 
 const EMPTY_FILTERS = {
   search: "",
@@ -23,6 +27,8 @@ const notifyError = (error) => {
 };
 
 export default function useApplicants() {
+  const [previous, setPrevious] = useState(false);
+  const [destination, setDestination] = useState(null);
   const [applicants, setApplicants] = useState([]);
   const [applicant, setApplicant] = useState(null);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -48,7 +54,7 @@ export default function useApplicants() {
     listController.current = controller;
     setLoading(true);
     setError(null);
-    searchApplicants({ ...query, limit: 10, signal: controller.signal })
+    searchApplicants({ ...query, previous, limit: 10, signal: controller.signal })
       .then((data) => {
         if (controller.signal.aborted) return;
         const totalPages = data.meta?.total_pages || 0;
@@ -59,6 +65,7 @@ export default function useApplicants() {
           }));
           return;
         }
+        setDestination(data.extraData?.destination ?? null);
         setApplicants(data.data || []);
         setPagination({ total: data.meta?.total || 0, totalPages });
       })
@@ -71,7 +78,7 @@ export default function useApplicants() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [query, revision]);
+  }, [query, revision, previous]);
 
   useEffect(
     () => () => {
@@ -137,6 +144,17 @@ export default function useApplicants() {
     setFilters(EMPTY_FILTERS);
     setQuery({ ...DEFAULT_QUERY });
   };
+  const changeView = (showPrevious, reset = false) => {
+    clearTimeout(timer.current);
+    listController.current?.abort();
+    clearApplicant();
+    setApplicants([]);
+    setDestination(null);
+    setPagination({ total: 0, totalPages: 0 });
+    setPrevious(showPrevious);
+    if (reset) resetFilters();
+    else setQuery({ ...query, filters, page: 1 });
+  };
   const changePage = (page) => {
     clearTimeout(timer.current);
     setQuery((current) => ({ ...current, filters, page: filters === current.filters ? page : 1 }));
@@ -166,6 +184,12 @@ export default function useApplicants() {
     return mutate(() => rejectApplicant(id));
   };
   return {
+    previous,
+    destination,
+    changeView,
+    reuse: (id, programId) => mutate(() => reuseApplicant(id, programId)),
+    admit: (id, supervisorId) => mutate(() => admitRecognized(id, supervisorId)),
+    activate: (id, language) => mutate(() => activeTraineeAccountApi(id, language)),
     applicants,
     applicant,
     loading,

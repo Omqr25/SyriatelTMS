@@ -38,11 +38,27 @@ class ApplicationResource extends JsonResource
             'additional_info'=>$this->additional_info,
             'technical_skills'=>$this->technical_skills,
             'status' => $this->status?->value,
+            'can_screen' => $this->whenHas('can_screen'),
             'submission_date'=>$this->created_at,
             'cv' => route('applications.attachments.download', ['application_id' => $this->id, 'type' => ApplicationAttachmentTypes::CV->value]),
             'national_id' => route('applications.attachments.download', ['application_id' => $this->id, 'type' => ApplicationAttachmentTypes::NATIONAL_ID->value]),
             'academic_qualification' => route('applications.attachments.download', ['application_id' => $this->id, 'type' => ApplicationAttachmentTypes::ACADEMIC_QUALIFICATION->value]),
             'personal_photo' => route('applications.attachments.download', ['application_id' => $this->id, 'type' => ApplicationAttachmentTypes::PERSONAL_PHOTO->value,]),
+            'reuse' => $this->whenLoaded('reassignment', function () {
+                $link = $this->reassignment;
+                $interview = $link->recognizedInterview;
+
+                return [
+                    'source_application_id' => $link->source_application_id,
+                    'recognized_interview' => $interview ? [
+                        'id' => $interview->id,
+                        'date' => $interview->time->toDateString(),
+                        'evaluation' => $interview->evaluation,
+                        'recommendation' => $interview->evaluation_feedback['recommendation'] ?? null,
+                    ] : null,
+                    'training_supervisor' => $link->trainingSupervisor?->user?->name,
+                ];
+            }),
             'supervisors' => $this->assigns
                 ->map(function ($assignment) {
                     return TrainerResource::make($assignment->trainer);

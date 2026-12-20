@@ -82,3 +82,26 @@ it("keeps the mobile drawer transient across navigation and breakpoint changes",
   expect(sidebar().hasAttribute("inert")).toBe(true);
   expect(localStorage.getItem("syriatel:desktop-sidebar-hidden")).toBe("true");
 });
+
+it("isolates the drawer, wraps focus and restores the trigger on Escape and reselection", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  mount("HR");
+  fireEvent.click(toggle());
+  expect(document.activeElement).toBe(close());
+  expect(screen.getByRole("dialog")).toBe(sidebar());
+  const frame = document.querySelector("[data-page-scroll-frame]");
+  expect(frame.hasAttribute("inert")).toBe(true);
+  const first = sidebar().querySelector("a");
+  const last = sidebar().lastElementChild;
+  first.focus();
+  fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+  expect(document.activeElement).toBe(last);
+  fireEvent.keyDown(last, { key: "Tab" });
+  expect(document.activeElement).toBe(first);
+  fireEvent.keyDown(first, { key: "Escape" });
+  expect(frame.hasAttribute("inert")).toBe(false);
+  expect(document.activeElement).toBe(toggle());
+  fireEvent.click(toggle());
+  fireEvent.click(within(sidebar()).getByRole("link", { name: "Dashboard" }));
+  expect(document.activeElement).toBe(toggle());
+});

@@ -168,6 +168,18 @@ class ApplicationFormsTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors(['email', 'phone_number']);
     }
 
+    public function test_guest_cannot_reuse_a_national_id_across_intakes(): void
+    {
+        $program = $this->program(0);
+        $source = Application::factory()->forProgram($this->program())->create(['national_id_number' => '01234567890']);
+        $this->submit($program, [
+            'national_id_number' => $source->national_id_number,
+            'applicant_identity_id' => $source->applicant_identity_id,
+        ])->assertUnprocessable()->assertJsonValidationErrors(['national_id_number']);
+        $this->assertDatabaseCount('applications', 1);
+        $this->assertDatabaseCount('applicant_identities', 1);
+    }
+
     public function test_intake_lock_rechecks_contacts_before_inserting(): void
     {
         $program = $this->program(0);
@@ -304,7 +316,7 @@ class ApplicationFormsTest extends TestCase
         $details = self::APPLY."/$id";
         $history = $details.'/answers';
         $attachment = $details.'/attachments/cv?format=json';
-        $reviewUrls = [$details, $history, $attachment];
+        $reviewUrls = [$details, $history, $attachment, $details.'/attachments/national_id?format=json'];
         $assignedRequests = self::APPLY.'/trainer/assigned';
         foreach ($reviewUrls as $url) {
             $this->getJson($url)->assertForbidden();
@@ -336,8 +348,10 @@ class ApplicationFormsTest extends TestCase
         $this->getJson(self::APPLY."/trainer/$id/rejected")->assertOk()
             ->assertJsonPath('data.status', 'pending')
             ->assertJsonMissingPath('data.email');
+        $this->getJson($assignedRequests)->assertOk()->assertJsonPath('data.0.status', 'pending')
+            ->assertJsonPath('data.0.can_screen', false);
         foreach ($reviewUrls as $url) {
-            $this->getJson($url)->assertForbidden();
+            $this->getJson($url)->assertOk();
         }
 
         $this->actingAs($hr, 'api');
@@ -356,14 +370,32 @@ class ApplicationFormsTest extends TestCase
         $this->getJson($history)->assertOk()->assertJsonPath('data.answers.0.options.0.label', 'Networks');
         $this->getJson($attachment)->assertOk();
         $this->getJson(self::APPLY."/trainer/$id/accepted")->assertOk()->assertJsonPath('data.status', 'qualified');
-        foreach ($reviewUrls as $url) {
-            $this->getJson($url)->assertForbidden();
+        $this->getJson(self::APPLY."/trainer/$id/rejected")->assertBadRequest();
+        $this->travelTo($program->start_date);
+        $this->program(0); // A new registration window must not hide the in-progress assignment.
+        foreach (['qualified', 'for interview', 'interviewed', 'accepted', 'active', 'completed', 'rejected', 'fired'] as $status) {
+            Application::whereKey($id)->update(['status' => $status]);
+            $this->getJson($assignedRequests)->assertOk()->assertJsonPath('data.0.id', $id)
+                ->assertJsonPath('data.0.status', $status)->assertJsonPath('data.0.can_screen', false);
+            foreach ($reviewUrls as $url) {
+                $this->getJson($url)->assertOk();
+            }
         }
 
         $legacy = Application::factory()->forProgram($program)->create(['status' => 'pending']);
         $this->actingAs($hr, 'api')->getJson(self::APPLY."/{$legacy->id}/assign/{$secondTrainer->id}")->assertOk();
         $this->actingAs($secondSupervisor, 'api')->getJson(self::APPLY."/{$legacy->id}/answers")->assertOk()
             ->assertJsonPath('data.application_form_id', null)->assertJsonPath('data.answers', []);
+
+        $this->getJson($assignedRequests)->assertJsonFragment(['can_screen' => true]);
+        foreach ([['archived_at' => now()], ['archived_at' => null, 'completed_on' => today()]] as $state) {
+            $program->forceFill($state)->save();
+            $this->getJson($assignedRequests)->assertOk()->assertJsonPath('data', []);
+            foreach ($reviewUrls as $url) {
+                $this->getJson($url)->assertForbidden();
+            }
+            $this->getJson(self::APPLY."/trainer/{$legacy->id}/accepted")->assertConflict();
+        }
     }
 
     public function test_hr_permissions_draft_revision_publication_and_intake_history(): void

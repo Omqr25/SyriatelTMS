@@ -17,9 +17,9 @@ use stdClass;
 
 class StoreApplicationRequest extends FormRequest
 {
-    private const MINIMUM_AGE = 20;
+    public const MINIMUM_AGE = 20;
 
-    private const MAXIMUM_AGE = 120;
+    public const MAXIMUM_AGE = 120;
 
     protected function prepareForValidation(): void
     {
@@ -89,22 +89,9 @@ class StoreApplicationRequest extends FormRequest
     {
         $programId = $this->integer('training_program_id');
         $today = today()->toImmutable();
-        $identifier = static function (string $attribute, mixed $value, Closure $fail): void {
-            if (! is_int($value) && ! is_string($value)) {
-                $fail('validation.integer')->translate();
-            }
-        };
-
         return [
             'training_program_id' => ['required', 'integer', 'exists:training_programs,id'],
-            'application_form_id' => ['bail', 'sometimes', 'nullable', $identifier, 'integer', 'min:1'],
-            'answers' => ['sometimes', 'array', 'list'],
-            'answers.*' => ['required', 'array:question_id,text_value,numeric_value,option_ids'],
-            'answers.*.question_id' => ['bail', 'required', $identifier, 'integer', 'min:1', 'distinct'],
-            'answers.*.text_value' => ['sometimes', 'string'],
-            'answers.*.numeric_value' => ['sometimes'],
-            'answers.*.option_ids' => ['sometimes', 'array', 'list'],
-            'answers.*.option_ids.*' => ['bail', 'required', $identifier, 'integer', 'min:1'],
+            ...self::answerRules(),
             'full_name' => ['required', 'string', 'max:30'],
             'email' => ['required', 'email', 'unique:users,email',
                 Rule::unique('applications', 'email')->where('training_program_id', $programId),
@@ -133,8 +120,27 @@ class StoreApplicationRequest extends FormRequest
             'field_of_study' => ['required', 'string',Rule::enum(FieldOfStudy::class)],
             'academic_major' => ['required', 'string', 'max:30'],
             'technical_skills' => ['required', 'string','max:100'],
-//            'national_id_number' => ['required', 'integer', 'digits:11', 'unique:applications,national_id_number'],
-            'national_id_number' => ['required', 'numeric', 'regex:/^[0-9]{11}$/', 'unique:applications,national_id_number'],
+            'national_id_number' => ['required', 'numeric', 'regex:/^[0-9]{11}$/', 'unique:applicant_identities,national_id_number'],
+        ];
+    }
+
+    public static function answerRules(): array
+    {
+        $identifier = static function (string $attribute, mixed $value, Closure $fail): void {
+            if (! is_int($value) && ! is_string($value)) {
+                $fail('validation.integer')->translate();
+            }
+        };
+
+        return [
+            'application_form_id' => ['bail', 'sometimes', 'nullable', $identifier, 'integer', 'min:1'],
+            'answers' => ['sometimes', 'array', 'list'],
+            'answers.*' => ['required', 'array:question_id,text_value,numeric_value,option_ids'],
+            'answers.*.question_id' => ['bail', 'required', $identifier, 'integer', 'min:1', 'distinct'],
+            'answers.*.text_value' => ['sometimes', 'string'],
+            'answers.*.numeric_value' => ['sometimes'],
+            'answers.*.option_ids' => ['sometimes', 'array', 'list'],
+            'answers.*.option_ids.*' => ['bail', 'required', $identifier, 'integer', 'min:1'],
         ];
     }
 

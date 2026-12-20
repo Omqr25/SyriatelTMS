@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use PHPUnit\Logging\OpenTestReporting\Status;
+use Illuminate\Support\Arr;
 
 class Application extends Model
 {
@@ -39,7 +39,26 @@ class Application extends Model
 
     protected $guarded=['id'];
 
-    protected $hidden = self::MATCHING_FIELDS;
+    protected $hidden = [...self::MATCHING_FIELDS, 'applicant_identity_id', 'applicantIdentity', 'reassignment'];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Application $application) {
+            if (! $application->applicant_identity_id) {
+                $application->applicant_identity_id = ApplicantIdentity::create(Arr::only($application->getAttributes(), ApplicantIdentity::PROFILE))->id;
+            }
+        });
+    }
+
+    public function applicantIdentity(): BelongsTo
+    {
+        return $this->belongsTo(ApplicantIdentity::class);
+    }
+
+    public function reassignment()
+    {
+        return $this->hasOne(ApplicationReassignment::class, 'target_application_id');
+    }
 
     protected $casts=[
         'english_test_score' => 'decimal:2',
@@ -96,6 +115,12 @@ class Application extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(ApplicationAnswer::class);
+    }
+
+    public function scopeVisibleToSupervisor(Builder $query, Trainer $trainer): Builder
+    {
+        return $query->whereRelation('latestAssignment', 'trainer_id', $trainer->id)
+            ->whereHas('trainingProgram', fn (Builder $program) => $program->operational());
     }
 
     public function scopeAssignedTo(Builder $query, Trainer $trainer): Builder
