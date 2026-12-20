@@ -1,0 +1,73 @@
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(8px, 2vw, 14px);
+  min-inline-size: 0;
+  padding: clamp(10px, 2vw, 18px);
+  border: 1px solid var(--ink-200);
+  border-inline-start: 2px solid var(--red-600);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  overflow-wrap: anywhere;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(32px, 6vw, 44px);
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  background: var(--red-50);
+  color: var(--red-700);
+}
+
+.body {
+  display: grid;
+  min-inline-size: 0;
+  gap: 6px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 6px;
+}
+
+.metadata {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-inline-size: 0;
+  color: var(--ink-700);
+  font-size: 0.8125rem;
+}
+
+.metadata > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.sender {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--red-50);
+  color: var(--red-700);
+  font-weight: 700;
+}
+
+.body h4 {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.description {
+  color: var(--ink-700);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}

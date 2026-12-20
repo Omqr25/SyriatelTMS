@@ -1,3 +1,4 @@
+import { ListingCard } from "../../components/listings/ListingCard";
 import Pagination from "../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../hooks/useCardPage";
 import { useEffect, useState } from "react";
@@ -48,21 +49,12 @@ export default function TraineeSurveysPage() {
         const status = effectiveSurveyStatus(survey);
         const action = survey.can_respond ? { draft: "resume", pending: "open" }[status] : undefined;
         return (
-          <Card key={survey.id} as="article" className={styles.survey}>
-            <div className={styles.heading}>
-              <h4 dir="auto">{survey.title}</h4>
-              <Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>
-            </div>
-            {survey.description && <p className={styles.description} dir="auto">{survey.description}</p>}
-            <div className={styles.footer}>
-              {survey.closes_at && (
-                <p>{t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}</p>
-              )}
-              <Link className={styles.link} to={traineeSurveyPath(survey.id)}>
-                {t(action ?? "view")}
-              </Link>
-            </div>
-          </Card>
+          <ListingCard survey key={survey.id} title={survey.title} description={survey.description} metadata={<>
+            <Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>
+            {survey.closes_at && <span>{t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}</span>}
+          </>}>
+            <Link className={styles.link} to={traineeSurveyPath(survey.id)}>{t(action ?? "view")}</Link>
+          </ListingCard>
         );
       })}
       <Pagination {...cards.pagination} />

@@ -26,7 +26,6 @@
   font-size: .875rem;
 }
 
-.record,
 .option {
   display: grid;
   gap: 12px;
@@ -34,7 +33,6 @@
   align-items: center;
 }
 
-.recordMain,
 .analysisQuestion {
   display: grid;
   gap: 8px;
@@ -210,7 +208,6 @@
 }
 
 @media (max-width: 560px) {
-  .record,
   .option {
     grid-template-columns: minmax(0, 1fr);
     justify-items: start;

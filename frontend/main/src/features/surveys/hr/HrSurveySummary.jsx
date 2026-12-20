@@ -7,7 +7,7 @@ const tones = {
   draft: "neutral",
   scheduled: "blue",
   open: "green",
-  closed: "amber",
+  closed: "neutral",
   archived: "neutral",
 };
 
