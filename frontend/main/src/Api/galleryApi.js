@@ -14,8 +14,8 @@ export async function getGalleryPage(page, signal) {
 
 export async function saveGalleryPhoto(id, { title, description, image }) {
   const form = new FormData();
-  form.append("title", title.trim());
-  form.append("description", description.trim());
+  if (title !== undefined) form.append("title", title);
+  if (description !== undefined) form.append("description", description);
   if (image) form.append("image", image);
   // PHP parses multipart uploads on POST, including Laravel's PATCH override.
   if (id) form.append("_method", "PATCH");

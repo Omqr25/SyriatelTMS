@@ -114,6 +114,37 @@ class GalleryTest extends TestCase
         $this->getJson('/api/v1/gallery?per_page=13')->assertUnprocessable()->assertJsonValidationErrors('per_page');
     }
 
+    public function test_gallery_text_limits_apply_to_new_and_edited_text(): void
+    {
+        Storage::fake('private');
+        $this->actingAs($this->user('HR'), 'api');
+        $title = str_repeat('أ', 80);
+        $description = str_repeat('📷', 248)."\r\n".'أ';
+
+        $this->postJson('/api/v1/gallery', [
+            'title' => $title.'أ',
+            'description' => $description.'أ',
+            'image' => $this->photo(),
+        ])->assertUnprocessable()->assertJsonValidationErrors(['title', 'description']);
+        $this->assertDatabaseCount('gallery_photos', 0);
+
+        $legacy = GalleryPhoto::create([
+            'title' => str_repeat('أ', 120),
+            'description' => str_repeat('أ', 1000),
+            'image_path' => 'gallery/old.webp',
+        ]);
+        $path = '/api/v1/gallery/'.$legacy->id;
+
+        $this->patchJson($path, ['title' => $title.'أ', 'description' => $description.'أ'])
+            ->assertUnprocessable()->assertJsonValidationErrors(['title', 'description']);
+        $this->patchJson($path, ['title' => $title])->assertOk()
+            ->assertJsonPath('data.title', $title)->assertJsonPath('data.description', $legacy->description);
+        $this->patchJson($path, ['description' => $description])->assertOk()
+            ->assertJsonPath('data.description', str_replace("\r\n", "\n", $description));
+        $this->patchJson($path, ['description' => ''])->assertOk()
+            ->assertJsonPath('data.description', null);
+    }
+
     public function test_only_hr_can_change_the_gallery_and_uploads_require_safe_image_formats(): void
     {
         $disk = Storage::fake('private');

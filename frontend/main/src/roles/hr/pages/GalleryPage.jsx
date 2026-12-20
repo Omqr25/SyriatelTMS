@@ -24,8 +24,11 @@ function errorMessage(error, fallback) {
   return data?.errors ? Object.values(data.errors).flat().join(" ") : fallback;
 }
 
+const TITLE_LIMIT = 80;
+const DESCRIPTION_LIMIT = 250;
+
 function PhotoEditor({ photo, onClose, onSaved }) {
-  const { t } = useTranslation("gallery");
+  const { t, i18n } = useTranslation("gallery");
   const initialValues = useMemo(() => ({
     title: photo?.title || "",
     description: photo?.description || "",
@@ -45,13 +48,29 @@ function PhotoEditor({ photo, onClose, onSaved }) {
     return () => URL.revokeObjectURL(url);
   }, [image]);
 
+  const trimmedTitle = title.trim();
+  const trimmedDescription = description.trim();
+  const titleChanged = !photo || trimmedTitle !== initialValues.title.trim();
+  const descriptionChanged = !photo || trimmedDescription !== initialValues.description.trim();
+  const titleCount = Array.from(trimmedTitle).length;
+  const descriptionCount = Array.from(trimmedDescription).length;
+  const titleTooLong = titleChanged && titleCount > TITLE_LIMIT;
+  const descriptionTooLong = descriptionChanged && descriptionCount > DESCRIPTION_LIMIT;
+  const canSave = Boolean(trimmedTitle && (photo || image) && !titleTooLong && !descriptionTooLong);
+  const number = new Intl.NumberFormat(i18n.language);
+  const counter = (count, limit) => <bdi dir="ltr">{number.format(count)} / {number.format(limit)}</bdi>;
+
   async function handleSubmit(event, markSubmitted) {
     event.preventDefault();
-    if (busy || !title.trim() || (!photo && !image)) return;
+    if (busy || !canSave) return;
     setBusy(true);
     setError("");
     try {
-      await saveGalleryPhoto(photo?.id, { title, description, image });
+      await saveGalleryPhoto(photo?.id, {
+        title: titleChanged ? trimmedTitle : undefined,
+        description: descriptionChanged ? trimmedDescription : undefined,
+        image,
+      });
       markSubmitted();
       onSaved();
     } catch (requestError) {
@@ -89,18 +108,20 @@ function PhotoEditor({ photo, onClose, onSaved }) {
             onRemove={() => { setError(""); setImage(null); }}
           />
           <p className={styles.muted}>{t("fileHint")}</p>
-          <Field label={t("photoTitle")}>
+          <Field label={t("photoTitle")} help={counter(titleCount, TITLE_LIMIT)}
+            error={titleTooLong ? t("common:formValidation.tooLong", { limit: TITLE_LIMIT }) : undefined}>
             <Input value={title} onChange={event => setTitle(event.target.value)}
-              maxLength={120} dir="auto" required disabled={busy} />
+              dir="auto" required disabled={busy} />
           </Field>
-          <Field label={t("caption")}>
+          <Field label={t("caption")} help={counter(descriptionCount, DESCRIPTION_LIMIT)}
+            error={descriptionTooLong ? t("common:formValidation.tooLong", { limit: DESCRIPTION_LIMIT }) : undefined}>
             <Textarea value={description} onChange={event => setDescription(event.target.value)}
-              maxLength={1000} dir="auto" disabled={busy} />
+              dir="auto" disabled={busy} />
           </Field>
           {error && <p className={styles.error} role="alert">{error}</p>}
           <div className={styles.formActions}>
             <Button variant="secondary" onClick={requestClose} disabled={busy}>{t("cancel")}</Button>
-            <Button type="submit" loading={busy} disabled={!title.trim() || (!photo && !image)}>
+            <Button type="submit" loading={busy} disabled={!canSave}>
               {t(photo ? "save" : "publish")}
             </Button>
           </div>
