@@ -43,7 +43,7 @@ const getPriorityClass = (priority) => {
 export default function DashboardPage() {
     const { t } = useTranslation("trainee");
     const {
-        loadingData, taskDeadline, taskStatistics, error, fetchDashboard
+        loadingData, taskDeadline, taskStatistics, openTaskCount, error, fetchDashboard
     } = DashboardHooks();
     useEffect(() => {
         fetchDashboard();
@@ -74,31 +74,26 @@ export default function DashboardPage() {
 
                         <div className={styles.headerContent}>
                             <h2 className={styles.panelTitle}>
-                                {t("dashboard.upcomingTasks", "Upcoming Tasks")}
+                                {t("dashboard.openTasks")}
                             </h2>
                             <p className={styles.panelSubtitle}>
-                                Tasks approaching their deadlines
+                                {t("dashboard.openTasksHint")}
                             </p>
                         </div>
 
-                        <span className={styles.taskCount}>
-                            {taskDeadline.length}
-                        </span>
+                        {!error && <span className={styles.taskCount}>{openTaskCount}</span>}
                     </header>
 
                     <div className={styles.panelBody}>
                         {error ? (
                             <div className={styles.emptyState}>
                                 <AlertCircle size={28} />
-                                <p>Unable to load upcoming tasks.</p>
+                                <p>{t("dashboard.tasksLoadError")}</p>
                             </div>
                         ) : taskDeadline.length === 0 ? (
                             <div className={styles.emptyState}>
                                 <CalendarDays size={30} />
-                                <p>No upcoming tasks</p>
-                                <span>
-                                    Your upcoming tasks will appear here.
-                                </span>
+                                <p>{t("dashboard.noOpenTasks")}</p>
                             </div>
                         ) : (
                             <ul className={styles.taskList}>
@@ -130,12 +125,15 @@ export default function DashboardPage() {
                                                 Deadline
                                             </span>
                                             <span className={styles.deadlineDate}>
-                                                {formatDeadline(task.deadline)}
+                                                {formatDeadline(task.deadline_iso ?? task.deadline)}
                                             </span>
                                         </div>
                                     </li>
                                 ))}
                             </ul>
+                        )}
+                        {!error && openTaskCount > taskDeadline.length && (
+                            <Link to="/trainee/training-programs">{t("dashboard.viewAllTasks")}</Link>
                         )}
                     </div>
                 </section>
