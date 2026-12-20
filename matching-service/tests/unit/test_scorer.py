@@ -1095,3 +1095,35 @@ class TestPruneSparseGraph:
                 elig,
                 locked_overrides=["c0"],  # type: ignore[list-item]
             )
+
+
+@pytest.mark.parametrize("facet,expected", [("required_skills", 0.80 / 0.90), ("preferred_skills", 0.75 / 0.80)])
+def test_shadow_concept_coverage_counts_each_skill_once(facet, expected):
+    from app.services.terminology import load_registry
+
+    names = ["Python", "بايثون", "Python programming language", "لغة بايثون"]
+    candidates = [
+        _make_candidate("one", technical_skills=names[:1]),
+        _make_candidate("all", technical_skills=names),
+    ]
+    positions = [
+        _make_position(str(i), **{facet: labels + ["JS"]})
+        for i, labels in enumerate([names[:1], names, names[::-1]])
+    ]
+    scores = score_pairs(candidates, positions, registry=load_registry("test-v1"))
+    np.testing.assert_allclose(getattr(scores, facet + "_lexical"), 0.5)
+    np.testing.assert_allclose(scores.total_scores, expected)
+
+
+def test_approved_alias_in_both_lists_does_not_raise_score_twice():
+    from app.services.terminology import load_registry
+
+    scores = score_pairs(
+        [_make_candidate(technical_skills=["بايثون"])],
+        [_make_position("one", required_skills=["Python", "JS"]),
+         _make_position("both", required_skills=["Python", "JS"], preferred_skills=["لغة بايثون"])],
+        registry=load_registry("test-v1"),
+    )
+    np.testing.assert_allclose(scores.required_skills_lexical, 0.5)
+    np.testing.assert_allclose(scores.preferred_skills_lexical, 0)
+    np.testing.assert_allclose(scores.total_scores, 0.80 / 0.90)

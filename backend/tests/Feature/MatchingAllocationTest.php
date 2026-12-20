@@ -110,6 +110,29 @@ class MatchingAllocationTest extends TestCase
         }
     }
 
+    public function test_matching_preserves_bilingual_terms_for_the_python_registry(): void
+    {
+        $application = new Application;
+        $application->setRawAttributes([
+            'academic_major' => 'الذَّكاء الاصطناعي',
+            'technical_skills' => 'بايثون، JS؛ C++, C#, ASP.NET',
+        ]);
+        $metadata = CandidateMetadata::allocationPayload($application)['metadata'];
+        $this->assertSame('الذَّكاء الاصطناعي', $metadata['major']);
+        $this->assertSame(['بايثون', 'JS', 'C++', 'C#', 'ASP.NET'], $metadata['technical_skills']);
+
+        $position = new Position([
+            'required_skills' => ['بايثون', 'Python'],
+            'preferred_skills' => ['JS'],
+            'constraints' => ['required_majors' => ['A.I.'], 'must_have_keywords' => ['جافا سكريبت']],
+        ]);
+        $payload = $position->allocationPayload();
+        $this->assertSame(['A.I.'], $payload['constraints']['required_majors']);
+        $this->assertSame(['جافا سكريبت'], $payload['constraints']['must_have_keywords']);
+        $this->assertSame(['بايثون', 'Python'], $payload['required_skills']);
+        $this->assertSame(['JS'], $payload['preferred_skills']);
+    }
+
     public function test_matching_missing_metadata_baseline(): void
     {
         $metadata = CandidateMetadata::for(new Application);

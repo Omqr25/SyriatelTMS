@@ -4,10 +4,12 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.allocation import ScoringWeights
 from app.schemas.candidate import CandidateForAllocation, CandidateMetadata
 from app.schemas.position import PositionConstraints, PositionForAllocation
 
-PolicyVersion = Literal["shadow-v1"]
+PolicyVersion = Literal["shadow-v1", "shadow-v2"]
+RegistryVersion = Literal["test-v1"]
 RuleCode = Literal[
     "allowed_cities", "min_gpa", "min_year_of_study", "requires_full_time_commitment",
     "required_majors", "must_have_keywords",
@@ -82,12 +84,30 @@ class AssessmentPosition(PositionForAllocation):
     constraints: AssessmentConstraints
 
 
-class AssessmentRequest(BaseModel):
+class _Batch(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    policy_version: PolicyVersion
     candidates: list[AssessmentCandidate] = Field(min_length=1)
     positions: list[AssessmentPosition] = Field(min_length=1)
+
+
+class AssessmentRequest(_Batch):
+    policy_version: Literal["shadow-v1"]
+
+
+class TerminologyRequest(_Batch):
+    policy_version: Literal["shadow-v2"]
+    registry_version: RegistryVersion
+
+
+class ShadowLockRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    policy_version: Literal["shadow-v2"]
+    registry_version: RegistryVersion
+    candidate: AssessmentCandidate
+    position: AssessmentPosition
+    weights: ScoringWeights
 
 
 class RuleDecision(BaseModel):
@@ -98,7 +118,8 @@ class RuleDecision(BaseModel):
         "metadata.full_time_commitment", "metadata.major", "metadata.field",
         "metadata.technical_skills",
     ]
-    match_method: Literal["city_id", "inclusive_minimum", "boolean", "exact_term"]
+    match_method: Literal["city_id", "inclusive_minimum", "boolean", "exact_term", "registry"]
+    concept_id: str | None = None
     reason: Literal[
         "matched", "missing_or_invalid", "conflicting_evidence", "city_not_allowed",
         "below_minimum", "commitment_declined", "unresolved_major", "unverified_keyword",
@@ -110,6 +131,7 @@ class PairDecision(BaseModel):
     candidate_id: str
     position_id: str
     policy_version: PolicyVersion
+    registry_version: RegistryVersion | None = None
     state: State
     primary_reason: RuleCode | None
     rules: list[RuleDecision]
@@ -117,3 +139,10 @@ class PairDecision(BaseModel):
 
 class AssessmentResponse(BaseModel):
     pairs: list[PairDecision]
+
+
+class ShadowLockResponse(BaseModel):
+    pair: PairDecision
+    failed_rules: list[RuleCode]
+    review_rules: list[RuleCode]
+    score: float = Field(ge=0, le=1)

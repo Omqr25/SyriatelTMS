@@ -1585,6 +1585,9 @@ def test_shadow_unknowns_survive_without_suggestions(shadow, major, similarity):
     ({"technical_skills": ["it"]}, {"must_have_keywords": ["IT"]}, "needs_review"),
     ({"technical_skills": ["No Python experience"]}, {"must_have_keywords": ["Python"]}, "needs_review"),
     ({"technical_skills": ["python"]}, {"must_have_keywords": ["Python"]}, "eligible"),
+    # Keep the original comparison reproducible. Shadow-v2 recognizes contractions.
+    ({"technical_skills": ["Python"], "additional_info": "I don't know Python"},
+     {"must_have_keywords": ["Python"]}, "eligible"),
     ({"technical_skills": ["Python"], "additional_info": "No Python experience"},
      {"must_have_keywords": ["Python"]}, "needs_review"),
     ({"technical_skills": ["بايثون"], "additional_info": "لا أجيد بايثون"},
@@ -1748,3 +1751,242 @@ def test_shadow_multiple_failures_and_score_warnings_are_independent(client, sha
     assigned, = _allocation(client, "solve", candidates=[candidate], positions=[position])["assignments"]
     assert assigned["needs_review"] is True  # Low CV completeness
     assert pair["state"] == "eligible" and pair["primary_reason"] is None
+
+
+# Phase 2 is explicitly pinned. Legacy allocation and shadow-v1 remain controls.
+PIN = {"policy_version": "shadow-v2", "registry_version": "test-v1"}
+LOCK = "/api/v1/allocations/check-lock"
+
+
+@pytest.fixture
+def preview(client, monkeypatch):
+    monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", True)
+
+    def compare(candidate, position):
+        response = _allocation(client, "assess", **PIN, candidates=[candidate], positions=[position])
+        pair, = response["pairs"]
+        assert {key: pair[key] for key in PIN} == PIN
+        check = _allocation(client, "check-lock", **PIN, candidate=candidate, position=position, weights={})
+        assert check["pair"] == pair
+        return check
+
+    return compare
+
+
+def _approved_pairs():
+    from app.services.terminology import REGISTRY_PATH
+
+    for entry in json.loads(REGISTRY_PATH.read_text())["concepts"]:
+        if entry["status"] == "approved":
+            labels = [entry["en"], entry["ar"], *entry["aliases"]]
+            for declared in labels:
+                for required in labels:
+                    yield entry["id"], entry["domain"], declared, required
+
+
+@pytest.mark.parametrize("concept,domain,declared,required", list(_approved_pairs()))
+def test_every_approved_direction_and_lock(preview, concept, domain, declared, required):
+    candidate = _sample_candidate()
+    position = _sample_position()
+    if domain == "major":
+        candidate["metadata"]["major"] = declared
+        position["constraints"] = {"required_majors": [required]}
+    else:
+        candidate["metadata"]["technical_skills"] = [declared]
+        position["constraints"] = {"must_have_keywords": [required]}
+        position.update(required_skills=[required], preferred_skills=[required])
+    check = preview(candidate, position)
+    assert check["failed_rules"] == check["review_rules"] == []
+    assert check["score"] == pytest.approx(1)
+    assert check["pair"]["state"] == "eligible"
+    rule, = check["pair"]["rules"]
+    assert (rule["match_method"], rule["concept_id"]) == ("registry", concept)
+
+
+@pytest.mark.parametrize("term", [
+    "Invented Degree", "Intelligent Systems Engineering", "ML", "تعلم الآلة",
+    "AI/ML", "AI Engineering", "A.I", "لا أدرس الذكاء الاصطناعي", "Python",
+])
+@pytest.mark.parametrize("similarity", [0, 1])
+def test_unresolved_declarations_stay_visible(preview, term, similarity):
+    candidate = _ai_candidate(term)
+    candidate["metadata"]["field"] = "AI"
+    position = {**_sample_position(), "constraints": AI_RULE}
+    for facet in candidate["vectors"]:
+        candidate["vectors"][facet] = [similarity, 1 - similarity]
+        position["vectors"][facet] = [1, 0]
+    check = preview(candidate, position)
+    assert check["score"] == similarity
+    assert check["failed_rules"] == []
+    assert check["review_rules"] == ["required_majors"]
+    assert check["pair"]["state"] == "needs_review"
+    assert check["pair"]["rules"][0]["reason"] == "unresolved_major"
+
+
+@pytest.mark.parametrize("skills,prose,required", [
+    (["JavaScript"], "", "Java"), (["C++"], "", "C"), (["C#"], "", "C++"),
+    (["ASP.NET"], "", ".NET"), (["AI"], "", AI_DEGREE), (["AI"], "", "AI"),
+    (["it"], "I use it daily", "Information Technology"), ([], "it is a test", "IT"),
+    ([], "This mentions JS", "JavaScript"), (["JS-based"], "", "JavaScript"),
+    (["No Python experience"], "", "Python"), (["Python"], "لا أجيد بايثون", "Python"),
+    (["Python"], "I don't know Python", "بايثون"), (["بايثون"], "لست أجيد Python", "Python"),
+    (["بايثون"], "No Python experience", "لغة بايثون"), (["JS"], "without JavaScript", "JS"),
+])
+def test_terminology_negative_controls(preview, skills, prose, required):
+    candidate = _sample_candidate()
+    candidate["metadata"].update(technical_skills=skills, additional_info=prose)
+    position = {**_sample_position(), "required_skills": [required],
+                "constraints": {"must_have_keywords": [required]}}
+    check = preview(candidate, position)
+    assert check["pair"]["state"] == "needs_review"
+    assert check["failed_rules"] == []
+    assert check["review_rules"] == ["must_have_keywords"]
+    assert check["score"] == pytest.approx(0.70 / 0.90)  # No lexical credit.
+
+
+@pytest.mark.parametrize("major,gpa,commitment,state,primary", [
+    ("a.I.", 65, True, "ineligible", "min_gpa"),
+    ("Unknown major", 65, True, "ineligible", "min_gpa"),
+    ("  Artificial   INTELLIGENCE ", 80, True, "eligible", None),
+    ("الذَّكاء الاصطناعي", None, True, "needs_review", "min_gpa"),
+    ("AI", 80, False, "ineligible", "requires_full_time_commitment"),
+    ("AI", 80, None, "needs_review", "requires_full_time_commitment"),
+    ("", 80, True, "eligible", None),
+])
+def test_aliases_and_verified_failures(preview, major, gpa, commitment, state, primary):
+    candidate = _ai_candidate(major)
+    candidate["metadata"].update(field="AI", gpa=gpa, full_time_commitment=commitment)
+    position = {**_sample_position(), "constraints": {
+        "min_gpa": 80, "requires_full_time_commitment": True,
+        "required_majors": ["IT", "الذَّكاء  الإصطناعي"],
+    }}
+    check = preview(candidate, position)
+    pair = check["pair"]
+    assert (pair["state"], pair["primary_reason"]) == (state, primary)
+    assert check["failed_rules"] == ([primary] if state == "ineligible" else [])
+    assert len(pair["rules"]) == 3
+    expected_reviews = [primary] if state == "needs_review" else []
+    if major == "Unknown major":
+        expected_reviews.append("required_majors")
+    assert check["review_rules"] == expected_reviews
+
+
+def test_scoring_only_and_cumulative_keywords(preview):
+    candidate = _ai_candidate("ML")
+    candidate["metadata"]["technical_skills"] = [" بَايْثُون "]
+    candidate["parsed_cv"]["skills"] = ["JavaScript"]
+    position = {**_sample_position(), "responsibilities": "AI", "constraints": {},
+                "required_skills": ["Python"], "preferred_skills": ["JS"]}
+    check = preview(candidate, position)
+    assert check["score"] == pytest.approx(1)
+    assert check["pair"]["rules"] == []
+    position["constraints"] = {"must_have_keywords": ["PYTHON", "JS", "لغة بايثون"]}
+    check = preview(candidate, position)
+    assert check["pair"]["state"] == "needs_review"
+    assert [(r["keyword_index"], r["state"]) for r in check["pair"]["rules"]] == [
+        (0, "eligible"), (1, "needs_review"), (2, "eligible"),
+    ]
+
+
+def test_registry_recovery_and_invalid_snapshot(preview, client, monkeypatch, tmp_path):
+    from app.services import terminology
+
+    candidate = _ai_candidate()
+    position = {**_sample_position(), "constraints": AI_RULE}
+    original = terminology.REGISTRY_PATH.read_bytes()
+    path = tmp_path / "registry.json"
+    monkeypatch.setattr(terminology, "REGISTRY_PATH", path)
+    snapshot = json.loads(original)
+    concepts = {entry["id"]: entry for entry in snapshot["concepts"]}
+    concepts["major.ai"]["aliases"].remove("AI")
+    concepts["skill.javascript"]["aliases"].remove("JS")
+    candidate["metadata"]["technical_skills"] = ["JS"]
+    position["constraints"] = {**AI_RULE, "must_have_keywords": ["JavaScript"]}
+    position["required_skills"] = ["JavaScript"]
+    path.write_text(json.dumps(snapshot))
+    removed = preview(candidate, position)
+    assert removed["review_rules"] == ["required_majors", "must_have_keywords"]
+    assert removed["score"] == pytest.approx(0.70 / 0.90)
+    path.write_bytes(original)
+    restored = preview(candidate, position)
+    assert restored["pair"]["state"] == "eligible"
+    assert restored["score"] == pytest.approx(1)
+    path.write_text("{")
+    for url, data in [
+        (ASSESS, {"candidates": [candidate], "positions": [position]}),
+        (LOCK, {"candidate": candidate, "position": position, "weights": {}}),
+    ]:
+        response = client.post(url, json={**PIN, **data}, headers=AUTH_HEADERS)
+        assert response.status_code == 503
+        assert response.json() == {"detail": "invalid_terminology_registry"}
+    pair, = _allocation(client, "assess", candidates=[candidate], positions=[position],
+                        policy_version="shadow-v1")["pairs"]
+    assert pair["state"] == "needs_review"
+
+
+def test_registry_requires_explicit_shadow_pin(client, monkeypatch):
+    candidate = _ai_candidate()
+    position = {**_sample_position(), "constraints": AI_RULE}
+    batch = {"candidates": [candidate], "positions": [position]}
+    lock = {"candidate": candidate, "position": position, "weights": {}}
+    for url, data in [(ASSESS, batch), (LOCK, lock)]:
+        monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", False)
+        assert client.post(url, json={**PIN, **data}, headers=AUTH_HEADERS).status_code == 404
+        monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", True)
+        assert client.post(url, json={**PIN, **data}).status_code == 401
+        for pin in [{"policy_version": "shadow-v2"}, {"registry_version": "test-v1"},
+                    {**PIN, "registry_version": "unknown"}, {**PIN, "policy_version": "shadow-v1"}]:
+            assert client.post(url, json={**pin, **data}, headers=AUTH_HEADERS).status_code == 422
+    assert _allocation(client, "check-lock", **lock)["failed_rules"] == MAJOR_FAILURE
+    assert _allocation(client, "solve", **batch)["assignments"] == []
+    response = client.post("/api/v1/allocations/solve", json={**PIN, **batch}, headers=AUTH_HEADERS)
+    assert response.status_code == 422
+
+
+def test_fixture_registry_is_unavailable_in_production(client, monkeypatch):
+    monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", True)
+    monkeypatch.setattr(settings, "APP_ENV", "production")
+    candidate, position = _ai_candidate(), {**_sample_position(), "constraints": AI_RULE}
+    for url, data in [
+        (ASSESS, {"candidates": [candidate], "positions": [position]}),
+        (LOCK, {"candidate": candidate, "position": position, "weights": {}}),
+    ]:
+        response = client.post(url, json={**PIN, **data}, headers=AUTH_HEADERS)
+        assert response.status_code == 404
+        assert response.json() == {"detail": "test_registry_disabled"}
+
+
+def test_unlisted_identical_labels_and_cross_domain_terms_are_reviewed(preview):
+    candidate = _ai_candidate("Python")
+    candidate["metadata"]["technical_skills"] = ["AI", "Unlisted skill"]
+    position = {**_sample_position(), "constraints": {
+        "required_majors": ["بايثون", "Python"],
+        "must_have_keywords": ["AI", "Unlisted skill"],
+    }}
+    check = preview(candidate, position)
+    assert check["review_rules"] == ["required_majors", "must_have_keywords"]
+    assert all(rule["state"] == "needs_review" for rule in check["pair"]["rules"])
+
+
+def test_academic_declarations_do_not_prove_skills(preview):
+    candidate = _ai_candidate("Python")
+    candidate["metadata"]["field"] = "JavaScript"
+    position = {**_sample_position(), "required_skills": ["بايثون", "جافا سكريبت", AI_DEGREE],
+                "constraints": {"must_have_keywords": ["Python", "JS", AI_DEGREE]}}
+    check = preview(candidate, position)
+    assert check["pair"]["state"] == "needs_review"
+    assert check["score"] == pytest.approx(0.70 / 0.90)
+
+
+def test_approved_and_unresolved_pairs_coexist_in_batch(client, monkeypatch):
+    monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", True)
+    candidate = _ai_candidate("  a.I.  ")
+    positions = [
+        {**_sample_position("first"), "constraints": AI_RULE},
+        {**_sample_position("second"), "constraints": {"required_majors": ["ML"]}},
+    ]
+    for order in (positions, positions[::-1]):
+        result = _allocation(client, "assess", **PIN, candidates=[candidate], positions=order)
+        assert {p["position_id"]: p["state"] for p in result["pairs"]} == {
+            "first": "eligible", "second": "needs_review",
+        }

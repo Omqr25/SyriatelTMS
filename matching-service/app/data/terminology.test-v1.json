@@ -1,0 +1,35 @@
+{
+  "version": "test-v1",
+  "concepts": [
+    {
+      "id": "major.ai", "domain": "major",
+      "en": "Artificial Intelligence", "ar": "الذكاء الاصطناعي",
+      "aliases": ["AI", "A.I.", "Artificial Intelligence (الذكاء الاصطناعي)"],
+      "scope": "test-only", "status": "approved", "revision": 1
+    },
+    {
+      "id": "major.ml", "domain": "major",
+      "en": "Machine Learning", "ar": "تعلم الآلة",
+      "aliases": ["ML"],
+      "scope": "test-only", "status": "approved", "revision": 1
+    },
+    {
+      "id": "major.it", "domain": "major",
+      "en": "Information Technology", "ar": "تكنولوجيا المعلومات",
+      "aliases": ["IT"],
+      "scope": "test-only", "status": "approved", "revision": 1
+    },
+    {
+      "id": "skill.python", "domain": "skill",
+      "en": "Python", "ar": "بايثون",
+      "aliases": ["Python programming language", "لغة بايثون"],
+      "scope": "test-only", "status": "approved", "revision": 1
+    },
+    {
+      "id": "skill.javascript", "domain": "skill",
+      "en": "JavaScript", "ar": "جافا سكريبت",
+      "aliases": ["JS"],
+      "scope": "test-only", "status": "approved", "revision": 1
+    }
+  ]
+}

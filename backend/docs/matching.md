@@ -70,3 +70,7 @@ Deploy the matching service first, run Laravel migrations and update the web app
 The [Phase 1 internal assessment contract and verification guide](../../docs/matching-phase-1.md)
 covers the disabled-by-default `ELIGIBILITY_SHADOW_ENABLED` switch, synthetic comparisons
 and recovery. Existing placement generation and lock checks continue to use the legacy policy.
+
+For synthetic bilingual comparisons see the [Phase 2 registry and recovery guide](../../docs/matching-phase-2.md).
+Only explicit shadow-v2 requests in development or test can use the sample registry.
+Laravel sends original labels and does not opt placement or lock requests into this experiment.
