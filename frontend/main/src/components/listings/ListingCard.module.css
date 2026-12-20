@@ -162,3 +162,32 @@
   outline: 2px solid var(--red-700);
   outline-offset: 2px;
 }
+
+:global(:root[data-theme="dark"]) .card {
+  --listing-surface: color-mix(in srgb, var(--surface), var(--ink-100) 55%);
+  --listing-border: color-mix(in srgb, var(--ink-200) 60%, var(--listing-surface));
+  background-color: var(--listing-surface);
+  border-block-color: var(--listing-border);
+  border-inline-end-color: var(--listing-border);
+  box-shadow: var(--shadow-sm), var(--shadow-md);
+}
+
+:global(:root[data-theme="dark"]) .footer {
+  border-block-start-color: var(--listing-border);
+}
+
+:global(:root[data-theme="dark"]) .icon {
+  background-color: color-mix(in srgb, var(--red-600) 16%, var(--surface));
+}
+
+:global(:root[data-theme="dark"]) :is(.icon, .sender svg) {
+  color: var(--red-800);
+}
+
+:global(:root[data-theme="dark"]) .sender {
+  background-color: color-mix(in srgb, var(--ink-100), var(--ink-200) 40%);
+}
+
+:global(:root[data-theme="dark"]) :is(.metadata, .footerDetails, .description) {
+  color: color-mix(in srgb, var(--ink-700) 65%, var(--ink-900));
+}
