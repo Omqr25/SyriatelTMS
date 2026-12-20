@@ -37,7 +37,7 @@ export default function TrainingProgram() {
       <section className={styles.page} data-page-scroll="">
         <header className={styles.programHeader}>
           <div className={styles.programIcon}>
-            <ClipboardList size={28} />
+            <ClipboardList size={24} aria-hidden="true" />
           </div>
           <div className={styles.programInfo}>
             <h1>{t("program.noProgram")}</h1>
@@ -53,29 +53,26 @@ export default function TrainingProgram() {
       <TrainingPlanSection historical={trainingProgram.historical}>
         <header className={styles.programHeader}>
           <div className={styles.programIcon}>
-            <ClipboardList size={28} />
+            <ClipboardList size={24} aria-hidden="true" />
           </div>
           <div className={styles.programInfo}>
             <h1 dir="auto">{trainingProgram.title}</h1>
-            <p dir="auto">{trainingProgram.description}</p>
-            {trainingProgram.deadline && (
-              <div className={styles.deadline}>
-                <CalendarDays size={16} />
-                <span>
-                  {t("program.deadline")}: {trainingProgram.deadline}
-                </span>
-              </div>
-            )}
+            {trainingProgram.description && <p dir="auto">{trainingProgram.description}</p>}
           </div>
+          {trainingProgram.deadline && (
+            <div className={styles.deadline}>
+              <CalendarDays size={16} aria-hidden="true" />
+              <span>{t("program.deadline")}: <bdi>{trainingProgram.deadline}</bdi></span>
+            </div>
+          )}
         </header>
-        <div className={styles.filters}>
-          <strong>{tw("myTasks")}</strong>
-          <p>{trainingProgram.historical ? tw("milestoneWorkspace:historicalReadOnly") : tw("programHint")}</p>
-        </div>
         <section className={styles.phases}>
           <div className={styles.sectionHeader}>
-            <h2>{t("program.phasesTitle")}</h2>
-            <span className={styles.count}>{trainingProgramPhases.length}</span>
+            <div className={styles.sectionTitle}>
+              <h2>{t("program.phasesTitle")}</h2>
+              <span className={styles.count}>{trainingProgramPhases.length}</span>
+            </div>
+            <p>{trainingProgram.historical ? tw("milestoneWorkspace:historicalReadOnly") : tw("programHint")}</p>
           </div>
           {trainingProgramPhases.length === 0 ? (
             <div className={styles.empty}>{t("program.noPhases")}</div>
@@ -95,8 +92,8 @@ export default function TrainingProgram() {
                     <div className={styles.phaseInfo}>
                       <span className={styles.phaseNumber}>{index + 1}</span>
                       <div>
-                        <h3>{phase.name}</h3>
-                        <p>{phase.description || t("program.noDescription")}</p>
+                        <h3 dir="auto">{phase.name}</h3>
+                        {phase.description && <p dir="auto">{phase.description}</p>}
                       </div>
                     </div>
                     <span className={styles.phaseProgress}>
