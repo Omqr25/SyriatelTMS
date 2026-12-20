@@ -71,7 +71,7 @@ export default function BellFeedback({ children, rtl }) {
         <ToastContainer aria-label={text.region} rtl={rtl} limit={1}
           className={styles.container} toastClassName={styles.toast}
           transition={Reveal} autoClose={5000} hideProgressBar
-          pauseOnHover={Boolean(activeDialog)} pauseOnFocusLoss={false} draggable={false} closeOnClick={false}
+          pauseOnHover pauseOnFocusLoss={false} draggable={false} closeOnClick={false}
           icon={({ type }) => <strong>{text[type] ?? text.info}</strong>}
           closeButton={({ closeToast }) => (
             <button type="button" className={styles.close} aria-label={text.close}
