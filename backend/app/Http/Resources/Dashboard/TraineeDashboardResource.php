@@ -17,6 +17,8 @@ class TraineeDashboardResource extends JsonResource
     {
 
         return [
+            'open_tasks_count' => $this['open_tasks_count'],
+            'open_tasks' => TaskResource::collection($this['open_tasks']),
             'assigned_tasks_count' => $this['assigned_tasks_count'],
 
             'completed_tasks_count' => $this['completed_tasks_count'],

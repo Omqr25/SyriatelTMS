@@ -93,7 +93,8 @@ class DashboardService
     {
         $trainee = $user->trainee;
 
-        $tasks = $trainee->tasks();
+        $tasks = $trainee->tasks()->where('status', '!=', TaskStatus::DRAFT);
+        $openTasks = (clone $tasks)->whereNotIn('status', [TaskStatus::COMPLETED, TaskStatus::CANCELLED]);
         $assigned_tasks_count = (clone $tasks)->count();
         $completed_tasks_count = (clone $tasks)->where('status',TaskStatus::COMPLETED)->count();
         $in_progress_task = (clone $tasks)->where('status', TaskStatus::IN_PROGRESS)->orderByDesc('updated_at')->first();
@@ -104,6 +105,9 @@ class DashboardService
             ->get();
 
         return [
+            'open_tasks_count' => (clone $openTasks)->count(),
+            'open_tasks' => $openTasks->orderByRaw('CASE WHEN deadline IS NULL THEN 1 ELSE 0 END')
+                ->orderBy('deadline')->orderBy('id')->limit(5)->get(),
             'assigned_tasks_count' => $assigned_tasks_count,
             'completed_tasks_count' => $completed_tasks_count,
             'in_progress_task' => $in_progress_task,

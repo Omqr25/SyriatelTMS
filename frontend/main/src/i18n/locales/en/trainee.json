@@ -77,6 +77,11 @@
         "announcement":"Announcement"
         },     
         "dashboard":{
+                "openTasks": "Open tasks",
+                "openTasksHint": "Tasks ordered by deadline",
+                "tasksLoadError": "Unable to load tasks.",
+                "noOpenTasks": "No open tasks",
+                "viewAllTasks": "View all tasks",
                 "completed_tasks_count":"Completed Tasks Count",
                 "assigned_tasks_count":"Assigned Tasks Count"
 
