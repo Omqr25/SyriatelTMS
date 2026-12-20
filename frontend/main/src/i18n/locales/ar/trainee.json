@@ -79,7 +79,6 @@
                 "openTasksHint": "المهام مرتبة حسب الموعد النهائي",
                 "tasksLoadError": "تعذّر تحميل المهام.",
                 "noOpenTasks": "لا توجد مهام مفتوحة",
-                "viewAllTasks": "عرض جميع المهام",
                 "completed_tasks_count":"عدد المهام المنجزة",
                 "assigned_tasks_count":"عدد المهام المسندة"
         },

@@ -56,8 +56,8 @@ export default function TrainingProgram() {
             <ClipboardList size={24} aria-hidden="true" />
           </div>
           <div className={styles.programInfo}>
-            <h1 dir="auto">{trainingProgram.title}</h1>
-            {trainingProgram.description && <p dir="auto">{trainingProgram.description}</p>}
+            <h1><bdi>{trainingProgram.title}</bdi></h1>
+            {trainingProgram.description && <p><bdi>{trainingProgram.description}</bdi></p>}
           </div>
           {trainingProgram.deadline && (
             <div className={styles.deadline}>
@@ -92,8 +92,8 @@ export default function TrainingProgram() {
                     <div className={styles.phaseInfo}>
                       <span className={styles.phaseNumber}>{index + 1}</span>
                       <div>
-                        <h3 dir="auto">{phase.name}</h3>
-                        {phase.description && <p dir="auto">{phase.description}</p>}
+                        <h3><bdi>{phase.name}</bdi></h3>
+                        {phase.description && <p><bdi>{phase.description}</bdi></p>}
                       </div>
                     </div>
                     <span className={styles.phaseProgress}>
@@ -133,7 +133,7 @@ function PhaseTasks({ tasks, label }) {
   return <>
     <div className={styles.tasks}>
       {tasks.length === 0 ? <p className={styles.noTasks}>{t("task.noTasks")}</p> :
-        cards.items.map(task => <TrainingProgramTaskCard task={task} key={task.id} available={true} />)}
+        cards.items.map(task => <TrainingProgramTaskCard task={task} key={task.id} />)}
     </div>
     <Pagination {...cards.pagination} label={label} />
   </>;

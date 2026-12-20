@@ -23,11 +23,12 @@ it("uses the full open task count even when the preview shows only part of the l
     expect(await screen.findByText("Due next week")).toBeTruthy();
     const header = screen.getByRole("heading", { name: "dashboard.openTasks" }).closest("header");
     expect(within(header).getByText("6")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "dashboard.viewAllTasks" }).getAttribute("href"))
-        .toBe("/trainee/training-programs");
+    expect(screen.queryByText("dashboard.viewAllTasks")).toBeNull();
+    expect(screen.getByRole("link", { name: /Due next week/ }).getAttribute("href"))
+        .toBe("/trainee/tasks/details/2");
 });
 
-it("navigates to the training program when all open tasks fit in the preview", async () => {
+it("links nonzero counters to the program and leaves empty counters static", async () => {
     getDahshboard.mockResolvedValue({
         data: {
             assigned_tasks_count: 1,
@@ -46,6 +47,7 @@ it("navigates to the training program when all open tasks fit in the preview", a
     );
 
     await screen.findByText("One task");
-    fireEvent.click(screen.getByRole("link", { name: "dashboard.viewAllTasks" }));
+    expect(screen.getByText("dashboard.completed_tasks_count").closest("a")).toBeNull();
+    fireEvent.click(screen.getByRole("link", { name: /dashboard.assigned_tasks_count/ }));
     expect(screen.getByRole("heading", { name: "Training program" })).toBeTruthy();
 });
