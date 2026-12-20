@@ -5,7 +5,7 @@
   min-inline-size: 0;
   padding: clamp(14px, 1.5vw, 20px);
   border: 1px solid var(--ink-200);
-  border-inline-end: 2px solid var(--red-600);
+  border-inline-start: 3px solid var(--red-600);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-md);
