@@ -140,3 +140,31 @@
   from { opacity: 1; }
   29.23%, to { opacity: 0; }
 }
+
+.dialogAnchor {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  flex: none;
+}
+
+.dialogAnchor:has(.panel) {
+  padding: 8px 16px 0;
+  background: var(--surface);
+}
+
+.dialogAnchor .panel {
+  --closed: inset(8px 0 round 12px);
+}
+
+.dialogAnchor .toast:global(.Toastify__toast) {
+  height: auto;
+  max-block-size: min(32dvh, 12rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-inline-start: 12px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.dialogAnchor .toast :is(strong, span) { white-space: normal; }
