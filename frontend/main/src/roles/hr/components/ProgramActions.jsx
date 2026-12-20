@@ -3,7 +3,7 @@ import { EllipsisVertical } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import styles from "./ProgramActions.module.css";
 
-export default function ProgramActions({ program, actions, label = null, disabled = false }) {
+export default function ProgramActions({ program, actions, label = null, disabled = false, inline = false }) {
   const { t } = useTranslation("hr");
   const [open, setOpen] = useState(false);
   const container = useRef(null);
@@ -15,20 +15,43 @@ export default function ProgramActions({ program, actions, label = null, disable
 
   function close(restore = true) {
     setOpen(false);
-    if (restore) trigger.current?.focus();
+    if (restore) trigger.current?.focus({ preventScroll: true });
   }
 
   useEffect(() => {
     if (!open) return;
+    const popup = menu.current;
+    if (inline && popup.showPopover) {
+      popup.showPopover();
+      const bounds = trigger.current.getBoundingClientRect();
+      const { offsetWidth, offsetHeight } = popup;
+      const rtl = getComputedStyle(trigger.current).direction === "rtl";
+      const left = rtl ? bounds.left : bounds.right - offsetWidth;
+      popup.style.left = `${Math.max(8, Math.min(left, window.innerWidth - offsetWidth - 8))}px`;
+      const below = bounds.bottom + 4;
+      const above = bounds.top - offsetHeight - 4;
+      popup.style.top = `${below + offsetHeight <= window.innerHeight - 8 ? below : Math.max(8, above)}px`;
+    }
     const items = Array.from(menu.current.querySelectorAll('[role="menuitem"]'));
-    (enterAtEnd.current ? items.at(-1) : items[0])?.focus();
+    (enterAtEnd.current ? items.at(-1) : items[0])?.focus({ preventScroll: true });
     enterAtEnd.current = false;
     function outside(event) {
       if (!container.current?.contains(event.target)) close(false);
     }
     document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
-  }, [open]);
+    function dismissOnMove(event) {
+      if (!popup.contains(event.target)) close();
+    }
+    if (inline) {
+      window.addEventListener("scroll", dismissOnMove, true);
+      window.addEventListener("resize", dismissOnMove);
+    }
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      window.removeEventListener("scroll", dismissOnMove, true);
+      window.removeEventListener("resize", dismissOnMove);
+    };
+  }, [open, inline]);
 
   function navigate(event) {
     const items = Array.from(menu.current.querySelectorAll('[role="menuitem"]'));
@@ -45,7 +68,7 @@ export default function ProgramActions({ program, actions, label = null, disable
   }
 
   return (
-    <div className={styles.anchor} ref={container}>
+    <div className={inline ? styles.inlineAnchor : styles.anchor} ref={container}>
       <button type="button" ref={trigger} className={styles.trigger} disabled={disabled}
         aria-label={menuLabel} aria-haspopup="menu"
         aria-expanded={open} aria-controls={open ? id : undefined}
@@ -61,7 +84,7 @@ export default function ProgramActions({ program, actions, label = null, disable
       </button>
       {open && (
         <div id={id} className={styles.menu} role="menu" aria-label={menuLabel}
-          ref={menu} onKeyDown={navigate}>
+          ref={menu} onKeyDown={navigate} popover={inline ? "manual" : undefined}>
           {actions.map(({ label, icon: Icon, run, destructive, reason }) => (
             <div key={label} role="none" className={destructive ? styles.destructive : undefined}>
               <button type="button" role="menuitem" tabIndex={-1} aria-disabled={reason ? true : undefined}

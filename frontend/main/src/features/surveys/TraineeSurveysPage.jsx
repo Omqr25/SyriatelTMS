@@ -1,8 +1,8 @@
+import { ListingAction, ListingCard, ListingDate } from "../../components/listings/ListingCard";
 import Pagination from "../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../hooks/useCardPage";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
 import layout from "../../components/layout/PageLayout.module.css";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -48,21 +48,18 @@ export default function TraineeSurveysPage() {
         const status = effectiveSurveyStatus(survey);
         const action = survey.can_respond ? { draft: "resume", pending: "open" }[status] : undefined;
         return (
-          <Card key={survey.id} as="article" className={styles.survey}>
-            <div className={styles.heading}>
-              <h4 dir="auto">{survey.title}</h4>
-              <Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>
-            </div>
-            {survey.description && <p className={styles.description} dir="auto">{survey.description}</p>}
-            <div className={styles.footer}>
-              {survey.closes_at && (
-                <p>{t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}</p>
-              )}
-              <Link className={styles.link} to={traineeSurveyPath(survey.id)}>
-                {t(action ?? "view")}
-              </Link>
-            </div>
-          </Card>
+          <ListingCard survey key={survey.id} title={survey.title} description={survey.description} metadata={
+            <Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>
+          } footer={survey.closes_at && <ListingDate>
+            {t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}
+          </ListingDate>} primaryAction={
+            <ListingAction to={traineeSurveyPath(survey.id)}
+              onKeyDown={(event) => {
+                if (event.key !== " ") return;
+                event.preventDefault();
+                if (!event.repeat) event.currentTarget.click();
+              }}>{t(action ?? "view")}</ListingAction>
+          } />
         );
       })}
       <Pagination {...cards.pagination} />

@@ -1,0 +1,193 @@
+.card {
+  position: relative;
+  display: grid;
+  gap: clamp(10px, 1.3vw, 15px);
+  min-inline-size: 0;
+  padding: clamp(14px, 1.5vw, 20px);
+  border: 1px solid var(--ink-200);
+  border-inline-end: 1px solid var(--red-600);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  overflow-wrap: anywhere;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+}
+
+.metadata, .footerDetails {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  min-inline-size: 0;
+  color: var(--ink-700);
+  font-size: 0.875rem;
+}
+
+.metadata > *, .footerDetails > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+
+.sender {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--ink-100);
+  color: var(--ink-900);
+  font-weight: 800;
+}
+
+.sender svg {
+  color: var(--red-700);
+  flex: none;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(12px, 2vw, 20px);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(50px, 6vw, 64px);
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  background: var(--red-50);
+  color: var(--red-700);
+}
+
+.icon svg {
+  inline-size: clamp(26px, 4vw, 32px);
+  block-size: auto;
+}
+
+.body {
+  display: grid;
+  gap: 5px;
+  min-inline-size: 0;
+}
+
+/* The card follows the interface. The heading and paragraph use dir="auto" for bidi text. */
+.card:dir(ltr) .body > :is(h4, p) { text-align: left; }
+.card:dir(rtl) .body > :is(h4, p) { text-align: right; }
+
+.body h4 {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 800;
+  line-height: 1.4;
+}
+
+.description {
+  color: var(--ink-700);
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  border-block-start: 1px solid var(--ink-200);
+  padding-block-start: 10px;
+}
+
+.date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.date svg, .arrow { flex: none; }
+
+.footerAction, .surveyAction {
+  margin-inline-start: auto;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.card .action,
+.action > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.card .action {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  padding: 8px 13px;
+  border: 1px solid var(--red-200);
+  border-radius: var(--radius-sm);
+  background: var(--red-50);
+  color: var(--red-700);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: normal;
+}
+
+.card .action:hover:not(:disabled) { background: var(--red-100); }
+.action:focus-visible { outline: 2px solid var(--red-700); outline-offset: 3px; }
+.card:dir(rtl) .arrow { transform: scaleX(-1); }
+
+/* Extend the existing survey action without introducing another tab stop. */
+.surveyAction > :is(a, button:enabled)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+/* The shared pressed-state filter would shrink the stretched hit area. */
+.surveyAction > button:enabled:active { filter: none; }
+
+.card:has(.surveyAction > :focus-visible) {
+  outline: 2px solid var(--red-700);
+  outline-offset: 2px;
+}
+
+:global(:root[data-theme="dark"]) .card {
+  --listing-surface: color-mix(in srgb, var(--surface), var(--ink-100) 55%);
+  --listing-border: color-mix(in srgb, var(--ink-200) 60%, var(--listing-surface));
+  background-color: var(--listing-surface);
+  border-block-color: var(--listing-border);
+  border-inline-start-color: var(--listing-border);
+  box-shadow: var(--shadow-sm), var(--shadow-md);
+}
+
+:global(:root[data-theme="dark"]) .footer {
+  border-block-start-color: var(--listing-border);
+}
+
+:global(:root[data-theme="dark"]) .icon {
+  background-color: color-mix(in srgb, var(--red-600) 16%, var(--surface));
+}
+
+:global(:root[data-theme="dark"]) :is(.icon, .sender svg) {
+  color: var(--red-800);
+}
+
+:global(:root[data-theme="dark"]) .sender {
+  background-color: color-mix(in srgb, var(--ink-100), var(--ink-200) 40%);
+}
+
+:global(:root[data-theme="dark"]) :is(.metadata, .footerDetails, .description) {
+  color: color-mix(in srgb, var(--ink-700) 65%, var(--ink-900));
+}
