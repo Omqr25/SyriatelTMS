@@ -1,10 +1,8 @@
 .card {
     display: grid;
-    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.85fr) auto;
-    align-items: start;
-    gap: 12px 20px;
+    gap: 8px;
     min-inline-size: 0;
-    padding: 14px 16px;
+    padding: clamp(12px, 2vw, 18px);
     border: 1px solid var(--ink-200);
     border-radius: 12px;
     background: var(--surface);
@@ -14,53 +12,66 @@
 .card:hover { border-color: var(--red-600); }
 .card:focus-visible { outline: 2px solid var(--red-600); outline-offset: 2px; }
 
-.header, .titleWrapper { min-inline-size: 0; }
+.header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 8px 12px;
+}
 .title {
     margin: 0;
-    font-size: 15px;
-    line-height: 1.4;
+    font-size: 16px;
+    line-height: 1.35;
     overflow-wrap: anywhere;
 }
 .description {
-    margin: 4px 0 0;
+    margin: 0;
     color: var(--ink-500);
     font-size: 13px;
     line-height: 1.5;
+    max-inline-size: 80ch;
     overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
-.arrow { align-self: center; color: var(--red-700); }
+.arrow { color: var(--red-700); }
 .arrow:dir(rtl) { transform: scaleX(-1); }
-.info, .footer { display: grid; gap: 6px; min-inline-size: 0; }
-.infoItem, .stats span {
+.info {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin: 2px 0 0;
+    padding: 10px 0 0;
+    border-block-start: 1px solid var(--ink-200);
+    list-style: none;
+    min-inline-size: 0;
+}
+.info li {
     display: flex;
     align-items: flex-start;
     gap: 6px;
+    min-inline-size: 0;
     color: var(--ink-700);
     font-size: 12px;
     overflow-wrap: anywhere;
-    min-inline-size: 0;
 }
-.infoItem svg, .stats svg { flex: none; color: var(--ink-500); }
-.infoItem span { min-inline-size: 0; }
-.stats { display: flex; flex-wrap: wrap; gap: 5px 10px; }
-.deadlineBadge {
+.info svg { flex: none; color: var(--ink-500); }
+.info :is(span, bdi) { min-inline-size: 0; }
+.status {
     justify-self: start;
     padding: 3px 8px;
     border-radius: 6px;
     font-size: 12px;
     font-weight: 600;
     overflow-wrap: anywhere;
-    max-inline-size: 100%;
 }
 
-@container (max-width: 740px) {
-    .card { grid-template-columns: minmax(0, 1fr) auto; padding: 12px; }
-    .arrow { grid-area: 1 / 2; align-self: start; }
-    .info, .footer { grid-column: 1 / -1; }
-    .footer { border-block-start: 1px solid var(--ink-200); padding-block-start: 8px; }
+@container (max-width: 420px) {
+    .header { grid-template-columns: minmax(0, 1fr) auto; }
+    .arrow { grid-area: 1 / 2; }
+    .status { grid-column: 1; }
+    .info { display: grid; grid-template-columns: minmax(0, 1fr); }
 }
 
-/* Pending */
 .status_PENDING {
     background: light-dark(#fff4d6, var(--amber-50));
     color: light-dark(#8a6100, var(--amber-700));
