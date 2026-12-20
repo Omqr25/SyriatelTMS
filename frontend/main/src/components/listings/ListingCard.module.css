@@ -5,7 +5,7 @@
   min-inline-size: 0;
   padding: clamp(14px, 1.5vw, 20px);
   border: 1px solid var(--ink-200);
-  border-inline-start: 3px solid var(--red-600);
+  border-inline-end: 1px solid var(--red-600);
   border-radius: var(--radius-lg);
   background: var(--surface);
   box-shadow: var(--shadow-md);
@@ -168,7 +168,7 @@
   --listing-border: color-mix(in srgb, var(--ink-200) 60%, var(--listing-surface));
   background-color: var(--listing-surface);
   border-block-color: var(--listing-border);
-  border-inline-end-color: var(--listing-border);
+  border-inline-start-color: var(--listing-border);
   box-shadow: var(--shadow-sm), var(--shadow-md);
 }
 
