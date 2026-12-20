@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 640 184" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="glass" x2="1" y2=".38">
+      <stop stop-color="#b4000b"/><stop offset=".14" stop-color="#eb9699"/>
+      <stop offset=".34" stop-color="#f9e3e5"/><stop offset=".83" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ruby" x2=".52" y2=".54">
+      <stop stop-color="#f04d52"/><stop offset=".15" stop-color="#93000a"/>
+      <stop offset=".58" stop-color="#c92933"/><stop offset=".96" stop-color="#ffc4c4"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="fold" x2=".9" y2=".9">
+      <stop stop-color="#fff" stop-opacity="0"/><stop offset=".53" stop-color="white" stop-opacity=".47"/>
+      <stop offset=".54" stop-color="#d65d65" stop-opacity=".18"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="silk" x2="1" y2=".25">
+      <stop stop-color="#c32934" stop-opacity=".32"/><stop offset=".45" stop-color="#ff7076" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#eababc" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="thread">
+      <stop stop-color="#ec0011"/><stop offset=".45" stop-color="#ff737a"/><stop offset="1" stop-color="#ffa4a4" stop-opacity="0"/>
+    </linearGradient>
+    <g id="fan" fill="none" stroke="url(#thread)" stroke-width=".6">
+      <path d="M126 184C278 102 404 -23 620 0"/>
+      <path d="M132 184C279 100 407 -17 620 2"/>
+      <path d="M138 184C280 98 410 -11 620 4"/>
+      <path d="M144 184C281 96 413 -5 620 6"/>
+      <path d="M150 184C282 94 416 1 620 8"/>
+    </g>
+    <path id="wave" d="M130 184Q284 88 430 140T640 164" fill="none" stroke="url(#thread)" stroke-width=".75"/>
+    <g id="lines">
+      <use xlink:href="#wave"/><use xlink:href="#wave" y="2"/><use xlink:href="#wave" y="4"/>
+      <use xlink:href="#wave" y="6"/><use xlink:href="#wave" y="8"/>
+    </g>
+  </defs>
+  <path fill="url(#glass)" d="M0 0H640V184H0z"/>
+  <path fill="url(#ruby)" d="M0 0H158L0 164z"/>
+  <path fill="#670008" opacity=".32" d="M0 0H96L0 100z"/>
+  <path fill="url(#fold)" d="M0 44L148 184H0z"/>
+  <path fill="white" opacity=".38" d="M157 0H300L108 184H0V163z"/>
+  <path d="M0 164L158 0" stroke="#fff" stroke-width="1.5"/>
+  <path d="M25 184C240 171 311 44 477 51S560 74 640 42V184Z" fill="url(#silk)"/>
+  <path d="M66 183C323 141 249 24 510 140L640 184H66" fill="url(#silk)" stroke="#fff" stroke-opacity=".8"/>
+  <use xlink:href="#fan" opacity=".46"/>
+  <use xlink:href="#fan" transform="translate(30 12) scale(.96 .94)" opacity=".34"/>
+  <use xlink:href="#fan" transform="translate(60 24) scale(.92 .88)" opacity=".23"/>
+  <path d="M128 184C288 96 364 64 625 175" fill="none" stroke="url(#thread)" opacity=".7"/>
+  <path d="M130 184Q284 69 498 184" fill="url(#silk)" stroke="url(#thread)"/>
+  <use xlink:href="#lines" opacity=".55"/>
+  <use xlink:href="#lines" x="6" y="10" opacity=".45"/>
+  <use xlink:href="#lines" x="12" y="20" opacity=".38"/>
+  <use xlink:href="#lines" x="18" y="30" opacity=".32"/>
+  <use xlink:href="#lines" x="24" y="40" opacity=".26"/>
+  <use xlink:href="#lines" x="30" y="50" opacity=".2"/>
+</svg>

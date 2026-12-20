@@ -1,7 +1,7 @@
+import { ListingCard } from "../../../components/listings/ListingCard";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
-import Card from "../../../components/ui/Card";
 import { Field, Select } from "../../../components/ui/Field";
 import Modal from "../../../components/ui/Modal";
 import Pagination from "../../../components/ui/Pagination";
@@ -95,18 +95,14 @@ export default function HrSurveyHistory({ programs, currentProgramId, onClose, o
         {!history && !error && <p role="status">{t("loading")}</p>}
         {history?.data.length === 0 && <p>{t("noHistory")}</p>}
         {history?.data.map((item) => (
-          <Card key={item.id} className={styles.record}>
-            <div className={styles.recordMain}>
-              <strong dir="auto">{item.title}</strong>
-              <div className={styles.chips}>
-                <SurveyStatus survey={item} t={t} />
-                <bdi>{item.training_program?.name}</bdi>
-                {item.questions_count != null && <span>{t("questionCount", { count: item.questions_count })}</span>}
-                {item.published_at && item.counts && <span>{t("completionRatio", item.counts)}</span>}
-              </div>
-            </div>
-            <Button variant="secondary" size="sm" disabled={cloning} onClick={() => setPreviewId(item.id)}>{t("preview")}</Button>
-          </Card>
+          <ListingCard survey key={item.id} title={item.title}
+            badge={<SurveyStatus survey={item} t={t} />}
+            metadata={<>
+              <bdi>{item.training_program?.name}</bdi>
+              {item.questions_count != null && <span>{t("questionCount", { count: item.questions_count })}</span>}
+              {item.published_at && item.counts && <span>{t("completionRatio", item.counts)}</span>}
+            </>}
+            actions={<Button variant="secondary" size="sm" disabled={cloning} onClick={() => setPreviewId(item.id)}>{t("preview")}</Button>} />
         ))}
         {history && <Pagination currentPage={history.current_page} totalPages={history.last_page}
           onPageChange={(value) => { setPage(value); setPreviewId(null); }} />}

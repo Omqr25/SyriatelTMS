@@ -1,3 +1,4 @@
+import { ListingCard } from "../../../components/listings/ListingCard";
 import { programPhase } from "../../../roles/hr/workspace/programPresentation";
 import { useEffect, useState } from "react";
 import { Copy, Plus } from "lucide-react";
@@ -44,20 +45,16 @@ function usePrograms() {
 function SurveyRecord({ survey, onOpen, t, locale }) {
   const time = survey.status === "scheduled" ? survey.opens_at : survey.closes_at;
   return (
-    <Card className={styles.record}>
-      <div className={styles.recordMain}>
-        <h4 dir="auto">{survey.title}</h4>
-        <div className={styles.chips}>
-          <SurveyStatus survey={survey} t={t} />
-          {survey.training_program?.name && <bdi>{survey.training_program.name}</bdi>}
-          {time && <span>{t(survey.status === "scheduled" ? "opens" : "closes", { date: formatSurveyDate(time, locale) })}</span>}
-          {survey.published_at && survey.counts && <span>{t("completionRatio", survey.counts)}</span>}
-        </div>
-      </div>
-      <Button variant="secondary" onClick={() => onOpen(survey.id)}>
+    <ListingCard survey title={survey.title}
+      badge={<SurveyStatus survey={survey} t={t} />}
+      metadata={<>
+        {survey.training_program?.name && <bdi>{survey.training_program.name}</bdi>}
+        {time && <span>{t(survey.status === "scheduled" ? "opens" : "closes", { date: formatSurveyDate(time, locale) })}</span>}
+        {survey.published_at && survey.counts && <span>{t("completionRatio", survey.counts)}</span>}
+      </>}
+      actions={<Button variant="secondary" onClick={() => onOpen(survey.id)}>
         {t(survey.status === "draft" ? "editDraft" : "viewSurvey")}
-      </Button>
-    </Card>
+      </Button>} />
   );
 }
 
@@ -112,15 +109,17 @@ export default function HrSurveysPage() {
   }, [status, page, setParams, version]);
 
   const actions = (
-    <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
+    <div className={styles.listActions}>
+      <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
+      <FloatingActionButton icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || availablePrograms.length === 0}>
+        {t("newSurvey")}
+      </FloatingActionButton>
+    </div>
   );
 
   return (
     <div className={styles.stack}>
       <PageHeader title={t("title")} action={actions} />
-      <FloatingActionButton icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || availablePrograms.length === 0}>
-        {t("newSurvey")}
-      </FloatingActionButton>
       <SurveyFailure error={programs.error} t={t} onReload={programs.reload} />
       <TabBar label={t("statusFilter")} prefix="survey-status" panelId="survey-status-panel" embedded
         tabs={filters.map((id) => ({ id, text: t(`status.${id}`) }))}

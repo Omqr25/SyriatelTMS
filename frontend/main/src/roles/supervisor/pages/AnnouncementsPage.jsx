@@ -1,18 +1,16 @@
+import { AnnouncementList, AnnouncementCard } from "../../../components/listings/ListingCard";
 import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import layout from "../../../components/layout/PageLayout.module.css";
-import { Clock, Megaphone } from "lucide-react";
+import { Megaphone } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
-import Card from "../../../components/ui/Card";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 
-import styles from "./AnnouncementsPage.module.css";
 import useAnnouncements from "../../../hooks/useAnnouncements.js";
 import Loading from "../../../components/ui/Loading.jsx";
 import { getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi } from "../../../Api/SupervisorApi/supervisorApi";
@@ -50,24 +48,14 @@ export default function AnnouncementsPage() {
   return (
     <div className={layout.stack} data-page-scroll="">
       {loading ? <Loading /> : <>
-        <FloatingActionButton icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
-          {t("announcements.send")}
-        </FloatingActionButton>
-
-        <div className={styles.list}>
+        <AnnouncementList>
+          <FloatingActionButton icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
+            {t("announcements.send")}
+          </FloatingActionButton>
           {cards.items.map((a) => (
-            <Card key={a.id}>
-              <div className={styles.top}>
-                <h4>{a.title}</h4>
-                <Badge>{t("announcements.assignedTrainees")}</Badge>
-              </div>
-              <p className={styles.details}>{a.description}</p>
-              <span className={styles.date}>
-                <Clock size={14} /> {a.announced_at}
-              </span>
-            </Card>
+            <AnnouncementCard key={a.id} announcement={a} audience={t("announcements.assignedTrainees")} />
           ))}
-        </div>
+        </AnnouncementList>
         <Pagination {...cards.pagination} />
 
         {showAdd && (

@@ -1,10 +1,10 @@
+import { AnnouncementList, AnnouncementCard } from "../../../components/listings/ListingCard";
 import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import { useSearchParams } from "react-router-dom";
-import { Clock, Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
+import { Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
@@ -223,42 +223,24 @@ export default function AnnouncementsPage() {
   return (
     <>
       {programsError && <p role="alert" className={styles.error}>{t("workspace.loadError")}</p>}
-      <FloatingActionButton
-        icon={Megaphone}
-        onClick={() => openDialog("create")}
-        disabled={programsLoading || trainingPrograms.length === 0}
-      >
-        {t("announcements.send")}
-      </FloatingActionButton>
-      <div className={styles.list}>
+      <AnnouncementList>
+        <FloatingActionButton
+          icon={Megaphone}
+          onClick={() => openDialog("create")}
+          disabled={programsLoading || trainingPrograms.length === 0}
+        >
+          {t("announcements.send")}
+        </FloatingActionButton>
         {announcements.length === 0 && !programsLoading && (
           <Card>
             <p>{t(!programsError && trainingPrograms.length === 0 ? "announcements.noActiveProgram" : "announcements.empty")}</p>
           </Card>
         )}
         {cards.items.map((announcement) => (
-          <Card key={announcement.id}>
-            <div className={styles.top}>
-              <h4>{announcement.title}</h4>
-              <Badge>{announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}</Badge>
-            </div>
-            <p className={`${styles.details} ${styles.preview}`}>{announcement.description}</p>
-            <div className={styles.footer}>
-              <div className={styles.dates}>
-                <span className={styles.date}>
-                  <Clock size={14} aria-hidden="true" /> {t("announcements.published")}
-                  <time dateTime={announcement.created_at}>
-                    {announcement.created_at ? dateFormat.format(new Date(announcement.created_at)) : announcement.announced_at}
-                  </time>
-                </span>
-                {announcement.updated_at && announcement.updated_at !== announcement.created_at && (
-                  <span className={styles.date}>
-                    {t("announcements.updated")}
-                    <time dateTime={announcement.updated_at}>{dateFormat.format(new Date(announcement.updated_at))}</time>
-                  </span>
-                )}
-              </div>
-              <div className={styles.actions}>
+          <AnnouncementCard key={announcement.id} announcement={announcement} dateFormat={dateFormat}
+            audience={announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}
+            actions={
+              <>
                 <Button size="sm" variant="secondary" icon={Eye}
                   onClick={() => openDialog("details", announcement)}>{t("workspace.details")}</Button>
                 {!announcement.survey_id && !announcement.read_only
@@ -268,11 +250,10 @@ export default function AnnouncementsPage() {
                   <Button size="sm" variant="soft" icon={Trash2}
                     onClick={() => openDialog("delete", announcement)}>{t("announcements.delete")}</Button>
                 </>}
-              </div>
-            </div>
-          </Card>
+              </>
+            } />
         ))}
-      </div>
+      </AnnouncementList>
       <Pagination {...cards.pagination} />
 
       {(dialog?.type === "create" || dialog?.type === "edit") && (
