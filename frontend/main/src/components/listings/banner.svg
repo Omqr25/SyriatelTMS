@@ -1,17 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 144" preserveAspectRatio="none">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 148" preserveAspectRatio="none">
   <defs>
-    <linearGradient id="red" x2=".92" y2=".42">
-      <stop stop-color="#290000"/><stop offset=".28" stop-color="#660100"/>
-      <stop offset=".6" stop-color="#ad0007"/><stop offset=".91" stop-color="#ec2333"/><stop offset="1" stop-color="#ffaba0"/>
+    <linearGradient id="red" x2=".6" y2=".73">
+      <stop stop-color="#941211"/><stop offset="1" stop-color="#f54346"/>
     </linearGradient>
-    <linearGradient id="glow" x2=".87" y2=".38">
-      <stop stop-color="#ee1a29"/><stop offset=".7" stop-color="#ffaea5"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="80" y1="60" x2="131" y2="152">
+      <stop stop-color="#ff3237"/><stop offset=".5" stop-color="#ff8185"/><stop offset="1" stop-color="#ffe4e4"/>
+    </linearGradient>
+    <linearGradient id="silk" gradientUnits="userSpaceOnUse" x1="121" y1="-26" x2="252" y2="180">
+      <stop stop-color="#ff9195"/><stop offset=".58" stop-color="#ffe7e9"/><stop offset="1" stop-color="white"/>
+    </linearGradient>
+    <linearGradient id="wave">
+      <stop stop-color="#fff"/><stop offset=".32" stop-color="#ffaeb2"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="line">
+      <stop stop-color="#ff585d"/><stop offset="1" stop-color="#ff8288" stop-opacity="0"/>
     </linearGradient>
   </defs>
-  <path fill="url(#glow)" d="M0 0H540L345 144H0Z"/>
-  <path fill="url(#red)" d="M0 0H408L243 144H0Z"/>
-  <path d="M0 0H218L65 144H0Z" fill="#260000" opacity=".43"/>
-  <path d="M226 0L65 144M0 119Q70 83 152 67" stroke="#ff1717" fill="none" opacity=".7"/>
-  <path d="M408 0L242 144" stroke="white" stroke-width="2.4"/>
-  <path d="M258 132Q385 118 456 72" fill="none" stroke="white" stroke-width="2"/>
+  <path fill="url(#wave)" opacity=".34" d="M0 0H840V148H0Z"/>
+  <path fill="url(#silk)" d="M0 0H466C353 53 273 132 28 148H0Z"/>
+  <path fill="url(#fold)" d="M0 0H252Q119 63 26 148H0Z"/>
+  <path fill="url(#red)" d="M0 0H173L0 134Z"/>
+  <path fill="none" stroke="#fff" opacity=".85" stroke-width="2" d="M180 36L252 0"/>
+  <path fill="url(#wave)" opacity=".38" d="M95 148C344 126 391 -27 684 95L840 148Z"/>
+  <path fill="url(#wave)" d="M0 148C364 133 301 -7 775 148Z"/>
+  <path fill="none" stroke="url(#line)" stroke-width="3" d="M229 148Q447 28 717 148"/>
+  <path fill="none" stroke="url(#line)" stroke-width="4" opacity=".48" d="M229 148Q448 13 645 0"/>
 </svg>

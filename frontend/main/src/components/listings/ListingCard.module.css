@@ -22,16 +22,16 @@
   gap: clamp(14px, 3vw, 40px);
   min-height: 140px;
   padding: 22px 3% 22px 46%;
-  background-image: url("./banner.svg"), linear-gradient(90deg, transparent 26%, #fffcfcaa 48%, transparent 76%), url("./ribbons.svg"), linear-gradient(138deg, white 82%, #fff8f8 90%, #fbeaea 90%, white);
+  background-image: url("./banner.svg"), linear-gradient(138deg, white 82%, #fff8f8 90%, #fbeaea 90%, white);
   background-repeat: no-repeat;
-  background-position: left center, center, 33% center, center;
-  background-size: 42% 100%, cover, 55% 100%, cover;
+  background-position: left center, center;
+  background-size: 64% 100%, cover;
 }
 
 .banner:dir(ltr) { flex-direction: row-reverse; justify-content: space-between; }
 .banner svg, .art svg {
   color: #d90008;
-  width: 72px;
+  width: 64px;
   height: auto;
   flex: none;
   filter: drop-shadow(0 1px 1px white);
@@ -43,7 +43,6 @@
 
 .card {
   container-type: inline-size;
-  background-image: linear-gradient(165deg, #fff 60%, #fffbfb);
 }
 
 .card::after {
@@ -51,7 +50,7 @@
   position: absolute;
   inset: -1px -1px -1px auto;
   width: 24px;
-  border-right: 7px solid transparent;
+  border-right: 5px solid transparent;
   border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
   background: linear-gradient(#c40000 15%, #e40008 58%, #ffcaca 83%, transparent) border-box;
   mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0);
@@ -62,24 +61,16 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
+  background: url("./ribbons.svg") left top / clamp(148px, 19cqi, 250px) auto no-repeat;
   pointer-events: none;
-}
-
-.art::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: url("./ribbons.svg") left center / min(58%, 680px) 100% no-repeat;
-  mask-image: linear-gradient(90deg, black 14%, #0006 23%, transparent 52%);
 }
 
 .art svg {
   position: absolute;
-  left: min(10%, 132px);
+  left: min(8%, 104px);
   top: 50%;
   transform: translate(-50%, -50%);
-  width: clamp(48px, 7cqi, 78px);
+  width: clamp(48px, 5cqi, 62px);
 }
 
 .content {
@@ -88,7 +79,7 @@
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-height: 174px;
-  padding: 14px clamp(22px, 3cqi, 42px) 14px min(21%, 275px);
+  padding: 14px clamp(22px, 3cqi, 42px) 14px min(17%, 225px);
   gap: 6px;
 }
 
@@ -121,7 +112,7 @@
   line-height: 1.55;
 }
 
-.publisher { background: #f0eeef; gap: 8px; flex-wrap: nowrap; }
+.publisher { background: linear-gradient(90deg, #f0eeef 70%, #ffe1e3); gap: 8px; flex-wrap: nowrap; }
 .publisher svg { flex: none; color: var(--red-600); }
 .audience { background: linear-gradient(115deg, #b40000, #ea0000); color: white; margin-inline-start: auto; }
 .footer {
@@ -138,11 +129,7 @@
 .card a { color: #b80000; font-weight: 700; text-underline-offset: 4px; }
 
 @container (max-width: 620px) {
-  .art::before {
-    height: 94px;
-    background-size: 290px 100%;
-    mask-image: linear-gradient(black 68%, transparent);
-  }
+  .art { background-size: 102px auto; }
   .art svg { left: 52px; top: 44px; width: 44px; }
   .content { padding: 12px 20px 16px 16px; gap: 10px; }
   .badges { min-height: 66px; padding-left: 84px; gap: 6px; align-content: center; }
@@ -153,7 +140,7 @@
 }
 
 @media (max-width: 850px) {
-  .banner { padding: 18px 18px 18px 32%; min-height: 120px; background-size: 34% 100%, cover, 55% 100%, cover; }
+  .banner { padding: 18px 18px 18px 32%; min-height: 120px; background-size: 54% 100%, cover; }
   .banner svg { width: 48px; }
 }
 
@@ -162,8 +149,8 @@
   .banner {
     display: block;
     padding: 18px 18px 46px;
-    background-position: left bottom, center, 42% bottom, center;
-    background-size: 46% 36px, cover, 72% 36px, cover;
+    background-position: left bottom, center;
+    background-size: 92% 36px, cover;
   }
   .banner svg { float: inline-start; width: 36px; margin-inline-end: 10px; }
   .banner h2 { font-size: clamp(20px, 6vw, 24px); }
