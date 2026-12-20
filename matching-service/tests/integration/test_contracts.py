@@ -1398,3 +1398,125 @@ def test_full_four_endpoint_allocation_workflow(client):
     assert "Python" in backend_evidence and "FastAPI" in backend_evidence
     assert "SQL" in data_evidence and "Pandas" in data_evidence
     assert "capacity_full" in overflow_missing
+
+
+# Phase 0 characterizes today's API. Future policy lives in docs/matching-phase-0.md.
+AI_DEGREE = "Artificial Intelligence"
+AI_RULE = {"required_majors": [AI_DEGREE]}
+MAJOR_FAILURE = ["required_majors"]
+KEYWORD_FAILURE = ["must_have_keywords"]
+
+
+def _allocation(client, action, **payload):
+    response = client.post(f"/api/v1/allocations/{action}", json=payload, headers=AUTH_HEADERS)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _ai_candidate(major="AI"):
+    candidate = _sample_candidate()
+    candidate["metadata"]["major"] = major
+    candidate["parsed_cv"]["education_summary"] = AI_DEGREE
+    return candidate
+
+
+AI_LABELS = ("AI", "A.I.", AI_DEGREE, "الذكاء الاصطناعي")
+
+
+@pytest.mark.parametrize("major,required,failed", [
+    (major, required, [] if major == required else MAJOR_FAILURE)
+    for major in AI_LABELS for required in AI_LABELS
+] + [
+    ("ai", "AI", []),
+    ("الذَّكاء الاصطناعي", "الذكاء الاصطناعي", []),
+    ("Machine Learning", "AI", MAJOR_FAILURE),
+])
+def test_phase_zero_major_phrases(client, major, required, failed):
+    position = {**_sample_position(), "constraints": {"required_majors": [required]}}
+    check = _allocation(client, "check-lock", candidate=_ai_candidate(major), position=position, weights={})
+    assert check == {"failed_rules": failed, "score": 1.0}
+
+
+@pytest.mark.parametrize("metadata,rules,failed", [
+    ({"technical_skills": ["JavaScript"]}, {"must_have_keywords": ["Java"]}, KEYWORD_FAILURE),
+    ({"technical_skills": ["C++"]}, {"must_have_keywords": ["C"]}, KEYWORD_FAILURE),
+    ({"additional_info": "I use it daily"}, {"must_have_keywords": ["IT"]}, []),
+    ({"additional_info": "No Python experience"}, {"must_have_keywords": ["Python"]}, []),
+    ({"technical_skills": ["Python"]}, {"must_have_keywords": ["Python", "SQL"]}, KEYWORD_FAILURE),
+    ({"year_of_study": 3}, {"min_year_of_study": 3}, []),
+    ({}, {"min_year_of_study": 3}, ["min_year_of_study"]),
+    ({}, {"allowed_cities": ["damascus"]}, ["allowed_cities"]),
+    ({"gpa": 65}, {"min_gpa": 80}, ["min_gpa"]),
+    ({"gpa": 80}, {"min_gpa": 80}, []),
+    ({}, {"min_gpa": 80}, ["min_gpa"]),
+    ({"major": "Invented Degree", "gpa": 65}, {**AI_RULE, "min_gpa": 80}, ["min_gpa", "required_majors"]),
+    ({"full_time_commitment": False}, {"requires_full_time_commitment": True}, ["requires_full_time_commitment"]),
+    ({}, {"requires_full_time_commitment": True}, []),
+    ({"field": AI_DEGREE}, AI_RULE, MAJOR_FAILURE),
+    ({"major": "", "field": AI_DEGREE}, AI_RULE, []),
+    ({}, {"required_majors": ["Physics", "AI"]}, []),
+])
+def test_phase_zero_rule_boundaries(client, metadata, rules, failed):
+    candidate = _ai_candidate()
+    candidate["metadata"].update(metadata)
+    position = {**_sample_position(), "constraints": rules}
+    check = _allocation(client, "check-lock", candidate=candidate, position=position, weights={})
+    assert check["failed_rules"] == failed
+
+
+@pytest.mark.parametrize("major", ["AI", "Invented Degree", "Intelligent Systems Engineering"])
+@pytest.mark.parametrize("similarity", [0.0, 1.0])
+def test_phase_zero_exclusion_without_external_models(client, major, similarity):
+    candidate = _ai_candidate(major)
+    position = {**_sample_position(), "constraints": AI_RULE}
+    for facet in candidate["vectors"]:
+        candidate["vectors"][facet] = [similarity, 1 - similarity]
+        position["vectors"][facet] = [1.0, 0.0]
+    check = _allocation(client, "check-lock", candidate=candidate, position=position, weights={})
+    assert check == {"failed_rules": MAJOR_FAILURE, "score": similarity}
+    result = _allocation(client, "solve", candidates=[candidate], positions=[position])
+    assert result["assignments"] == []
+    rejected, = result["unassigned_candidates"]
+    assert rejected["reason"] == "all_ineligible"
+    assert rejected["alternatives"] == []
+    assert rejected["disqualification_summary"] == {
+        "p1": [f"Candidate major '{major}' does not match required majors: {AI_DEGREE}."]
+    }
+    explanation, = _allocation(client, "explain", items=[{
+        "candidate": candidate, "assigned_position": None, "unassigned_reason": rejected["reason"],
+    }])["explanations"]
+    assert "all_ineligible" in " ".join(explanation["missing_requirements"])
+
+    # Target majors travel only to embedding. Hold vectors fixed and remove just the gate.
+    position["constraints"] = {}
+    control = _allocation(client, "solve", candidates=[candidate], positions=[position])
+    if similarity:
+        assigned, = control["assignments"]
+        assert assigned["score"] == 1.0
+        assert assigned["score_breakdown"]["academic_semantic"] == 1.0
+    else:
+        assert control["unassigned_candidates"][0]["reason"] == "below_threshold"
+
+
+def test_phase_zero_description_assignment_hides_other_exclusion(client):
+    candidate = _ai_candidate()
+    a = {**_sample_position("a"), "responsibilities": AI_DEGREE}
+    b = {**_sample_position("b"), "constraints": AI_RULE}
+    result = _allocation(client, "solve", candidates=[candidate], positions=[a, b])
+    assigned, = result["assignments"]
+    assert assigned["position_id"] == "a"
+    assert assigned["alternatives"] == []
+    assert "disqualification_summary" not in assigned
+    assert result["unassigned_candidates"] == []
+    check = _allocation(client, "check-lock", candidate=candidate, position=b, weights={})
+    assert check["failed_rules"] == MAJOR_FAILURE
+
+
+def test_phase_zero_skill_credit_is_for_normalized_phrases_only(client):
+    candidate = _ai_candidate()
+    candidate["metadata"]["technical_skills"] = ["AI"]
+    candidate["parsed_cv"] = {}
+    position = {**_sample_position(), "required_skills": ["AI", "ai", AI_DEGREE]}
+    result = _allocation(client, "solve", candidates=[candidate], positions=[position])
+    assigned, = result["assignments"]
+    assert assigned["score_breakdown"]["required_skills_lexical"] == 0.5

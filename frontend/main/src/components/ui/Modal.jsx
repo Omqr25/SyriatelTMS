@@ -30,7 +30,7 @@ export default function Modal({
     const previous = document.activeElement;
     const element = dialog.current;
     const focusables = () => [...element.querySelectorAll(
-      'button, input, select, textarea, a[href], [tabindex]',
+      'button, input, select, textarea, a[href], details > summary:first-of-type, [tabindex]',
     )].filter((item) => item.tabIndex >= 0 && !item.matches(':disabled') && !item.closest('[hidden]'));
 
     const initialTarget = initialFocusRef?.current && element.contains(initialFocusRef.current)

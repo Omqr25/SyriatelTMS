@@ -62,7 +62,7 @@ class MatchingCvIngestionTest extends TestCase
             'home_address' => 'Damascus',
             'university' => 'Damascus University',
             'field_of_study' => 'IT & Software Engineering',
-            'academic_major' => 'IT',
+            'academic_major' => 'AI',
             'technical_skills' => 'Programming',
             'national_id_number' => '12345678901',
             'cv' => $pdf(),
@@ -72,6 +72,7 @@ class MatchingCvIngestionTest extends TestCase
         ], ['Accept' => 'application/json'])->assertCreated();
 
         $application = Application::sole();
+        $this->assertSame('AI', $application->getRawOriginal('academic_major'));
         $this->assertSame('pending', $application->extraction_status);
         Storage::disk('private')->assertExists($application->cv);
         Bus::assertDispatched(IngestApplicationCvJob::class, fn ($job) => $job->applicationId === $application->id
