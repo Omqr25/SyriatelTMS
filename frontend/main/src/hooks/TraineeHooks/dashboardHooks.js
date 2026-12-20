@@ -2,9 +2,10 @@ import { CalendarCheck, AlertCircle } from "lucide-react"
 import { getDahshboard } from "../../Api/Trainee/dashboardApi";
 import { useState } from 'react'
 export default function DashboardHooks() {
-    const [loadingData, setLoadingData] = useState(false);
+    const [loadingData, setLoadingData] = useState(true);
     const [taskDeadline, setTaskDeadline] = useState([]);
     const [taskStatistics, setTaskStatistics] = useState([]);
+    const [openTaskCount, setOpenTaskCount] = useState(null);
     const [error, setError] = useState(false);
     const fetchDashboard = async () => {
         try {
@@ -13,7 +14,8 @@ export default function DashboardHooks() {
             const response = await getDahshboard();
             const dashboardData = response?.data;
             const tasks =
-                dashboardData?.upcoming_deadline_tasks ?? [];
+                dashboardData.open_tasks;
+            setOpenTaskCount(dashboardData.open_tasks_count);
             setTaskDeadline(Array.isArray(tasks) ? tasks : []);
             setTaskStatistics([
                 { label: "completed_tasks_count", value: dashboardData['completed_tasks_count'], icon: CalendarCheck },
@@ -27,6 +29,6 @@ export default function DashboardHooks() {
     };
 
     return {
-        loadingData, taskDeadline, taskStatistics, error, fetchDashboard
+        loadingData, taskDeadline, taskStatistics, openTaskCount, error, fetchDashboard
     }
 }

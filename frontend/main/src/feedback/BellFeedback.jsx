@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
+import React, { createContext, useContext, useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { BellRing, X } from "lucide-react";
 import { ToastContainer } from "react-toastify";
@@ -7,8 +7,17 @@ import styles from "./BellFeedback.module.css";
 const Anchor = createContext(null);
 
 export function BellAnchor() {
-  const setAnchor = useContext(Anchor);
+  const setAnchor = useContext(Anchor)?.setAnchor;
   return <div ref={setAnchor} className={styles.anchor} />;
+}
+
+export function DialogFeedbackSlot({ layer = 60 }) {
+  const register = useContext(Anchor)?.registerDialog;
+  const slot = useRef(null);
+
+  useLayoutEffect(() => register?.(slot.current, layer), [register, layer]);
+
+  return register && <div ref={slot} className={styles.dialogAnchor} />;
 }
 
 function Reveal({ children, isIn, playToast, done }) {
@@ -32,17 +41,28 @@ const labels = {
 export default function BellFeedback({ children, rtl }) {
   const [anchor, setAnchor] = useState(null);
   const fallback = useRef(null);
+  const [dialogAnchors, setDialogAnchors] = useState([]);
+  const registerDialog = useCallback((element, layer) => {
+    const target = { element, layer };
+    setDialogAnchors(anchors => [...anchors, target]);
+    return () => setDialogAnchors(anchors => anchors.filter(candidate => candidate !== target));
+  }, []);
+  const activeDialog = dialogAnchors.reduce(
+    (top, candidate) => !top || candidate.layer >= top.layer ? candidate : top,
+    null,
+  );
+  const destination = activeDialog?.element ?? anchor;
   const [host] = useState(() => document.createElement("div"));
   const text = labels[rtl ? "ar" : "en"];
 
-  // Keep the same Toastify queue when navigation mounts or removes the staff header.
+  // Move the host without remounting Toastify or restarting its queue.
   useLayoutEffect(() => {
-    (anchor ?? fallback.current).appendChild(host);
+    (destination ?? fallback.current).appendChild(host);
     return () => host.remove();
-  }, [anchor, host]);
+  }, [destination, host]);
 
   return (
-    <Anchor.Provider value={setAnchor}>
+    <Anchor.Provider value={{ setAnchor, registerDialog }}>
       {children}
       <div ref={fallback} className={styles.floating}>
         <span className={styles.bell}><BellRing size={19} aria-hidden="true" /></span>
@@ -51,7 +71,7 @@ export default function BellFeedback({ children, rtl }) {
         <ToastContainer aria-label={text.region} rtl={rtl} limit={1}
           className={styles.container} toastClassName={styles.toast}
           transition={Reveal} autoClose={5000} hideProgressBar
-          pauseOnHover={false} pauseOnFocusLoss={false} draggable={false} closeOnClick={false}
+          pauseOnHover pauseOnFocusLoss={false} draggable={false} closeOnClick={false}
           icon={({ type }) => <strong>{text[type] ?? text.info}</strong>}
           closeButton={({ closeToast }) => (
             <button type="button" className={styles.close} aria-label={text.close}

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { DialogFeedbackSlot } from '../../feedback/BellFeedback';
 import styles from './Modal.module.css';
 
 export default function Modal({
@@ -30,7 +31,7 @@ export default function Modal({
     const previous = document.activeElement;
     const element = dialog.current;
     const focusables = () => [...element.querySelectorAll(
-      'button, input, select, textarea, a[href], [tabindex]',
+      'button, input, select, textarea, a[href], details > summary:first-of-type, [tabindex]',
     )].filter((item) => item.tabIndex >= 0 && !item.matches(':disabled') && !item.closest('[hidden]'));
 
     const initialTarget = initialFocusRef?.current && element.contains(initialFocusRef.current)
@@ -117,6 +118,7 @@ export default function Modal({
             </button>
           )}
         </header>
+        <DialogFeedbackSlot layer={zIndex} />
         <div className={styles.body}>{children}</div>
         {footer && <footer className={styles.footer}>{footer}</footer>}
       </div>

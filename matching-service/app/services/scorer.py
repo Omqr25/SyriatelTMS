@@ -23,11 +23,12 @@ from app.schemas.allocation import (
 )
 from app.schemas.candidate import CandidateForAllocation
 from app.schemas.position import PositionForAllocation
+from app.services.terminology import Registry, negated
 from app.services.text_matching import (
     build_candidate_corpus_segments,
     compile_phrase_pattern,
-    contains_phrase,
     dedupe_normalized_items,
+    normalize_text,
     validate_index,
 )
 
@@ -245,34 +246,56 @@ def _compute_coverage_matrix(
 def _compute_lexical_matrices(
     candidates: Sequence[CandidateForAllocation],
     positions: Sequence[PositionForAllocation],
+    registry: Registry | None,
 ) -> tuple[
     np.ndarray,
     np.ndarray,
     list[tuple[str, ...]],
     list[tuple[str, ...]],
 ]:
-    corpora = [build_candidate_corpus_segments(c) for c in candidates]
-    req_lists = [
-        tuple(norm for _, norm in dedupe_normalized_items(p.required_skills))
-        for p in positions
+    corpora = [
+        build_candidate_corpus_segments(c, include_academic=registry is None) for c in candidates
     ]
-    pref_lists = [
-        tuple(norm for _, norm in dedupe_normalized_items(p.preferred_skills))
-        for p in positions
-    ]
+    declared = [
+        {normalize_text(item) for item in c.metadata.technical_skills} for c in candidates
+    ] if registry else []
+    terms_by_key: dict[str, tuple[str, ...]] = {}
 
-    unique_skills = {skill for group in (*req_lists, *pref_lists) for skill in group}
+    def skill_keys(labels: list[str]) -> tuple[str, ...]:
+        keys = {}
+        for _, label in dedupe_normalized_items(labels):
+            concept = registry.resolve("skill", label) if registry else None
+            key = concept.id if concept else f"literal:{label}"
+            terms_by_key[key] = concept.terms if concept else (label,)
+            keys[key] = None
+        return tuple(keys)
+
+    req_lists = [skill_keys(p.required_skills) for p in positions]
+    pref_lists = [skill_keys(p.preferred_skills) for p in positions]
+    if registry:
+        # Keep the required weight when an approved concept is also listed as preferred.
+        pref_lists = [
+            tuple(key for key in pref if key not in req or key.startswith("literal:"))
+            for req, pref in zip(req_lists, pref_lists, strict=True)
+        ]
+
     skill_matches: dict[str, np.ndarray] = {}
-    for skill in unique_skills:
-        pattern = compile_phrase_pattern(skill)
-        skill_matches[skill] = np.fromiter(
-            (
-                any(contains_phrase(segment, pattern, skill) for segment in segments)
-                for segments in corpora
-            ),
-            dtype=np.float64,
-            count=len(corpora),
-        )
+    for key, terms in terms_by_key.items():
+        patterns = [
+            compile_phrase_pattern(term) for term in terms
+            if not registry or not (term.isalpha() and len(term) <= 2)
+        ]
+        matches = np.zeros(len(candidates), dtype=np.float64)
+        for i, segments in enumerate(corpora):
+            if registry:
+                if negated(terms, segments):
+                    continue
+                # Short aliases such as JS need a whole, declared skill.
+                if not key.startswith("literal:") and not declared[i].isdisjoint(terms):
+                    matches[i] = 1
+                    continue
+            matches[i] = any(pattern.search(segment) for pattern in patterns for segment in segments)
+        skill_matches[key] = matches
 
     n_candidates = len(candidates)
     return (
@@ -290,6 +313,8 @@ def score_pairs(
     candidates: Sequence[CandidateForAllocation],
     positions: Sequence[PositionForAllocation],
     weights: ScoringWeights | None = None,
+    *,
+    registry: Registry | None = None,
 ) -> ScoringResult:
     """Compute the Stage 2 N x M vectorized hybrid scoring matrix."""
     if not candidates:
@@ -328,7 +353,7 @@ def score_pairs(
         semantic_matrices[facet] = np.clip(cand_matrix @ pos_matrix.T, 0.0, 1.0)
 
     req_lexical, pref_lexical, req_lists, pref_lists = _compute_lexical_matrices(
-        candidates, positions
+        candidates, positions, registry
     )
 
     skills_sim = semantic_matrices["skills"]

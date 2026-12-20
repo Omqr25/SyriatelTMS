@@ -11,10 +11,20 @@ from app.schemas.allocation import (
     LockCheckRequest,
     LockCheckResponse,
 )
+from app.schemas.assessment import (
+    AssessmentRequest,
+    AssessmentResponse,
+    RegistryVersion,
+    ShadowLockRequest,
+    ShadowLockResponse,
+    TerminologyRequest,
+)
 from app.services import explainer as explainer_service
 from app.services import solver as solver_service
+from app.services.assessment import assess
 from app.services.constraints import evaluate_eligibility
 from app.services.scorer import score_pairs
+from app.services.terminology import Registry, load_registry
 
 router = APIRouter(
     prefix="/api/v1/allocations",
@@ -30,9 +40,51 @@ def _resolve_model_version(request: Request) -> str:
     return settings.EMBEDDING_MODEL
 
 
-@router.post("/check-lock")
-def check_lock(payload: LockCheckRequest) -> LockCheckResponse:
+def _require_shadow() -> None:
+    if not settings.ELIGIBILITY_SHADOW_ENABLED:
+        raise HTTPException(status_code=404, detail="shadow_disabled")
+
+
+def _registry(version: RegistryVersion) -> Registry:
+    if settings.APP_ENV.strip().lower() not in {"development", "local", "test", "testing"}:
+        raise HTTPException(status_code=404, detail="test_registry_disabled")
+    try:
+        return load_registry(version)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="invalid_terminology_registry") from exc
+
+
+@router.post("/assess", dependencies=[Depends(_require_shadow)], response_model_exclude_unset=True)
+def assess_allocations(payload: AssessmentRequest | TerminologyRequest) -> AssessmentResponse:
+    registry = _registry(payload.registry_version) if isinstance(payload, TerminologyRequest) else None
+    try:
+        return assess(payload, registry)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="invalid_assessment_batch") from exc
+
+
+@router.post("/check-lock", response_model_exclude_unset=True)
+def check_lock(payload: LockCheckRequest | ShadowLockRequest) -> LockCheckResponse | ShadowLockResponse:
     candidates, positions = [payload.candidate], [payload.position]
+    if isinstance(payload, ShadowLockRequest):
+        _require_shadow()
+        registry = _registry(payload.registry_version)
+        batch = TerminologyRequest(
+            policy_version=payload.policy_version, registry_version=registry.version,
+            candidates=candidates, positions=positions,
+        )
+        pair, = assess(batch, registry).pairs
+        try:
+            scoring = score_pairs(candidates, positions, weights=payload.weights, registry=registry)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="invalid_shadow_lock") from exc
+        return ShadowLockResponse(
+            pair=pair,
+            failed_rules=[r.rule for r in pair.rules if r.state == "ineligible"],
+            review_rules=list(dict.fromkeys(r.rule for r in pair.rules if r.state == "needs_review")),
+            score=float(scoring.total_scores[0, 0]),
+        )
+
     try:
         eligibility = evaluate_eligibility(candidates, positions)
         scoring = score_pairs(candidates, positions, weights=payload.weights)

@@ -14,6 +14,7 @@ use App\Models\Position;
 use App\Models\Role;
 use App\Models\TrainingProgram;
 use App\Models\User;
+use App\Services\Matching\CandidateMetadata;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -52,6 +53,118 @@ class MatchingAllocationTest extends TestCase
 
         Queue::fake([SyncPositionEmbeddingJob::class, DeliverInboxPush::class]);
         Http::preventStrayRequests();
+    }
+
+    public function test_matching_major_baseline_preserves_stored_input_and_separates_embedding_fields(): void
+    {
+        $this->login();
+        $program = $this->recruitingProgram();
+        $degree = 'Artificial Intelligence';
+        $application = $this->candidate($program);
+        $application->forceFill([
+            'academic_major' => 'AI',
+            'cv_structured_data' => ['education_summary' => $degree],
+        ])->save();
+        $this->assertSame('AI', $application->refresh()->getRawOriginal('academic_major'));
+
+        $required = $this->position($program, fields: ['constraints' => ['required_majors' => [$degree]]]);
+        $target = $this->position($program, fields: ['target_majors' => [$degree]]);
+        $description = $this->position($program, fields: ['description' => $degree]);
+        $this->assertSame([$degree], $target->refresh()->embeddingPayload()['target_majors']);
+        $this->assertSame($degree, $description->refresh()->embeddingPayload()['description']);
+
+        Http::fake([self::CHECK => Http::sequence()
+            ->push(['failed_rules' => ['required_majors'], 'score' => 1.0])
+            ->push(['failed_rules' => [], 'score' => 1.0])
+            ->push(['failed_rules' => [], 'score' => 1.0])]);
+        $url = $this->url($program)."/locks/$application->id";
+        foreach ([$required, $target, $description] as $position) {
+            $response = $this->putJson($url, ['position_id' => $position->id]);
+            if ($position === $required) {
+                $response->assertConflict()->assertJsonPath('data.failed_rules', ['required_majors']);
+            } else {
+                $response->assertOk();
+            }
+            Http::assertSent(fn (Request $request) => $request->url() === self::CHECK
+                && $request['candidate']['metadata']['major'] === 'AI'
+                && $request['candidate']['parsed_cv']['education_summary'] === $degree
+                && $request['candidate']['vectors'] == self::VECTORS
+                && $request['position'] === [
+                    'position_id' => (string) $position->id,
+                    'title' => 'Networks',
+                    'required_skills' => [],
+                    'preferred_skills' => [],
+                    'responsibilities' => $position === $description ? $degree : '',
+                    'min_seats' => 0,
+                    'max_seats' => 1,
+                    'constraints' => [
+                        'allowed_cities' => [],
+                        'min_gpa' => null,
+                        'min_year_of_study' => null,
+                        'requires_full_time_commitment' => false,
+                        'required_majors' => $position === $required ? [$degree] : [],
+                        'must_have_keywords' => [],
+                    ],
+                    'vectors' => $request['candidate']['vectors'],
+                ]);
+        }
+    }
+
+    public function test_matching_preserves_bilingual_terms_for_the_python_registry(): void
+    {
+        $application = new Application;
+        $application->setRawAttributes([
+            'academic_major' => 'الذَّكاء الاصطناعي',
+            'technical_skills' => 'بايثون، JS؛ C++, C#, ASP.NET',
+        ]);
+        $metadata = CandidateMetadata::allocationPayload($application)['metadata'];
+        $this->assertSame('الذَّكاء الاصطناعي', $metadata['major']);
+        $this->assertSame(['بايثون', 'JS', 'C++', 'C#', 'ASP.NET'], $metadata['technical_skills']);
+
+        $position = new Position([
+            'required_skills' => ['بايثون', 'Python'],
+            'preferred_skills' => ['JS'],
+            'constraints' => ['required_majors' => ['A.I.'], 'must_have_keywords' => ['جافا سكريبت']],
+        ]);
+        $payload = $position->allocationPayload();
+        $this->assertSame(['A.I.'], $payload['constraints']['required_majors']);
+        $this->assertSame(['جافا سكريبت'], $payload['constraints']['must_have_keywords']);
+        $this->assertSame(['بايثون', 'Python'], $payload['required_skills']);
+        $this->assertSame(['JS'], $payload['preferred_skills']);
+    }
+
+    public function test_matching_missing_metadata_baseline(): void
+    {
+        $metadata = CandidateMetadata::for(new Application);
+        $this->assertFalse($metadata['full_time_commitment']);
+        $this->assertNull($metadata['gpa']);
+        $this->assertNull($metadata['year_of_study']);
+        $this->assertNull($metadata['city']);
+        $this->assertSame('', $metadata['major']);
+        $this->assertSame('', $metadata['field']);
+    }
+
+    public function test_shadow_preserves_unknown_evidence_and_verified_negatives(): void
+    {
+        config(['services.matching.shadow_enabled' => true]);
+        $application = new Application;
+        foreach ([
+            [null, null], ['', null], ['unknown', null], ['yes', null], [2, null],
+            [false, false], [0, false], ['0', false], [true, true], [1, true], ['1', true],
+        ] as [$value, $expected]) {
+            $application->setRawAttributes(['commitment' => $value, 'gpa' => '0']);
+            $metadata = CandidateMetadata::allocationPayload($application)['metadata'];
+            $this->assertSame($expected, $metadata['full_time_commitment']);
+            $this->assertSame(0.0, $metadata['gpa']);
+        }
+        foreach ([null, '', 'unknown', false, -1, 101] as $invalid) {
+            $application->setRawAttributes(['gpa' => $invalid, 'city' => 'unknown', 'year_of_study' => 'unknown']);
+            $metadata = CandidateMetadata::for($application);
+            $this->assertNull($metadata['full_time_commitment']);
+            $this->assertNull($metadata['gpa']);
+            $this->assertNull($metadata['city']);
+            $this->assertNull($metadata['year_of_study']);
+        }
     }
 
     public function test_hr_can_queue_only_one_run_per_cycle_without_contacting_fastapi(): void
@@ -476,9 +589,10 @@ class MatchingAllocationTest extends TestCase
         ]);
     }
 
-    private function position(TrainingProgram $program, string $title = 'Networks'): Position
+    private function position(TrainingProgram $program, string $title = 'Networks', array $fields = []): Position
     {
         $position = $program->positions()->create([
+            ...$fields,
             'department_id' => Department::factory()->create()->id,
             'title' => $title,
             'max_seats' => 1,

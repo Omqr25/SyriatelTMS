@@ -38,6 +38,24 @@ class TraineeTaskWorkflowTest extends TestCase
     private function url(string $suffix = ''): string { return '/api/v1/task/tasks/'.$this->task->id.$suffix; }
     private function upload() { return $this->postJson($this->url('/evidence'), ['evidence' => \Tests\Support\PdfUpload::make('work.pdf')]); }
 
+    public function test_dashboard_counts_open_tasks_beyond_three_days_and_overdue(): void
+    {
+        $this->task->update(['deadline' => now()->addWeek()]);
+        $attributes = ['milestone_id' => $this->task->milestone_id, 'trainee_id' => $this->trainee->id];
+        $overdue = Task::factory()->create(['deadline' => now()->subDay(), 'status' => TaskStatus::OVERDUE] + $attributes);
+        foreach ([TaskStatus::DRAFT, TaskStatus::CANCELLED, TaskStatus::COMPLETED] as $status) {
+            Task::factory()->create(['status' => $status] + $attributes);
+        }
+        Task::factory()->create(['milestone_id' => $this->task->milestone_id]);
+
+        $this->getJson('/api/v1/dashboard/trainee')->assertOk()
+            ->assertJsonPath('data.assigned_tasks_count', 4)
+            ->assertJsonPath('data.completed_tasks_count', 1)
+            ->assertJsonPath('data.open_tasks_count', 2)
+            ->assertJsonPath('data.open_tasks.0.id', $overdue->id)
+            ->assertJsonPath('data.open_tasks.1.id', $this->task->id);
+    }
+
     public function test_gif_content_cannot_be_uploaded_but_historical_gif_remains_downloadable(): void
     {
         $this->task->update(['status' => TaskStatus::IN_PROGRESS]);

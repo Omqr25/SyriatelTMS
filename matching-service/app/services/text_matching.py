@@ -88,20 +88,18 @@ def contains_phrase(
 
 
 def build_candidate_corpus_segments(
-    candidate: CandidateForAllocation,
+    candidate: CandidateForAllocation, *, include_academic: bool = True,
 ) -> tuple[str, ...]:
-    """Extract, normalize, and deduplicate all 11 candidate text fields (excluding city)."""
+    """Normalize candidate text, optionally excluding academic evidence for skill scoring."""
     meta = candidate.metadata
     cv = candidate.parsed_cv
     raw_fields: list[str] = [
         *meta.technical_skills,
-        meta.program,
-        meta.field,
-        meta.major,
+        *([meta.program, meta.field, meta.major] if include_academic else []),
         meta.additional_info,
         *cv.skills,
         cv.experience_summary,
-        cv.education_summary,
+        cv.education_summary if include_academic else "",
         cv.projects_summary,
         *cv.certifications,
         *cv.languages,
