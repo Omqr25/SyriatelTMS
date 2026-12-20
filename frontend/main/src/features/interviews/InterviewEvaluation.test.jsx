@@ -65,7 +65,7 @@ it('opens the form with a valid typed rating and keeps it available after a save
   vi.setSystemTime(new Date('2026-12-01T07:01:00Z'));
   getMyInterview.mockResolvedValue({ data: [interview] });
   SetInterviewResult.mockRejectedValueOnce({ response: { data: { errors: { 'feedback.reason': ['Please review the reason.'] } } } });
-  SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, application: { ...interview.application, status: 'interviewed' } } });
+  SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, evaluation: '88.50', feedback: { ...context, ...feedback }, application: { ...interview.application, status: 'interviewed' } } });
   render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
 
   fireEvent.click(await screen.findByRole('button', acceptAction));
@@ -108,6 +108,10 @@ it('opens the form with a valid typed rating and keeps it available after a save
   expect(SetInterviewResult).toHaveBeenLastCalledWith(21, { evaluation: 88.5, feedback }, 'en');
   expect(screen.queryByRole('button', acceptAction)).toBeNull();
   expect(screen.queryByRole('button', rejectAction)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'View evaluation' }));
+  expect(screen.getByText('88.50')).toBeTruthy();
+  expect(screen.getByText(feedback.reason)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
 });
 
 it('opens rejection as a draft and only submits it with the completed evaluation', async () => {
@@ -224,4 +228,37 @@ it('splits the appointment date and time and asks for confirmation before cancel
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   expect(cancelInterviewApi).toHaveBeenCalledWith(4, 21, 2, 'en');
   expect(screen.queryByRole('button', { name: 'Reschedule' })).toBeNull();
+});
+
+it.each(['en', 'ar'])('reviews a saved zero score and feedback without editing or resubmitting (%s)', async (language) => {
+  await i18n.changeLanguage(language);
+  getMyInterview.mockResolvedValue({ data: [{
+    ...interview, application: { ...interview.application, status: 'accepted' },
+    evaluation: 0, feedback: { ...context, ...feedback },
+  }] });
+  render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: i18n.t('interviewEvaluation:view') }));
+  const dialog = within(screen.getByRole('dialog'));
+  for (const value of ['0', feedback.strengths, feedback.weaknesses, feedback.reason, feedback.hosting_entities[0]]) {
+    expect(dialog.getByText(value)).toBeTruthy();
+  }
+  expect(dialog.queryByRole('textbox')).toBeNull();
+  expect(dialog.getAllByRole('button')).toHaveLength(1);
+  fireEvent.click(dialog.getByRole('button'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(getInterviewFeedback).not.toHaveBeenCalled();
+  expect(SetInterviewResult).not.toHaveBeenCalled();
+});
+
+it('shows legacy notes only for saved scores and preserves the unevaluated fallback', async () => {
+  const completed = { ...interview, application: { ...interview.application, status: 'interviewed' } };
+  getMyInterview.mockResolvedValue({ data: [
+    { ...completed, evaluation: '80.50', interview_note: 'Original notes' },
+    { ...completed, id: 22, evaluation: null },
+  ] });
+  render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
+  fireEvent.click(await screen.findByRole('button', { name: 'View evaluation' }));
+  expect(screen.getByText('interviewed')).toBeTruthy();
+  expect(screen.getByText('80.50')).toBeTruthy();
+  expect(screen.getByText('Original notes')).toBeTruthy();
 });

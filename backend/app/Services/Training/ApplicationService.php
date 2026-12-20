@@ -853,18 +853,15 @@ class ApplicationService
 
     public function trainerApplications(Trainer $trainer)
     {
-        $training_program = $this->trainingProgramService->upcomingTrainingProgram();
-
-        if (! $training_program) {
-            return collect();
-        }
-
         return Application::query()
-            ->assignedTo($trainer)
-            ->where('training_program_id', $training_program->id)
-            ->with('assigns.trainer.user')
+            ->visibleToSupervisor($trainer)
+            ->with([...self::RESOURCE_RELATIONS, 'trainingProgram'])
             ->latest('created_at')
-            ->get();
+            ->get()
+            ->each(function (Application $application) {
+                $application->can_screen = $application->status === ApplicationStatus::ASSIGNED
+                    && $this->lifecycle->allows($application->trainingProgram, TrainingProgramOperation::Recruit);
+            });
     }
 
     public function trainerInterviews(Trainer $trainer)

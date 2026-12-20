@@ -38,6 +38,7 @@ class ApplicationResource extends JsonResource
             'additional_info'=>$this->additional_info,
             'technical_skills'=>$this->technical_skills,
             'status' => $this->status?->value,
+            'can_screen' => $this->whenHas('can_screen'),
             'submission_date'=>$this->created_at,
             'cv' => route('applications.attachments.download', ['application_id' => $this->id, 'type' => ApplicationAttachmentTypes::CV->value]),
             'national_id' => route('applications.attachments.download', ['application_id' => $this->id, 'type' => ApplicationAttachmentTypes::NATIONAL_ID->value]),

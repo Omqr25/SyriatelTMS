@@ -36,7 +36,7 @@ class ApplicationPolicy
         $trainer = $user->trainer;
 
         return $trainer !== null
-            && Application::query()->whereKey($application->id)->assignedTo($trainer)->exists();
+            && Application::query()->whereKey($application->id)->visibleToSupervisor($trainer)->exists();
     }
 
     public function downloadAttachment(User $user, Application $application): bool

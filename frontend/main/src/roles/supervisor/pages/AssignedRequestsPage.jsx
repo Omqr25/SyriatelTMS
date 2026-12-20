@@ -22,7 +22,7 @@ export default function AssignedRequestsPage() {
   const [actionLoading, setActionLoading] = useState("");
   const [assigned, setAssigned] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [modal, setModal] = useState(null); // { type: 'details' | 'assign' | 'schedule', applicant }
+  const [modal, setModal] = useState(null);
 
   const { error, loadingAction, TrainerAcceptOrRejectApplication } =
     useAssigned();
@@ -117,10 +117,12 @@ export default function AssignedRequestsPage() {
         <div className="flexCenter gap8">
           <TableActionButton icon={Eye} label={t("action.viewDetails", { ns: "common" })}
             loading={a.id == actionLoading} onClick={() => handleViewDetails(a)} />
-          <TableActionButton icon={Check} variant="success" label={t("assigned.accept")}
-            loading={loadingAction === `accepted-${a.id}`} onClick={() => handelAcceptOrReject(a.id, "accepted")} />
-          <TableActionButton icon={X} variant="danger" label={t("assigned.reject")}
-            loading={loadingAction === `rejected-${a.id}`} onClick={() => handelAcceptOrReject(a.id, "rejected")} />
+          {a.can_screen && <>
+            <TableActionButton icon={Check} variant="success" label={t("assigned.accept")}
+              loading={loadingAction === `accepted-${a.id}`} onClick={() => handelAcceptOrReject(a.id, "accepted")} />
+            <TableActionButton icon={X} variant="danger" label={t("assigned.reject")}
+              loading={loadingAction === `rejected-${a.id}`} onClick={() => handelAcceptOrReject(a.id, "rejected")} />
+          </>}
         </div>
       ),
     },
@@ -131,20 +133,12 @@ export default function AssignedRequestsPage() {
       {loading ? <Loading /> : <>
         <PaginatedTable targetId={requested} columns={columns} rows={rows} emptyText={t("assigned.empty")} />
 
-        {/* {modal?.type === "schedule" && applicant && (
-              <ScheduleInterviewModal applicant={applicant} onClose={closeModal} />
-            )} */}
-
         {modal?.type === "details" && applicant && (
           <ApplicantDetailsModal
-            // applicant={modal.applicant}
+            readOnly
             applicant={applicant}
             extraDetails={<ApplicantAnswers key={applicant.id} applicationId={applicant.id} />}
             onClose={closeModal}
-            // onAssign={() => open("assign", modal.applicant)}
-            // onSchedule={() => open("schedule", modal.applicant)}
-            // onAssign={() => openModal("assign")}
-            onSchedule={() => openModal("schedule")}
           />
         )}
       </>}
