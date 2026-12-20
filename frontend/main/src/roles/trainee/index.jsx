@@ -55,6 +55,7 @@ export const traineeModule = {
     { path: "vacations", Component: () => <Navigate to="/trainee/attendance?tab=leave" replace /> },
         {
         path: "tasks/details/:taskId",
+        labelKey: "taskWorkspace:details",
         Component: TaskDetailsPage,
       },
   ]

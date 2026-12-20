@@ -6,8 +6,7 @@
 }
 .workspace {
   grid-template-columns: minmax(0, 1fr);
-  max-inline-size: 1150px;
-  margin-inline: auto;
+  container-type: inline-size;
 }
 .page h1, .page h2, .page h3, .page p { margin: 0; }
 .page h1 { font-size: clamp(24px, 3vw, 33px); line-height: 1.22; }
@@ -250,3 +249,19 @@
 .milestoneCard progress::-moz-progress-bar { background: var(--green-600, var(--green-700)); }
 
 .rosterDetail { display: grid; gap: 14px; }
+
+.workspaceHero { align-items: center; }
+.workspace .breadcrumbs span { min-inline-size: 0; overflow-wrap: anywhere; }
+.rosterPanel {
+  min-inline-size: 0;
+  padding: clamp(12px, 2vw, 20px);
+  border: 1px solid var(--ink-200);
+  border-radius: 16px;
+  background: var(--surface);
+}
+.rosterPanel .traineeRow { background: var(--canvas, var(--surface)); }
+.rosterPanel .traineeRow[data-selected="true"] { background: var(--red-50); }
+@container (max-width: 480px) {
+  .workspaceHero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+  .workspaceHero > button { grid-column: 2; justify-self: start; max-inline-size: 100%; }
+}

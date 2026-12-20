@@ -88,7 +88,7 @@ function Workspace({ programId, milestoneId }) {
     <div className={`${styles.page} ${styles.workspace}`} data-page-scroll="">
       <nav className={styles.breadcrumbs} aria-label={t("breadcrumbLabel")}>
         <BackLink to={programsPath}>{t("programs")}</BackLink>
-        {program.data && <span>{program.data.title}</span>}
+        {program.data && <span dir="auto">{program.data.title}</span>}
       </nav>
 
       {program.loading ? <Loading /> : program.error || !phase ? (
@@ -98,10 +98,10 @@ function Workspace({ programId, milestoneId }) {
         </div>
       ) : (
         <>
-          <header className={styles.hero}>
+          <header className={`${styles.hero} ${styles.workspaceHero}`}>
             <span className={styles.heroIcon}><Layers3 size={26} aria-hidden="true" /></span>
             <div className={styles.heroBody}>
-              <h1>{phase.name}</h1>
+              <h1 dir="auto">{phase.name}</h1>
               {phase.description && <p>{phase.description}</p>}
               {program.data.historical && <p>{t("historicalReadOnly")}</p>}
             </div>
@@ -146,7 +146,7 @@ function Workspace({ programId, milestoneId }) {
               ) : candidates.loading ? <Loading /> : <div className={styles.empty}><p>{t("missingTrainee")}</p></div>}
             </section>
           ) : (
-            <section aria-label={t("trainees")}>
+            <section className={styles.rosterPanel} aria-label={t("trainees")}>
               {candidates.error && <div className={styles.inlineError} role="alert">
                 <p>{t("candidateLoadError")}</p>
                 <Button size="sm" variant="secondary" onClick={candidates.reload}>{t("taskWorkspace:retry")}</Button>
