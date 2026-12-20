@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     INTERNAL_API_KEY: str = "change-me-in-production"
     EMBEDDING_MODEL: str = "BAAI/bge-m3"
+    ELIGIBILITY_SHADOW_ENABLED: bool = False
 
     # Phase 3: hardened CV ingestion.
     CV_MAX_FILE_SIZE_BYTES: int = Field(default=10 * 1024 * 1024, gt=0)

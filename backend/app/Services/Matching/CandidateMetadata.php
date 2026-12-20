@@ -28,6 +28,7 @@ final class CandidateMetadata
         if ($city !== null && strcasecmp(trim($privateValues['home_address'] ?? ''), $city) === 0) {
             unset($privateValues['home_address']);
         }
+        $commitment = $fields['commitment'] ?? null;
         $gpa = $fields['gpa'] ?? null;
         $skills = self::scrub($fields['technical_skills'] ?? '', $privateValues);
 
@@ -44,7 +45,13 @@ final class CandidateMetadata
                 YearOfStudy::GRADUATED->value => 6,
                 default => null,
             },
-            'full_time_commitment' => filter_var($fields['commitment'] ?? false, FILTER_VALIDATE_BOOL),
+            'full_time_commitment' => config('services.matching.shadow_enabled') === true
+                ? match ($commitment) {
+                    true, 1, '1' => true,
+                    false, 0, '0' => false,
+                    default => null,
+                }
+                : filter_var($commitment ?? false, FILTER_VALIDATE_BOOL),
             'program' => self::scrub($fields['university'] ?? '', $privateValues),
             'field' => self::scrub($fields['field_of_study'] ?? '', $privateValues),
             'major' => self::scrub($fields['academic_major'] ?? '', $privateValues),

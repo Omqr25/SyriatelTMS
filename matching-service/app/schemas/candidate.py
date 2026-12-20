@@ -17,7 +17,7 @@ class CandidateMetadata(BaseModel):
     city: str | None = None
     gpa: float | None = Field(default=None, ge=0.0, le=100.0)
     year_of_study: int | None = Field(default=None, ge=1)
-    full_time_commitment: bool = True
+    full_time_commitment: bool | None = None
     program: str = ""
     field: str = ""
     major: str = ""
