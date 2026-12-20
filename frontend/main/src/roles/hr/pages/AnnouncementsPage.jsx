@@ -1,10 +1,11 @@
 import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import { useSearchParams } from "react-router-dom";
-import { Clock, Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
+import { Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import Badge from "../../../components/ui/Badge";
+import { AnnouncementCard, ListingAction } from "../../../components/listings/ListingCard";
+import ProgramActions from "../components/ProgramActions";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
@@ -236,42 +237,21 @@ export default function AnnouncementsPage() {
             <p>{t(!programsError && trainingPrograms.length === 0 ? "announcements.noActiveProgram" : "announcements.empty")}</p>
           </Card>
         )}
-        {cards.items.map((announcement) => (
-          <Card key={announcement.id}>
-            <div className={styles.top}>
-              <h4>{announcement.title}</h4>
-              <Badge>{announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}</Badge>
-            </div>
-            <p className={`${styles.details} ${styles.preview}`}>{announcement.description}</p>
-            <div className={styles.footer}>
-              <div className={styles.dates}>
-                <span className={styles.date}>
-                  <Clock size={14} aria-hidden="true" /> {t("announcements.published")}
-                  <time dateTime={announcement.created_at}>
-                    {announcement.created_at ? dateFormat.format(new Date(announcement.created_at)) : announcement.announced_at}
-                  </time>
-                </span>
-                {announcement.updated_at && announcement.updated_at !== announcement.created_at && (
-                  <span className={styles.date}>
-                    {t("announcements.updated")}
-                    <time dateTime={announcement.updated_at}>{dateFormat.format(new Date(announcement.updated_at))}</time>
-                  </span>
-                )}
-              </div>
-              <div className={styles.actions}>
-                <Button size="sm" variant="secondary" icon={Eye}
-                  onClick={() => openDialog("details", announcement)}>{t("workspace.details")}</Button>
-                {!announcement.survey_id && !announcement.read_only
-                  && trainingPrograms.some(({ id }) => id === announcement.training_program_id) && <>
-                  <Button size="sm" variant="secondary" icon={Pencil}
-                    onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>
-                  <Button size="sm" variant="soft" icon={Trash2}
-                    onClick={() => openDialog("delete", announcement)}>{t("announcements.delete")}</Button>
-                </>}
-              </div>
-            </div>
-          </Card>
-        ))}
+        {cards.items.map((announcement) => {
+          const canManage = !announcement.survey_id && !announcement.read_only
+            && trainingPrograms.some(({ id }) => id === announcement.training_program_id);
+          const details = () => openDialog("details", announcement);
+          return (
+            <AnnouncementCard key={announcement.id} announcement={announcement} dateFormat={dateFormat}
+              audience={announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}
+              menu={canManage && <ProgramActions inline label={t("common:label.actions")} actions={[
+                { icon: Eye, label: t("workspace.details"), run: details },
+                { icon: Pencil, label: t("announcements.edit"), run: () => openDialog("edit", announcement) },
+                { icon: Trash2, label: t("announcements.delete"), run: () => openDialog("delete", announcement), destructive: true },
+              ]} />}
+              primaryAction={!canManage && <ListingAction onClick={details}>{t("workspace.details")}</ListingAction>} />
+          );
+        })}
       </div>
       <Pagination {...cards.pagination} />
 

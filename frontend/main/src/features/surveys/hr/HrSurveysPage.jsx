@@ -1,3 +1,4 @@
+import { ListingAction, ListingCard, ListingDate } from "../../../components/listings/ListingCard";
 import { programPhase } from "../../../roles/hr/workspace/programPresentation";
 import { useEffect, useState } from "react";
 import { Copy, Plus } from "lucide-react";
@@ -44,20 +45,15 @@ function usePrograms() {
 function SurveyRecord({ survey, onOpen, t, locale }) {
   const time = survey.status === "scheduled" ? survey.opens_at : survey.closes_at;
   return (
-    <Card className={styles.record}>
-      <div className={styles.recordMain}>
-        <h4 dir="auto">{survey.title}</h4>
-        <div className={styles.chips}>
-          <SurveyStatus survey={survey} t={t} />
-          {survey.training_program?.name && <bdi>{survey.training_program.name}</bdi>}
-          {time && <span>{t(survey.status === "scheduled" ? "opens" : "closes", { date: formatSurveyDate(time, locale) })}</span>}
-          {survey.published_at && survey.counts && <span>{t("completionRatio", survey.counts)}</span>}
-        </div>
-      </div>
-      <Button variant="secondary" onClick={() => onOpen(survey.id)}>
+    <ListingCard survey title={survey.title} description={survey.description} metadata={<>
+      <SurveyStatus survey={survey} t={t} />
+      {survey.training_program?.name && <bdi>{survey.training_program.name}</bdi>}
+      {survey.published_at && survey.counts && <span>{t("completionRatio", survey.counts)}</span>}
+    </>} footer={time && <ListingDate>
+      {t(survey.status === "scheduled" ? "opens" : "closes", { date: formatSurveyDate(time, locale) })}
+    </ListingDate>} primaryAction={<ListingAction onClick={() => onOpen(survey.id)}>
         {t(survey.status === "draft" ? "editDraft" : "viewSurvey")}
-      </Button>
-    </Card>
+      </ListingAction>} />
   );
 }
 

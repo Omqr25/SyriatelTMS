@@ -85,3 +85,17 @@
   display: block;
   padding: 0 10px 8px;
 }
+
+.inlineAnchor {
+  position: relative;
+  flex: none;
+  margin-inline-start: auto;
+}
+
+.menu:popover-open {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-block-size: calc(100dvh - 16px);
+  overflow: auto;
+}

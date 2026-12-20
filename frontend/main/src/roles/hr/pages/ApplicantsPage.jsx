@@ -229,7 +229,7 @@ export default function ApplicantsPage() {
   const selects = [
     { key: "status", title: c("label.status"), values: APPLICANT_STATUS_Arr, prefix: "status.applicant" },
     { key: "year", title: c("label.academicYear"), values: ACADEMIC_YEAR_KEYS, prefix: "academicYear" },
-    { key: "major", title: c("label.major"), values: MAJOR_KEYS, prefix: "major" },
+    { key: "major", title: c("label.fieldOfStudy"), values: MAJOR_KEYS, prefix: "major" },
     { key: "city", title: c("label.city"), values: CITY_KEYS, prefix: "city" },
   ].map(({ key, title, values, prefix }) => ({
     key, title, options: values.map((value) => [value, c(`${prefix}.${value}`)]),
