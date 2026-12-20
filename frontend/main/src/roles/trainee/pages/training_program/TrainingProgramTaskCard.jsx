@@ -5,7 +5,7 @@ import {
   Building2,
   Paperclip,
   FileCheck2,
-  ArrowUpLeft,
+  ArrowRight,
 } from "lucide-react";
 
 import { useTranslation } from "react-i18next";
@@ -41,21 +41,20 @@ export default function TrainingProgramTaskCard({ task, available }) {
     >
       <div className={styles.header}>
         <div className={styles.titleWrapper}>
-          <h3 className={styles.title}>{task.name}</h3>
+          <h4 className={styles.title} dir="auto">{task.name}</h4>
 
-          <p className={styles.description}>
+          <p className={styles.description} dir="auto">
             {task.description || t("task.noDescription")}
           </p>
         </div>
 
-        <ArrowUpLeft size={18} className={styles.arrow} aria-hidden="true" />
       </div>
 
       <div className={styles.info}>
         <div className={styles.infoItem}>
           <CalendarDays size={16} />
           <span>
-            {t("task.deadline")}: {task.deadline?.split(" ")[0] || "—"}
+            {t("task.deadline")}: <bdi>{task.deadline?.split(" ")[0] || "—"}</bdi>
           </span>
         </div>
 
@@ -72,11 +71,7 @@ export default function TrainingProgramTaskCard({ task, available }) {
         </div>
       </div>
 
-      <div
-        className={`${styles.footer}  ${
-          styles[`status_${normalizedStatus}`] || styles.status_UNKNOWN
-        }`}
-      >
+      <div className={styles.footer}>
         <span
           className={`${styles.deadlineBadge} ${
             styles[`status_${normalizedStatus}`] || styles.status_UNKNOWN
@@ -101,6 +96,7 @@ export default function TrainingProgramTaskCard({ task, available }) {
           </span>
         </div>
       </div>
+      <ArrowRight size={18} className={styles.arrow} aria-hidden="true" />
     </Link>
   );
 }
