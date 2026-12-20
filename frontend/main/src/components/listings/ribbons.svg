@@ -1,19 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 156">
   <defs>
-    <linearGradient id="wash" gradientUnits="userSpaceOnUse" x2="95" y2="121">
-      <stop stop-color="#ffb5b9"/><stop offset=".58" stop-color="#fff0f2"/>
-      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-    </linearGradient>
+    <!-- Fade inside both exposed edges so the corner blends into any surface. -->
+    <radialGradient id="wash" cx="0" cy="0" r=".98">
+      <stop stop-color="#f83747" stop-opacity=".55"/>
+      <stop offset=".62" stop-color="#ff7983" stop-opacity=".18"/>
+      <stop offset="1" stop-color="#ffabb2" stop-opacity="0"/>
+    </radialGradient>
     <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="33" y1="31" x2="81" y2="87">
-      <stop stop-color="#fa444c"/><stop offset=".35" stop-color="#ffa4a9"/>
-      <stop offset=".72" stop-color="#ffd9db"/><stop offset="1" stop-color="#fff3f4"/>
+      <stop stop-color="#be0009"/><stop offset=".23" stop-color="#f31825"/>
+      <stop offset=".58" stop-color="#ff858d" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#ffd9db" stop-opacity="0"/>
     </linearGradient>
     <linearGradient id="red" x2=".4" y2=".85">
-      <stop stop-color="#d5171c"/><stop offset=".55" stop-color="#f33c40"/><stop offset="1" stop-color="#ff696d"/>
+      <stop stop-color="#660004"/><stop offset=".55" stop-color="#a50008"/><stop offset="1" stop-color="#e60000"/>
+    </linearGradient>
+    <linearGradient id="shine" x2="1" y2="0">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".42" stop-color="white"/>
+      <stop offset="1" stop-color="white" stop-opacity="0"/>
     </linearGradient>
   </defs>
   <path fill="url(#wash)" d="M0 0H250V156H0Z"/>
   <path fill="url(#fold)" d="M0 0H179C121 11 67 52 0 115Z"/>
-  <path fill="none" stroke="white" opacity=".8" d="M0 115C67 52 121 11 179 0"/>
   <path fill="url(#red)" d="M0 0H73Q34 32 0 68Z"/>
+  <path fill="none" stroke="url(#shine)" stroke-width="1.6" d="M0 115C67 52 121 11 179 0"/>
 </svg>
