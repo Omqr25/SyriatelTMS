@@ -1,8 +1,8 @@
-import { AnnouncementList, AnnouncementCard } from "../../../../components/listings/ListingCard";
 import Pagination from "../../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../../hooks/useCardPage";
 import layout from "../../../../components/layout/PageLayout.module.css";
 import { useCallback } from "react";
+import { AnnouncementCard } from "../../../../components/listings/ListingCard";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import Badge from "../../../../components/ui/Badge";
@@ -46,13 +46,13 @@ export default function AnnouncementsPage() {
   return (
     <div className={layout.stack} data-page-scroll="">
       {loading ? <Loading /> : <>
-        <AnnouncementList>
+        <section className={styles.list} aria-label={t("announcements.listTitle")}>
           {cards.items.map((a) => (
             <AnnouncementCard key={a.id} announcement={a} dateFormat={dateFormat}>
               <SurveyAnnouncement announcement={a} locale={i18n.language} t={t} />
             </AnnouncementCard>
           ))}
-        </AnnouncementList>
+        </section>
         <Pagination {...cards.pagination} />
       </>}
     </div>

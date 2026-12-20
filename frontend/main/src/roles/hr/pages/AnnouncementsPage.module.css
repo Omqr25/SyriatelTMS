@@ -1,8 +1,12 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-stack-gap, 16px);
+}
 .details {
   color: var(--ink-700);
-  font-size: 14px;
-  margin-block-end: 12px;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+
 .error { color: var(--red-700); }

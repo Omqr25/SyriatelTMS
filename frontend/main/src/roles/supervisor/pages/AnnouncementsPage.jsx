@@ -1,4 +1,4 @@
-import { AnnouncementList, AnnouncementCard } from "../../../components/listings/ListingCard";
+import { AnnouncementCard } from "../../../components/listings/ListingCard";
 import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
@@ -48,15 +48,15 @@ export default function AnnouncementsPage() {
   return (
     <div className={layout.stack} data-page-scroll="">
       {loading ? <Loading /> : <>
-        <AnnouncementList>
-          {cards.items.map((a) => (
-            <AnnouncementCard key={a.id} announcement={a} audience={t("announcements.assignedTrainees")} />
-          ))}
-        </AnnouncementList>
-        <Pagination {...cards.pagination} />
         <FloatingActionButton icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
           {t("announcements.send")}
         </FloatingActionButton>
+
+        {cards.items.map((announcement) => (
+          <AnnouncementCard key={announcement.id} announcement={announcement}
+            audience={t("announcements.assignedTrainees")} />
+        ))}
+        <Pagination {...cards.pagination} />
 
         {showAdd && (
           <GuardedFormModal

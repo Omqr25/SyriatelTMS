@@ -49,15 +49,17 @@ export default function TraineeSurveysPage() {
         const status = effectiveSurveyStatus(survey);
         const action = survey.can_respond ? { draft: "resume", pending: "open" }[status] : undefined;
         return (
-          <ListingCard survey key={survey.id} title={survey.title} description={survey.description}
-            badge={<Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>}
-            metadata={survey.closes_at && <span>{t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}</span>}
-            actions={<Link className={styles.link} to={traineeSurveyPath(survey.id)}
+          <ListingCard survey key={survey.id} title={survey.title} description={survey.description} metadata={<>
+            <Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>
+            {survey.closes_at && <span>{t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}</span>}
+          </>} primaryAction={
+            <Link className={styles.link} to={traineeSurveyPath(survey.id)}
               onKeyDown={(event) => {
                 if (event.key !== " ") return;
                 event.preventDefault();
                 if (!event.repeat) event.currentTarget.click();
-              }}>{t(action ?? "view")}</Link>} />
+              }}>{t(action ?? "view")}</Link>
+          } />
         );
       })}
       <Pagination {...cards.pagination} />

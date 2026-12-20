@@ -55,11 +55,16 @@ it("publishes to exactly the selected ongoing program when several are available
   }));
 });
 
+async function openActions() {
+  const trigger = await screen.findByRole("button", { name: "common:label.actions" });
+  fireEvent.click(trigger);
+  return trigger;
+}
+
 it("shows the announcement content in a dismissible dialog", async () => {
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
-  const trigger = await screen.findByRole("button", { name: "workspace.details" });
-  trigger.focus();
-  fireEvent.click(trigger);
+  const trigger = await openActions();
+  fireEvent.click(screen.getByRole("menuitem", { name: "workspace.details" }));
   const dialog = screen.getByRole("dialog", { name: "Schedule" });
   expect(within(dialog).getByText("Meet at nine.")).toBeTruthy();
   fireEvent.keyDown(dialog, { key: "Escape" });
@@ -72,7 +77,8 @@ it("prefills the announcement and replaces the saved card while preserving publi
     data: { ...announcement, title: "Updated schedule", updated_at: "2026-11-22T11:15:00+03:00" },
   });
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole("button", { name: "announcements.edit" }));
+  await openActions();
+  fireEvent.click(screen.getByRole("menuitem", { name: "announcements.edit" }));
   const dialog = within(screen.getByRole("dialog"));
   expect(dialog.getByLabelText("announcements.title").value).toBe("Schedule");
   expect(dialog.getByLabelText("announcements.details").value).toBe("Meet at nine.");
@@ -92,11 +98,12 @@ it("prefills the announcement and replaces the saved card while preserving publi
 it("requires confirmation for delete and removes the card only after persistence", async () => {
   api.deleteAnnouncementApi.mockResolvedValue({ data: null });
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
-  const remove = await screen.findByRole("button", { name: "announcements.delete" });
-  fireEvent.click(remove);
+  await openActions();
+  fireEvent.click(screen.getByRole("menuitem", { name: "announcements.delete" }));
   fireEvent.click(screen.getByRole("button", { name: "common:action.cancel" }));
   expect(api.deleteAnnouncementApi).not.toHaveBeenCalled();
-  fireEvent.click(remove);
+  await openActions();
+  fireEvent.click(screen.getByRole("menuitem", { name: "announcements.delete" }));
   fireEvent.click(screen.getByRole("button", { name: "announcements.confirmDelete" }));
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Schedule" })).toBeNull());
   expect(api.deleteAnnouncementApi).toHaveBeenCalledWith(7);
@@ -134,4 +141,27 @@ it("shows an empty-view message and enables the send button when an active progr
   const send = await screen.findByRole("button", { name: "announcements.send" });
   await waitFor(() => expect(send.disabled).toBe(false));
   expect(screen.getByText("announcements.empty")).toBeTruthy();
+});
+
+
+it("supports keyboard and outside dismissal while keeping restricted actions off the card", async () => {
+  api.getAllAnnouncementsApi.mockResolvedValue({
+    data: [announcement, { ...announcement, id: 8, title: "Survey notice", survey_id: 8 }],
+  });
+  render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
+  const trigger = await openActions();
+  const details = screen.getByRole("menuitem", { name: "workspace.details" });
+  expect(document.activeElement).toBe(details);
+  fireEvent.keyDown(details, { key: "End" });
+  const remove = screen.getByRole("menuitem", { name: "announcements.delete" });
+  expect(document.activeElement).toBe(remove);
+  fireEvent.keyDown(remove, { key: "Escape" });
+  expect(document.activeElement).toBe(trigger);
+  expect(screen.queryByRole("menu")).toBeNull();
+  fireEvent.click(trigger);
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("menu")).toBeNull();
+  const restricted = within(screen.getByRole("heading", { name: "Survey notice" }).closest("article"));
+  expect(restricted.getByRole("button", { name: "workspace.details" })).toBeTruthy();
+  expect(restricted.queryByRole("button", { name: "common:label.actions" })).toBeNull();
 });

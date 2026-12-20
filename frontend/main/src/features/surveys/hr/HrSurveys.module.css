@@ -13,7 +13,6 @@
 }
 
 .actions,
-.listActions,
 .chips,
 .questionTop {
   display: flex;
@@ -217,13 +216,6 @@
   .option > :first-child {
     justify-self: stretch;
   }
-}
-
-.listActions button {
-  position: static;
-  max-inline-size: 100%;
-  min-height: 44px;
-  white-space: normal;
 }
 
 @media (max-width: 960px) {

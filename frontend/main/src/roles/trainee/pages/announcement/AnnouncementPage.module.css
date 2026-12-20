@@ -1,3 +1,9 @@
+.list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--page-stack-gap, 16px);
+}
+
 .surveyActions {
     display: flex;
     align-items: center;

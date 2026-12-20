@@ -45,14 +45,12 @@ function usePrograms() {
 function SurveyRecord({ survey, onOpen, t, locale }) {
   const time = survey.status === "scheduled" ? survey.opens_at : survey.closes_at;
   return (
-    <ListingCard survey title={survey.title}
-      badge={<SurveyStatus survey={survey} t={t} />}
-      metadata={<>
-        {survey.training_program?.name && <bdi>{survey.training_program.name}</bdi>}
-        {time && <span>{t(survey.status === "scheduled" ? "opens" : "closes", { date: formatSurveyDate(time, locale) })}</span>}
-        {survey.published_at && survey.counts && <span>{t("completionRatio", survey.counts)}</span>}
-      </>}
-      actions={<Button variant="secondary" onClick={() => onOpen(survey.id)}>
+    <ListingCard survey title={survey.title} metadata={<>
+      <SurveyStatus survey={survey} t={t} />
+      {survey.training_program?.name && <bdi>{survey.training_program.name}</bdi>}
+      {time && <span>{t(survey.status === "scheduled" ? "opens" : "closes", { date: formatSurveyDate(time, locale) })}</span>}
+      {survey.published_at && survey.counts && <span>{t("completionRatio", survey.counts)}</span>}
+    </>} primaryAction={<Button variant="secondary" onClick={() => onOpen(survey.id)}>
         {t(survey.status === "draft" ? "editDraft" : "viewSurvey")}
       </Button>} />
   );
@@ -109,17 +107,15 @@ export default function HrSurveysPage() {
   }, [status, page, setParams, version]);
 
   const actions = (
-    <div className={styles.listActions}>
-      <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
-      <FloatingActionButton icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || availablePrograms.length === 0}>
-        {t("newSurvey")}
-      </FloatingActionButton>
-    </div>
+    <Button variant="secondary" icon={Copy} onClick={() => setShowHistory(true)}>{t("history")}</Button>
   );
 
   return (
     <div className={styles.stack}>
       <PageHeader title={t("title")} action={actions} />
+      <FloatingActionButton icon={Plus} onClick={() => setNewSurvey(true)} disabled={programs.loading || availablePrograms.length === 0}>
+        {t("newSurvey")}
+      </FloatingActionButton>
       <SurveyFailure error={programs.error} t={t} onReload={programs.reload} />
       <TabBar label={t("statusFilter")} prefix="survey-status" panelId="survey-status-panel" embedded
         tabs={filters.map((id) => ({ id, text: t(`status.${id}`) }))}

@@ -1,69 +1,40 @@
-import { CalendarDays, ClipboardList, Megaphone, Users } from "lucide-react";
+import { ClipboardList, Megaphone } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import styles from "./ListingCard.module.css";
 
-export function AnnouncementList({ children }) {
-  const { t } = useTranslation("hr");
-  return (
-    <section className={styles.list} aria-label={t("announcements.listTitle")}>
-      {children}
-    </section>
-  );
-}
-
-export function AnnouncementCard({ announcement, audience, dateFormat, actions, children }) {
-  const { t } = useTranslation("hr");
-  const { title, description, publisher, created_at, updated_at, announced_at } = announcement;
-  return (
-    <ListingCard title={title} description={description} actions={actions}
-      badge={<>
-        {publisher?.name && <span className={styles.publisher}><Users size={18} aria-hidden="true" /><bdi>{publisher.name}</bdi></span>}
-        {audience && <span className={styles.audience}>{audience}</span>}
-      </>}
-      metadata={<>
-        <span className={styles.date}>
-          <CalendarDays size={20} aria-hidden="true" />
-          {dateFormat && t("announcements.published")}
-          <time dateTime={created_at}>{dateFormat && created_at ? dateFormat.format(new Date(created_at)) : announced_at}</time>
-        </span>
-        {dateFormat && updated_at && updated_at !== created_at && (
-          <span className={styles.date}>
-            {t("announcements.updated")}
-            <time dateTime={updated_at}>{dateFormat.format(new Date(updated_at))}</time>
-          </span>
-        )}
-      </>}>
-      {children}
-    </ListingCard>
-  );
-}
-
-export function ListingCard({ survey, title, description, badge, metadata, actions, children }) {
+export function ListingCard({ survey = false, title, description, metadata, menu, primaryAction, children }) {
+  const Icon = survey ? ClipboardList : Megaphone;
   return (
     <article className={styles.card}>
-      <div className={styles.content}>
-        {survey ? (
-          <header className={styles.surveyHeader}>
-            <ClipboardList className={styles.icon} aria-hidden="true" />
-            <h4 dir="auto">{title}</h4>
-            {badge}
-          </header>
-        ) : (
-          <>
-            <header className={styles.badges}>
-              <Megaphone className={styles.icon} aria-hidden="true" />
-              {badge}
-            </header>
-            <h4 dir="auto">{title}</h4>
-          </>
-        )}
-        {description && <p dir="auto">{description}</p>}
-        <div className={styles.footer}>
+      <span className={styles.icon}><Icon size={22} aria-hidden="true" /></span>
+      <div className={styles.body}>
+        <header className={styles.header}>
           <div className={styles.metadata}>{metadata}</div>
-          {actions && <div className={survey ? styles.surveyAction : styles.actions}>{actions}</div>}
-        </div>
+          {menu}
+        </header>
+        <h4 dir="auto">{title}</h4>
+        {description && <p className={styles.description} dir="auto">{description}</p>}
+        {primaryAction && <div className={styles.primaryAction}>{primaryAction}</div>}
         {children}
       </div>
     </article>
+  );
+}
+
+export function AnnouncementCard({ announcement, dateFormat, audience, menu, children }) {
+  const { t } = useTranslation("hr");
+  const { title, description, publisher, created_at, updated_at, announced_at } = announcement;
+  const published = created_at && dateFormat ? dateFormat.format(new Date(created_at)) : announced_at;
+  return (
+    <ListingCard title={title} description={description} menu={menu} metadata={<>
+      {publisher?.name && <bdi className={styles.sender}>{publisher.name}</bdi>}
+      {published && <span>{t("announcements.published")} <time dateTime={created_at}>{published}</time></span>}
+      {dateFormat && updated_at && updated_at !== created_at && (
+        <span>{t("announcements.updated")} <time dateTime={updated_at}>{dateFormat.format(new Date(updated_at))}</time></span>
+      )}
+      {audience && <span>{audience}</span>}
+    </>}>
+      {children}
+    </ListingCard>
   );
 }

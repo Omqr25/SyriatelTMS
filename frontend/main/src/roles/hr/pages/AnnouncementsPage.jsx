@@ -1,10 +1,11 @@
-import { AnnouncementList, AnnouncementCard } from "../../../components/listings/ListingCard";
 import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import { useSearchParams } from "react-router-dom";
 import { Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AnnouncementCard } from "../../../components/listings/ListingCard";
+import ProgramActions from "../components/ProgramActions";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Field, Input, Select, Textarea } from "../../../components/ui/Field";
@@ -223,31 +224,6 @@ export default function AnnouncementsPage() {
   return (
     <>
       {programsError && <p role="alert" className={styles.error}>{t("workspace.loadError")}</p>}
-      <AnnouncementList>
-        {announcements.length === 0 && !programsLoading && (
-          <Card>
-            <p>{t(!programsError && trainingPrograms.length === 0 ? "announcements.noActiveProgram" : "announcements.empty")}</p>
-          </Card>
-        )}
-        {cards.items.map((announcement) => (
-          <AnnouncementCard key={announcement.id} announcement={announcement} dateFormat={dateFormat}
-            audience={announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}
-            actions={
-              <>
-                <Button size="sm" variant="secondary" icon={Eye}
-                  onClick={() => openDialog("details", announcement)}>{t("workspace.details")}</Button>
-                {!announcement.survey_id && !announcement.read_only
-                  && trainingPrograms.some(({ id }) => id === announcement.training_program_id) && <>
-                  <Button size="sm" variant="secondary" icon={Pencil}
-                    onClick={() => openDialog("edit", announcement)}>{t("announcements.edit")}</Button>
-                  <Button size="sm" variant="soft" icon={Trash2}
-                    onClick={() => openDialog("delete", announcement)}>{t("announcements.delete")}</Button>
-                </>}
-              </>
-            } />
-        ))}
-      </AnnouncementList>
-      <Pagination {...cards.pagination} />
       <FloatingActionButton
         icon={Megaphone}
         onClick={() => openDialog("create")}
@@ -255,6 +231,31 @@ export default function AnnouncementsPage() {
       >
         {t("announcements.send")}
       </FloatingActionButton>
+      <div className={styles.list}>
+        {announcements.length === 0 && !programsLoading && (
+          <Card>
+            <p>{t(!programsError && trainingPrograms.length === 0 ? "announcements.noActiveProgram" : "announcements.empty")}</p>
+          </Card>
+        )}
+        {cards.items.map((announcement) => {
+          const canManage = !announcement.survey_id && !announcement.read_only
+            && trainingPrograms.some(({ id }) => id === announcement.training_program_id);
+          const details = () => openDialog("details", announcement);
+          return (
+            <AnnouncementCard key={announcement.id} announcement={announcement} dateFormat={dateFormat}
+              audience={announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}
+              menu={canManage && <ProgramActions inline label={t("common:label.actions")} actions={[
+                { icon: Eye, label: t("workspace.details"), run: details },
+                { icon: Pencil, label: t("announcements.edit"), run: () => openDialog("edit", announcement) },
+                { icon: Trash2, label: t("announcements.delete"), run: () => openDialog("delete", announcement), destructive: true },
+              ]} />}>
+              {!canManage && <div><Button size="sm" variant="secondary" icon={Eye}
+                onClick={details}>{t("workspace.details")}</Button></div>}
+            </AnnouncementCard>
+          );
+        })}
+      </div>
+      <Pagination {...cards.pagination} />
 
       {(dialog?.type === "create" || dialog?.type === "edit") && (
         <AnnouncementFormModal

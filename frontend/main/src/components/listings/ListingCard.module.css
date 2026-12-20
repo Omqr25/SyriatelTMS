@@ -1,106 +1,80 @@
-.list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  min-inline-size: 0;
-}
-
 .card {
   position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(8px, 2vw, 14px);
   min-inline-size: 0;
+  padding: clamp(10px, 2vw, 18px);
+  border: 1px solid var(--ink-200);
+  border-inline-start: 2px solid var(--red-600);
   border-radius: var(--radius-lg);
-  border: 1px solid #eadcde;
-  background-color: var(--surface);
-  color: var(--ink-900);
-  box-shadow: 0 2px 3px #4e0a1221, 0 7px 14px #44232e12;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
   overflow-wrap: anywhere;
 }
 
-.card {
-  container-type: inline-size;
-}
-
-.card::after {
-  content: "";
-  position: absolute;
-  inset: -1px -1px -1px auto;
-  width: 24px;
-  border-right: 3px solid var(--red-600);
-  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
-  pointer-events: none;
-}
-
-/* Keep the announcement icon at the physical right edge in either direction. */
-.badges:dir(ltr) { flex-direction: row-reverse; }
-
 .icon {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(32px, 6vw, 44px);
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  background: var(--red-50);
   color: var(--red-700);
-  width: 20px;
-  height: 20px;
-  flex: none;
 }
 
-.content {
+.body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  padding: 12px 18px;
+  min-inline-size: 0;
   gap: 6px;
 }
 
-.content h4, .content p {
-  margin: 0;
-  white-space: pre-wrap;
-  text-align: match-parent;
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 6px;
 }
 
-.content h4 { font-size: clamp(19px, 2cqi, 24px); font-weight: 800; line-height: 1.45; }
-.content p { font-size: 16px; line-height: 1.7; font-weight: 600; color: var(--ink-700); }
-.badges, .surveyHeader, .publisher, .date, .metadata, .actions, .footer {
+.metadata {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px 12px;
+  gap: 4px 10px;
+  min-inline-size: 0;
+  color: var(--ink-700);
+  font-size: 0.8125rem;
 }
 
-.badges > span, .surveyHeader > span, .date, .metadata > *, .actions > * {
-  min-width: 0;
-  max-width: 100%;
+.metadata > * {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   white-space: normal;
 }
 
-.publisher, .audience {
-  padding: 4px 14px;
-  border-radius: 30px;
-  font-size: 14px;
+.sender {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--red-50);
+  color: var(--red-700);
   font-weight: 700;
-  line-height: 1.55;
 }
 
-.publisher { background: var(--ink-100); gap: 8px; flex-wrap: nowrap; }
-.publisher svg { flex: none; color: var(--red-700); }
-.audience { background: var(--red-600); color: white; }
-.badges > .publisher { max-width: calc(100% - 32px); }
-.surveyHeader h4 { flex: 1 1 10rem; min-inline-size: 0; }
-.footer {
-  margin-block-start: 4px;
-  padding-block-start: 10px;
-  border-block-start: 1px solid var(--ink-200);
-  justify-content: space-between;
+.body h4 {
+  font-size: clamp(1.05rem, 2vw, 1.25rem);
+  font-weight: 800;
+  line-height: 1.4;
 }
 
-.metadata { font-size: 14px; font-weight: 600; color: var(--ink-700); }
-.date { gap: 4px 8px; }
-.actions { gap: 8px; }
-.card :is(button, a) { max-inline-size: 100%; min-height: 44px; display: inline-flex; align-items: center; white-space: normal; }
-.card a { color: var(--red-700); font-weight: 700; text-underline-offset: 4px; }
-
-:global([data-theme="dark"]) .card {
-  border-color: var(--ink-200);
-  box-shadow: var(--shadow-sm), var(--shadow-md);
+.description {
+  color: var(--ink-700);
+  line-height: 1.7;
+  white-space: pre-wrap;
 }
 
-/* Stretch the primary control without adding a second tab stop or click handler. */
-.surveyAction > :is(a, button:enabled)::after {
+/* Extend the existing survey action without introducing another tab stop. */
+.primaryAction > :is(a, button:enabled)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -108,21 +82,23 @@
   cursor: pointer;
 }
 
-.card:has(.surveyAction > :is(a, button:enabled):hover) {
-  border-color: var(--red-700);
-  background-color: color-mix(in srgb, var(--surface) 93%, var(--red-700));
+.primaryAction > :is(a, button) {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  display: inline-flex;
+  align-items: center;
+  white-space: normal;
 }
 
-.card:has(.surveyAction > :focus-visible) {
+/* The shared pressed-state filter would shrink the stretched hit area. */
+.primaryAction > button:enabled:active { filter: none; }
+
+.card:has(.primaryAction > :is(a, button:enabled):hover) {
+  border-color: var(--red-700);
+  background: color-mix(in srgb, var(--surface) 93%, var(--red-700));
+}
+
+.card:has(.primaryAction > :focus-visible) {
   outline: 2px solid var(--red-700);
   outline-offset: 2px;
 }
-
-@container (max-width: 420px) {
-  .content { padding: 10px 14px; }
-  .publisher, .audience { padding: 4px 10px; font-size: 13px; }
-  .actions > * { flex: 1 1 120px; justify-content: center; }
-}
-
-/* A filter would contain the stretched target while the pointer is pressed. */
-.surveyAction > button:enabled:active { filter: none; }
