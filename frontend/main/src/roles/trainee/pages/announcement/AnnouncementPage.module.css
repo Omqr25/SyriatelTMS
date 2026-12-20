@@ -47,8 +47,6 @@
 
 .surveyActions a {
     margin-inline-start: auto;
-    color: var(--red-700);
-    font-weight: 600;
 }
 
 .top > h4,

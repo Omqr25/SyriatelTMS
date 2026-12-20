@@ -2,7 +2,7 @@ import Pagination from "../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../hooks/useCardPage";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import SurveyActionLink from "./SurveyActionLink";
 import layout from "../../components/layout/PageLayout.module.css";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -58,9 +58,9 @@ export default function TraineeSurveysPage() {
               {survey.closes_at && (
                 <p>{t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}</p>
               )}
-              <Link className={styles.link} to={traineeSurveyPath(survey.id)}>
+              <SurveyActionLink to={traineeSurveyPath(survey.id)}>
                 {t(action ?? "view")}
-              </Link>
+              </SurveyActionLink>
             </div>
           </Card>
         );

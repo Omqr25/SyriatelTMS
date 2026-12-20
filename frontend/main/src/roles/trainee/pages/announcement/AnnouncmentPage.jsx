@@ -4,7 +4,7 @@ import layout from "../../../../components/layout/PageLayout.module.css";
 import { useCallback } from "react";
 import { Clock } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import SurveyActionLink from "../../../../features/surveys/SurveyActionLink";
 import Badge from "../../../../components/ui/Badge";
 import Card from "../../../../components/ui/Card";
 import styles from "./AnnouncementPage.module.css";
@@ -24,7 +24,7 @@ function SurveyAnnouncement({ announcement, locale, t }) {
     <div className={styles.surveyActions}>
       <Badge tone={statusTone(status)}>{t(`traineeSurvey:status.${status}`)}</Badge>
       {closesAt && <span>{t("traineeSurvey:closesAt", { date: surveyTimeFormatter(locale).format(new Date(closesAt)) })}</span>}
-      <Link to={path}>{t(status === "open" ? "traineeSurvey:open" : "traineeSurvey:view")}</Link>
+      <SurveyActionLink to={path}>{t(status === "open" ? "traineeSurvey:open" : "traineeSurvey:view")}</SurveyActionLink>
     </div>
   );
 }

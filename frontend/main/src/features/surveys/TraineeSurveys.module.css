@@ -27,17 +27,10 @@
 .clear { justify-self: start; }
 
 .link {
-  justify-self: start;
-  color: var(--red-700);
-  font: inherit;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 0.25em;
-}
-
-.link:focus-visible {
-  outline: 2px solid var(--red-700);
-  outline-offset: 4px;
+  max-inline-size: 100%;
+  min-block-size: 44px;
+  white-space: normal;
+  text-decoration: none;
 }
 
 .question {
