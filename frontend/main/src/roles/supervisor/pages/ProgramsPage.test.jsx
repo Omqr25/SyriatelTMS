@@ -24,8 +24,8 @@ vi.mock("react-i18next", () => ({
 afterEach(cleanup);
 
 it("defaults to the current plan and opens historical milestones without write actions", async () => {
-  const current = { id: 1, title: "Current plan", historical: false, can_update: true, can_delete: true, phases: [{ id: 8, name: "Empty milestone", tasks: [] }] };
-  const second = { id: 9, title: "Another current plan", historical: false };
+  const current = { id: 1, start_date: "2001-01-01", deadline: "2098-01-01", title: "Current plan", historical: false, can_update: true, can_delete: true, phases: [{ id: 8, name: "Empty milestone", tasks: [] }] };
+  const second = { id: 9, start_date: "2098-01-02", deadline: "2099-01-01", title: "Another current plan", historical: false };
   const past = {
     id: 2, title: "Past plan", historical: true, can_update: false, can_delete: false, can_assign_tasks: false,
     phases: [{
@@ -34,7 +34,7 @@ it("defaults to the current plan and opens historical milestones without write a
       tasks: [{ id: 4, name: "Archived task", status: "completed", trainee: { id: 5, name: "Leen" } }],
     }],
   };
-  getMyProgramApi.mockResolvedValue({ data: [past, current, second], can_create: false });
+  getMyProgramApi.mockResolvedValue({ cycle_id: 1, cycles: [{ id: 1 }], data: [past, second, current], can_create: false });
   getProgramApi.mockImplementation(async id => ({ data: [current, past, second].find(item => item.id === Number(id)) }));
 
   render(
@@ -52,17 +52,14 @@ it("defaults to the current plan and opens historical milestones without write a
   expect(screen.getByRole("progressbar", { name: "Empty milestone" }).value).toBe(0);
   expect(screen.getByRole("combobox").value).toBe("1");
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "9" } });
-  expect(screen.getByRole("combobox").value).toBe("9");
-  const summary = screen.getByText("historicalPrograms");
-  const disclosure = summary.closest("details");
-  expect(disclosure.open).toBe(false);
-  fireEvent.click(summary);
-  fireEvent.click(within(disclosure).getByRole("link", { name: past.title }));
-
-  await within(disclosure).findByRole("heading", { name: past.title });
-  expect(within(disclosure).queryByRole("button", { name: "editProgram" })).toBeNull();
-  expect(within(disclosure).queryByRole("button", { name: "deleteProgram" })).toBeNull();
-  expect(within(disclosure).getByRole("progressbar", { name: "Past milestone" }).value).toBe(100);
+  expect((await screen.findByRole("combobox")).value).toBe("9");
+  expect(screen.queryByText("noActivePlan")).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "previousPlans" }));
+  await screen.findByRole("heading", { name: past.title });
+  const panel = screen.getByRole("tabpanel");
+  expect(within(panel).queryByRole("button", { name: "editProgram" })).toBeNull();
+  expect(within(panel).queryByRole("button", { name: "deleteProgram" })).toBeNull();
+  expect(within(panel).getByRole("progressbar", { name: "Past milestone" }).value).toBe(100);
   fireEvent.click(screen.getByRole("link", { name: /Past milestone.*1 of 1 assignments complete/ }));
 
   fireEvent.click(await screen.findByRole("link", { name: /Leen/ }));
@@ -85,4 +82,38 @@ it("opens the page containing a linked program and keeps all selector options", 
   await screen.findByRole("heading", { name: "Plan 4" });
   expect(screen.getByRole("combobox").value).toBe("1");
   expect(screen.queryByRole("heading", { name: "Plan 5" })).toBeNull();
+});
+
+it("keeps upcoming plans in a gap and remembers each tab's page within the cycle", async () => {
+  const data = Array.from({ length: 10 }, (_, i) => ({
+    id: i + 1, title: `Plan ${i + 1}`, phases: [], can_update: true,
+    start_date: i < 5 ? `2099-01-0${i + 1}` : `2000-01-0${10 - i}`,
+    deadline: i < 5 ? `2099-01-0${i + 1}` : `2000-01-0${10 - i}`,
+  }));
+  const cycles = [{ id: 1, name: "First" }, { id: 2, name: "Next" }];
+  getMyProgramApi.mockImplementation(async ({ params }) => ({
+    data: params.training_program_id === "2" ? [] : [...data].reverse(),
+    cycle_id: Number(params.training_program_id), cycles,
+  }));
+  getProgramApi.mockImplementation(async id => ({ data: data[id - 1] }));
+  render(<MemoryRouter initialEntries={["/supervisor/programs?training_program_id=1"]}><ProgramsPage /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Plan 1" });
+  expect(screen.getByText("noActivePlan")).toBeTruthy();
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "pagination.next" }));
+  const tab = name => fireEvent.click(screen.getByRole("tab", { name }));
+  next();
+  await screen.findByRole("heading", { name: "Plan 5" });
+  tab("previousPlans");
+  await screen.findByRole("heading", { name: "Plan 6" });
+  next();
+  await screen.findByRole("heading", { name: "Plan 10" });
+  expect(screen.getByRole("button", { name: "editProgram" })).toBeTruthy();
+  tab("currentUpcoming");
+  await screen.findByRole("heading", { name: "Plan 5" });
+  tab("previousPlans");
+  await screen.findByRole("heading", { name: "Plan 10" });
+  fireEvent.change(screen.getByRole("combobox", { name: "cycle" }), { target: { value: "2" } });
+  await screen.findByText("noActivePlan");
+  tab("previousPlans");
+  await screen.findByText("noPreviousPlans");
 });

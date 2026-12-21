@@ -1,3 +1,4 @@
+import { usePlanRefresh } from "../../../../hooks/usePlanDay";
 import layout from "../../../../components/layout/PageLayout.module.css";
 import { Link } from "react-router-dom";
 import { useEffect } from "react";
@@ -46,10 +47,12 @@ export default function DashboardPage() {
     const {
         loadingData, taskDeadline, taskStatistics, openTaskCount, error, fetchDashboard
     } = DashboardHooks();
+    const refresh = usePlanRefresh();
     useEffect(() => {
-        fetchDashboard();
-
-    }, []);
+        const controller = new AbortController();
+        fetchDashboard(controller.signal);
+        return () => controller.abort();
+    }, [refresh]);
     if (loadingData) return <div data-page-scroll=""><Loading /></div>;
 
     return (

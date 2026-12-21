@@ -70,6 +70,7 @@ export default function CreateTaskModal({
   task = null,
   onUpdated,
   programId,
+  cycleId,
   onStage,
   recipients,
 }) {
@@ -202,14 +203,14 @@ export default function CreateTaskModal({
     const controller = new AbortController();
     setLoadingCandidates(true);
     setCandidateError("");
-    getTaskCandidatesApi(programId, { signal: controller.signal })
+    getTaskCandidatesApi(programId, { signal: controller.signal, params: { training_program_id: cycleId } })
       .then(({ data }) => setMyTrainees(data)).catch(() => {
       if (!controller.signal.aborted) setCandidateError(t("candidateError", { ns: "supervisorTask" }));
     }).finally(() => {
       if (!controller.signal.aborted) setLoadingCandidates(false);
     });
     return () => controller.abort();
-  }, [programId, candidateAttempt, isEditMode, task?.can_assign, fixedRecipients, t]);
+  }, [programId, cycleId, candidateAttempt, isEditMode, task?.can_assign, fixedRecipients, t]);
 
   return (
     <GuardedFormModal

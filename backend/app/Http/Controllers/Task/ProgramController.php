@@ -24,10 +24,13 @@ class ProgramController extends Controller
 
     public function ownedPrograms(Request $request)
     {
+        $result = $this->programService->ownedPrograms($request);
         return response()->json([
             'message' => 'Success',
-            'data' => ProgramResource::collection($this->programService->ownedPrograms($request)),
-            'can_create' => $this->programService->canCreate($request->user('api')),
+            'data' => ProgramResource::collection($result['plans']),
+            'can_create' => $result['can_create'],
+            'cycle_id' => $result['cycle_id'],
+            'cycles' => $result['cycles'],
         ]);
     }
 

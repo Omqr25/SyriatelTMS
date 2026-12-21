@@ -1,4 +1,10 @@
 {
+  "cycle": "HR training cycle",
+  "currentUpcoming": "Current & Upcoming",
+  "previousPlans": "Previous Plans",
+  "noActivePlan": "No active training plan currently",
+  "noPreviousPlans": "No previous plans in this training cycle.",
+  "startDate": "Start date",
   "programCreated": "Training plan created.",
   "programUpdated": "Training plan updated.",
   "programDeleted": "Training plan deleted.",

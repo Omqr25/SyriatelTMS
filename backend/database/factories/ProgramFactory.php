@@ -30,6 +30,8 @@ class ProgramFactory extends Factory
             'department_id' => null,
             'trainer_id' => null,
             'training_program_id' => null,
+            'start_date' => today()->toDateString(),
+            'deadline' => today()->addDays(10)->toDateString(),
         ];
     }
 }

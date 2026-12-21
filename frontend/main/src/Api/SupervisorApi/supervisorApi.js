@@ -19,14 +19,17 @@ export const getMyTraineesApi = async () => {
   return response.data;
 };
 
+const planScope = cycleId => ({ params: { training_program_id: cycleId } });
+
 export const createProgramApi = async (data) => {
   const body = {
     title: data.name,
     description: data.description,
+    start_date: data.startDate,
     deadline: data.endDate,
     phases: data.phases,
   };
-  const response = await api.post("program", body);
+  const response = await api.post("program", body, planScope(data.cycleId));
   return response.data;
 };
 
@@ -50,15 +53,16 @@ export const updateProgramApi = async (id, data) => {
   const body = {
     title: data.name,
     description: data.description,
+    start_date: data.startDate,
     deadline: data.endDate,
     phases: data.phases,
   };
-  const response = await api.put(`program/${id}`, body);
+  const response = await api.put(`program/${id}`, body, planScope(data.cycleId));
   return response.data;
 };
 
-export const deleteProgramApi = async (id) => {
-  const response = await api.delete(`program/${id}`);
+export const deleteProgramApi = async (id, cycleId) => {
+  const response = await api.delete(`program/${id}`, planScope(cycleId));
   return response.data;
 };
 

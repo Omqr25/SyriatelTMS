@@ -1,11 +1,16 @@
 <?php
 
 return [
+    'past_start' => 'Choose today or a later start date (Damascus time).',
+    'range' => 'The plan must start on or after :date and no later than its deadline.',
+    'overlap' => 'These dates overlap another plan in this training cycle.',
+    'missing_dates' => 'Complete the missing dates on existing plans before scheduling another plan.',
     'cycle_end' => 'Choose a plan deadline before the training cycle ends on :date.',
     'location' => 'Phase :phase, task :task — :message',
     'staged' => 'Phase :position, task :second-position — :message',
     'duplicate' => 'Select each trainee only once for this task.',
     'program' => [
+        'start_date' => 'Choose a valid start date.',
         'title' => 'Enter a plan title of up to 100 characters.',
         'description' => 'Enter a plan description of up to 1,000 characters.',
         'deadline' => 'Choose a plan deadline after today.',

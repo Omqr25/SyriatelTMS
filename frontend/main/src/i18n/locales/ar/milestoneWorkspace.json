@@ -1,4 +1,10 @@
 {
+  "cycle": "الدورة التدريبية",
+  "currentUpcoming": "الخطط الحالية والقادمة",
+  "previousPlans": "الخطط السابقة",
+  "noActivePlan": "لا توجد خطة تدريبية نشطة حالياً",
+  "noPreviousPlans": "لا توجد خطط سابقة في هذه الدورة التدريبية.",
+  "startDate": "تاريخ البدء",
   "programCreated": "تم إنشاء خطة التدريب.",
   "programUpdated": "تم تحديث خطة التدريب.",
   "programDeleted": "تم حذف خطة التدريب.",

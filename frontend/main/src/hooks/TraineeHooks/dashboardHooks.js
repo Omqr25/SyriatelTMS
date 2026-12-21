@@ -7,11 +7,12 @@ export default function DashboardHooks() {
     const [taskStatistics, setTaskStatistics] = useState([]);
     const [openTaskCount, setOpenTaskCount] = useState(null);
     const [error, setError] = useState(false);
-    const fetchDashboard = async () => {
+    const fetchDashboard = async (signal) => {
         try {
             setLoadingData(true);
             setError(false);
-            const response = await getDahshboard();
+            const response = await getDahshboard({ signal });
+            if (signal.aborted) return;
             const dashboardData = response?.data;
             const tasks =
                 dashboardData.open_tasks;
@@ -22,9 +23,13 @@ export default function DashboardHooks() {
                 { label: "assigned_tasks_count", value: dashboardData['assigned_tasks_count'], icon: AlertCircle }
             ])
         } catch {
+            if (signal.aborted) return;
+            setTaskStatistics([]);
+            setTaskDeadline([]);
+            setOpenTaskCount(null);
             setError(true);
         } finally {
-            setLoadingData(false);
+            if (!signal.aborted) setLoadingData(false);
         }
     };
 

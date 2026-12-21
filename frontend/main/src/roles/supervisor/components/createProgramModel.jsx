@@ -1,3 +1,4 @@
+import usePlanDay, { shiftDay } from "../../../hooks/usePlanDay";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -30,17 +31,19 @@ const createPhase = () => ({
   
 export default function CreateProgramModal({
   onClose,
-  onSubmit,
-  //   loading = false,
+  cycle,
   program2,
   onSuccess,
 }) {
   const { t } = useTranslation("hr");
   const formId = useId();
+  const today = usePlanDay();
+  const lastDay = cycle?.end_date && shiftDay(cycle.end_date, -1);
   const [initialSnapshot] = useState(() => ({
     program: {
       name: program2?.title || "",
       description: program2?.description || "",
+      startDate: program2?.start_date || "",
       endDate: program2?.deadline?.slice(0, 10) || "",
     },
     phases: program2?.phases || [createPhase()],
@@ -105,6 +108,8 @@ export default function CreateProgramModal({
     setLoading(true);
     const payload = {
       ...program,
+      cycleId: cycle?.id,
+      startDate: program.startDate === program2?.start_date ? undefined : program.startDate,
       endDate: program.endDate === program2?.deadline?.slice(0, 10) ? undefined : program.endDate,
       phases: phases.map(({ id, name, description, tasks }) => ({
         ...(program2 && typeof id === "number" ? { id } : {}),
@@ -138,7 +143,7 @@ export default function CreateProgramModal({
   };
 
   if (taskPhase !== null) {
-    return <CreateTaskModal onClose={() => setTaskPhase(null)} onStage={payload => {
+    return <CreateTaskModal cycleId={cycle?.id} onClose={() => setTaskPhase(null)} onStage={payload => {
       setPhases(previous => previous.map(phase => phase.id === taskPhase && (phase.tasks?.length ?? 0) < MAX_STAGED_TASKS
         ? { ...phase, tasks: [...(phase.tasks || []), payload] }
         : phase));
@@ -174,17 +179,27 @@ export default function CreateProgramModal({
       <form id={formId} className={styles.form} onSubmit={handleSubmit} dir="auto">
         {/* بيانات البرنامج الأساسية */}
         <div className={styles.programFields}>
-          <Field localizeValidation label={t("program.name")}>
-            <Input
-              name="name"
-              value={program.name}
-              onChange={handleProgramChange}
-              placeholder={"SU-G4"}
-              maxLength={100}
-              required
-            />
-          </Field>
+          <div className={styles.fullWidth}>
+            <Field localizeValidation label={t("program.name")}>
+              <Input
+                name="name"
+                value={program.name}
+                onChange={handleProgramChange}
+                placeholder={"SU-G4"}
+                maxLength={100}
+                required
+              />
+            </Field>
+          </div>
 
+          <div className={styles.dateField}>
+            <Field localizeValidation label={t("milestoneWorkspace:startDate")}>
+              <Input type="date" name="startDate" value={program.startDate}
+                onChange={handleProgramChange}
+                min={program2 ? cycle?.start_date : (cycle?.start_date > today ? cycle.start_date : today)}
+                max={lastDay} required />
+            </Field>
+          </div>
           <div className={styles.dateField}>
             <Field localizeValidation label={t("program.endDate")}>
               <Input
@@ -192,7 +207,9 @@ export default function CreateProgramModal({
                 name="endDate"
                 value={program.endDate}
                 onChange={handleProgramChange}
-                min={program2 ? undefined : new Date().toLocaleDateString("en-CA")}
+                min={program2 && program.endDate === program2.deadline ? program.startDate :
+                  (program.startDate > today ? program.startDate : shiftDay(today, 1))}
+                max={lastDay}
                 required
               />
             </Field>

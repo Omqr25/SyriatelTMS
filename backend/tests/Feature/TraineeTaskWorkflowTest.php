@@ -374,7 +374,7 @@ class TraineeTaskWorkflowTest extends TestCase
         $destination = TrainingProgram::factory()->create(['start_date' => today()->addDay(), 'end_date' => today()->addDays(30)]);
         $this->withHeader('X-Training-Program', (string) $destination->id);
         $task = ['name' => 'Staged draft', 'deadline' => now()->addDays(2)->toIso8601String(), 'priority' => 1, 'trainee_ids' => []];
-        $payload = ['title' => 'New program', 'description' => 'Training tasks', 'deadline' => now()->addDays(4)->toDateString(),
+        $payload = ['start_date' => today()->addDay()->toDateString(), 'title' => 'New program', 'description' => 'Training tasks', 'deadline' => now()->addDays(4)->toDateString(),
             'phases' => [['name' => 'First phase', 'description' => 'Practice', 'tasks' => [$task]]]];
         $invalid = $payload;
         $invalid['phases'][0]['tasks'][0]['deadline'] = now()->addDays(5)->toIso8601String();
@@ -400,6 +400,7 @@ class TraineeTaskWorkflowTest extends TestCase
     {
         $phase = $this->task->milestone;
         $program = $phase->program;
+        $program->update(['deadline' => null]); // Legacy plan without a cutoff, so the lifecycle guard decides.
         $cycle = $program->trainingProgram;
         $subtask = ['title' => 'Read the guide', 'completed' => true];
         $link = 'https://example.test/training-guide.pdf';

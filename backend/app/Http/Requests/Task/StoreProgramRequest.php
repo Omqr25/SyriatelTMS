@@ -9,7 +9,8 @@ class StoreProgramRequest extends ProgramRequest
         $taskRules = StoreTaskRequest::taskRules();
         $fields = array_filter(array_keys($taskRules), fn ($key) => !str_contains($key, '.'));
         $rules = parent::rules() + [
-            'deadline' => ['required', 'date', 'after:today'],
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'deadline' => ['required', 'date_format:Y-m-d', 'after:today'],
             'phases' => ['required', 'array', 'list', 'min:1'],
             'phases.*' => ['array:name,description,tasks'],
             'phases.*.tasks' => ['sometimes', 'array', 'list', 'max:50'],

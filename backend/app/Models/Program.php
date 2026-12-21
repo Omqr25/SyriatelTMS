@@ -15,6 +15,7 @@ class Program extends Model
         'department_id',
         'trainer_id',
         'training_program_id',
+        'start_date',
         'deadline',
         'status',
     ];

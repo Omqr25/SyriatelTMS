@@ -14,7 +14,6 @@ use Illuminate\Validation\ValidationException;
 use App\Models\User;
 use App\Services\Training\TrainingProgramService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -28,21 +27,32 @@ class ProgramService
         //
     }
 
-    public function ownedPrograms(Request $request)
+    public function ownedPrograms(Request $request): array
     {
-        return Program::where('trainer_id', $request->user('api')->trainer?->id)
-            ->whereNotNull('trainer_id')
-            ->with('trainingProgram')->withCount('milestones')->orderByDesc('created_at')
-            ->get();
-    }
+        $user = $request->user('api');
+        $owned = Program::where('trainer_id', $user->trainer?->id)->whereNotNull('trainer_id');
+        $cycle = ProgramWorkspace::selected();
+        if (! $cycle && $request->filled('program')) {
+            // Resolve existing plan links without trusting a client-supplied owner.
+            $cycle = (clone $owned)->find($request->integer('program'))?->trainingProgram;
+        }
+        $cycles = TrainingProgram::operational()
+            ->orWhereIn('id', (clone $owned)->select('training_program_id'))
+            ->when($cycle, fn ($query) => $query->orWhere('id', $cycle->id))
+            ->orderByDesc('start_date')->get(['id', 'name', 'start_date', 'end_date']);
+        $cycle ??= $this->planCycle() ?? $cycles->first()?->fresh();
 
-    public function canCreate(User $user): bool
-    {
-        $cycle = $this->planCycle();
-
-        return Gate::forUser($user)->allows('create', Program::class)
-            && app(ProgramLifecycleGuard::class)->allows($cycle, TrainingProgramOperation::Setup)
-            && ! Program::where('training_program_id', $cycle->id)->where('trainer_id', $user->trainer->id)->exists();
+        return [
+            'plans' => $owned->where('training_program_id', $cycle?->id)
+                ->with('trainingProgram')->withCount('milestones')->orderBy('start_date')->orderBy('id')->get(),
+            'cycle_id' => $cycle?->id,
+            'cycles' => $cycles->map(fn ($item) => [
+                'id' => $item->id, 'name' => $item->name,
+                'start_date' => $item->start_date->toDateString(), 'end_date' => $item->end_date->toDateString(),
+            ]),
+            'can_create' => Gate::forUser($user)->allows('create', Program::class)
+                && app(ProgramLifecycleGuard::class)->allows($cycle, TrainingProgramOperation::Setup),
+        ];
     }
 
     public function myProgram(User $user): Program
@@ -66,7 +76,12 @@ class ProgramService
         }
 
         // Team membership requires the same supervisor, department and training cycle.
+        $today = today(TrainingProgram::TIMEZONE)->toDateString();
+
         return Program::where('training_program_id', $trainingProgramId)
+            ->whereHas('trainingProgram', fn ($query) => $query->operational()->where('start_date', '<=', $today))
+            ->where('start_date', '<=', $today)
+            ->where('deadline', '>=', $today)
             ->where('department_id', $trainee->department_id)
             ->where('trainer_id', $trainee->trainer_id)
             ->orderBy('id')->first();
@@ -79,14 +94,10 @@ class ProgramService
         if (!$training_program) {
             throw new ErrorException(__('program.no_open_training'));
         }
-        $this->validateDeadline($training_program, $data['deadline']);
         return DB::transaction(function () use ($user, $data, $training_program) {
             $cycle = $training_program->newQuery()->lockForUpdate()->findOrFail($training_program->id);
             app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup);
-            $this->validateDeadline($cycle, $data['deadline']);
-            if (Program::where('training_program_id', $cycle->id)->where('trainer_id', $user->trainer->id)->exists()) {
-                throw new ErrorException(__('program.program_in_this_training_program_exist'), 409);
-            }
+            $this->validateSchedule($cycle, $user->trainer->id, $data);
             $milestones = $data['phases'];
             unset($data['phases']);
             $data=array_merge($data,['department_id'=>$user->trainer->department_id,'training_program_id'=>$training_program->id]);
@@ -118,7 +129,10 @@ class ProgramService
     public function taskCandidates(User $user, ?int $programId): array
     {
         $program = $programId ? Program::findOrFail($programId) : null;
-        if ($program) Gate::forUser($user)->authorize('view', $program);
+        if ($program) {
+            Gate::forUser($user)->authorize('view', $program);
+            ProgramWorkspace::verifyOwner($program->training_program_id);
+        }
         if (!$program) {
             Gate::forUser($user)->authorize('create', Program::class);
             $cycle = $this->planCycle();
@@ -142,15 +156,35 @@ class ProgramService
     {
         $program = Program::findOrFail($programId);
         Gate::forUser(auth('api')->user())->authorize('view', $program);
+        ProgramWorkspace::verifyOwner($program->training_program_id);
         return $this->loadDetails($program);
     }
 
-    private function validateDeadline(TrainingProgram $cycle, string $deadline): void
+    // Both create and edit hold the same exclusive cycle lock before reading competing ranges.
+    private function validateSchedule(TrainingProgram $cycle, int $trainerId, array $data, ?Program $plan = null): void
     {
-        if ($cycle->end_date && !Carbon::parse($deadline)->lt($cycle->end_date)) {
-            throw ValidationException::withMessages([
-                'deadline' => __('plan_validation.cycle_end', ['date' => $cycle->end_date->toDateString()]),
-            ]);
+        $start = $data['start_date'] ?? $plan?->start_date;
+        $end = $data['deadline'] ?? $plan?->deadline;
+        if (! $start || ! $end) {
+            throw ValidationException::withMessages(['start_date' => __('plan_validation.missing_dates')]);
+        }
+        if (! $plan && $start < today(TrainingProgram::TIMEZONE)->toDateString()) {
+            throw ValidationException::withMessages(['start_date' => __('plan_validation.past_start')]);
+        }
+        if ($start < $cycle->start_date->toDateString() || $start > $end) {
+            throw ValidationException::withMessages(['start_date' => __('plan_validation.range', ['date' => $cycle->start_date->toDateString()])]);
+        }
+        if ($end >= $cycle->end_date->toDateString()) {
+            throw ValidationException::withMessages(['deadline' => __('plan_validation.cycle_end', ['date' => $cycle->end_date->toDateString()])]);
+        }
+
+        $others = $cycle->programs()->where('trainer_id', $trainerId)
+            ->when($plan, fn ($query) => $query->whereKeyNot($plan->id));
+        if ((clone $others)->where(fn ($query) => $query->whereNull('start_date')->orWhereNull('deadline'))->exists()) {
+            throw ValidationException::withMessages(['start_date' => __('plan_validation.missing_dates')]);
+        }
+        if ($others->where('start_date', '<=', $end)->where('deadline', '>=', $start)->exists()) {
+            throw ValidationException::withMessages(['start_date' => __('plan_validation.overlap')]);
         }
     }
 
@@ -158,18 +192,15 @@ class ProgramService
     {
         $plan = Program::findOrFail($programId);
         Gate::forUser(auth('api')->user())->authorize('update', $plan);
-        if (isset($data['deadline'])) {
-            $this->validateDeadline($plan->trainingProgram, $data['deadline']);
-        }
 
         return DB::transaction(function () use ($programId, $data, $plan) {
-            $cycle = app(ProgramLifecycleGuard::class)->lock($plan->training_program_id);
+            $cycle = TrainingProgram::lockForUpdate()->findOrFail($plan->training_program_id);
             $program = Program::lockForUpdate()->findOrFail($programId);
             Gate::forUser(auth('api')->user())->authorize('update', $program);
             app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup, (int) $program->training_program_id);
 
-            if (isset($data['deadline'])) {
-                $this->validateDeadline($cycle, $data['deadline']);
+            if (isset($data['start_date']) || isset($data['deadline'])) {
+                $this->validateSchedule($cycle, $program->trainer_id, $data, $program);
             }
             if (isset($data['deadline']) && $program->milestones()
                 ->whereHas('tasks', fn ($query) => $query->where('deadline', '>=', $data['deadline']))->exists()) {

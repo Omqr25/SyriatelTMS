@@ -1,8 +1,10 @@
+import TabBar from "../../../components/ui/TabBar";
+import usePlanDay from "../../../hooks/usePlanDay";
 import Pagination from "../../../components/ui/Pagination";
 import { cardPage, cardPageSizes } from "../../../hooks/useCardPage";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowRight, CalendarDays, ChevronDown, Layers3, Plus, SquarePen, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Layers3, Plus, SquarePen, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
@@ -22,32 +24,36 @@ import {
 import useProgramQuery from "./useProgramQuery";
 import styles from "./ProgramsPage.module.css";
 
-async function listPrograms(_, config) {
-  const { data, can_create } = await getMyProgramApi(config);
-  return { data: { list: data, canCreate: can_create } };
+async function listPrograms(key, config) {
+  const { data, can_create, cycles = [], cycle_id } = await getMyProgramApi({
+    ...config, params: Object.fromEntries(new URLSearchParams(key)),
+  });
+  return { data: { list: data, canCreate: can_create, cycles, cycle: cycles.find(c => c.id === cycle_id) } };
 }
 
-function ProgramCard({ item, reloadPrograms }) {
+function ProgramCard({ item, cycle, reloadPrograms }) {
   const { t, i18n } = useTranslation("milestoneWorkspace");
   const [dialog, setDialog] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState("");
-  const details = useProgramQuery(getProgramApi, item.id);
+  const loadPlan = useCallback((id, config) => getProgramApi(id, {
+    ...config, params: { training_program_id: cycle?.id },
+  }), [cycle?.id]);
+  const details = useProgramQuery(loadPlan, item.id);
   const program = details.data;
-  const i18nDate = program?.deadline
-    ? new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" })
-      .format(new Date(program.deadline.slice(0, 10) + "T00:00:00Z"))
-    : null;
+  const format = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "UTC" });
+  const dates = [program?.start_date, program?.deadline].filter(Boolean)
+    .map(value => format.format(new Date(value.slice(0, 10) + "T00:00:00Z"))).join(" – ");
 
   async function deleteProgram() {
     setDeleting(true);
     setDeleteError("");
     try {
-      await deleteProgramApi(program.id);
+      await deleteProgramApi(program.id, cycle?.id);
       toast.success(t("programDeleted"));
       setDialog(null);
       reloadPrograms();
-      details.reload();
+
     } catch (error) {
       const response = error.response?.data;
       const message = response?.errors?.program?.length
@@ -78,7 +84,7 @@ function ProgramCard({ item, reloadPrograms }) {
         <div className={styles.heroBody}>
           <h2 id={`program-title-${item.id}`}><bdi>{program.title}</bdi></h2>
           {program.description && <p dir="auto">{program.description}</p>}
-          {i18nDate && <span className={styles.meta}><CalendarDays size={16} aria-hidden="true" />{t("deadline", { date: i18nDate })}</span>}
+          {dates && <span className={styles.meta}><CalendarDays size={16} aria-hidden="true" />{dates}</span>}
           {readOnly && <p>{t("historicalReadOnly")}</p>}
         </div>
         {!readOnly && (program.can_update || program.can_delete) && (
@@ -120,7 +126,7 @@ function ProgramCard({ item, reloadPrograms }) {
         ) : <div className={styles.empty}><p>{t("noMilestones")}</p></div>}
       </section>
       {!readOnly && dialog === "edit" && program?.can_update && (
-        <CreateProgramModal program2={program} onClose={() => setDialog(null)} onSuccess={() => { reloadPrograms(); details.reload(); }} />
+        <CreateProgramModal cycle={cycle} program2={program} onClose={() => setDialog(null)} onSuccess={() => { reloadPrograms(); details.reload(); }} />
       )}
       {!readOnly && dialog === "delete" && program?.can_delete && (
         <Modal size="small" title={t("deleteProgram")} onClose={() => { if (!deleting) setDialog(null); }}
@@ -144,28 +150,50 @@ export default function ProgramsPage() {
   const { programId } = useParams();
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const programs = useProgramQuery(listPrograms, "owned");
-  const list = programs.data?.list ?? [];
-  const current = list.filter(item => !item.historical);
-  const historical = list.filter(item => item.historical);
-  const requested = params.get("program") || programId;
-  const selected = list.find(item => String(item.id) === requested) ?? current[0];
-  const selectedHistorical = Boolean(selected?.historical);
-  const visibleCurrent = programId ? current.filter(item => item.id === selected?.id) : current;
+  const today = usePlanDay();
+  const cycleId = params.get("training_program_id");
+  const requested = params.get("program") || (cycleId || params.has("tab") ? null : programId);
+  const scope = cycleId ? `training_program_id=${cycleId}` : requested ? `program=${requested}` : "";
+  const programs = useProgramQuery(listPrograms, scope);
+  const { list = [], cycles = [], cycle, canCreate } = programs.data ?? {};
+  const [lastSelection, setLastSelection] = useState({});
+  const isPrevious = plan => plan.deadline ? plan.deadline < today : plan.historical;
+  const previous = list.filter(isPrevious).sort((a, b) => (b.deadline ?? "").localeCompare(a.deadline ?? ""));
+  const current = list.filter(plan => !isPrevious(plan))
+    .sort((a, b) => (a.start_date ?? "9999").localeCompare(b.start_date ?? "9999"));
+  const active = current.some(plan => plan.start_date && plan.start_date <= today && today <= plan.deadline);
+  const linked = list.find(plan => String(plan.id) === requested);
+  const tab = linked ? (isPrevious(linked) ? "previous" : "current") : params.get("tab") === "previous" ? "previous" : "current";
+  const items = tab === "current" ? current : previous;
+  const selected = linked ?? items[0];
+
+  function select(id, target = tab) {
+    const next = new URLSearchParams();
+    if (cycle) next.set("training_program_id", cycle.id);
+    if (target === "previous") next.set("tab", target);
+    if (id) next.set("program", id);
+    setParams(next);
+  }
+
+  function switchTab(target) {
+    if (target !== tab) {
+      setLastSelection({ ...lastSelection, [tab]: selected?.id });
+      const group = target === "current" ? current : previous;
+      select(group.find(plan => plan.id === lastSelection[target])?.id, target);
+    }
+    return true;
+  }
 
   const size = cardPageSizes.supervisorPrograms;
-  const selectedPage = Math.floor(visibleCurrent.indexOf(selected) / size) + 1;
-  const cards = cardPage(visibleCurrent, size, selectedPage, page => {
-    const next = new URLSearchParams(params);
-    next.set("program", visibleCurrent[(page - 1) * size].id);
-    setParams(next);
-  });
+  const selectedPage = Math.floor(items.indexOf(selected) / size) + 1;
+  const cards = cardPage(programId ? (selected ? [selected] : []) : items, size, selectedPage,
+    page => select(items[(page - 1) * size].id));
 
   useEffect(() => {
-    if (!programId && requested && selected && !selectedHistorical) {
+    if (!programId && requested && selected) {
       document.getElementById(`program-card-${selected.id}`)?.scrollIntoView?.({ block: "nearest" });
     }
-  }, [programId, requested, selected, selectedHistorical]);
+  }, [programId, requested, selected]);
 
   const AddProgram = programId ? Button : FloatingActionButton;
 
@@ -174,7 +202,7 @@ export default function ProgramsPage() {
       {programId && <div className={styles.breadcrumbs}>
         <BackLink to={`/supervisor/programs?program=${selected?.id ?? programId}`}>{t("programs")}</BackLink>
       </div>}
-      {programs.data?.canCreate && <AddProgram icon={Plus} onClick={() => setCreating(true)}>{t("hr:program.add")}</AddProgram>}
+      {canCreate && <AddProgram icon={Plus} onClick={() => setCreating(true)}>{t("hr:program.add")}</AddProgram>}
 
       {programs.error ? (
         <div className={styles.empty} role="alert">
@@ -183,48 +211,37 @@ export default function ProgramsPage() {
         </div>
       ) : programs.loading ? <Loading /> : (
         <>
-          {!current.length ? (
-            <div className={styles.empty}><Layers3 aria-hidden="true" /><p>{t(programs.data?.canCreate ? "noPrograms" : "noCurrentPrograms")}</p></div>
-          ) : current.length > 1 || selectedHistorical ? (
-            <Field label={t("chooseProgram")}>
-              <Select value={selectedHistorical ? "" : selected?.id} onChange={event => setParams({ program: event.target.value })}>
-                {selectedHistorical && <option value="" disabled>{t("chooseCurrentProgram")}</option>}
-                {current.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          {cycles.length > 1 && <Field label={t("cycle")}>
+            <Select value={cycle?.id} onChange={event => {
+              setLastSelection({});
+              setParams({ training_program_id: event.target.value });
+            }}>
+              {cycles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </Select>
+          </Field>}
+          <TabBar label={t("programs")} prefix="plans" panelId="plans-panel" selected={tab} select={switchTab}
+            tabs={[{ id: "current", text: t("currentUpcoming") }, { id: "previous", text: t("previousPlans") }]} />
+          <section id="plans-panel" role="tabpanel" aria-labelledby={`plans-tab-${tab}`} className={layout.stack}>
+            {tab === "current" && !active && (
+              <div className={styles.empty}><Layers3 aria-hidden="true" /><p>{t("noActivePlan")}</p></div>
+            )}
+            {tab === "previous" && !items.length && <div className={styles.empty}>{t("noPreviousPlans")}</div>}
+            {items.length > 1 && <Field label={t("chooseProgram")}>
+              <Select value={selected.id} onChange={event => select(event.target.value)}>
+                {items.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
               </Select>
-            </Field>
-          ) : null}
-          {cards.items.map(item => <div key={item.id} id={`program-card-${item.id}`}>
-            <ProgramCard item={item} reloadPrograms={programs.reload} />
-          </div>)}
-          <Pagination {...cards.pagination} />
-          {historical.length > 0 && (
-            <details className={styles.disclosure} open={selectedHistorical || undefined}>
-              <summary>
-                <strong>{t("historicalPrograms")}</strong>
-                <ChevronDown className={styles.chevron} size={18} aria-hidden="true" />
-              </summary>
-              <ul className={styles.groupMembers}>
-                {historical.map(item => (
-                  <li key={item.id}>
-                    <Link className={styles.memberLink} to={`?program=${item.id}`}
-                      aria-current={item.id === selected?.id ? "page" : undefined}>
-                      {item.title}
-                      <ArrowRight className={styles.directional} size={16} aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              {selectedHistorical && <div className={styles.page}>
-                <ProgramCard key={selected.id} item={selected} reloadPrograms={programs.reload} />
-              </div>}
-            </details>
-          )}
+            </Field>}
+            {cards.items.map(item => <div key={item.id} id={`program-card-${item.id}`}>
+              <ProgramCard item={item} cycle={cycle} reloadPrograms={programs.reload} />
+            </div>)}
+            <Pagination {...cards.pagination} />
+          </section>
         </>
       )}
 
-      {creating && programs.data?.canCreate && (
-        <CreateProgramModal onClose={() => setCreating(false)} onSuccess={(created) => {
-          if (created?.id) setParams({ program: created.id });
+      {creating && canCreate && (
+        <CreateProgramModal cycle={cycle} onClose={() => setCreating(false)} onSuccess={(created) => {
+          select(created?.id, "current");
           programs.reload();
         }} />
       )}

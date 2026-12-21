@@ -27,6 +27,8 @@ class ProgramResource extends JsonResource
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
+            'training_program_id' => $this->training_program_id,
+            'start_date' => $this->start_date,
             'deadline' => $this->deadline,
             'historical' => $cycle === null || $cycle->hasEnded() || $cycle->archived_at !== null,
             'can_update' => $this->when($hasDetails, fn () => $setupAllowed && $gate->allows('update', $this->resource)),

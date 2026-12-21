@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { getDahshboard } from "../../../../Api/Trainee/dashboardApi";
@@ -50,4 +50,27 @@ it("links nonzero counters to the program and leaves empty counters static", asy
     expect(screen.getByText("dashboard.completed_tasks_count").closest("a")).toBeNull();
     fireEvent.click(screen.getByRole("link", { name: /dashboard.assigned_tasks_count/ }));
     expect(screen.getByRole("heading", { name: "Training program" })).toBeTruthy();
+});
+
+it("clears the previous plan's dashboard metrics at Damascus midnight in a gap", async () => {
+    vi.useFakeTimers();
+    try {
+        vi.setSystemTime(new Date("2030-01-01T20:59:59Z"));
+        getDahshboard.mockResolvedValueOnce({ data: {
+            assigned_tasks_count: 7, completed_tasks_count: 6, open_tasks_count: 1,
+            open_tasks: [{ id: 1, name: "Old assignment" }],
+        } }).mockResolvedValueOnce({ data: {
+            assigned_tasks_count: 0, completed_tasks_count: 0, open_tasks_count: 0, open_tasks: [],
+        } });
+        render(<MemoryRouter><DashboardPage /></MemoryRouter>);
+        await act(() => vi.advanceTimersByTimeAsync(999));
+        expect(screen.getByText("Old assignment")).toBeTruthy();
+        await act(() => vi.advanceTimersByTimeAsync(1));
+        expect(screen.queryByText("Old assignment")).toBeNull();
+        expect(screen.getByText("dashboard.noOpenTasks")).toBeTruthy();
+        expect(screen.getByText("dashboard.assigned_tasks_count").closest("a")).toBeNull();
+        expect(screen.queryByText("7")).toBeNull();
+    } finally {
+        vi.useRealTimers();
+    }
 });

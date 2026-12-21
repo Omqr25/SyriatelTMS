@@ -38,9 +38,110 @@ class TrainingPlanValidationTest extends TestCase
         $this->actingAs($supervisor, 'api')->withHeader('X-Training-Program', (string) $this->cycle->id);
         $this->task = ['name' => 'Exercise', 'deadline' => now()->addDay()->toIso8601String(), 'priority' => 2, 'trainee_ids' => [$trainee->id]];
         $this->plan = [
+            'start_date' => today()->toDateString(),
             'title' => 'Plan', 'description' => 'Training', 'deadline' => today()->addDays(7)->toDateString(),
             'phases' => [['name' => 'First', 'description' => 'Practice', 'tasks' => [$this->task]]],
         ];
+    }
+
+    private function range(int $start, int $end): array
+    {
+        return [
+            'start_date' => today()->addDays($start)->toDateString(),
+            'deadline' => today()->addDays($end)->toDateString(),
+            'phases' => [['name' => 'Practice', 'description' => 'Test phase']],
+        ] + $this->plan;
+    }
+
+    public function test_inclusive_ranges_are_validated_on_create_and_partial_edits(): void
+    {
+        $url = '/api/v1/program';
+        $missing = $this->range(2, 4);
+        unset($missing['start_date']);
+        $this->postJson($url, $missing)->assertUnprocessable()->assertJsonValidationErrors('start_date');
+        foreach ([[-1, 2], [4, 3], [0, 0], [1, 12]] as [$start, $end]) {
+            $this->postJson($url, $this->range($start, $end))->assertUnprocessable();
+        }
+        $first = $this->postJson($url, $this->range(2, 4))->assertOk()->json('data.id');
+        foreach ([[0, 2], [4, 5], [2, 4], [3, 3], [1, 6]] as [$start, $end]) {
+            $this->postJson($url, $this->range($start, $end))->assertUnprocessable()
+                ->assertJsonPath('errors.start_date.0', __('plan_validation.overlap'));
+        }
+        $this->postJson($url, $this->range(0, 1))->assertOk();
+        $this->postJson($url, $this->range(5, 5))->assertOk();
+        $this->postJson($url, $this->range(6, 11))->assertOk();
+        $fields = ['title' => 'Revised', 'description' => 'Training'];
+        $this->putJson("$url/$first", $fields + ['deadline' => $this->range(2, 5)['deadline']])->assertUnprocessable();
+        $this->putJson("$url/$first", $fields + ['start_date' => $this->range(1, 4)['start_date']])->assertUnprocessable();
+        $this->travel(3)->days();
+        $this->putJson("$url/$first", $fields + ['start_date' => today()->subDay()->toDateString()])->assertOk();
+        $this->assertDatabaseCount('programs', 4);
+    }
+
+    public function test_plans_are_scoped_by_owner_and_cycle_including_deep_links(): void
+    {
+        $url = '/api/v1/program';
+        $id = $this->postJson($url, $this->range(2, 4))->assertOk()->json('data.id');
+        $plan = Program::findOrFail($id);
+        $other = TrainingProgram::factory()->create(['start_date' => today()->addDays(2), 'end_date' => today()->addDays(10)]);
+        $this->withHeader('X-Training-Program', (string) $other->id);
+        $this->postJson($url, $this->range(1, 4))->assertUnprocessable()->assertJsonValidationErrors('start_date');
+        $second = $this->postJson($url, $this->range(2, 4))->assertOk()->json('data.id');
+        $this->getJson("$url/ownedPrograms")->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $second)->assertJsonPath('can_create', true);
+        $this->getJson("$url/$id")->assertConflict();
+        $this->putJson("$url/$id", $this->range(2, 4))->assertConflict();
+        $this->deleteJson("$url/$id")->assertConflict();
+        $this->withoutHeader('X-Training-Program')->getJson("$url/ownedPrograms?program=$second")
+            ->assertOk()->assertJsonPath('cycle_id', $other->id);
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        Trainer::factory()->create(['user_id' => $user->id, 'department_id' => $plan->department_id]);
+        $this->actingAs($user, 'api')->withHeader('X-Training-Program', (string) $this->cycle->id);
+        $this->getJson("$url/$id")->assertForbidden();
+        $this->getJson("$url/ownedPrograms")->assertJsonCount(0, 'data');
+        $this->postJson($url, $this->range(2, 4))->assertOk();
+    }
+
+    public function test_active_plan_and_dashboard_roll_over_at_damascus_midnight_and_clear_in_gaps(): void
+    {
+        $first = $this->postJson('/api/v1/program', $this->plan)->assertOk()->json('data.id');
+        $next = $this->postJson('/api/v1/program', $this->range(8, 9))->assertOk()->json('data.id');
+        $third = $this->postJson('/api/v1/program', $this->range(11, 11))->assertOk()->json('data.id');
+        $task = Task::sole();
+        $trainee = Trainee::findOrFail($task->trainee_id);
+        $this->actingAs($trainee->user, 'api');
+        $midnight = today(TrainingProgram::TIMEZONE)->addDays(8);
+        $this->travelTo($midnight->copy()->subSecond());
+        $this->getJson('/api/v1/myProgram')->assertOk()->assertJsonPath('data.id', $first);
+        $this->getJson('/api/v1/dashboard/trainee')->assertJsonPath('data.assigned_tasks_count', 1);
+        $this->travelTo($midnight);
+        $this->getJson('/api/v1/myProgram')->assertOk()->assertJsonPath('data.id', $next);
+        $this->getJson('/api/v1/dashboard/trainee')->assertJsonPath('data.assigned_tasks_count', 0);
+        $this->travelTo($midnight->copy()->addDays(2));
+        $this->getJson('/api/v1/myProgram')->assertNotFound();
+        $this->getJson('/api/v1/dashboard/trainee')->assertJsonPath('data.open_tasks_count', 0);
+        $this->travelTo($midnight->copy()->addDays(3));
+        $this->getJson('/api/v1/myProgram')->assertOk()->assertJsonPath('data.id', $third);
+        $this->assertSame($first, $task->fresh()->milestone->program_id);
+    }
+
+    public function test_undated_legacy_plan_can_be_backfilled_without_moving_tasks(): void
+    {
+        $url = '/api/v1/program';
+        $id = $this->postJson($url, $this->plan)->assertOk()->json('data.id');
+        $task = Task::sole();
+        Program::findOrFail($id)->update(['start_date' => null]);
+        $this->postJson($url, $this->range(8, 10))->assertUnprocessable()
+            ->assertJsonPath('errors.start_date.0', __('plan_validation.missing_dates'));
+        $this->getJson("$url/$id")->assertOk()->assertJsonPath('data.start_date', null);
+        $fields = ['title' => 'Original', 'description' => 'Training'];
+        $this->putJson("$url/$id", $fields + ['start_date' => today()->subDay()->toDateString()])->assertOk();
+        $next = $this->postJson($url, $this->range(8, 10))->assertOk()->json('data.id');
+        $this->deleteJson("$url/$next")->assertOk();
+        $this->deleteJson("$url/$id")->assertUnprocessable();
+        $this->assertSame($task->getRawOriginal('deadline'), $task->fresh()->getRawOriginal('deadline'));
+        $this->assertSame($id, $task->fresh()->milestone->program_id);
     }
 
     public function test_recipients_are_unique_only_within_one_task(): void
@@ -115,6 +216,7 @@ class TrainingPlanValidationTest extends TestCase
         $text = str_repeat('م', 1000);
         $body = ['title' => $name, 'description' => $text, 'phases' => [['name' => $name, 'description' => $text]]];
         $body['deadline'] = $this->plan['deadline'];
+        $body['start_date'] = $this->plan['start_date'];
         $fields = ['title', 'description', 'phases.0.name', 'phases.0.description'];
         $url = '/api/v1/program';
         foreach (['postJson', 'putJson'] as $method) {

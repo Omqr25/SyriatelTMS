@@ -7,7 +7,8 @@ class UpdateProgramRequest extends ProgramRequest
     public function rules(): array
     {
         return parent::rules() + [
-            'deadline' => ['sometimes', 'required', 'date', 'after:today'],
+            'start_date' => ['sometimes', 'required', 'date_format:Y-m-d'],
+            'deadline' => ['sometimes', 'required', 'date_format:Y-m-d', 'after:today'],
             'phases' => ['sometimes', 'array', 'list'],
             'phases.*.id' => ['sometimes', 'integer', 'distinct'],
         ];
