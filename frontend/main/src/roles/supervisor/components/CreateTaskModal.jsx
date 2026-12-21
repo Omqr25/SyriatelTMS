@@ -346,7 +346,7 @@ export default function CreateTaskModal({
             name="instructions"
             value={form.instructions}
             onChange={(e) => updateField("instructions", e.target.value)}
-            maxLength={5000}
+            maxLength={2000}
           />
         </Field>
 

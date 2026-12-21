@@ -19,7 +19,6 @@ export default function TraineesPage() {
   const { t } = useTranslation("hr");
   const formId = useId();
   const c = (key, opts) => t(key, { ns: "common", ...opts });
-  // const {  getDepartment } = useData();
   const { trainees, loading, fireTrainee,page,pagination ,setPage,
     filters,
     appliedFilters,

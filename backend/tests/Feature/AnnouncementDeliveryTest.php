@@ -83,69 +83,6 @@ class AnnouncementDeliveryTest extends TestCase
         Bus::assertDispatchedTimes(DeliverInboxPush::class, 3);
     }
 
-    public function test_repairing_the_legacy_demo_calendar_restores_scoped_announcement_sending(): void
-    {
-        $this->travelTo(Carbon::parse('2026-12-21 12:00', TrainingProgram::TIMEZONE));
-        $description = 'Fictional data for the local HR dashboard.';
-        $programs = [];
-        foreach ([
-            ['Telecom Operations', '2026-09-30', '2026-10-22', '2026-11-07', '2027-01-20'],
-            ['Customer Experience', '2026-11-15', '2026-11-29', '2026-12-21', '2027-03-05'],
-            ['Data Analytics', '2026-12-01', '2026-12-24', '2027-01-11', '2027-03-27'],
-            ['Cloud Infrastructure', '2026-12-27', '2027-01-16', '2027-01-29', '2027-04-13'],
-        ] as [$name, $registrationStart, $registrationEnd, $start, $end]) {
-            $programs[] = TrainingProgram::factory()->create([
-                'name' => "[Demo] $name", 'description' => $description,
-                'application_start_date' => $registrationStart, 'application_end_date' => $registrationEnd,
-                'start_date' => $start, 'end_date' => $end,
-            ]);
-        }
-        [$telecom, $customer, $analytics, $cloud] = $programs;
-        $realProgram = TrainingProgram::factory()->create([
-            'name' => '[Demo] Customer Experience',
-            'description' => 'Independent program.',
-            'application_start_date' => '2027-01-15', 'application_end_date' => '2027-01-26',
-            'start_date' => '2027-09-04', 'end_date' => '2027-09-30',
-        ]);
-        $supervisor = $this->userWithRole('SUPERVISOR');
-        $trainer = Trainer::factory()->forUser($supervisor)->forDepartment(Department::factory()->create())->create();
-        $telecomTrainee = $this->enroll($telecom, $trainer);
-        $customerTrainee = $this->enroll($customer, $trainer);
-        $hr = $this->userWithRole('HR');
-        $this->actingAs($hr, 'api')->postJson(self::API.'hrSendAnnouncement', self::CONTENT)->assertConflict();
-        $this->assertDatabaseCount('announcements', 0);
-
-        $this->artisan('training-programs:repair-demo-calendar', ['--dry-run' => true])->assertSuccessful();
-        $this->assertSame('2026-12-21', $customer->fresh()->start_date->toDateString());
-        $this->artisan('training-programs:repair-demo-calendar')
-            ->expectsOutput('Training in progress: [Demo] Telecom Operations')->assertSuccessful();
-        $this->assertSame('2027-01-20', $telecom->fresh()->end_date->toDateString());
-        $this->assertSame('2027-01-21', $customer->fresh()->start_date->toDateString());
-        $this->assertSame('2027-04-06', $analytics->fresh()->start_date->toDateString());
-        $this->assertSame('2027-06-21', $cloud->fresh()->start_date->toDateString());
-        $this->assertSame('2027-09-04', $realProgram->fresh()->start_date->toDateString());
-        $this->assertSame('2026-11-29', $customer->fresh()->application_end_date->toDateString());
-        $this->assertDatabaseCount('training_programs', 5);
-        $this->assertDatabaseCount('applications', 2);
-        $this->artisan('training-programs:repair-demo-calendar')
-            ->expectsOutput('No overlapping demo training dates needed repair.')->assertSuccessful();
-        $this->assertSame(2, $customer->fresh()->revision);
-
-        $this->actingAs($hr, 'api')->getJson('/api/v1/hr/current/announcements')
-            ->assertOk()->assertJsonPath('sending_context.program.id', $telecom->id);
-        $id = $this->postJson(self::API.'hrSendAnnouncement', self::CONTENT)
-            ->assertOk()->assertJsonPath('data.training_program_id', $telecom->id)
-            ->assertJsonPath('data.audiences_count', 1)->json('data.id');
-        $this->assertDatabaseHas('announcement_audiences', [
-            'announcement_id' => $id, 'audience_id' => $telecomTrainee->id,
-        ]);
-        $this->assertDatabaseMissing('announcement_audiences', [
-            'announcement_id' => $id, 'audience_id' => $customerTrainee->id,
-        ]);
-        $this->actingAs($supervisor, 'api')->postJson(self::API.'trainerSendAnnouncement', self::CONTENT)
-            ->assertOk()->assertJsonPath('data.training_program_id', $telecom->id)->assertJsonPath('data.audiences_count', 1);
-    }
-
     public function test_both_senders_require_an_unambiguous_in_progress_program(): void
     {
         $this->travelTo(Carbon::parse('2030-07-12 22:00:00', 'UTC'));

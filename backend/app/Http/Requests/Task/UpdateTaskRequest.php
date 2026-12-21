@@ -32,7 +32,7 @@ class UpdateTaskRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'deadline' => ['sometimes', 'date', 'after:now'],
             'priority' => ['sometimes', 'integer', 'between:1,3'],
-            'instructions' => ['sometimes', 'nullable', 'string'],
+            'instructions' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'subtasks' => ['sometimes', 'array', 'max:50'],
             'subtasks.*' => ['array:title,completed'],
             'subtasks.*.title' => ['required', 'string', 'max:255'],
