@@ -48,7 +48,7 @@
     "remove": "Remove photo",
     "save": "Save photo",
     "cancel": "Cancel",
-    "hint": "JPG, PNG or WebP up to 5 MB.",
+    "hint": "JPG, PNG or WebP up to 5 MB. Maximum dimensions are 6000×6000 pixels.",
     "invalid": "Choose a valid JPG, PNG or WebP up to 5 MB and 20 megapixels.",
     "loadFailed": "Could not load your profile photo.",
     "saveFailed": "Could not update your profile photo. Try again.",
