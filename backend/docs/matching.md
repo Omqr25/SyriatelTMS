@@ -61,27 +61,26 @@ The solver considers every eligible position scoring at or above the threshold. 
 
 Generation waits for every pending CV in the eligible application pool. The worker checks again when it takes the snapshot. If a new pending CV appears before then, the run fails with `applications_pending`. Generate again after processing finishes. Review failed, OCR and missing CV counts separately. These applications remain outside the run.
 
-When HR saves a lock, Laravel checks the current applicant and position using FastAPI’s `POST /api/v1/allocations/check-lock`. Unmet eligibility rules or a score below the minimum require HR to review the warning, enter a reason (up to 500 characters) and confirm. The reason is visible on the active lock and is removed when the lock is deleted or replaced. This check runs when saving a lock. Review existing locks after changing requirements.
+When HR saves a lock, Laravel checks the current applicant and position using FastAPI’s `POST /api/v1/allocations/check-lock`. Unmet eligibility rules or a score below the minimum require HR to review the warning, enter a reason (up to 500 characters) and confirm. Replacing or deleting the lock changes the active reason. Completed reviewed runs retain the exception evidence.
 
-Deploy the matching service first, run Laravel migrations and update the web app and matching worker together. Existing locks keep their current behavior and have no recorded reason.
+## Eligibility review and generation
 
-## Shadow eligibility
+The [Phase 1 assessment contract](../../docs/matching-phase-1.md) and
+[Phase 2 bilingual registry](../../docs/matching-phase-2.md) are for development
+and test. Leave `ELIGIBILITY_SHADOW_ENABLED` off in production. The sample
+registry has no approval for operational use.
 
-The [Phase 1 internal assessment contract and verification guide](../../docs/matching-phase-1.md)
-covers the disabled-by-default `ELIGIBILITY_SHADOW_ENABLED` switch, synthetic comparisons
-and recovery. Existing placement generation and lock checks continue to use the legacy policy.
+See [Phase 3](../../docs/matching-phase-3.md) for the review API and
+[Phase 4](../../docs/matching-phase-4.md) for the HR queue. For isolated test
+cycles listed in `MATCHING_REVIEW_PROGRAMS`, assess and resolve every
+actionable review before saving a lock or generating placements. Remove
+or recheck old and stale locks. A changed conflict needs a fresh warning,
+reason and confirmation. A review decision never reserves a seat or changes
+admission.
 
-For synthetic bilingual comparisons see the [Phase 2 registry and recovery guide](../../docs/matching-phase-2.md).
-Only explicit shadow-v2 requests in development or test can use the sample registry.
-Laravel sends original labels and does not opt placement or lock requests into this experiment.
-
-## Eligibility review API
-
-See the [Phase 3 contract and recovery guide](../../docs/matching-phase-3.md)
-for the synthetic review workflow. Migrate before updating Laravel and restart
-the matching worker. The review API uses the existing shadow switch, off by
-default. Placement generation, admission and lock confirmation remain independent.
-
-The [Phase 4 HR queue and test log](../../docs/matching-phase-4.md) explains
-how to restrict the dashboard to synthetic cycles with `MATCHING_REVIEW_PROGRAMS`.
-Leave the shadow switch off in production.
+Follow the [Phase 5 rollout, verification and recovery guide](../../docs/matching-phase-5.md)
+before enabling this workflow. Only unlisted cycles with no assessment
+history retain legacy generation. To pause reviewed generation, set
+`MATCHING_REVIEW_ONLY=true` on both Laravel web and worker processes and
+restart them with the same configuration. Preserve the list, evaluator and
+review records so HR can continue reviewing.
