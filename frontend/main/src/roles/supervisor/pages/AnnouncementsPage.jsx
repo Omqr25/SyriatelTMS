@@ -7,6 +7,7 @@ import { Megaphone } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
+import Card from "../../../components/ui/Card";
 import { Field, Input, Textarea } from "../../../components/ui/Field";
 import form from "../../../components/ui/Form.module.css";
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
@@ -20,9 +21,11 @@ const INITIAL_VALUES = { title: "", details: "" };
 export default function AnnouncementsPage() {
   const { t } = useTranslation("hr");
   const formId = useId();
-  const { announcements, loading, loadingCreate, sendAnnouncement } = useAnnouncements(
+  const { announcements, sendingContext, loading, loadingCreate, sendAnnouncement } = useAnnouncements(
     getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi,
   );
+  const program = sendingContext?.program;
+  const blockedReason = sendingContext?.blocked_reason;
   const cards = useCardPage(announcements, cardPageSizes.announcements);
   const [openAnnouncementId, setOpenAnnouncementId] = useState(null);
   const openAnnouncement = announcements.find(({ id }) => id === openAnnouncementId);
@@ -36,7 +39,9 @@ export default function AnnouncementsPage() {
 
   const handleSubmit = async (e, forceClose) => {
     e.preventDefault();
+    if (!program) return;
     const sent = await sendAnnouncement({
+      training_program_id: program.id,
       title: values.title,
       description: values.details,
     });
@@ -50,9 +55,13 @@ export default function AnnouncementsPage() {
   return (
     <div className={layout.stack} data-page-scroll="">
       {loading ? <Loading /> : <>
-        <FloatingActionButton icon={Megaphone} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
+        <FloatingActionButton icon={Megaphone} disabled={!program} onClick={() => { setValues(INITIAL_VALUES); setShowAdd(true); }}>
           {t("announcements.send")}
         </FloatingActionButton>
+
+        {blockedReason && <Card>
+          <p>{t(blockedReason === "multiple_in_progress" ? "announcements.multipleInProgress" : "announcements.noActiveProgram")}</p>
+        </Card>}
 
         {cards.items.map((announcement) => (
           <AnnouncementCard key={announcement.id} title={announcement.title}
@@ -84,6 +93,7 @@ export default function AnnouncementsPage() {
           >
             {({ forceClose }) => (
               <form id={formId} className={form.form} onSubmit={(e) => handleSubmit(e, forceClose)}>
+                {program && <p>{t("workspace.program")} · <bdi>{program.name}</bdi></p>}
                 <Field localizeValidation label={t("announcements.title")}>
                   <Input
                     name="title"

@@ -2,13 +2,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import * as api from "../../../Api/HrApi/hrApi";
 import { getDepartmentsApi } from "../../../Api/HrApi/departmentsApi";
-import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
+import { getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi } from "../../../Api/SupervisorApi/supervisorApi";
+import SupervisorAnnouncementsPage from "../../supervisor/pages/AnnouncementsPage";
 import { MemoryRouter } from "react-router-dom";
 import AnnouncementsPage from "./AnnouncementsPage";
 
 vi.mock("../../../Api/HrApi/hrApi");
 vi.mock("../../../Api/HrApi/departmentsApi");
-vi.mock("../../../Api/HrApi/registrationApi");
+vi.mock("../../../Api/SupervisorApi/supervisorApi");
 vi.mock("react-toastify", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("react-i18next", () => {
   const t = (key) => key;
@@ -21,37 +22,46 @@ const announcement = {
   created_at: "2026-11-22T10:30:00+03:00", updated_at: "2026-11-22T10:30:00+03:00",
 };
 
+const sending_context = { program: { id: 17, name: "Current program" }, blocked_reason: null };
+
 beforeEach(() => {
   vi.resetAllMocks();
   getDepartmentsApi.mockResolvedValue({ data: [{ id: 1, name: "Engineering" }] });
-  getProgramsApi.mockResolvedValue({ programs: [{ id: 17, name: "First program", lifecycle_phase: "in_progress" }] });
-  api.getAllAnnouncementsApi.mockResolvedValue({ data: [announcement] });
+  api.getAllAnnouncementsApi.mockResolvedValue({ data: [announcement], sending_context });
+  getAllAnnouncementsSupervisorApi.mockResolvedValue({ data: [announcement], sending_context });
 });
 
 afterEach(cleanup);
 
-it("publishes to exactly the selected ongoing program when several are available", async () => {
-  getProgramsApi.mockResolvedValue({ programs: [
-    { id: 17, name: "First program", lifecycle_phase: "in_progress" },
-    { id: 19, name: "Second program", lifecycle_phase: "in_progress" },
-    { id: 21, name: "Pre-training program", lifecycle_phase: "registration_closed" },
-  ] });
-  api.sendAnnouncementsApi.mockResolvedValue({ data: { ...announcement, id: 8, training_program_id: 19 } });
+it("publishes to the only in-progress program displayed in the compose dialog", async () => {
+  api.sendAnnouncementsApi.mockResolvedValue({ data: { ...announcement, id: 8 } });
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
   const create = await screen.findByRole("button", { name: "announcements.send" });
   expect(create.hasAttribute("data-floating-action")).toBe(true);
   expect(screen.queryByRole("heading", { name: "nav.announcements" })).toBeNull();
   fireEvent.click(create);
   const dialog = within(screen.getByRole("dialog"));
-  const program = dialog.getByLabelText("workspace.program");
-  expect(program.value).toBe("");
-  expect(within(program).queryByRole("option", { name: "Pre-training program" })).toBeNull();
-  fireEvent.change(program, { target: { value: "19" } });
+  expect(dialog.getByText("Current program")).toBeTruthy();
+  expect(dialog.queryByLabelText("workspace.program")).toBeNull();
   fireEvent.change(dialog.getByLabelText("announcements.title"), { target: { value: "New schedule" } });
   fireEvent.change(dialog.getByLabelText("announcements.details"), { target: { value: "Meet at ten." } });
   fireEvent.click(dialog.getByRole("button", { name: "announcements.send" }));
   await waitFor(() => expect(api.sendAnnouncementsApi).toHaveBeenCalledWith({
-    title: "New schedule", description: "Meet at ten.", department_id: null, training_program_id: "19",
+    title: "New schedule", description: "Meet at ten.", department_id: null, training_program_id: 17,
+  }));
+});
+
+it("shows the supervisor the program they are sending to and pins its ID on submit", async () => {
+  sendAnnouncementsSupervisorApi.mockResolvedValue({ data: { ...announcement, id: 8 } });
+  render(<SupervisorAnnouncementsPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "announcements.send" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("Current program")).toBeTruthy();
+  fireEvent.change(dialog.getByLabelText("announcements.title"), { target: { value: "New schedule" } });
+  fireEvent.change(dialog.getByLabelText("announcements.details"), { target: { value: "Meet at ten." } });
+  fireEvent.click(dialog.getByRole("button", { name: "action.save" }));
+  await waitFor(() => expect(sendAnnouncementsSupervisorApi).toHaveBeenCalledWith({
+    title: "New schedule", description: "Meet at ten.", training_program_id: 17,
   }));
 });
 
@@ -127,20 +137,24 @@ it("resolves off-page notification records and pages without refetching", async 
   expect(api.getAllAnnouncementsApi).toHaveBeenCalledTimes(1);
 });
 
-it("dims the send button and shows a message when no active program is running", async () => {
-  api.getAllAnnouncementsApi.mockResolvedValue({ data: [] });
-  getProgramsApi.mockResolvedValue({ programs: [
-    { id: 21, name: "Pre-training program", lifecycle_phase: "registration_closed" },
-  ] });
-  render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
-  const send = await screen.findByRole("button", { name: "announcements.send" });
-  expect(send.hasAttribute("data-floating-action")).toBe(true);
-  await waitFor(() => expect(send.disabled).toBe(true));
-  expect(screen.getByText("announcements.noActiveProgram")).toBeTruthy();
+it.each([
+  ["no_active_program", "announcements.noActiveProgram"],
+  ["multiple_in_progress", "announcements.multipleInProgress"],
+])("disables sending in both portals when the server reports %s", async (reason, message) => {
+  const response = { data: [announcement], sending_context: { program: null, blocked_reason: reason } };
+  api.getAllAnnouncementsApi.mockResolvedValue(response);
+  getAllAnnouncementsSupervisorApi.mockResolvedValue(response);
+  render(<MemoryRouter><AnnouncementsPage /><SupervisorAnnouncementsPage /></MemoryRouter>);
+
+  const sends = await screen.findAllByRole("button", { name: "announcements.send" });
+  expect(sends).toHaveLength(2);
+  expect(sends.every((send) => send.disabled && send.hasAttribute("data-floating-action"))).toBe(true);
+  expect(screen.getAllByText(message)).toHaveLength(2);
+  expect(screen.getAllByRole("button", { name: "announcements.open" })).toHaveLength(2);
 });
 
 it("shows an empty-view message and enables the send button when an active program exists without announcements", async () => {
-  api.getAllAnnouncementsApi.mockResolvedValue({ data: [] });
+  api.getAllAnnouncementsApi.mockResolvedValue({ data: [], sending_context });
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
   const send = await screen.findByRole("button", { name: "announcements.send" });
   await waitFor(() => expect(send.disabled).toBe(false));
@@ -151,6 +165,7 @@ it("shows an empty-view message and enables the send button when an active progr
 it("supports keyboard and outside dismissal while keeping restricted actions off the card", async () => {
   api.getAllAnnouncementsApi.mockResolvedValue({
     data: [announcement, { ...announcement, id: 8, title: "Survey notice", survey_id: 8 }],
+    sending_context,
   });
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
   const trigger = await openActions();
