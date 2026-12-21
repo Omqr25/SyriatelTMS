@@ -9,6 +9,7 @@ use App\Models\AllocationRun;
 use App\Models\TrainingProgram;
 use App\Services\Matching\AllocationProblem;
 use App\Services\Matching\AllocationRuns;
+use App\Services\Matching\MatchingAssessments;
 use App\Services\MatchingServiceClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,7 @@ class MatchingAllocationController extends Controller
 
         return $this->success([
             'enabled' => MatchingServiceClient::configured(),
+            'review_queue' => MatchingAssessments::queueVisible($program->id),
             'readiness' => $this->allocations->readiness($program),
             'active_run_id' => $runs->first(fn (AllocationRun $run) => in_array($run->status, AllocationRun::IN_PROGRESS, true))?->id,
             'runs' => $runs->map($this->summary(...)),

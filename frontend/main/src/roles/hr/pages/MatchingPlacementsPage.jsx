@@ -9,6 +9,7 @@ import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Field, Select } from "../../../components/ui/Field";
 import { MatchingLoadError, matchingError } from "../components/matching/MatchingFeedback";
+import MatchingReviewQueue from "../components/matching/MatchingReviewQueue";
 import MatchingPositions from "../components/matching/MatchingPositions";
 import { MatchingLocks, MatchingRunDetails, activeRun } from "../components/matching/MatchingResults";
 import useMatchingQuery from "../components/matching/useMatchingQuery";
@@ -83,6 +84,8 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
   const positions = useMatchingQuery(loadPositions, pendingPositions);
   const archived = isHistoricalProgram(program);
   const canRecruit = isRecruitingProgram(program);
+  const reviews = canRecruit && overview.data?.review_queue === true && !overview.error;
+  const [revision, setRevision] = useState(0);
   const mounted = useRef(false);
   const [generating, setGenerating] = useState(false);
   const [submittedRun, setSubmittedRun] = useState(null);
@@ -112,6 +115,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
   function refresh() {
     overview.refresh();
     positions.refresh();
+    setRevision((value) => value + 1);
   }
 
   async function generate() {
@@ -144,12 +148,16 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
         <Field label={t("sectionNavigation")}>
           <Select value={section} onChange={(event) => onSelectSection(event.target.value)}>
             <option value="runs">{t("runs")}</option>
+            {(reviews || section === "reviews") && <option value="reviews">{t("queue.heading")}</option>}
             <option value="positions">{t("positions.heading")}</option>
           </Select>
         </Field>
         <Button className={styles.refresh} variant="secondary" size="sm" icon={RefreshCw} onClick={refresh}>{t("refresh")}</Button>
       </div>
-      {section === "positions" ? (
+      {section === "reviews" ? (
+        reviews ? <MatchingReviewQueue program={program} positions={positions} revision={revision} onLocks={() => onSelectSection("runs")} />
+          : !overview.loading && !overview.error && <p role="alert" className={styles.banner}>{t("queue.disabled")}</p>
+      ) : section === "positions" ? (
         <MatchingPositions program={program.id} query={positions} enabled={enabled} readOnly={archived} onChange={refresh} />
       ) : (
         <>
@@ -190,7 +198,8 @@ export default function MatchingPlacementsPage() {
   const requestedProgram = programs.find((entry) => String(entry.id) === (context ?? params.get("program")));
   const program = context ? requestedProgram : requestedProgram ?? preferredProgram;
   const run = requestedProgram && /^[1-9]\d*$/.test(params.get("run") ?? "") ? params.get("run") : null;
-  const section = params.get("section") === "positions" || (!requestedProgram && !eligible.length) ? "positions" : "runs";
+  const section = params.get("section") === "reviews" ? "reviews"
+    : params.get("section") === "positions" || (!requestedProgram && !eligible.length) ? "positions" : "runs";
   const available = section === "positions" ? setupPrograms : eligible;
   const options = program && !available.includes(program) ? [...available, program] : available;
 
@@ -233,7 +242,7 @@ export default function MatchingPlacementsPage() {
           section={section}
           requestedRun={run}
           onSelectRun={(id) => updateParams({ program: program.id, run: id })}
-          onSelectSection={(value) => updateParams({ program: program.id, section: value === "positions" ? value : null })}
+          onSelectSection={(value) => updateParams({ program: program.id, section: value === "runs" ? null : value })}
         />
       )}
     </div>

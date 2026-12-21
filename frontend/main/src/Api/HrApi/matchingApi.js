@@ -42,3 +42,20 @@ export async function savePlacementLock(program, application, position, language
 export async function removePlacementLock(program, application, language) {
   await api.delete(`${matchingPath(program)}/locks/${application}`, languageHeader(language));
 }
+
+export async function searchMatchingReviews(program, filters, signal) {
+  // Keep applicant search terms out of URLs and access logs.
+  return (await api.post(`${matchingPath(program)}/reviews/search`, filters, { signal })).data.data;
+}
+
+export async function assessMatching(program) {
+  return (await api.post(`${matchingPath(program)}/assessments`, {})).data.data;
+}
+
+export async function getMatchingReview(program, id, signal) {
+  return (await api.get(`${matchingPath(program)}/reviews/${id}`, { signal })).data.data;
+}
+
+export async function decideMatchingReview(program, { id, fingerprint, version }, action, reason) {
+  return (await api.post(`${matchingPath(program)}/reviews/${id}/${action}`, { fingerprint, version, reason })).data.data;
+}

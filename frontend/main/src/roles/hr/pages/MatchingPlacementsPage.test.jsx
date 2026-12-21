@@ -162,6 +162,8 @@ it("keeps position setup available with matching disabled and sends typed eligib
   fireEvent.change(dialog.getByLabelText("Position title"), { target: { value: "Cybersecurity" } });
   fireEvent.change(dialog.getByLabelText("Department"), { target: { value: "3" } });
   fireEvent.change(dialog.getByLabelText("Required skills"), { target: { value: "Linux\nPython\nLinux" } });
+  fireEvent.change(dialog.getByLabelText("Target majors"), { target: { value: "Custom degree" } });
+  fireEvent.change(dialog.getByLabelText("Required majors"), { target: { value: "AI\nOther" } });
   fireEvent.change(dialog.getByLabelText("Minimum GPA (%)"), { target: { value: "70.5" } });
   fireEvent.click(dialog.getByLabelText("damascus"));
   fireEvent.click(dialog.getByLabelText("Requires full-time commitment"));
@@ -172,7 +174,8 @@ it("keeps position setup available with matching disabled and sends typed eligib
     department_id: 3,
     title: "Cybersecurity",
     required_skills: ["Linux", "Python"],
-    constraints: expect.objectContaining({ allowed_cities: ["damascus"], min_gpa: 70.5, requires_full_time_commitment: true }),
+    target_majors: ["Custom degree"],
+    constraints: expect.objectContaining({ required_majors: ["AI", "Other"], allowed_cities: ["damascus"], min_gpa: 70.5, requires_full_time_commitment: true }),
   }), "en");
 });
 
@@ -256,4 +259,104 @@ it("shows a failed overview and retries without claiming an empty run history", 
   fireEvent.click(within(error).getByRole("button", { name: "Try again" }));
   await screen.findByText(i18n.t("matching:noRuns"));
   expect(matching.getMatchingRuns).toHaveBeenCalledTimes(2);
+});
+
+const reviewPath = "/hr/applicants?tab=matching&program=5&section=reviews";
+const review = {
+  id: 1, applicant: "Example", application_id: 3, position_id: 82, position_title: "Data Operations",
+  rule: "required_majors", status: "open", pair_status: "unresolved", version: 0, fingerprint: "f".repeat(64),
+  evidence_source: "metadata.major", review_reason: "unresolved_major", last_suggestion: "Network Operations",
+};
+const page = {
+  status: "completed", cases: [review],
+  counts: { pairs: 2, eligible: 1, ineligible: 0, review_pairs: 1, affected_applicants: 1, unresolved: 1, open_rules: 1, approved: 0, declined: 0 },
+  pagination: { total: 1, current_page: 1, last_page: 1 },
+};
+const evidence = {
+  case: review, pair_status: "unresolved", rules: [], history: [],
+  evidence: { declared: "Invented <b>degree</b>", required: ["AI"], position_title: review.position_title },
+};
+
+function showQueue() {
+  matching.getMatchingRuns.mockResolvedValue({ ...overview, review_queue: true });
+  showPage(reviewPath);
+}
+
+it("keeps a disabled cycle closed even with a review link", async () => {
+  showPage(reviewPath);
+  await screen.findByText(i18n.t("matching:queue.disabled"));
+  expect(matching.searchMatchingReviews).not.toHaveBeenCalled();
+});
+
+it("separates timeout, malformed, filtered and genuinely empty responses", async () => {
+  const noRows = { ...page, cases: [], pagination: { ...page.pagination, total: 0 } };
+  matching.searchMatchingReviews.mockRejectedValueOnce(new Error("timeout")).mockResolvedValueOnce(noRows)
+    .mockResolvedValueOnce(page).mockResolvedValueOnce(noRows).mockResolvedValueOnce({
+      ...noRows, counts: { ...page.counts, eligible: 2, review_pairs: 0, affected_applicants: 0, unresolved: 0, open_rules: 0 },
+    });
+  showQueue();
+  for (let i = 0; i < 2; i++) {
+    await screen.findByText(/Could not verify the queue/);
+    expect(screen.queryByText(/Assessment complete/)).toBeNull();
+    await act(async () => fireEvent.click(screen.getByText("Try again")));
+  }
+  await screen.findByText("Network Operations", { selector: "bdi" });
+  fireEvent.change(screen.getByLabelText("Rule status"), { target: { value: "approved" } });
+  await screen.findByText(/No cases match/);
+  expect(matching.searchMatchingReviews).toHaveBeenLastCalledWith(5, expect.objectContaining({ status: "approved", page: 1 }), expect.any(AbortSignal));
+  fireEvent.click(screen.getByText("Reset"));
+  await screen.findByText(/Assessment complete/);
+  matching.assessMatching.mockRejectedValueOnce(new Error("offline"));
+  fireEvent.click(screen.getByText("Assess eligibility"));
+  await screen.findByText(/Could not confirm a new assessment/);
+  expect(screen.queryByText(/Assessment complete/)).toBeNull();
+});
+
+it.each(["en", "ar"])("requires confirmation and fresh detail after a conflict in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  const label = (key) => i18n.t(`matching:queue.${key}`);
+  matching.searchMatchingReviews.mockResolvedValue(page);
+  matching.getMatchingReview.mockResolvedValueOnce(evidence).mockResolvedValueOnce({
+    ...evidence, case: { ...review, version: 1, status: "declined" }, pair_status: "declined",
+    evidence: { ...evidence.evidence, declared: null },
+  });
+  matching.decideMatchingReview.mockRejectedValueOnce({ response: { status: 409 } });
+  showQueue();
+  fireEvent.click(await screen.findByText(label("inspect")));
+  const dialog = within(screen.getByRole("dialog"));
+  expect((await dialog.findByText(evidence.evidence.declared)).querySelector("b")).toBeNull();
+  expect(dialog.getByText(label("reasons.unresolved_major"))).toBeTruthy();
+  expect(dialog.getByRole("button", { name: label("approve") }).disabled).toBe(true);
+  fireEvent.change(dialog.getByRole("textbox"), { target: { value: " Checked " } });
+  fireEvent.click(dialog.getByText(label("approve")));
+  expect(matching.decideMatchingReview).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByText(label("confirm.approve")));
+  await screen.findByText(label("conflict"));
+  expect(matching.decideMatchingReview).toHaveBeenCalledWith(5, review, "approve", "Checked");
+  fireEvent.click(await screen.findByText(label("inspect")));
+  await screen.findByText(label("missing"));
+  expect(screen.getByRole("textbox").value).toBe("");
+  expect(screen.getByText(label("reopen"))).toBeTruthy();
+  expect(screen.queryByText(label("approve"))).toBeNull();
+  expect(matching.savePlacementLock).not.toHaveBeenCalled();
+});
+
+it("polls queued assessments and drops results from an earlier cycle", async () => {
+  vi.useFakeTimers();
+  let resolveOld;
+  getProgramsApi.mockResolvedValue({ programs: [5, 7].map((id) => ({
+    id, name: `Cycle ${id}`, lifecycle_phase: "registration_open",
+  })) });
+  matching.searchMatchingReviews.mockResolvedValueOnce({ status: "queued" })
+    .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+    .mockRejectedValueOnce({ response: { data: { data: { reason: "review_stale" } } } });
+  showQueue();
+  await act(async () => {});
+  expect(screen.getByText(/Assessment queued/)).toBeTruthy();
+  await act(async () => vi.advanceTimersByTimeAsync(4000));
+  await act(async () => fireEvent.change(screen.getByLabelText("Training cycle"), { target: { value: "7" } }));
+  await act(async () => resolveOld(page));
+  expect(screen.getByText(/Evidence changed/)).toBeTruthy();
+  expect(screen.queryByRole("article")).toBeNull();
+  expect(matching.searchMatchingReviews).toHaveBeenLastCalledWith(7, expect.any(Object), expect.any(AbortSignal));
 });

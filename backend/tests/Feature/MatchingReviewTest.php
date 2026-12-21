@@ -22,6 +22,43 @@ class MatchingReviewTest extends TestCase
         $this->fixtures();
     }
 
+    public function test_queue_is_opt_in_and_filters_before_pagination_without_hiding_sibling_decisions(): void
+    {
+        $keywords = $this->position(['must_have_keywords' => ['Java', 'C']]);
+        $major = $this->assess();
+        $url = "$this->url/reviews/search";
+        $this->getJson("$this->url/runs")->assertJsonPath('data.review_queue', false);
+        $this->postJson($url)->assertNotFound();
+        config(['services.matching.review_programs' => '0, '.$this->program->id]);
+        $this->getJson("$this->url/runs")->assertJsonPath('data.review_queue', true);
+
+        $filters = ['position_id' => $keywords->id, 'rule' => 'must_have_keywords', 'status' => 'open',
+            'search' => 'invented degree', 'per_page' => 1];
+        $first = $this->postJson($url, $filters)->assertOk()->assertJsonPath('data.pagination.total', 2)
+            ->assertJsonPath('data.counts.open_rules', 3)->assertJsonPath('data.counts.affected_applicants', 1)
+            ->assertJsonPath('data.cases.0.applicant', $this->applicant->full_name)
+            ->assertJsonPath('data.cases.0.position_title', 'Networks')
+            ->assertDontSee('Invented Degree')->assertDontSee('private-extraction')->json('data.cases.0');
+        $this->postJson($url, $filters + ['page' => 2])->assertJsonPath('data.cases.0.keyword_index', 1);
+        $this->postJson("$this->url/reviews/{$first['id']}/decline", $this->body($first))
+            ->assertOk()->assertJsonPath('data.case.review_reason', 'unverified_keyword');
+        $this->postJson($url, $filters)->assertJsonPath('data.pagination.total', 1)
+            ->assertJsonPath('data.cases.0.pair_status', 'declined')->assertJsonPath('data.counts.open_rules', 1)
+            ->assertJsonPath('data.counts.unresolved', 1);
+        $this->postJson($url, ['search' => 'Networks', 'rule' => 'required_majors'])
+            ->assertJsonPath('data.cases.0.id', $major['id']);
+        $this->postJson($url, ['search' => '%'])->assertJsonPath('data.pagination.total', 0)
+            ->assertJsonPath('data.counts.open_rules', 1);
+        $this->postJson($url, ['status' => 'all'])->assertUnprocessable();
+        config(['services.matching.review_programs' => '']);
+        $this->getJson("$this->url/reviews/{$major['id']}")->assertNotFound();
+        $this->postJson("$this->url/reviews/{$major['id']}/approve", $this->body($major))->assertNotFound();
+        $this->assertDatabaseCount('matching_decisions', 1);
+        config(['services.matching.review_programs' => (string) $this->program->id]);
+        $this->actingAs($this->reviewer('SUPERVISOR'), 'api');
+        $this->postJson($url)->assertForbidden()->assertDontSee($this->applicant->full_name);
+    }
+
     public function test_all_pairs_reconcile_and_decisions_do_not_assign_or_change_admission(): void
     {
         $this->position([]);

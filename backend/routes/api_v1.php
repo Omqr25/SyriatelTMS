@@ -240,6 +240,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                     Route::controller(MatchingReviewController::class)->group(function () {
                         Route::post('assessments', 'store')->middleware('throttle:10,1,matching-assess-');
                         Route::get('reviews', 'index');
+                        Route::post('reviews/search', 'index');
                         Route::get('reviews/{case}', 'show')->whereNumber('case');
                         Route::post('reviews/{case}/{action}', 'decide')->whereNumber('case')
                             ->whereIn('action', ['approve', 'decline', 'reopen']);

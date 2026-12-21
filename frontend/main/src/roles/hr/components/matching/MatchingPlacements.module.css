@@ -111,3 +111,35 @@
 @media (max-width: 550px) {
   .formGrid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.filters,
+.reviewRow,
+.evidence {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+}
+
+.reviewRow {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto;
+  border-block-start: 1px solid var(--ink-200);
+  padding-block-start: 14px;
+}
+
+.reviewRow small,
+.evidence dt { color: var(--ink-500); font-size: 13px; }
+.evidence { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; align-items: start; }
+.evidence dd { margin: 4px 0 0; }
+.detail { overflow-wrap: anywhere; }
+
+@media (max-width: 640px) {
+  .reviewRow, .evidence { grid-template-columns: minmax(0, 1fr); }
+  .reviewRow button { justify-self: start; }
+}
