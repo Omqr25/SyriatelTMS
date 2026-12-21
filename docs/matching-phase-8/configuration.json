@@ -1,0 +1,39 @@
+{
+  "source_sha256": "b25b90d89ccb5786c996ab5ffbfc44318d42dd704d8cb5ec8944ea70e7a14a0e",
+  "labels": "synthetic-v1, no independent HR labels",
+  "groups": {
+    "development": [
+      "billing",
+      "inventory",
+      "routing",
+      "training",
+      "energy",
+      "traffic"
+    ],
+    "holdout": [
+      "planning",
+      "reliability",
+      "dispatch",
+      "reporting"
+    ]
+  },
+  "cohort_sha256": "dc35393620354284a3d6691369adcc4e47bc7fec108c5ee556892b46f967aa15",
+  "scoring": "hybrid-v1",
+  "weights": {
+    "skills_semantic": 0.35,
+    "academic_semantic": 0.15,
+    "practical_semantic": 0.2,
+    "required_skills_lexical": 0.2,
+    "preferred_skills_lexical": 0.1
+  },
+  "threshold": 0.45,
+  "policy": "shadow-v2",
+  "registry": "test-v1",
+  "registry_sha256": "5c1cd4d9ea055c928593b8120471a99d7b480e037f6beb8dc61fae2448a0045c",
+  "model": "offline-concept-encoder",
+  "revision": null,
+  "suggestion_preprocessing": null,
+  "extractor": "fallback_heuristic",
+  "minimum_characters": 80,
+  "max_markdown_characters": 100000
+}
