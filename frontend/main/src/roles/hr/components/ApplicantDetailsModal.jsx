@@ -73,7 +73,11 @@ export default function ApplicantDetailsModal({
           <dd><bdi>{applicant.email}</bdi></dd>
         </div>
 
-      
+        <div>
+          <dt>{t("profile.birthDate", { ns: "trainee" })}</dt>
+          <dd><bdi dir="ltr">{applicant.birth_date ?? "—"}</bdi></dd>
+        </div>
+
          <div>
           <dt>{c("label.age")}</dt>
           <dd>{applicant.birth_date ? new Date().getFullYear() - new Date(applicant.birth_date).getFullYear() : "—"}</dd>
