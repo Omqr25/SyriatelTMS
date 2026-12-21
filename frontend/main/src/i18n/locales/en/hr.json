@@ -295,6 +295,7 @@
     "add": "Add absence"
   },
   "announcements": {
+    "open": "View announcement",
     "assignedTrainees": "Assigned trainees",
     "listTitle": "General announcements",
     "send": "Send announcement",

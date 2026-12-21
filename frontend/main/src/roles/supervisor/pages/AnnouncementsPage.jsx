@@ -1,4 +1,4 @@
-import { AnnouncementCard } from "../../../components/listings/ListingCard";
+import { AnnouncementCard, AnnouncementDetailsDialog } from "../../../components/listings/ListingCard";
 import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import FloatingActionButton from "../../../components/ui/FloatingActionButton";
@@ -24,6 +24,8 @@ export default function AnnouncementsPage() {
     getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi,
   );
   const cards = useCardPage(announcements, cardPageSizes.announcements);
+  const [openAnnouncementId, setOpenAnnouncementId] = useState(null);
+  const openAnnouncement = announcements.find(({ id }) => id === openAnnouncementId);
   const [showAdd, setShowAdd] = useState(false);
   const [values, setValues] = useState(INITIAL_VALUES);
 
@@ -53,10 +55,15 @@ export default function AnnouncementsPage() {
         </FloatingActionButton>
 
         {cards.items.map((announcement) => (
-          <AnnouncementCard key={announcement.id} announcement={announcement}
-            audience={t("announcements.assignedTrainees")} />
+          <AnnouncementCard key={announcement.id} title={announcement.title}
+            onOpen={() => setOpenAnnouncementId(announcement.id)} />
         ))}
         <Pagination {...cards.pagination} />
+
+        {openAnnouncement && (
+          <AnnouncementDetailsDialog announcement={openAnnouncement} audience={t("announcements.assignedTrainees")}
+            onClose={() => setOpenAnnouncementId(null)} />
+        )}
 
         {showAdd && (
           <GuardedFormModal

@@ -1,10 +1,10 @@
 import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import { useSearchParams } from "react-router-dom";
-import { Eye, Megaphone, Pencil, Trash2 } from "lucide-react";
+import { Megaphone, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AnnouncementCard, ListingAction } from "../../../components/listings/ListingCard";
+import { AnnouncementCard, AnnouncementDetailsDialog } from "../../../components/listings/ListingCard";
 import ProgramActions from "../components/ProgramActions";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -242,14 +242,11 @@ export default function AnnouncementsPage() {
             && trainingPrograms.some(({ id }) => id === announcement.training_program_id);
           const details = () => openDialog("details", announcement);
           return (
-            <AnnouncementCard key={announcement.id} announcement={announcement} dateFormat={dateFormat}
-              audience={announcement.survey_id ? t("traineeSurvey:managedAnnouncement") : announcement.department_name || allTrainees}
+            <AnnouncementCard key={announcement.id} title={announcement.title} onOpen={details}
               menu={canManage && <ProgramActions inline label={t("common:label.actions")} actions={[
-                { icon: Eye, label: t("workspace.details"), run: details },
                 { icon: Pencil, label: t("announcements.edit"), run: () => openDialog("edit", announcement) },
                 { icon: Trash2, label: t("announcements.delete"), run: () => openDialog("delete", announcement), destructive: true },
-              ]} />}
-              primaryAction={!canManage && <ListingAction onClick={details}>{t("workspace.details")}</ListingAction>} />
+              ]} />} />
           );
         })}
       </div>
@@ -269,9 +266,12 @@ export default function AnnouncementsPage() {
         />
       )}
       {activeDialog?.type === "details" && (
-        <Modal title={editing.title} onClose={closeDialog}>
-          <p className={styles.details}>{editing.description}</p>
-        </Modal>
+        <AnnouncementDetailsDialog
+          announcement={editing}
+          dateFormat={dateFormat}
+          audience={editing.survey_id ? t("traineeSurvey:managedAnnouncement") : editing.department_name || allTrainees}
+          onClose={closeDialog}
+        />
       )}
       {dialog?.type === "delete" && (
         <Modal size="small" title={t("announcements.delete")} onClose={closeDialog} footer={

@@ -120,7 +120,7 @@
   max-inline-size: 100%;
 }
 
-.card .action,
+.action,
 .action > span {
   display: inline-flex;
   align-items: center;
@@ -128,7 +128,7 @@
   min-inline-size: 0;
 }
 
-.card .action {
+.card .action, .announcementDialog .action {
   min-block-size: 44px;
   max-inline-size: 100%;
   padding: 8px 13px;
@@ -142,9 +142,9 @@
   white-space: normal;
 }
 
-.card .action:hover:not(:disabled) { background: var(--red-100); }
+:is(.card, .announcementDialog) .action:hover:not(:disabled) { background: var(--red-100); }
 .action:focus-visible { outline: 2px solid var(--red-700); outline-offset: 3px; }
-.card:dir(rtl) .arrow { transform: scaleX(-1); }
+.action:dir(rtl) .arrow { transform: scaleX(-1); }
 
 /* Extend the existing survey action without introducing another tab stop. */
 .surveyAction > :is(a, button:enabled)::after {
@@ -190,4 +190,33 @@
 
 :global(:root[data-theme="dark"]) :is(.metadata, .footerDetails, .description) {
   color: color-mix(in srgb, var(--ink-700) 65%, var(--ink-900));
+}
+
+.announcement {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.announcement .content {
+  flex: 1 1 12rem;
+  align-items: center;
+}
+
+.announcement .icon { inline-size: 44px; }
+.announcement .icon svg { inline-size: 24px; }
+
+.announcementActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-inline-size: 100%;
+  margin-inline-start: auto;
+}
+
+.announcementDetails {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
 }

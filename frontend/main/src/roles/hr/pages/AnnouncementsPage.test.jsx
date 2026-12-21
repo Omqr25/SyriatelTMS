@@ -63,8 +63,10 @@ async function openActions() {
 
 it("shows the announcement content in a dismissible dialog", async () => {
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
-  const trigger = await openActions();
-  fireEvent.click(screen.getByRole("menuitem", { name: "workspace.details" }));
+  const trigger = await screen.findByRole("button", { name: "announcements.open" });
+  expect(screen.queryByText("Meet at nine.")).toBeNull();
+  trigger.focus();
+  fireEvent.click(trigger);
   const dialog = screen.getByRole("dialog", { name: "Schedule" });
   expect(within(dialog).getByText("Meet at nine.")).toBeTruthy();
   fireEvent.keyDown(dialog, { key: "Escape" });
@@ -87,8 +89,10 @@ it("prefills the announcement and replaces the saved card while preserving publi
   fireEvent.click(dialog.getByRole("button", { name: "announcements.saveChanges" }));
   expect(await screen.findByRole("heading", { name: "Updated schedule" })).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Schedule" })).toBeNull();
-  expect(screen.getByText(/10:30/)).toBeTruthy();
-  expect(screen.getByText(/11:15/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "announcements.open" }));
+  const details = within(screen.getByRole("dialog", { name: "Updated schedule" }));
+  expect(details.getByText(/10:30/)).toBeTruthy();
+  expect(details.getByText(/11:15/)).toBeTruthy();
   expect(api.updateAnnouncementApi).toHaveBeenCalledWith(7, {
     title: "Updated schedule", description: "Meet at nine.", department_id: 1,
   });
@@ -150,9 +154,9 @@ it("supports keyboard and outside dismissal while keeping restricted actions off
   });
   render(<MemoryRouter><AnnouncementsPage /></MemoryRouter>);
   const trigger = await openActions();
-  const details = screen.getByRole("menuitem", { name: "workspace.details" });
-  expect(document.activeElement).toBe(details);
-  fireEvent.keyDown(details, { key: "End" });
+  const edit = screen.getByRole("menuitem", { name: "announcements.edit" });
+  expect(document.activeElement).toBe(edit);
+  fireEvent.keyDown(edit, { key: "End" });
   const remove = screen.getByRole("menuitem", { name: "announcements.delete" });
   expect(document.activeElement).toBe(remove);
   fireEvent.keyDown(remove, { key: "Escape" });
@@ -162,6 +166,6 @@ it("supports keyboard and outside dismissal while keeping restricted actions off
   fireEvent.pointerDown(document.body);
   expect(screen.queryByRole("menu")).toBeNull();
   const restricted = within(screen.getByRole("heading", { name: "Survey notice" }).closest("article"));
-  expect(restricted.getByRole("button", { name: "workspace.details" })).toBeTruthy();
+  expect(restricted.getByRole("button", { name: "announcements.open" })).toBeTruthy();
   expect(restricted.queryByRole("button", { name: "common:label.actions" })).toBeNull();
 });
