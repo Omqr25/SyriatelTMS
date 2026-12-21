@@ -66,10 +66,10 @@ export function AnnouncementCard({ title, menu, onOpen }) {
   );
 }
 
-export function AnnouncementDetailsDialog({ announcement, dateFormat, audience, status, deadline, surveyAction, onClose }) {
+export function AnnouncementDetailsDialog({ announcement, formatDateTime, audience, status, deadline, surveyAction, onClose }) {
   const { t } = useTranslation("hr");
   const { title, description, publisher, created_at, updated_at, announced_at } = announcement;
-  const published = created_at && dateFormat ? dateFormat.format(new Date(created_at)) : announced_at;
+  const published = created_at && formatDateTime ? formatDateTime(new Date(created_at)) : announced_at;
   return (
     <Modal title={title} onClose={onClose} dialogClassName={styles.announcementDialog} footer={surveyAction}>
       <div className={styles.announcementDetails}>
@@ -78,8 +78,8 @@ export function AnnouncementDetailsDialog({ announcement, dateFormat, audience, 
           {publisher?.name && <span className={styles.sender}><Users size={17} aria-hidden="true" /><bdi>{publisher.name}</bdi></span>}
           {audience && <span><bdi>{audience}</bdi></span>}
           {published && <ListingDate>{t("announcements.published")} <time dateTime={created_at}>{published}</time></ListingDate>}
-          {dateFormat && updated_at && updated_at !== created_at && (
-            <ListingDate>{t("announcements.updated")} <time dateTime={updated_at}>{dateFormat.format(new Date(updated_at))}</time></ListingDate>
+          {formatDateTime && updated_at && updated_at !== created_at && (
+            <ListingDate>{t("announcements.updated")} <time dateTime={updated_at}>{formatDateTime(new Date(updated_at))}</time></ListingDate>
           )}
           {status}
           {deadline}

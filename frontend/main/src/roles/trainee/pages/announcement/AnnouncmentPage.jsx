@@ -45,7 +45,7 @@ export default function AnnouncementsPage() {
         </section>
         <Pagination {...cards.pagination} />
         {openAnnouncement && (
-          <AnnouncementDetailsDialog announcement={openAnnouncement} dateFormat={dateFormat}
+          <AnnouncementDetailsDialog announcement={openAnnouncement} formatDateTime={dateFormat.format}
             onClose={() => setOpenAnnouncementId(null)}
             status={path && <Badge tone={statusTone(status)}>{t(`traineeSurvey:status.${status}`)}</Badge>}
             deadline={path && closesAt && <ListingDate>
