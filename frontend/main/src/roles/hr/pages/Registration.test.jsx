@@ -86,7 +86,7 @@ it("saves a new program as a draft and shows it in the draft list", async () => 
   expect(await screen.findByRole("heading", { name: "Spring draft" })).toBeTruthy();
   expect(api.createProgramsApi).toHaveBeenCalledWith(expect.objectContaining({ draft: true }));
   fireEvent.click(button("searchFilter.activeFilters"));
-  expect(screen.getByRole("combobox").value).toBe("archived");
+  expect(screen.getByRole("combobox", { name: "common:label.status" }).value).toBe("archived");
   expect(action("registration.restore")).toBeTruthy();
 });
 
@@ -205,10 +205,10 @@ it("searches names and filters the lifecycle or archived programs without refetc
   expect(screen.getByRole("heading", { name: "Summer Training" })).toBeTruthy();
   fireEvent.click(button("searchFilter.filters"));
   expect(screen.queryByRole("heading", { name: program.name })).toBeNull();
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "upcoming" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "common:label.status" }), { target: { value: "upcoming" } });
   expect(screen.getByRole("status").textContent).toContain("registration.noMatches");
   fireEvent.change(search, { target: { value: "" } });
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
+  fireEvent.change(screen.getByRole("combobox", { name: "common:label.status" }), { target: { value: "archived" } });
   await screen.findByRole("heading", { name: "Old Training" });
   expect(action("registration.delete").getAttribute("aria-disabled")).toBe("true");
   expect(api.getProgramsApi).toHaveBeenCalledTimes(1);
@@ -224,12 +224,12 @@ it("archives and restores the card through separate confirmations", async () => 
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.setProgramArchivedApi).toHaveBeenCalledWith(7, true, 1);
   fireEvent.click(await screen.findByRole("button", { name: "searchFilter.activeFilters" }));
-  expect(screen.getByRole("combobox").value).toBe("archived");
+  expect(screen.getByRole("combobox", { name: "common:label.status" }).value).toBe("archived");
   fireEvent.click(action("registration.restore"));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "registration.restore" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(api.setProgramArchivedApi).toHaveBeenCalledWith(7, false, 2);
-  await waitFor(() => expect(screen.getByRole("combobox").value).toBe("current"));
+  await waitFor(() => expect(screen.getByRole("combobox", { name: "common:label.status" }).value).toBe("current"));
   expect(screen.getByRole("heading", { name: program.name })).toBeTruthy();
 });
 
@@ -381,7 +381,7 @@ it.each([
   render(<MemoryRouter><Registration /></MemoryRouter>);
   if (fields.archived_at) {
     fireEvent.click(await screen.findByRole("button", { name: "searchFilter.filters" }));
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "archived" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "common:label.status" }), { target: { value: "archived" } });
   }
   expect((await screen.findByRole("link", { name: program.name })).getAttribute("href"))
     .toBe("/hr/dashboard?tab=analytics&training_program_id=7");
@@ -492,4 +492,27 @@ it("lets HR view and copy application questions from completed or archived progr
       { prompt: "Preferred track", type: "single_choice", required: true, min_value: null, max_value: null, options: ["Networks", "Cloud"] },
     ],
   }, "en"));
+});
+
+it("keeps training in progress first while sorting the other cards by training start date", async () => {
+  api.getProgramsApi.mockResolvedValue({ programs: [
+    { ...program, id: 1, name: "Completed program", phase: "completed", start_date: "2028-10-01" },
+    { ...program, id: 2, name: "Upcoming program", start_date: "2030-04-01" },
+    { ...program, id: 3, name: "Ongoing program", phase: "in_progress", start_date: "2029-01-01" },
+  ] });
+  render(<MemoryRouter><Registration /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Ongoing program" });
+  const names = () => screen.getAllByRole("heading").map((heading) => heading.textContent);
+  expect(names()).toEqual(["Ongoing program", "Upcoming program", "Completed program"]);
+
+  fireEvent.click(button("searchFilter.filters"));
+  fireEvent.change(screen.getByRole("combobox", { name: "registration.sortByStartDate" }), {
+    target: { value: "oldest" },
+  });
+  expect(names()).toEqual(["Ongoing program", "Completed program", "Upcoming program"]);
+
+  fireEvent.change(screen.getByRole("combobox", { name: "common:label.status" }), {
+    target: { value: "completed" },
+  });
+  expect(names()).toEqual(["Completed program"]);
 });
