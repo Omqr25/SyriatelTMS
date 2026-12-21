@@ -30,9 +30,13 @@ final class MatchingSuggestions
             ->filter(static fn ($term) => is_string($term) && preg_match('/^[a-zA-Z\p{Arabic} .+#&()-]{1,100}$/uD', $term))
             ->uniqueStrict()->take(32)->values()->all();
         $registry = $detail['registry_version'];
+        $pin = MatchingTerminology::active();
+        if ($pin['registry_version'] !== $registry) {
+            throw new AllocationProblem('review_stale');
+        }
         try {
             $response = app(MatchingServiceClient::class)->suggestions([
-                'registry_version' => $registry, 'domain' => $domain, 'terms' => $terms,
+                ...$pin, 'domain' => $domain, 'terms' => $terms,
             ]);
         } catch (MatchingServiceException) {
             throw new AllocationProblem('suggestions_unavailable');

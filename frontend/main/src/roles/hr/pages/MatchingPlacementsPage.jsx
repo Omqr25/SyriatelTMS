@@ -10,6 +10,7 @@ import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Field, Select } from "../../../components/ui/Field";
 import { MatchingLoadError, matchingError } from "../components/matching/MatchingFeedback";
+import MatchingTerminology, { TerminologyProvider } from "../components/matching/MatchingTerminology";
 import MatchingReviewQueue from "../components/matching/MatchingReviewQueue";
 import MatchingPositions from "../components/matching/MatchingPositions";
 import { MatchingLocks, MatchingRunDetails, activeRun } from "../components/matching/MatchingResults";
@@ -171,7 +172,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
   }
 
   return (
-    <>
+    <TerminologyProvider program={reviews && section !== "runs" ? program.id : null} onChange={refresh}>
       {overview.error && <MatchingLoadError retry={overview.refresh} />}
       {overview.loading && <p role="status" className={styles.muted}>{t("loading")}</p>}
       {overview.data && !enabled && <p role="status" className={styles.banner}>{t("errors.matching_disabled")}</p>}
@@ -187,6 +188,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
         </Field>
         <Button className={styles.refresh} variant="secondary" size="sm" icon={RefreshCw} onClick={refresh}>{t("refresh")}</Button>
       </div>
+      {reviews && section === "reviews" && <MatchingTerminology />}
       {section === "reviews" ? (
         reviews ? <MatchingReviewQueue program={program} positions={positions} revision={revision} onLocks={() => onSelectSection("runs")} />
           : !overview.loading && !overview.error && <p role="alert" className={styles.banner}>{t("queue.disabled")}</p>
@@ -225,7 +227,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
           {overview.data && <MatchingLocks program={program.id} locks={locks} canEdit={enabled && canRecruit && !active} onChange={overview.refresh} />}
         </>
       )}
-    </>
+    </TerminologyProvider>
   );
 }
 

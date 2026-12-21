@@ -5,6 +5,7 @@ import { Field, Input, Select, Textarea } from "../../../../components/ui/Field"
 import GuardedFormModal from "../../../../components/ui/GuardedFormModal";
 import { isFormDirty } from "../../../../utils/formEquality";
 import { matchingError } from "./MatchingFeedback";
+import { PositionTerms } from "./MatchingTerminology";
 import styles from "./MatchingPlacements.module.css";
 
 const CITIES = [
@@ -135,6 +136,7 @@ export default function MatchingPositionEditor({ position, departments, readOnly
             <Field label={t("positions.responsibilities")}><Textarea {...control("responsibilities")} maxLength={16000} /></Field>
           </fieldset>
 
+          {!readOnly && !busy && <PositionTerms add={(field, label) => setField(field, toLines(toList(fields[field] + "\n" + label)))} />}
           <fieldset className={styles.formGrid} disabled={readOnly || busy} aria-describedby="matching-requirement-hint">
             <legend>{t("positions.matchingCriteria")}</legend>
             <p id="matching-requirement-hint" className={styles.spanForm}>{t("positions.onePerLine")}</p>

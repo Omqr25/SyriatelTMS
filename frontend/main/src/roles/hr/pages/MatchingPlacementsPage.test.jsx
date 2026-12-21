@@ -479,3 +479,76 @@ it("rejects stale hints and lets HR finish through retry, outage and empty resul
   fireEvent.click(dialog.getByText(i18n.t("matching:queue.confirm.approve")));
   expect(matching.decideMatchingReview).toHaveBeenCalledWith(5, review, "approve", "Evidence checked");
 });
+
+const catalog = {
+  registry_version: "test-v1", history: [], pending: [], exceptions: [],
+  concepts: [
+    { id: "major.ai", en: "Artificial Intelligence", ar: "الذكاء الاصطناعي", status: "approved", domain: "major", aliases: ["AI"] },
+    { id: "skill.python", en: "Python", ar: "بايثون", status: "approved", domain: "skill", aliases: [] },
+  ],
+};
+
+it.each(["en", "ar"])("keeps an equivalent proposal separate from a local decision in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  const label = (key) => i18n.t(`matching:terms.${key}`);
+  matching.getMatchingTerminology.mockResolvedValue(catalog);
+  matching.searchMatchingReviews.mockResolvedValue(page);
+  matching.getMatchingReview.mockResolvedValue(evidence);
+  matching.changeMatchingTerminology.mockResolvedValue({ id: 1 });
+  showQueue();
+  fireEvent.click(await screen.findByText(i18n.t("matching:queue.inspect")));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.click(await dialog.findByText(label("fromCase")));
+  expect(dialog.queryByText(/Python/)).toBeNull();
+  const fill = (key, value) => fireEvent.change(dialog.getByLabelText(label(key)), { target: { value } });
+  fill("search", "الذكاء");
+  fill("concept", "major.ai");
+  fill("label", "Novel Intelligence");
+  fill("translation", "ذكاء تجريبي");
+  fill("reason", "Synthetic");
+  fireEvent.click(dialog.getByText(label("propose")));
+  await waitFor(() => expect(matching.changeMatchingTerminology).toHaveBeenCalledWith(5, {
+    action: "alias", case_id: 1, version: 0, fingerprint: review.fingerprint, base: "test-v1",
+    concept: "major.ai", aliases: ["Novel Intelligence", "ذكاء تجريبي"], reason: "Synthetic",
+  }));
+  expect(matching.decideMatchingReview).not.toHaveBeenCalled();
+  expect(matching.savePlacementLock).not.toHaveBeenCalled();
+});
+
+it("requires the current impact preview and a second publisher, then clears stale confirmation", async () => {
+  const proposal = { id: 2, revision: "abc", proposed_by: 4, action: "alias", concepts: catalog.concepts };
+  matching.getMatchingTerminology.mockResolvedValue({ ...catalog, pending: [proposal, { ...proposal, id: 3, can_publish: true }] });
+  matching.searchMatchingReviews.mockResolvedValue(page);
+  matching.changeMatchingTerminology.mockResolvedValueOnce({
+    confirmation: "current", affected: 1, evaluated: 2, added: 0, removed: 1, collisions: 0, changes: [],
+  }).mockRejectedValueOnce({ response: { status: 409, data: { data: { reason: "review_stale" } } } });
+  showQueue();
+  fireEvent.click(await screen.findByText("Manage matching terminology"));
+  expect(await screen.findByText(/A different reviewer/)).toBeTruthy();
+  expect(screen.queryByText(/Approve and publish/)).toBeNull();
+  fireEvent.click(screen.getByText("Preview impact"));
+  await screen.findByText(/1 of 2 applications/);
+  fireEvent.click(screen.getByText(/Approve and publish/));
+  await screen.findByText(i18n.t("matching:errors.review_stale"));
+  expect(matching.changeMatchingTerminology).toHaveBeenLastCalledWith(5, { action: "publish", proposal: 3, confirmation: "current" });
+  expect(screen.queryByText(/Approve and publish/)).toBeNull();
+});
+
+it("adds only the selected domain and keeps exact custom position labels local", async () => {
+  matching.getMatchingRuns.mockResolvedValue({ ...overview, review_queue: true });
+  matching.getMatchingTerminology.mockResolvedValue(catalog);
+  showPage("/hr/placements?program=5&section=positions");
+  const add = await screen.findByRole("button", { name: "Add position" });
+  await waitFor(() => expect(add.disabled).toBe(false));
+  fireEvent.click(add);
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(dialog.getByLabelText("Required majors"), { target: { value: "Custom C++" } });
+  const pick = await dialog.findByLabelText("Approved concept");
+  expect(pick.textContent).not.toContain("Python");
+  fireEvent.change(pick, { target: { value: "major.ai" } });
+  fireEvent.click(dialog.getByText("Add label"));
+  expect(dialog.getByLabelText("Required majors").value).toBe("Custom C++\nArtificial Intelligence");
+  fireEvent.change(dialog.getByLabelText("Add to field"), { target: { value: "must_have_keywords" } });
+  expect(pick.textContent).toContain("Python");
+  expect(matching.changeMatchingTerminology).not.toHaveBeenCalled();
+});

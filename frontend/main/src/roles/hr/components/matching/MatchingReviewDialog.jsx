@@ -6,6 +6,7 @@ import { Field, Textarea } from "../../../../components/ui/Field";
 import Modal from "../../../../components/ui/Modal";
 import { MatchingLoadError } from "./MatchingFeedback";
 import useMatchingQuery from "./useMatchingQuery";
+import MatchingTerminology from "./MatchingTerminology";
 import styles from "./MatchingPlacements.module.css";
 
 export function EvidenceValue({ value }) {
@@ -155,6 +156,7 @@ export default function MatchingReviewDialog({ program, row, onClose }) {
           )}
         </form>
       )}
+      {review && !busy && !action && <MatchingTerminology detail={data} onClose={onClose} />}
     </Modal>
   );
 }

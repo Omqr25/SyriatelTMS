@@ -101,3 +101,88 @@ suggestions load or fail. No suggestion changes a decision or adds an alias.
 To recover, disable the flag on both services, refresh configuration and
 restart the processes to clear the in-memory cache. Keep the review settings
 and history intact. See the [Phase 6 verification report](../../docs/matching-phase-6.md).
+
+## Maintaining matching terminology in development
+
+Use the [Phase 7 evidence and reproduction guide](../../docs/matching-phase-7.md)
+with isolated synthetic cycles. Confirm an HR terminology owner before setup.
+The test-only registry and shadow evaluator remain unavailable in production.
+
+1. Pause reviewed generation with `MATCHING_REVIEW_ONLY=true`. Drain pending
+   jobs. Back up the database, including the review, allocation and audit tables.
+   Keep the original `terminology.test-v1.json` file intact. Its digest is pinned.
+2. Apply `php artisan migrate --force` including
+   `2026_12_22_000001_create_matching_terminology`. Deploy the same FastAPI
+   build to every replica, then deploy Laravel and the HR client. Restart the
+   matching worker with the same settings and database as the web process.
+   Keep `ELIGIBILITY_SHADOW_ENABLED=true` on both services. List the test
+   cycles in `MATCHING_REVIEW_PROGRAMS`. Keep FastAPI private with a shared
+   internal API key available only to the trusted backend.
+3. Give publication permission explicitly by setting
+   `MATCHING_TERMINOLOGY_PUBLISHERS` to a comma-separated list of approved
+   HR user IDs in Laravel. Empty or unset freezes publishing. Refresh cached
+   configuration and restart web and worker processes after changes. An
+   active HR reviewer can propose. A different active HR reviewer on the
+   publisher list must approve and publish. A cycle must allow recruitment.
+4. Under **Vacancy Matching → Mandatory rule reviews**, assess each cycle.
+   Confirm the revision and resolve any service or input errors. Ensure
+   model versions match and the matching worker can reach the evaluator.
+   Restore generation only after checking all open reviews and locks.
+
+### Choose the narrowest scope
+
+- For one application, open **Review evidence** and approve or decline the
+  rule with a reason and confirmation. This does not assign a seat.
+- To accept a related major, expand the proposal section of an open major
+  review and choose the position-only action. Check the exact declaration,
+  position and reason. This applies to all applicants with that normalized
+  declaration for this position revision. It expires on changed requirements
+  or reindexing. Remove it in **Manage matching terminology**. Adding and
+  removing an exception queue a fresh assessment. This does not change
+  lexical scores or teach the registry an alias.
+- Use the bilingual search in the position editor to add a label to the
+  selected field. The existing line inputs also accept custom spellings.
+  An unapproved custom term remains reviewable even on identical text.
+- Propose a reusable equivalent only after checking that both terms mean
+  the same thing throughout the intended domain. Supply one or two spellings,
+  an approved major or skill and a rationale. Omit personal data and CV
+  excerpts. Neither repeated approvals nor similarity scores publish a term.
+  Domain collisions and duplicate normalized spellings block submission.
+
+### Publish, export and restore
+
+Use **Manage matching terminology** in the proposing cycle. Review the
+proposed terms and full JSON. **Preview impact** compares eligibility,
+local resolutions and lexical score changes with the proposed snapshot.
+It reports totals across the listed recruiting cycles with assessments.
+Applicant details are limited to the selected cycle. The preview does
+not predict assignment or capacity effects. Check exclusions and any
+decisions that will reopen. Approve the exact preview only after verifying
+the terms and scope. Re-preview after changes. Recreate a proposal if
+another revision was published first.
+
+The publication transaction records the approver, advances the common
+revision and enqueues all current assessments. Every pair is checked again.
+Previous decisions and lock checks cannot authorize a different registry
+revision. Reconfirm locks and review unresolved cases. A failed job leaves
+generation blocked. Fix its reported problem and reassess. Unlisted
+historical cycles keep their results and must reassess before reuse.
+
+Download the current or a published revision as JSON. To import, paste
+the complete exported object into the import field. The `concepts` array
+replaces the catalog. Preserve stable IDs, domains, bilingual labels,
+aliases, approval status and `test-only` scope. The server chooses revisions.
+A draft stays inactive. Use retirement to remove an individual alias.
+Import, retirement and restoration all use the same approval and preview
+checks. Changes are stored in the database and require no redeployment.
+
+For recovery, freeze publishers and pause generation. Preserve the failed
+run, active revision and audit history. Restore service availability and
+reassess failed or outdated batches first. Propose the last validated
+revision, temporarily authorize the independent recovery publisher,
+preview, then approve the restore. This creates a new revision and reopens
+affected cases without rewriting history. Restart suggestion processes to
+clear local caches. Check the current revision in each cycle, resolve all
+actionable cases, recheck locks and compare historical results before
+resuming. Keep publishing frozen until the owner clears it. Never roll
+back the schema to undo a publication, as that would remove the ledger.

@@ -6,7 +6,9 @@ use App\Models\TrainingProgram;
 
 final class AssessmentBatch
 {
-    public const PINS = ['policy_version' => 'shadow-v2', 'registry_version' => 'test-v1'];
+    public readonly array $pins;
+
+    public readonly array $contract;
 
     private const RULES = [
         'allowed_cities' => [['city'], 'city_id', 'city_not_allowed'],
@@ -31,12 +33,19 @@ final class AssessmentBatch
 
     public function __construct(TrainingProgram $program, bool $lock = false)
     {
-        $this->inputs = $inputs = MatchingInputs::capture($program, $lock);
+        $registry = MatchingTerminology::active($lock);
+        $this->contract = ['policy_version' => 'shadow-v2', ...$registry];
+        $this->pins = ['policy_version' => 'shadow-v2', 'registry_version' => $registry['registry_version']];
+        $inputs = MatchingInputs::capture($program, $lock);
+        foreach (MatchingTerminology::exceptions($program->id, $inputs['livePositions']) as $exception) {
+            $inputs['positions'][$exception->position_id]['accepted_majors'][] = $exception->major;
+        }
+        $this->inputs = $inputs;
         $this->candidates = $inputs['candidates'];
         $this->positions = $inputs['positions'];
         foreach ($inputs['applications'] as $application) {
             $this->applications[$application->id] = self::digest([
-                $program->id, self::PINS, $inputs['model'], $application->matching_revision, $application->cv_hash,
+                $program->id, $this->pins, $inputs['model'], $application->matching_revision, $application->cv_hash,
                 $application->cv, $this->candidates[$application->id],
             ]);
         }
@@ -56,7 +65,7 @@ final class AssessmentBatch
     public function payload(): array
     {
         return [
-            ...self::PINS,
+            ...$this->contract,
             'candidates' => array_values($this->candidates),
             'positions' => array_values($this->positions),
         ];
@@ -76,7 +85,7 @@ final class AssessmentBatch
     }
 
     /** Accept only a complete Cartesian product. Never persist arbitrary response text. */
-    public function validate(array $response): array
+    public function validate(array $response, ?string $previewRevision = null): array
     {
         $pairs = $response['pairs'] ?? null;
         $this->check(is_array($pairs) && array_is_list($pairs)
@@ -86,13 +95,17 @@ final class AssessmentBatch
             $a = $pair['candidate_id'] ?? null;
             $p = $pair['position_id'] ?? null;
             $this->check(is_string($a) && is_string($p) && isset($this->applications[$a], $this->requirements[$p])
-                && ! isset($rows["$a:$p"]) && ($pair['policy_version'] ?? null) === self::PINS['policy_version']
-                && ($pair['registry_version'] ?? null) === self::PINS['registry_version']);
-            $rules = $this->validateRules($pair['rules'] ?? null, $this->positions[$p]['constraints']);
+                && ! isset($rows["$a:$p"]) && ($pair['policy_version'] ?? null) === $this->pins['policy_version']
+                && ($pair['registry_version'] ?? null) === ($previewRevision ?? $this->pins['registry_version']));
+            if ($previewRevision !== null) {
+                $this->check(is_bool($pair['score_changed'] ?? null));
+            }
+            $rules = $this->validateRules($pair['rules'] ?? null, $this->positions[$p]);
             $primary = collect($rules)->firstWhere('state', 'ineligible') ?? collect($rules)->firstWhere('state', 'needs_review');
             $this->check(($pair['state'] ?? null) === ($primary['state'] ?? 'eligible')
                 && array_key_exists('primary_reason', $pair) && $pair['primary_reason'] === ($primary['rule'] ?? null));
             $rows["$a:$p"] = [
+                ...($previewRevision === null ? [] : ['score_changed' => $pair['score_changed']]),
                 'application_id' => (int) $a, 'position_id' => (int) $p,
                 'fingerprint' => self::digest([$this->applications[$a], $this->requirements[$p], $rules]),
                 'state' => $pair['state'], 'primary_reason' => $pair['primary_reason'],
@@ -103,8 +116,9 @@ final class AssessmentBatch
         return $rows;
     }
 
-    private function validateRules(mixed $rules, array $constraints): array
+    private function validateRules(mixed $rules, array $position): array
     {
+        $constraints = $position['constraints'];
         $expected = [];
         foreach (self::RULES as $code => $_) {
             $value = $constraints[$code];
@@ -123,6 +137,11 @@ final class AssessmentBatch
             $rule = $rules[$i];
             $state = $rule['state'] ?? null;
             $concept = $rule['concept_id'] ?? null;
+            if ($code === 'required_majors' && ! empty($position['accepted_majors'])
+                && ($rule['match_method'] ?? null) === 'position_exception') {
+                $this->check($state === 'eligible');
+                $method = 'position_exception';
+            }
             $this->check(($rule['rule'] ?? null) === $code && ($rule['keyword_index'] ?? null) === $index
                 && ($rule['match_method'] ?? null) === $method
                 && in_array($rule['evidence_source'] ?? null, array_map(fn ($s) => 'metadata.'.$s, $sources), true)

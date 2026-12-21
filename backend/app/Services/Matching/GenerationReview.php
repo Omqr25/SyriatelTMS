@@ -162,7 +162,7 @@ final class GenerationReview
                 }
             }
             $this->pairs["$a:$p"] = ['assessment' => [
-                ...AssessmentBatch::PINS, 'candidate_id' => (string) $a, 'position_id' => (string) $p,
+                ...$this->batch->pins, 'candidate_id' => (string) $a, 'position_id' => (string) $p,
                 'state' => $pair->state, 'primary_reason' => $pair->primary_reason, 'rules' => $rules,
             ], 'resolutions' => $resolutions];
             if ($failed) {
@@ -176,7 +176,7 @@ final class GenerationReview
         if ($cases->isNotEmpty() || count($this->pairs) !== count($inputs['candidates']) * count($inputs['positions'])) {
             throw new AllocationProblem('review_stale');
         }
-        $this->snapshot = [...AssessmentBatch::PINS, 'assessment_id' => $latest->id,
+        $this->snapshot = [...$this->batch->pins, 'assessment_id' => $latest->id,
             ...$counts, 'affected_applicants' => count($affected), 'locks' => []];
     }
 
