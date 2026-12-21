@@ -146,6 +146,47 @@ class AnnouncementDeliveryTest extends TestCase
             ->assertOk()->assertJsonPath('data.training_program_id', $telecom->id)->assertJsonPath('data.audiences_count', 1);
     }
 
+    public function test_demo_repair_aborts_without_saving_when_other_programs_still_overlap(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-21 12:00', TrainingProgram::TIMEZONE));
+        $dates = [
+            'application_start_date' => '2026-09-30', 'application_end_date' => '2026-10-22',
+            'start_date' => '2026-11-07', 'end_date' => '2027-01-20',
+        ];
+        $first = TrainingProgram::factory()->create(['name' => 'Independent program A'] + $dates);
+        $second = TrainingProgram::factory()->create(['name' => 'Independent program B'] + $dates);
+        $demo = TrainingProgram::factory()->create([
+            'name' => '[Demo] Telecom Operations',
+            'description' => 'Fictional data for the local HR dashboard.',
+        ] + $dates);
+
+        $message = "Training dates still overlap between Independent program A (#{$first->id}) and Independent program B (#{$second->id}).";
+        $this->artisan('training-programs:repair-demo-calendar')->expectsOutput($message)->assertFailed();
+        $this->assertSame('2026-11-07', $demo->fresh()->start_date->toDateString());
+        $this->assertSame(1, $demo->fresh()->revision);
+        $this->artisan('training-programs:repair-demo-calendar', ['--dry-run' => true])
+            ->expectsOutput($message)->assertFailed();
+    }
+
+    public function test_demo_repair_respects_the_training_planning_horizon(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-21 12:00', TrainingProgram::TIMEZONE));
+        TrainingProgram::factory()->create([
+            'name' => 'Protected program',
+            'start_date' => '2027-07-01', 'end_date' => '2028-12-31',
+        ]);
+        $demo = TrainingProgram::factory()->create([
+            'name' => '[Demo] Telecom Operations',
+            'description' => 'Fictional data for the local HR dashboard.',
+            'start_date' => '2028-12-31', 'end_date' => '2029-01-20',
+        ]);
+
+        $this->artisan('training-programs:repair-demo-calendar')
+            ->expectsOutput('[Demo] Telecom Operations cannot be moved within the training planning horizon.')
+            ->assertFailed();
+        $this->assertSame('2028-12-31', $demo->fresh()->start_date->toDateString());
+    }
+
     public function test_both_senders_require_an_unambiguous_in_progress_program(): void
     {
         $this->travelTo(Carbon::parse('2030-07-12 22:00:00', 'UTC'));
