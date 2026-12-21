@@ -84,10 +84,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: start;
+  align-self: start;
   gap: var(--page-stack-gap, 16px);
   inline-size: min(100%, 48rem);
   min-inline-size: 0;
-  margin-inline: auto;
   container-type: inline-size;
 }
 .formNavigation { display: flex; }
