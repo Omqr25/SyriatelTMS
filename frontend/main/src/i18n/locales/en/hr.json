@@ -310,7 +310,6 @@
     "published": "Published",
     "updated": "Last updated",
     "empty": "No announcements in this view.",
-    "multipleInProgress": "More than one training program is in progress. Resolve the overlapping dates before sending announcements.",
     "noActiveProgram": "There is no active training program currently running.",
     "required": "Enter an announcement title and details.",
     "departmentsError": "The department list could not be loaded.",

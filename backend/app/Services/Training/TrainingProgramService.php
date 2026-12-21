@@ -386,8 +386,7 @@ class TrainingProgramService
 
     public function currentTrainingProgram(): ?TrainingProgram
     {
-        return TrainingProgram::operational()
-            ->where('start_date', '<=', today(TrainingProgram::TIMEZONE)->toDateString())
+        return TrainingProgram::inProgress()
             ->orderBy('start_date', 'desc')->orderByDesc('id')->first();
     }
 

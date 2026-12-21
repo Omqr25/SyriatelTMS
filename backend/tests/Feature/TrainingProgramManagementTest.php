@@ -176,6 +176,33 @@ class TrainingProgramManagementTest extends TestCase
         $this->assertSame(1, TrainingProgram::visible()->count());
     }
 
+    public function test_adjacent_programs_never_run_together_at_the_damascus_date_boundary(): void
+    {
+        $this->login();
+        $first = $this->createProgram();
+        $nextDates = [
+            'name' => 'Next cohort', 'application_start_date' => '2030-01-21',
+            'application_end_date' => '2030-01-31', 'start_date' => '2030-02-28',
+            'end_date' => '2030-03-31',
+        ];
+        $this->postJson(self::API, $nextDates)->assertUnprocessable()->assertJsonValidationErrors('start_date');
+        $next = $this->createProgram(array_replace($nextDates, ['start_date' => '2030-03-01']));
+
+        $this->travelTo(Carbon::parse('2030-02-28 20:59:59', 'UTC'));
+        $this->assertSame('in_progress', $first->phase());
+        $this->assertSame('registration_closed', $next->phase());
+        $this->assertSame($first->id, app(TrainingProgramService::class)->currentTrainingProgram()?->id);
+        $this->getJson('/api/v1/hr/current/announcements')
+            ->assertOk()->assertJsonPath('sending_context.program.id', $first->id);
+
+        $this->travelTo(Carbon::parse('2030-02-28 21:00:00', 'UTC'));
+        $this->assertSame('completed', $first->phase());
+        $this->assertSame('in_progress', $next->phase());
+        $this->assertSame($next->id, app(TrainingProgramService::class)->currentTrainingProgram()?->id);
+        $this->getJson('/api/v1/hr/current/announcements')
+            ->assertOk()->assertJsonPath('sending_context.program.id', $next->id);
+    }
+
     public function test_training_start_is_limited_to_the_end_of_the_second_future_calendar_year(): void
     {
         $this->travelTo(Carbon::parse('2029-12-31 21:00:00', 'UTC'));

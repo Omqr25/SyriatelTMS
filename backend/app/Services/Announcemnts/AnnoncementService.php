@@ -56,8 +56,7 @@ class AnnoncementService
 
     public function sendingContext(): array
     {
-        $programs = TrainingProgram::operational()
-            ->where('start_date', '<=', today(TrainingProgram::TIMEZONE)->toDateString())
+        $programs = TrainingProgram::inProgress()
             ->limit(2)
             ->get(['id', 'name']);
 
@@ -74,7 +73,7 @@ class AnnoncementService
     private function currentSendingProgramId(): ?int
     {
         $context = $this->sendingContext();
-        abort_if($context['blocked_reason'] === 'multiple_in_progress', 409, __('announcements.multiple_in_progress'));
+        abort_if($context['blocked_reason'] === 'multiple_in_progress', 409, __('announcements.sending_unavailable'));
 
         return $context['program']['id'] ?? null;
     }

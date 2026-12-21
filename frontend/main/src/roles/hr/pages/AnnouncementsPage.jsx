@@ -142,7 +142,7 @@ export default function AnnouncementsPage() {
   const [departments, setDepartments] = useState([]);
   const [departmentsError, setDepartmentsError] = useState(false);
   const program = sendingContext?.program;
-  const blockedReason = sendingContext?.blocked_reason;
+  const noActiveProgram = sendingContext?.blocked_reason === "no_active_program";
   const editing = activeDialog?.announcement;
   const allTrainees = t("common:audience.allTrainees");
   const dateFormat = new Intl.DateTimeFormat(i18n.language, {
@@ -197,8 +197,8 @@ export default function AnnouncementsPage() {
 
   return (
     <>
-      {blockedReason && <Card>
-        <p>{t(blockedReason === "multiple_in_progress" ? "announcements.multipleInProgress" : "announcements.noActiveProgram")}</p>
+      {noActiveProgram && <Card>
+        <p>{t("announcements.noActiveProgram")}</p>
       </Card>}
       <FloatingActionButton
         icon={Megaphone}
@@ -208,7 +208,7 @@ export default function AnnouncementsPage() {
         {t("announcements.send")}
       </FloatingActionButton>
       <div className={styles.list}>
-        {announcements.length === 0 && !blockedReason && <Card><p>{t("announcements.empty")}</p></Card>}
+        {announcements.length === 0 && !noActiveProgram && <Card><p>{t("announcements.empty")}</p></Card>}
         {cards.items.map((announcement) => {
           const canManage = !announcement.survey_id && !announcement.read_only
             && program?.id === announcement.training_program_id;

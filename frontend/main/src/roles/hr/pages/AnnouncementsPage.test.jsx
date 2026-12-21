@@ -138,9 +138,9 @@ it("resolves off-page notification records and pages without refetching", async 
 });
 
 it.each([
-  ["no_active_program", "announcements.noActiveProgram"],
-  ["multiple_in_progress", "announcements.multipleInProgress"],
-])("disables sending in both portals when the server reports %s", async (reason, message) => {
+  ["no_active_program", true],
+  ["multiple_in_progress", false],
+])("disables sending in both portals when the server reports %s", async (reason, showNoActiveProgram) => {
   const response = { data: [announcement], sending_context: { program: null, blocked_reason: reason } };
   api.getAllAnnouncementsApi.mockResolvedValue(response);
   getAllAnnouncementsSupervisorApi.mockResolvedValue(response);
@@ -149,7 +149,8 @@ it.each([
   const sends = await screen.findAllByRole("button", { name: "announcements.send" });
   expect(sends).toHaveLength(2);
   expect(sends.every((send) => send.disabled && send.hasAttribute("data-floating-action"))).toBe(true);
-  expect(screen.getAllByText(message)).toHaveLength(2);
+  expect(screen.queryAllByText("announcements.noActiveProgram")).toHaveLength(showNoActiveProgram ? 2 : 0);
+  expect(screen.queryByText("announcements.multipleInProgress")).toBeNull();
   expect(screen.getAllByRole("button", { name: "announcements.open" })).toHaveLength(2);
 });
 

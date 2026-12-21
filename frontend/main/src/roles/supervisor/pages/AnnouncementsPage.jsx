@@ -25,7 +25,7 @@ export default function AnnouncementsPage() {
     getAllAnnouncementsSupervisorApi, sendAnnouncementsSupervisorApi,
   );
   const program = sendingContext?.program;
-  const blockedReason = sendingContext?.blocked_reason;
+  const noActiveProgram = sendingContext?.blocked_reason === "no_active_program";
   const cards = useCardPage(announcements, cardPageSizes.announcements);
   const [openAnnouncementId, setOpenAnnouncementId] = useState(null);
   const openAnnouncement = announcements.find(({ id }) => id === openAnnouncementId);
@@ -59,8 +59,8 @@ export default function AnnouncementsPage() {
           {t("announcements.send")}
         </FloatingActionButton>
 
-        {blockedReason && <Card>
-          <p>{t(blockedReason === "multiple_in_progress" ? "announcements.multipleInProgress" : "announcements.noActiveProgram")}</p>
+        {noActiveProgram && <Card>
+          <p>{t("announcements.noActiveProgram")}</p>
         </Card>}
 
         {cards.items.map((announcement) => (
