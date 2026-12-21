@@ -422,7 +422,7 @@ class TraineeTaskWorkflowTest extends TestCase
         $this->getJson($this->url())->assertOk()->assertJsonPath('data.task.can_review', true);
 
         $this->travelTo($cycle->completionAt()->addSecond());
-        $this->getJson('/api/v1/program/ownedPrograms')->assertOk()
+        $this->getJson('/api/v1/program/ownedPrograms?program='.$program->id)->assertOk()
             ->assertJsonPath('data.0.id', $program->id)
             ->assertJsonPath('data.0.historical', true);
         $this->getJson($planUrl)->assertOk()

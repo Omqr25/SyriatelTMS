@@ -78,6 +78,32 @@ class TrainingPlanValidationTest extends TestCase
         $this->assertDatabaseCount('programs', 4);
     }
 
+    public function test_cycle_picker_prefers_training_then_open_registration_and_preserves_old_links(): void
+    {
+        $url = '/api/v1/program/ownedPrograms';
+        $id = $this->postJson('/api/v1/program', $this->range(2, 4))->assertOk()->json('data.id');
+        $this->withoutHeader('X-Training-Program');
+        $registration = TrainingProgram::factory()->recruiting()->create();
+        TrainingProgram::factory()->recruiting()->create(['application_start_date' => today()->addDay()]);
+        TrainingProgram::factory()->recruiting()->create(['application_end_date' => today()->subDay()]);
+        TrainingProgram::factory()->recruiting()->create(['drafted_at' => now()]);
+        TrainingProgram::factory()->recruiting()->create(['archived_at' => now()]);
+        $this->getJson($url)->assertOk()->assertJsonPath('cycle_id', $this->cycle->id)
+            ->assertJsonCount(2, 'cycles')->assertJsonPath('data.0.id', $id);
+        $this->getJson("$url?training_program_id=$registration->id")->assertOk()
+            ->assertJsonPath('cycle_id', $registration->id)->assertJsonCount(0, 'data');
+
+        $this->cycle->forceFill(['completed_on' => today()])->save();
+        $this->getJson($url)->assertOk()->assertJsonPath('cycle_id', $registration->id)
+            ->assertJsonCount(1, 'cycles')->assertJsonPath('cycles.0.id', $registration->id);
+        $this->getJson("$url?program=$id")->assertOk()->assertJsonPath('cycle.id', $this->cycle->id)
+            ->assertJsonPath('data.0.id', $id)->assertJsonCount(1, 'cycles')
+            ->assertJsonPath('cycles.0.id', $registration->id);
+        $registration->forceFill(['archived_at' => now()])->save();
+        $this->getJson($url)->assertOk()->assertJsonPath('cycle_id', null)
+            ->assertJsonCount(0, 'cycles')->assertJsonCount(0, 'data')->assertJsonPath('can_create', false);
+    }
+
     public function test_plans_are_scoped_by_owner_and_cycle_including_deep_links(): void
     {
         $url = '/api/v1/program';

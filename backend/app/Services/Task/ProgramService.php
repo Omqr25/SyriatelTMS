@@ -3,6 +3,7 @@
 namespace App\Services\Task;
 
 use App\Enums\TrainingProgramOperation;
+use App\Enums\TrainingProgramPhase;
 use App\Services\Training\ProgramLifecycleGuard;
 use App\Services\Training\ProgramWorkspace;
 use App\Exceptions\ErrorException;
@@ -37,19 +38,25 @@ class ProgramService
             $cycle = (clone $owned)->find($request->integer('program'))?->trainingProgram;
         }
         $cycles = TrainingProgram::operational()
-            ->orWhereIn('id', (clone $owned)->select('training_program_id'))
-            ->when($cycle, fn ($query) => $query->orWhere('id', $cycle->id))
-            ->orderByDesc('start_date')->get(['id', 'name', 'start_date', 'end_date']);
-        $cycle ??= $this->planCycle() ?? $cycles->first()?->fresh();
+            ->orderByDesc('start_date')->orderByDesc('id')->get()
+            ->filter(fn ($item) => in_array($item->lifecyclePhase(), [
+                TrainingProgramPhase::InProgress, TrainingProgramPhase::RegistrationOpen,
+            ], true))->values();
+        $cycle ??= $cycles->first(fn ($item) => $item->lifecyclePhase() === TrainingProgramPhase::InProgress)
+            ?? $cycles->first();
+
+        $summary = static fn (TrainingProgram $item) => [
+            'id' => $item->id, 'name' => $item->name,
+            'start_date' => $item->start_date->toDateString(), 'end_date' => $item->end_date->toDateString(),
+        ];
 
         return [
             'plans' => $owned->where('training_program_id', $cycle?->id)
                 ->with('trainingProgram')->withCount('milestones')->orderBy('start_date')->orderBy('id')->get(),
             'cycle_id' => $cycle?->id,
-            'cycles' => $cycles->map(fn ($item) => [
-                'id' => $item->id, 'name' => $item->name,
-                'start_date' => $item->start_date->toDateString(), 'end_date' => $item->end_date->toDateString(),
-            ]),
+            // A linked plan can belong to a cycle outside the dropdown.
+            'cycle' => $cycle ? $summary($cycle) : null,
+            'cycles' => $cycles->map($summary),
             'can_create' => Gate::forUser($user)->allows('create', Program::class)
                 && app(ProgramLifecycleGuard::class)->allows($cycle, TrainingProgramOperation::Setup),
         ];

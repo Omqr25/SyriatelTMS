@@ -30,6 +30,7 @@ class ProgramController extends Controller
             'data' => ProgramResource::collection($result['plans']),
             'can_create' => $result['can_create'],
             'cycle_id' => $result['cycle_id'],
+            'cycle' => $result['cycle'],
             'cycles' => $result['cycles'],
         ]);
     }

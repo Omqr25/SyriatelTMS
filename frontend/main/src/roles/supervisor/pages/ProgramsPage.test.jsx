@@ -50,6 +50,7 @@ it("defaults to the current plan and opens historical milestones without write a
   expect(screen.getByRole("button", { name: "editProgram" })).toBeTruthy();
   await screen.findByRole("heading", { name: second.title });
   expect(screen.getByRole("progressbar", { name: "Empty milestone" }).value).toBe(0);
+  expect(screen.queryByRole("combobox", { name: "cycle" })).toBeNull();
   expect(screen.getByRole("combobox").value).toBe("1");
   fireEvent.change(screen.getByRole("combobox"), { target: { value: "9" } });
   expect((await screen.findByRole("combobox")).value).toBe("9");
@@ -99,6 +100,9 @@ it("keeps upcoming plans in a gap and remembers each tab's page within the cycle
   render(<MemoryRouter initialEntries={["/supervisor/programs?training_program_id=1"]}><ProgramsPage /></MemoryRouter>);
   await screen.findByRole("heading", { name: "Plan 1" });
   expect(screen.getByText("noActivePlan")).toBeTruthy();
+  const picker = () => screen.getByRole("combobox", { name: "cycle" });
+  expect(screen.getByRole("tablist").nextElementSibling.contains(picker())).toBe(true);
+  expect(screen.getByRole("tabpanel").previousElementSibling.contains(picker())).toBe(true);
   const next = () => fireEvent.click(screen.getByRole("button", { name: "pagination.next" }));
   const tab = name => fireEvent.click(screen.getByRole("tab", { name }));
   next();
@@ -112,8 +116,10 @@ it("keeps upcoming plans in a gap and remembers each tab's page within the cycle
   await screen.findByRole("heading", { name: "Plan 5" });
   tab("previousPlans");
   await screen.findByRole("heading", { name: "Plan 10" });
-  fireEvent.change(screen.getByRole("combobox", { name: "cycle" }), { target: { value: "2" } });
-  await screen.findByText("noActivePlan");
-  tab("previousPlans");
+  fireEvent.change(picker(), { target: { value: "2" } });
   await screen.findByText("noPreviousPlans");
+  expect(picker().value).toBe("2");
+  tab("currentUpcoming");
+  await screen.findByText("noActivePlan");
+  expect(picker().value).toBe("2");
 });

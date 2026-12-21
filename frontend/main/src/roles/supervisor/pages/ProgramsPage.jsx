@@ -25,10 +25,10 @@ import useProgramQuery from "./useProgramQuery";
 import styles from "./ProgramsPage.module.css";
 
 async function listPrograms(key, config) {
-  const { data, can_create, cycles = [], cycle_id } = await getMyProgramApi({
+  const { data, can_create, cycles = [], cycle_id, cycle } = await getMyProgramApi({
     ...config, params: Object.fromEntries(new URLSearchParams(key)),
   });
-  return { data: { list: data, canCreate: can_create, cycles, cycle: cycles.find(c => c.id === cycle_id) } };
+  return { data: { list: data, canCreate: can_create, cycles, cycle: cycle ?? cycles.find(c => c.id === cycle_id) } };
 }
 
 function ProgramCard({ item, cycle, reloadPrograms }) {
@@ -211,16 +211,18 @@ export default function ProgramsPage() {
         </div>
       ) : programs.loading ? <Loading /> : (
         <>
+          <TabBar label={t("programs")} prefix="plans" panelId="plans-panel" selected={tab} select={switchTab}
+            tabs={[{ id: "current", text: t("currentUpcoming") }, { id: "previous", text: t("previousPlans") }]} />
           {cycles.length > 1 && <Field label={t("cycle")}>
             <Select value={cycle?.id} onChange={event => {
               setLastSelection({});
-              setParams({ training_program_id: event.target.value });
+              setParams({ training_program_id: event.target.value, tab });
             }}>
+              {cycle && !cycles.some(item => item.id === cycle.id) &&
+                <option value={cycle.id} hidden disabled>{cycle.name}</option>}
               {cycles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
             </Select>
           </Field>}
-          <TabBar label={t("programs")} prefix="plans" panelId="plans-panel" selected={tab} select={switchTab}
-            tabs={[{ id: "current", text: t("currentUpcoming") }, { id: "previous", text: t("previousPlans") }]} />
           <section id="plans-panel" role="tabpanel" aria-labelledby={`plans-tab-${tab}`} className={layout.stack}>
             {tab === "current" && !active && (
               <div className={styles.empty}><Layers3 aria-hidden="true" /><p>{t("noActivePlan")}</p></div>
