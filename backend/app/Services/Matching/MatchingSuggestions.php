@@ -26,10 +26,9 @@ final class MatchingSuggestions
         $domain = self::DOMAINS[$case->rule];
         $evidence = $detail['evidence'];
         // Only the scrubbed declaration and this rule's requirement, never CV prose.
-        $terms = array_merge((array) $evidence['required'], (array) $evidence['declared']);
-        $terms = array_slice(array_values(array_unique(array_filter($terms, static fn ($term) =>
-            is_string($term) && preg_match('/^[a-zA-Z\p{Arabic} .+#&()-]{1,100}$/uD', $term)
-        ))), 0, 32);
+        $terms = collect((array) $evidence['required'])->concat((array) $evidence['declared'])
+            ->filter(static fn ($term) => is_string($term) && preg_match('/^[a-zA-Z\p{Arabic} .+#&()-]{1,100}$/uD', $term))
+            ->uniqueStrict()->take(32)->values()->all();
         $registry = $detail['registry_version'];
         try {
             $response = app(MatchingServiceClient::class)->suggestions([
