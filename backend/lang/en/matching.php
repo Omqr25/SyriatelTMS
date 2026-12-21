@@ -12,7 +12,7 @@ return [
     'review_stale' => 'The case or its evidence has changed. Refresh the assessment before deciding.',
     'review_saved' => 'Review saved for this rule only. No seat was reserved.',
     'review_invalid' => 'Provide the current case version, fingerprint and a reason of up to 500 characters.',
-    'review_page_invalid' => 'Choose a positive page number and a page size from 1 to 100.',
+    'review_page_invalid' => 'Check the review filters, page number and page size (1–100).',
     'program_unavailable' => 'This cycle is no longer available for review.',
     'applications_pending' => 'Wait for all pending CVs to finish processing before generating placements.',
     'lock_inputs_changed' => 'The applicant or position changed. Review the placement and try again.',

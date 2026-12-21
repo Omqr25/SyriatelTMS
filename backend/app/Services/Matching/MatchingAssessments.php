@@ -16,10 +16,24 @@ use Illuminate\Support\Facades\DB;
 
 final class MatchingAssessments
 {
+    public static function queueVisible(int $programId): bool
+    {
+        return config('services.matching.review_programs') !== null && self::enabled($programId);
+    }
+
+    private static function enabled(int $programId): bool
+    {
+        // An unset allowlist preserves the Phase 3 API without enabling the dashboard.
+        $programs = config('services.matching.review_programs');
+
+        return app()->environment('local', 'development', 'testing', 'test')
+            && config('services.matching.shadow_enabled')
+            && ($programs === null || in_array((string) $programId, array_map('trim', explode(',', (string) $programs)), true));
+    }
+
     public function authorize(int $programId, int $actor, bool $write): TrainingProgram
     {
-        if (! app()->environment('local', 'development', 'testing', 'test')
-            || ! config('services.matching.shadow_enabled')) {
+        if (! self::enabled($programId)) {
             throw new AllocationProblem('matching_disabled', 404);
         }
         $program = TrainingProgram::query()->when($write, fn ($q) => $q->lockForUpdate())->findOrFail($programId);

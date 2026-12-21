@@ -81,3 +81,7 @@ See the [Phase 3 contract and recovery guide](../../docs/matching-phase-3.md)
 for the synthetic review workflow. Migrate before updating Laravel and restart
 the matching worker. The review API uses the existing shadow switch, off by
 default. Placement generation, admission and lock confirmation remain independent.
+
+The [Phase 4 HR queue and test log](../../docs/matching-phase-4.md) explains
+how to restrict the dashboard to synthetic cycles with `MATCHING_REVIEW_PROGRAMS`.
+Leave the shadow switch off in production.

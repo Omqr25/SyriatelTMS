@@ -29,9 +29,19 @@ final class MatchingReviewController extends Controller
 
     public function index(Request $request, int $program): JsonResponse
     {
-        $request->validate(['page' => 'integer|min:1', 'per_page' => 'integer|between:1,100'], ['*' => __('matching.review_page_invalid')]);
+        $search = $request->isMethod('post');
+        if ($search && ! MatchingAssessments::queueVisible($program)) {
+            return $this->problem(new AllocationProblem('matching_disabled', 404));
+        }
+        $filters = $request->validate([
+            'page' => 'integer|min:1', 'per_page' => 'integer|between:1,100',
+            'position_id' => 'nullable|integer|min:1',
+            'rule' => 'nullable|in:allowed_cities,min_gpa,min_year_of_study,requires_full_time_commitment,required_majors,must_have_keywords',
+            'status' => 'nullable|in:approved,declined,open',
+            'search' => 'nullable|string|max:100',
+        ], ['*' => __('matching.review_page_invalid')]);
         try {
-            $data = $this->reviews->listing($program, $request->user()->id, $request->integer('per_page', 50));
+            $data = $this->reviews->listing($program, $request->user()->id, $request->integer('per_page', 50), $search ? $filters : null);
 
             return $this->success($data, __('matching.assessment_'.$data['status']), $data['status'] === 'queued' ? 202 : 200);
         } catch (AllocationProblem $error) {

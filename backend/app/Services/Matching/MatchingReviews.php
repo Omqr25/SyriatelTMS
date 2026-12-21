@@ -9,9 +9,9 @@ final class MatchingReviews
 {
     public function __construct(private MatchingAssessments $assessments) {}
 
-    public function listing(int $programId, int $actor, int $perPage): array
+    public function listing(int $programId, int $actor, int $perPage, ?array $filters = null): array
     {
-        return DB::transaction(function () use ($programId, $actor, $perPage) {
+        return DB::transaction(function () use ($programId, $actor, $perPage, $filters) {
             $program = $this->assessments->authorize($programId, $actor, false);
             $latest = DB::table('matching_assessments')->where('program_id', $programId)->latest('id')->first();
             if (! $latest) {
@@ -51,9 +51,14 @@ final class MatchingReviews
                 throw new AllocationProblem('assessment_failed', 409);
             }
             $counts['affected_applicants'] = count($affected);
-            $page = $this->cases($latest->id)->orderBy('c.id')->paginate($perPage, [
-                'c.*', 'p.application_id', 'p.position_id',
-            ]);
+            $query = $this->cases($latest->id);
+            $columns = ['c.*', 'p.application_id', 'p.position_id'];
+            if ($filters !== null) {
+                $this->filterQueue($query, $programId, $filters);
+                $columns = [...$columns, 'a.full_name as applicant', 'pos.title as position_title',
+                    'r.position_title as last_suggestion'];
+            }
+            $page = $query->orderBy('c.id')->paginate($perPage, $columns);
             foreach ($page as $case) {
                 $case->keyword_index = $case->keyword_index === -1 ? null : $case->keyword_index;
                 $case->pair_status = $this->outcome($groups[$case->pair_id]->pluck('status')->all());
@@ -64,6 +69,29 @@ final class MatchingReviews
                 'total' => $page->total(), 'per_page' => $page->perPage(),
             ]];
         });
+    }
+
+    private function filterQueue(Builder $query, int $programId, array $filters): void
+    {
+        $run = DB::table('allocation_runs')->where('program_id', $programId)
+            ->where('status', 'completed')->max('id');
+        $query->join('applications as a', 'a.id', '=', 'p.application_id')
+            ->join('positions as pos', 'pos.id', '=', 'p.position_id')
+            ->leftJoin('allocation_results as r', fn ($join) => $join->on('r.application_id', '=', 'p.application_id')
+                ->where('r.run_id', $run))
+            ->where('a.training_program_id', $programId)->where('pos.training_program_id', $programId);
+        foreach (['position_id' => 'p.position_id', 'rule' => 'c.rule', 'status' => 'c.status'] as $key => $column) {
+            if (isset($filters[$key])) {
+                $query->where($column, $filters[$key]);
+            }
+        }
+        if (isset($filters['search'])) {
+            $query->where(function ($q) use ($filters) {
+                foreach (['a.full_name', 'a.academic_major', 'a.field_of_study', 'pos.title'] as $column) {
+                    $q->orWhereRaw("INSTR(LOWER($column), LOWER(?)) > 0", [$filters['search']]);
+                }
+            });
+        }
     }
 
     private function cases(int $assessmentId): Builder
@@ -109,6 +137,7 @@ final class MatchingReviews
                 $sibling = $siblings->where('rule', $rule['rule'])->sole('keyword_index', $rule['keyword_index'] ?? -1);
                 if ($sibling->id === $caseId) {
                     $case->evidence_source = $rule['evidence_source'];
+                    $case->review_reason = $rule['reason'];
                 }
                 $rule['case_id'] = $sibling->id;
                 $rule['resolution'] = $sibling->status;
