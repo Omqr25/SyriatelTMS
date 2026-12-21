@@ -53,8 +53,10 @@ class AnnoncementController extends Controller
     public function getSentByMe(Request $request, bool $current = false)
     {
         $announcements = $this->annoncementService->getSentByMe($request->user(), $current);
-        return $this->success(AnnouncemntResource::collection($announcements));
-
+        return AnnouncemntResource::collection($announcements)->additional([
+            'message' => 'Success',
+            'sending_context' => $this->annoncementService->sendingContext(),
+        ])->response();
     }
 
 }

@@ -1,7 +1,9 @@
 import { ArrowRight, CalendarDays, ClipboardList, Megaphone, Users } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import Button from "../ui/Button";
+import Modal from "../ui/Modal";
 import styles from "./ListingCard.module.css";
 
 export function ListingAction({ to, children, ...props }) {
@@ -43,21 +45,46 @@ export function ListingCard({ survey = false, title, description, metadata, menu
   );
 }
 
-export function AnnouncementCard({ announcement, dateFormat, audience, menu, status, deadline, primaryAction }) {
+export function AnnouncementCard({ title, menu, onOpen }) {
+  const { t } = useTranslation("hr");
+  const titleId = useId();
+  return (
+    <article className={`${styles.card} ${styles.announcement}`}>
+      <div className={styles.content}>
+        <span className={styles.icon}><Megaphone size={24} aria-hidden="true" /></span>
+        <div className={styles.body}>
+          <h4 id={titleId}><bdi>{title}</bdi></h4>
+        </div>
+      </div>
+      <div className={styles.announcementActions}>
+        <ListingAction aria-haspopup="dialog" aria-describedby={titleId} onClick={onOpen}>
+          {t("announcements.open")}
+        </ListingAction>
+        {menu}
+      </div>
+    </article>
+  );
+}
+
+export function AnnouncementDetailsDialog({ announcement, dateFormat, audience, status, deadline, surveyAction, onClose }) {
   const { t } = useTranslation("hr");
   const { title, description, publisher, created_at, updated_at, announced_at } = announcement;
   const published = created_at && dateFormat ? dateFormat.format(new Date(created_at)) : announced_at;
   return (
-    <ListingCard title={title} description={description} menu={menu} primaryAction={primaryAction} metadata={<>
-      {publisher?.name && <span className={styles.sender}><Users size={17} aria-hidden="true" /><bdi>{publisher.name}</bdi></span>}
-      {audience && <span>{audience}</span>}
-    </>} footer={<>
-      {published && <ListingDate>{t("announcements.published")} <time dateTime={created_at}>{published}</time></ListingDate>}
-      {dateFormat && updated_at && updated_at !== created_at && (
-        <ListingDate>{t("announcements.updated")} <time dateTime={updated_at}>{dateFormat.format(new Date(updated_at))}</time></ListingDate>
-      )}
-      {status}
-      {deadline}
-    </>} />
+    <Modal title={title} onClose={onClose} dialogClassName={styles.announcementDialog} footer={surveyAction}>
+      <div className={styles.announcementDetails}>
+        <p className={styles.description}><bdi>{description}</bdi></p>
+        <div className={styles.metadata}>
+          {publisher?.name && <span className={styles.sender}><Users size={17} aria-hidden="true" /><bdi>{publisher.name}</bdi></span>}
+          {audience && <span><bdi>{audience}</bdi></span>}
+          {published && <ListingDate>{t("announcements.published")} <time dateTime={created_at}>{published}</time></ListingDate>}
+          {dateFormat && updated_at && updated_at !== created_at && (
+            <ListingDate>{t("announcements.updated")} <time dateTime={updated_at}>{dateFormat.format(new Date(updated_at))}</time></ListingDate>
+          )}
+          {status}
+          {deadline}
+        </div>
+      </div>
+    </Modal>
   );
 }

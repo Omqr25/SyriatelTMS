@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 export default function useAnnouncements(loadAnnouncements, publishAnnouncement, revision = 0) {
   const { t } = useTranslation("hr");
   const [announcements, setAnnouncements] = useState([]);
+  const [sendingContext, setSendingContext] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadingCreate, setLoadingCreate] = useState(false);
   const pending = useRef(false);
@@ -12,8 +13,11 @@ export default function useAnnouncements(loadAnnouncements, publishAnnouncement,
 
   useEffect(() => {
     let active = true;
-    loadAnnouncements().then(({ data }) => {
-      if (active) setAnnouncements(data);
+    loadAnnouncements().then(({ data, sending_context }) => {
+      if (active) {
+        setAnnouncements(data);
+        setSendingContext(sending_context ?? null);
+      }
     }).catch((error) => {
       if (active && initialLoad.current) toast.error(error.response?.data?.message || error.message);
     }).finally(() => {
@@ -51,5 +55,5 @@ export default function useAnnouncements(loadAnnouncements, publishAnnouncement,
     );
   }
 
-  return { announcements, loading, loadingCreate, sendAnnouncement, mutateAnnouncement };
+  return { announcements, sendingContext, loading, loadingCreate, sendAnnouncement, mutateAnnouncement };
 }

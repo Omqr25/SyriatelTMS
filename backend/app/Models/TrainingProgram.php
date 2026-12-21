@@ -107,11 +107,18 @@ class TrainingProgram extends Model
         return $query->whereNull('drafted_at')->whereNull('archived_at');
     }
 
-    public function scopeOperational(Builder $query): Builder
+    public function scopeOperational(Builder $query, ?string $date = null): Builder
     {
         return $query->visible()
             ->whereNull('completed_on')
-            ->where('end_date', '>=', today(self::TIMEZONE)->toDateString());
+            ->where('end_date', '>=', $date ?? today(self::TIMEZONE)->toDateString());
+    }
+
+    public function scopeInProgress(Builder $query): Builder
+    {
+        $today = today(self::TIMEZONE)->toDateString();
+
+        return $query->operational($today)->whereDate('start_date', '<=', $today);
     }
 
     public function lifecyclePhase(): TrainingProgramPhase

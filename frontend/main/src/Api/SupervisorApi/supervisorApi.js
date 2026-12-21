@@ -136,8 +136,10 @@ export const createReEvaluationApi = async (id, body, locale) => {
   return response.data;
 };
 
-export const sendAnnouncementsSupervisorApi = async (body) => {
-  const response = await api.post("announcement/trainerSendAnnouncement", body);
+export const sendAnnouncementsSupervisorApi = async ({ training_program_id, ...body }) => {
+  const response = await api.post("announcement/trainerSendAnnouncement", body, {
+    headers: { "X-Training-Program": training_program_id },
+  });
   return response.data;
 };
 

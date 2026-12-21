@@ -6,13 +6,13 @@ use App\Enums\TrainingProgramOperation;
 use App\Services\Training\CurrentProgramRecords;
 use App\Services\Training\ProgramLifecycleGuard;
 use App\Services\Training\ProgramWorkspace;
-use App\Services\Training\TrainingProgramService;
 use App\Exceptions\ProgramLifecycleConflict;
 use App\Enums\TraineeStatus;
 use App\Enums\UserStatus;
 use App\Models\Announcement;
 use App\Models\AnnouncementAudience;
 use App\Models\Notification;
+use App\Models\TrainingProgram;
 use App\Models\Notified;
 use App\Models\User;
 use App\Services\Notification\InboxPublisher;
@@ -54,14 +54,44 @@ class AnnoncementService
             ->pluck('id');
     }
 
+    public function sendingContext(): array
+    {
+        $programs = TrainingProgram::inProgress()
+            ->limit(2)
+            ->get(['id', 'name']);
+
+        return [
+            'program' => $programs->count() === 1 ? $programs->first()->only(['id', 'name']) : null,
+            'blocked_reason' => match ($programs->count()) {
+                0 => 'no_active_program',
+                1 => null,
+                default => 'multiple_in_progress',
+            },
+        ];
+    }
+
+    private function currentSendingProgramId(): ?int
+    {
+        $context = $this->sendingContext();
+        abort_if($context['blocked_reason'] === 'multiple_in_progress', 409, __('announcements.sending_unavailable'));
+
+        return $context['program']['id'] ?? null;
+    }
+
     private function createAndNotify(User $sender, array $data, ?int $trainerId = null): Announcement
     {
         return DB::transaction(function () use ($sender, $data, $trainerId) {
             $departmentId = isset($data['department_id']) ? (int) $data['department_id'] : null;
-            $selected = ProgramWorkspace::selected() ?? app(TrainingProgramService::class)->currentTrainingProgram();
-            abort_unless($selected, 422, __('announcements.no_recipients'));
-            $program = app(ProgramLifecycleGuard::class)->lock($selected->id);
-            app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Train);
+            $currentId = $this->currentSendingProgramId();
+            $targetId = ProgramWorkspace::requestedId() ?? $currentId;
+            abort_if($targetId === null, 422, __('announcements.no_active_program'));
+
+            $lifecycle = app(ProgramLifecycleGuard::class);
+            $program = $lifecycle->lock($targetId);
+            $lifecycle->ensureAllowed($program, TrainingProgramOperation::Train);
+            if ($program->id !== $currentId) {
+                throw new ProgramLifecycleConflict('PROGRAM_CONTEXT_MISMATCH');
+            }
             $recipientIds = $this->eligibleRecipients($program->id, $trainerId, $departmentId);
             abort_if($recipientIds->isEmpty(), 422, __('announcements.no_recipients'));
 
@@ -87,6 +117,9 @@ class AnnoncementService
             $announcement->fill($data);
             if (! $announcement->isDirty()) {
                 return $announcement->load(['publisher', 'department'])->loadCount('audiences');
+            }
+            if ($announcement->training_program_id !== $this->currentSendingProgramId()) {
+                throw new ProgramLifecycleConflict('PROGRAM_CONTEXT_MISMATCH');
             }
 
             $eligible = $this->eligibleRecipients($announcement->training_program_id, departmentId: $announcement->department_id);

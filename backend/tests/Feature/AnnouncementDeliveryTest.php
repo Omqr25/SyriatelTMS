@@ -6,6 +6,7 @@ use App\Enums\ApplicationStatus;
 use App\Enums\TraineeStatus;
 use App\Enums\TrainingProgramStatus;
 use App\Jobs\DeliverInboxPush;
+use App\Models\Announcement;
 use App\Models\Application;
 use App\Models\Department;
 use App\Models\Notification;
@@ -15,6 +16,7 @@ use App\Models\Trainer;
 use App\Models\TrainingProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Bus;
 use Tests\TestCase;
 
@@ -79,6 +81,67 @@ class AnnouncementDeliveryTest extends TestCase
         $this->actingAs($inactive, 'api')->getJson('/api/v1/notification/myNotifications')
             ->assertOk()->assertJsonCount(0, 'data');
         Bus::assertDispatchedTimes(DeliverInboxPush::class, 3);
+    }
+
+    public function test_both_senders_require_an_unambiguous_in_progress_program(): void
+    {
+        $this->travelTo(Carbon::parse('2030-07-12 22:00:00', 'UTC'));
+        $hr = $this->userWithRole('HR');
+        $supervisor = $this->userWithRole('SUPERVISOR');
+        $trainer = Trainer::factory()->forUser($supervisor)->forDepartment(Department::factory()->create())->create();
+        $dates = [
+            'application_start_date' => '2030-06-01', 'application_end_date' => '2030-06-20',
+            'start_date' => '2030-07-01', 'end_date' => '2030-07-13',
+        ];
+        $active = TrainingProgram::factory()->create($dates);
+        $overlap = TrainingProgram::factory()->create($dates);
+        $registration = TrainingProgram::factory()->create([
+            'application_start_date' => '2030-07-12', 'application_end_date' => '2030-07-14',
+            'start_date' => '2030-07-20', 'end_date' => '2030-08-20',
+        ]);
+        $this->enroll($active, $trainer);
+        $this->enroll($overlap, $trainer);
+
+        $senders = [
+            [$hr, 'hrSendAnnouncement', '/api/v1/hr/current/announcements'],
+            [$supervisor, 'trainerSendAnnouncement', self::API.'getSentByMe'],
+        ];
+        foreach ($senders as [$sender, $action, $list]) {
+            $this->actingAs($sender, 'api')->getJson($list)->assertOk()
+                ->assertJsonPath('sending_context.program', null)
+                ->assertJsonPath('sending_context.blocked_reason', 'multiple_in_progress');
+            $this->postJson(self::API.$action, self::CONTENT)->assertConflict();
+            $this->postJson(self::API.$action, self::CONTENT, ['X-Training-Program' => (string) $active->id])->assertConflict();
+        }
+        $this->assertDatabaseCount('announcements', 0);
+        $this->assertDatabaseCount('notifications', 0);
+        $existing = Announcement::factory()->for($hr, 'publisher')->for($active)->create(self::CONTENT);
+        $this->actingAs($hr, 'api')->putJson(self::API.$existing->id, array_replace(self::CONTENT, ['title' => 'Changed']))
+            ->assertConflict();
+        $this->assertSame(self::CONTENT['title'], $existing->fresh()->title);
+        Bus::assertNothingDispatched();
+
+        $overlap->update(['end_date' => '2030-07-12']);
+        foreach ($senders as [$sender, $action, $list]) {
+            $this->actingAs($sender, 'api')->getJson($list)->assertOk()
+                ->assertJsonPath('sending_context.program.id', $active->id)
+                ->assertJsonPath('sending_context.blocked_reason', null);
+            $this->postJson(self::API.$action, self::CONTENT, ['X-Training-Program' => (string) $registration->id])
+                ->assertConflict()->assertJsonPath('code', 'INVALID_PROGRAM_PHASE');
+            $this->postJson(self::API.$action, self::CONTENT, ['X-Training-Program' => (string) $active->id])
+                ->assertOk()->assertJsonPath('data.training_program_id', $active->id)
+                ->assertJsonPath('data.audiences_count', 1);
+        }
+
+        $this->travel(24)->hours();
+        foreach ($senders as [$sender, $action, $list]) {
+            $this->actingAs($sender, 'api')->getJson($list)->assertOk()
+                ->assertJsonPath('sending_context.blocked_reason', 'no_active_program');
+            $this->postJson(self::API.$action, self::CONTENT)->assertUnprocessable();
+            $this->postJson(self::API.$action, self::CONTENT, ['X-Training-Program' => (string) $active->id])
+                ->assertConflict()->assertJsonPath('code', 'PROGRAM_COMPLETED');
+        }
+        $this->assertDatabaseCount('announcements', 3);
     }
 
     public function test_empty_audience_returns_an_error_without_creating_an_announcement_or_notification(): void

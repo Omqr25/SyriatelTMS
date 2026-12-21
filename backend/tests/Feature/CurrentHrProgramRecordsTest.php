@@ -108,6 +108,9 @@ class CurrentHrProgramRecordsTest extends TestCase
 
         $post = '/api/v1/announcement/hrSendAnnouncement';
         $content = ['title' => 'Schedule update', 'description' => 'Training begins at 9.'];
+        $this->postJson($post, $content, ['X-Training-Program' => (string) $current[2]->id])
+            ->assertConflict();
+        $current[3]->update(['end_date' => '2030-07-12']);
         $this->postJson($post, $content, ['X-Training-Program' => (string) $current[1]->id])
             ->assertConflict()->assertJsonPath('code', 'INVALID_PROGRAM_PHASE');
         $created = $this->postJson($post, $content, ['X-Training-Program' => (string) $current[2]->id])
