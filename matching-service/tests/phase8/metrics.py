@@ -123,3 +123,28 @@ def outcomes(card, ranking, assigned, reason):
             for name in ("capacity_full", "below_threshold", "all_ineligible", "needs_ocr", "failed")
         },
     }
+
+
+def paired_documents(english, arabic):
+    """Compare corresponding profiles only where both denominators apply."""
+    if english.keys() != arabic.keys():
+        raise ValueError("Mismatched paired profiles")
+    report = {}
+    for name in ("top1", "top3", "coverage", "acceptable_placeable", "correct_nonplacement"):
+        pairs = Counter(
+            (row[name][0], arabic[key][name][0])
+            for key, row in english.items()
+            if row[name][1] and arabic[key][name][1]
+        )
+        n = pairs.total()
+        both = pairs[True, True]
+        en = pairs[True, False]
+        ar = pairs[False, True]
+        report[name] = {
+            "en": interval(both + en, n),
+            "ar": interval(both + ar, n),
+            "en_only": interval(en, n),
+            "ar_only": interval(ar, n),
+            "absolute_gap_pp": round(100 * abs(en - ar) / n, 2) if n else None,
+        }
+    return report

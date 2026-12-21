@@ -19,6 +19,7 @@ from tests.unit.test_suggestions import Encoder
 
 
 def test_project_groups_and_reference_counts():
+    assert set(SPLITS["holdout"]).isdisjoint({"planning", "reliability", "dispatch", "reporting"})
     assert not set(SPLITS["development"]) & set(SPLITS["holdout"])
     roles = positions(evaluation.OfflineEncoder())
     assert len({p.position_id for p in roles}) == 20
@@ -68,7 +69,7 @@ def test_unknown_review_is_at_risk_in_both_directions():
 
 def test_real_ingestion_and_both_solves_on_development_subset(monkeypatch):
     sample = list(cards("development"))[:10]
-    monkeypatch.setattr(evaluation, "cards", lambda split: sample)
+    monkeypatch.setattr(evaluation, "cards", lambda split, **kw: list(cards(split, **kw))[:10])
     monkeypatch.setattr(settings, "EXTRACTION_LLM_BASE_URL", None)
     observation = metrics.Observation(language="en", seconds=90)
     report = asyncio.run(
@@ -93,8 +94,14 @@ def test_real_ingestion_and_both_solves_on_development_subset(monkeypatch):
         assert set(stages["aliases_preview"]["overall"]) == {"top1", "top3"}
         assert stages["reviewed"]["overall"]["unauthorized_assignments"][0] == 0
         assert stages["reviewed"]["overall"]["coverage"][1] == 8
+        assert stages["reviewed"] == stages["reviewed_default"]
     assert report["parsed"]["reviewed"]["overall"]["top1"][1] == 7
     assert report["structured"]["reviewed"]["overall"]["top1"][1] == 8
+    assert report["paired_documents"]["top1"]["en"][1] == 7
+    for language in ("en", "ar"):
+        checks = report["paired_checks"][language]
+        assert checks["extraction"]["completed"][:2] == [9, 10]
+        assert checks["reviewed"]["unauthorized_assignments"][0] == 0
     assert sample[0].key not in json.dumps(report)
     assert sample[1].metadata.major not in json.dumps(report)
     monkeypatch.setattr(settings, "EXTRACTION_LLM_BASE_URL", "https://example.invalid")
@@ -161,3 +168,73 @@ def test_cli_freezes_configuration_and_reserves_holdout_once(monkeypatch, tmp_pa
     with pytest.raises(SystemExit):
         main(args + ["holdout"])
     assert called == ["development", "holdout"]
+
+
+@pytest.mark.parametrize("language", ["en", "ar", "bilingual"])
+def test_labelled_development_pdfs_preserve_exact_fields(language):
+    from app.services.extractor import extract_with_heading_fallback
+    from app.services.parser import parse_cv, scrub_pii
+
+    card = next(
+        c for c in cards("development") if c.pdf and not c.scan and c.language == language and c.truth.skills
+    )
+    name, data = card.document()
+    parsed = extract_with_heading_fallback(scrub_pii(parse_cv(data, name).markdown))
+    assert parsed.model_dump(exclude={"cv_completeness_score"}) == card.truth.model_dump(
+        exclude={"cv_completeness_score"}
+    )
+
+
+def test_damaged_pdf_never_invents_glyphs(monkeypatch):
+    from app.services import parser
+
+    card = next(c for c in cards("development") if c.pdf and not c.scan and c.language == "ar")
+    name, data = card.document()
+    monkeypatch.setattr(parser, "_arabic_glyphs", lambda *args: {})
+    assert "�" in parser.parse_cv(data, name).markdown
+
+
+def test_language_probes_keep_application_and_seats_comparable():
+    for split in SPLITS:
+        for original, en, ar in zip(
+            cards(split), cards(split, document_language="en"), cards(split, document_language="ar"), strict=True
+        ):
+            assert en.language == "en" and ar.language == "ar"
+            assert en.truth != ar.truth
+            for translated in (en, ar):
+                assert replace(translated, language=original.language, truth=original.truth) == original
+
+    card = next(cards("development"))
+    (pid,) = card.acceptable
+    hit = metrics.outcomes(card, [pid], pid, None)
+    miss = metrics.outcomes(card, [], None, "below_threshold")
+    scan = metrics.outcomes(card, None, None, "needs_ocr")
+    stats = metrics.paired_documents({1: hit, 2: scan}, {1: miss, 2: hit})
+    assert stats["top1"]["absolute_gap_pp"] == 100
+    assert stats["top1"]["en_only"][:2] == [1, 1]
+    assert stats["coverage"]["ar_only"][:2] == [1, 2]
+    assert stats["coverage"]["absolute_gap_pp"] == 0
+    assert stats["correct_nonplacement"]["absolute_gap_pp"] is None
+    with pytest.raises(ValueError, match="Mismatched"):
+        metrics.paired_documents({1: hit}, {2: hit})
+
+
+def test_experimental_threshold_does_not_change_default_comparison():
+    from app.schemas.assessment import AssessmentCandidate
+    from app.services.embedder import build_candidate_vectors
+
+    model = evaluation.OfflineEncoder()
+    card = list(cards("development"))[1]
+    candidate = AssessmentCandidate(
+        candidate_id=card.key,
+        metadata=card.metadata,
+        parsed_cv=card.truth,
+        vectors=build_candidate_vectors(card.metadata, card.truth, model),
+    )
+    args = ([candidate], positions(model), {card.key: card}, {}, model, ScoringWeights())
+    default, _ = evaluation.evaluate_path(*args, 0.45)
+    experiment, _ = evaluation.evaluate_path(*args, 1.0)
+    for name in ("baseline", "aliases_preview", "reviewed_default"):
+        assert default[name] == experiment[name]
+    assert experiment["reviewed_default"]["overall"]["top1"][:2] == [1, 1]
+    assert experiment["reviewed"]["overall"]["top1"][:2] == [0, 1]

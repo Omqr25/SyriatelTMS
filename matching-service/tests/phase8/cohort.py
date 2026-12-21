@@ -14,7 +14,7 @@ from app.services.embedder import build_position_vectors
 # Freeze whole project families, including all related document variants.
 SPLITS = {
     "development": ["billing", "inventory", "routing", "training", "energy", "traffic"],
-    "holdout": ["planning", "reliability", "dispatch", "reporting"],
+    "holdout": ["telemetry", "scheduling", "metering", "provisioning"],
 }
 AR_PROJECTS = [
     "الفوترة",
@@ -23,10 +23,10 @@ AR_PROJECTS = [
     "التدريب",
     "الطاقة",
     "حركة المرور",
-    "التخطيط",
-    "الموثوقية",
-    "التوزيع",
-    "التقارير",
+    "القياس عن بعد",
+    "الجدولة",
+    "العدادات",
+    "تجهيز الخدمات",
 ]
 CITIES = ("damascus", "homs", "aleppo", "latakia")
 # English and Arabic project descriptions, core skills, preferred skill.
@@ -36,6 +36,13 @@ TRACKS = (
     ("RF planning", "تخطيط الشبكات الخليوية", ["LTE", "5G"], "MATLAB"),
     ("Cloud infrastructure", "البنية التحتية السحابية", ["Docker", "Linux"], "Terraform"),
     ("Frontend applications", "تطبيقات الموبايل", ["React", "TypeScript"], "Playwright"),
+)
+PAIRED_TITLES = (
+    "خدمات الواجهة الخلفية",
+    "تحليل البيانات",
+    "تخطيط الترددات الراديوية",
+    "البنية التحتية السحابية",
+    "تطبيقات الواجهة الأمامية",
 )
 HEADINGS = {
     "skills": ("Skills", "المهارات"),
@@ -126,7 +133,8 @@ class Card:
                 return "cv.pdf", scan.tobytes()
 
 
-def cards(split):
+def cards(split, *, document_language=None):
+    """For paired probes change only document language, retaining application metadata."""
     for batch, project in enumerate(SPLITS["development"] + SPLITS["holdout"]):
         if project not in SPLITS[split]:
             continue
@@ -135,7 +143,9 @@ def cards(split):
         for case in range(10):
             language = (["en"] * 4 + ["ar"] * 3 + ["bilingual"] * 3)[(case + batch) % 10]
             ar = language == "ar"
-            track = (case + 2 * batch) % 5
+            # New families rotate responsibilities and document formats independently.
+            variant = split == "holdout"
+            track = ((3 * case + batch + 1) if variant else (case + 2 * batch)) % 5
             title, arabic, skills, preferred = TRACKS[track]
             major = "الذكاء الاصطناعي" if ar else "A.I."
             unfamiliar = {
@@ -152,6 +162,10 @@ def cards(split):
                 technical_skills=[] if case == 5 else [python],
                 gpa={6: None, 7: 65, 8: 70}.get(case, 85),
             )
+            if document_language:
+                language = document_language
+                ar = language == "ar"
+                arabic = PAIRED_TITLES[track]
             sparse = case == 9
             education = "بكالوريوس هندسة معلوماتية" if ar else "Bachelor of Computer Science"
             experience = (
@@ -164,6 +178,24 @@ def cards(split):
                 if ar
                 else f"{title} for {project} using {preferred}"
             )
+            if variant:
+                experience = (
+                    f"شاركت في تصميم واختبار {arabic} مع فريق المشروع"
+                    if ar
+                    else f"Designed and tested {title} with the project team"
+                )
+                project_text = (
+                    f"تطوير {arabic} لدعم مشروع {AR_PROJECTS[batch]}"
+                    if ar
+                    else f"Implemented {title} to support {project} using {preferred}"
+                )
+            if document_language:
+                education = "بكالوريوس علوم الحاسوب" if ar else "Bachelor of Computer Science"
+                project_text = (
+                    f"مشروع {AR_PROJECTS[batch]} في مجال {arabic}"
+                    if ar
+                    else f"Project on {project} in the field of {title}"
+                )
             if language == "bilingual":
                 education = "بكالوريوس هندسة معلوماتية"
                 project_text += f" ضمن مشروع {AR_PROJECTS[batch]}"
@@ -172,7 +204,7 @@ def cards(split):
                 education_summary=education,
                 projects_summary=project_text,
                 experience_summary="" if sparse else experience,
-                languages=["العربية" if ar else "English"],
+                languages=[("الإنجليزية" if document_language else "العربية") if ar else "English"],
                 certifications=[] if sparse else [preferred],
                 cv_completeness_score=0.45 if sparse else 1.0,
             )
@@ -188,12 +220,12 @@ def cards(split):
                 admissible.remove(local[0])
             if case == 6:
                 decisions.update({(pid, "min_gpa"): "approved" for pid in local})
-            scan = (batch, case) in {(0, 0), (2, 3), (4, 4), (6, 4), (8, 1)}
+            scan = (batch, case) in {(0, 0), (2, 3), (4, 4), (7, 0), (9, 3)}
             yield Card(
                 language,
                 meta,
                 truth,
-                scan or case in (0, 1, 5, 6, 9),
+                scan or case in ((0, 2, 5, 8, 9) if variant else (0, 1, 5, 6, 9)),
                 scan,
                 frozenset({local[track]} & admissible),
                 frozenset(admissible),

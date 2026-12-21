@@ -257,3 +257,40 @@ def test_bounded_cv_conversion(monkeypatch):
     with pytest.raises(CVParsingError) as failure:
         convert_cv(content, "cv.docx")
     assert failure.value.cv_hash == hashlib.sha256(content).hexdigest()
+
+
+def test_pdf_plain_sections_preserve_values_and_redaction(monkeypatch):
+    from app.services.extractor import extract_with_heading_fallback
+
+    lines = ["Skills", "SQL, Pandas", "Languages", "English", "Experience", "team@example.com"]
+    markdown = "\n".join(f"# {line}" for line in lines)
+    monkeypatch.setitem(sys.modules, "pymupdf4llm", types.SimpleNamespace(to_markdown=lambda doc: markdown))
+    result = parse_cv(make_pdf("\n".join(lines)), "cv.pdf")
+    parsed = extract_with_heading_fallback(scrub_pii(result.markdown))
+    assert parsed.skills == ["SQL", "Pandas"]
+    assert parsed.languages == ["English"]
+    assert not parsed.experience_summary
+
+
+@pytest.mark.parametrize(
+    ("lines", "markdown"),
+    [
+        ("Skills\nSQL\nContact\nOther", "# Skills\nSQL\n# Contact\nOther"),
+        ("Skills\nSQL\nLanguages\nEnglish", "# Skills\nSQL\n# Languages"),
+        ("Skills\nSQL\nSkills\nPython", "# Skills\nSQL\n# Skills\nPython"),
+        ("Skills\nSQL\nProjects\nExperience", "# Skills\nSQL\n# Projects\n# Experience"),
+    ],
+)
+def test_pdf_ambiguous_sections_keep_layout(monkeypatch, lines, markdown):
+    monkeypatch.setitem(sys.modules, "pymupdf4llm", types.SimpleNamespace(to_markdown=lambda doc: markdown))
+    assert parse_cv(make_pdf(lines), "cv.pdf").markdown == markdown
+
+
+def test_pdf_columns_keep_layout(monkeypatch):
+    markdown = "# Skills\nSQL\n# Languages\nEnglish"
+    monkeypatch.setitem(sys.modules, "pymupdf4llm", types.SimpleNamespace(to_markdown=lambda doc: markdown))
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((72, 72), "Skills\nSQL")
+        page.insert_text((300, 72), "Languages\nEnglish")
+        assert parse_cv(pdf.tobytes(), "cv.pdf").markdown == markdown

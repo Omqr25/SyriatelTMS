@@ -3,6 +3,7 @@
 import asyncio
 import json
 from hashlib import sha256
+from importlib.metadata import version
 from pathlib import Path
 
 from app.core.config import settings
@@ -37,8 +38,13 @@ def configuration(model, weights, threshold):
     ]
     return {
         "source_sha256": sha256(b"".join(path.read_bytes() for path in sorted(sources))).hexdigest(),
-        "labels": "synthetic-v1, no independent HR labels",
+        "labels": "synthetic-v2, no independent HR labels",
         "groups": SPLITS,
+        "dependencies": {
+            name: version(name)
+            for name in ("PyMuPDF", "PyMuPDF4LLM", "python-docx", "numpy", "ortools", "sentence-transformers")
+        },
+        "control": {"weights": ScoringWeights().model_dump(), "threshold": 0.45},
         "cohort_sha256": sha256(Path(__file__).with_name("cohort.py").read_bytes()).hexdigest(),
         "scoring": "hybrid-v1" if weights == ScoringWeights() and threshold == 0.45 else "experiment",
         "weights": weights.model_dump(),

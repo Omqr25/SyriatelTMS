@@ -155,12 +155,7 @@ def evaluate_path(candidates, roles, references, skipped, model, weights, thresh
         registry_version=REGISTRY.version,
     )
     reviews, old, eligible, gates = compare(batch, references, model, observations)
-    baseline = AllocationSolveRequest(
-        candidates=candidates,
-        positions=roles,
-        weights=weights,
-        min_match_threshold=threshold,
-    )
+    baseline = AllocationSolveRequest(candidates=candidates, positions=roles)
     reviewed = ReviewedSolveRequest(
         **batch.model_dump(),
         weights=weights,
@@ -169,14 +164,20 @@ def evaluate_path(candidates, roles, references, skipped, model, weights, thresh
         locked_overrides=[],
         snapshot_version=sha256(batch.model_dump_json().encode()).hexdigest(),
     )
+    control = reviewed.model_copy(
+        update={"weights": baseline.weights, "min_match_threshold": baseline.min_match_threshold}
+    )
     final = reviewed_eligibility(batch, reviews, REGISTRY).eligibility_matrix
     report = {"eligibility": gates}
+    outcomes = {}
     for stage, mask, request, registry in (
         ("baseline", old, baseline, None),
         ("aliases_preview", eligible, None, REGISTRY),
+        ("reviewed_default", final, control, REGISTRY),
         ("reviewed", final, reviewed, REGISTRY),
     ):
-        scores = score_pairs(candidates, roles, weights, registry=registry)
+        scoring = request or baseline
+        scores = score_pairs(candidates, roles, scoring.weights, registry=registry)
         ranks = {
             c.candidate_id: [
                 p.position_id
@@ -184,7 +185,7 @@ def evaluate_path(candidates, roles, references, skipped, model, weights, thresh
                     i,
                     mask,
                     limit=3,
-                    min_score=threshold,
+                    min_score=scoring.min_match_threshold,
                 )
             ]
             for i, c in enumerate(candidates)
@@ -200,24 +201,16 @@ def evaluate_path(candidates, roles, references, skipped, model, weights, thresh
             row = metrics.outcomes(card, ranks.get(key), assigned.get(key), reasons.get(key))
             if request is None:
                 row = {name: row[name] for name in ("top1", "top3")}
+            if stage == "reviewed":
+                outcomes[key] = row
             rows.append((card.language, row))
         report[stage] = metrics.summarize(rows)
-    return report
+    return report, outcomes
 
 
-async def evaluate(split, model, weights, threshold, observations):
-    roles = positions(model)
-    references = {card.key: card for card in cards(split)}
-    structured, parsed, fields, skipped = [], [], [], {}
+async def documents(references, roles, model, weights, threshold, observations=()):
+    parsed, fields, skipped = [], [], {}
     for card in references.values():
-        structured.append(
-            AssessmentCandidate(
-                candidate_id=card.key,
-                metadata=card.metadata,
-                parsed_cv=card.truth,
-                vectors=build_candidate_vectors(card.metadata, card.truth, model),
-            )
-        )
         response = await ingest(card, model)
         fields.append((card.language, metrics.extraction(card, response)))
         if response.extraction_status != "completed":
@@ -231,8 +224,39 @@ async def evaluate(split, model, weights, threshold, observations):
                 vectors=response.vectors,
             )
         )
+    report, outcomes = evaluate_path(parsed, roles, references, skipped, model, weights, threshold, observations)
+    return metrics.summarize(fields), report, outcomes
+
+
+async def evaluate(split, model, weights, threshold, observations):
+    roles = positions(model)
+    references = {card.key: card for card in cards(split)}
+    structured = [
+        AssessmentCandidate(
+            candidate_id=card.key,
+            metadata=card.metadata,
+            parsed_cv=card.truth,
+            vectors=build_candidate_vectors(card.metadata, card.truth, model),
+        )
+        for card in references.values()
+    ]
+    control, _ = evaluate_path(structured, roles, references, {}, model, weights, threshold)
+    fields, parsed, _ = await documents(references, roles, model, weights, threshold, observations)
+    # Separate solves keep translations out of competition for the same seats.
+    paired, checks = {}, {}
+    for language in ("en", "ar"):
+        translated = {card.key: card for card in cards(split, document_language=language)}
+        extraction, report, paired[language] = await documents(translated, roles, model, weights, threshold)
+        checks[language] = {
+            "extraction": extraction["overall"],
+            "reviewed": report["reviewed"]["overall"],
+            "status": report["reviewed_status"],
+            "eligibility": report["eligibility"]["aliases"]["overall"],
+        }
     return {
-        "extraction": metrics.summarize(fields),
-        "structured": evaluate_path(structured, roles, references, {}, model, weights, threshold),
-        "parsed": evaluate_path(parsed, roles, references, skipped, model, weights, threshold, observations),
+        "extraction": fields,
+        "structured": control,
+        "parsed": parsed,
+        "paired_checks": checks,
+        "paired_documents": metrics.paired_documents(paired["en"], paired["ar"]),
     }
