@@ -74,3 +74,10 @@ and recovery. Existing placement generation and lock checks continue to use the 
 For synthetic bilingual comparisons see the [Phase 2 registry and recovery guide](../../docs/matching-phase-2.md).
 Only explicit shadow-v2 requests in development or test can use the sample registry.
 Laravel sends original labels and does not opt placement or lock requests into this experiment.
+
+## Eligibility review API
+
+See the [Phase 3 contract and recovery guide](../../docs/matching-phase-3.md)
+for the synthetic review workflow. Migrate before updating Laravel and restart
+the matching worker. The review API uses the existing shadow switch, off by
+default. Placement generation, admission and lock confirmation remain independent.

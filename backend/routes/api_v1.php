@@ -23,6 +23,7 @@ use App\Http\Controllers\Training\ApplicationFormController;
 use App\Http\Controllers\Training\EnglishScoreImportController;
 use App\Http\Controllers\Training\MatchingAllocationController;
 use App\Http\Controllers\Training\MatchingPositionController;
+use App\Http\Controllers\Training\MatchingReviewController;
 use App\Http\Controllers\Training\TrainingProgramController;
 use App\Http\Middleware\EnsureApiSessionIsCurrent;
 use App\Http\Middleware\UseRequestLocale;
@@ -236,6 +237,13 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                 ->where(['program' => '[0-9]+', 'run' => '[0-9]+', 'position' => '[0-9]+', 'application' => '[0-9]+'])
                 ->middleware(UseRequestLocale::class)
                 ->group(function () {
+                    Route::controller(MatchingReviewController::class)->group(function () {
+                        Route::post('assessments', 'store')->middleware('throttle:10,1,matching-assess-');
+                        Route::get('reviews', 'index');
+                        Route::get('reviews/{case}', 'show')->whereNumber('case');
+                        Route::post('reviews/{case}/{action}', 'decide')->whereNumber('case')
+                            ->whereIn('action', ['approve', 'decline', 'reopen']);
+                    });
                     Route::controller(MatchingAllocationController::class)->group(function () {
                         Route::get('runs', 'index');
                         Route::post('runs', 'store')->middleware('throttle:10,1,matching-run-');

@@ -13,6 +13,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use League\Flysystem\FilesystemException;
 
 class IngestApplicationCvJob implements ShouldQueue
@@ -203,7 +204,8 @@ class IngestApplicationCvJob implements ShouldQueue
                 return;
             }
 
-            $current->forceFill($attributes)->save();
+            // An identical re-extraction still starts a new evidence revision.
+            $current->forceFill([...$attributes, 'matching_revision' => (string) Str::uuid()])->save();
         }, 3);
     }
 }

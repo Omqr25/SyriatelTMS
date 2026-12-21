@@ -36,6 +36,11 @@ class MatchingServiceClient
             fn (PendingRequest $request) => $request->timeout(8)->retry(1, throw: false));
     }
 
+    public function assess(array $payload): array
+    {
+        return $this->json('/api/v1/allocations/assess', $payload);
+    }
+
     public function solve(array $payload): array
     {
         return $this->json('/api/v1/allocations/solve', $payload);
