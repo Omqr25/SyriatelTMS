@@ -367,15 +367,16 @@ class TrainingProgramManagementTest extends TestCase
     {
         $hr = $this->login();
         $draft = $this->createProgram(['draft' => true]);
+        $this->createProgram(['name' => 'Published Training', 'application_start_date' => '2030-03-10', 'application_end_date' => '2030-03-20', 'start_date' => '2030-04-01', 'end_date' => '2030-04-28']);
         $this->login('SUPERVISOR');
         $inactiveHr = $this->login();
         $inactiveHr->update(['status' => 'inactive']);
 
-        $this->travelTo(Carbon::parse('2030-01-02'));
+        $this->travelTo(Carbon::parse('2030-01-06'));
         $this->artisan('training-programs:remind-hr')->assertSuccessful();
         $this->assertDatabaseCount('notifications', 0);
 
-        $this->travelTo(Carbon::parse('2030-01-03'));
+        $this->travelTo(Carbon::parse('2030-01-07'));
         $this->artisan('training-programs:remind-hr')->assertSuccessful();
         $this->artisan('training-programs:remind-hr')->assertSuccessful();
         $notice = Notification::where('type', 'training_program_registration_reminder')->sole();
@@ -383,12 +384,22 @@ class TrainingProgramManagementTest extends TestCase
         $this->assertSame($draft->id, $notice->metadata['training_program_id']);
         $this->assertStringContainsString('publish', $notice->description);
         $this->assertSame([$hr->id], $notice->notified()->pluck('notified_id')->all());
+        Mail::assertNothingSent();
 
         $this->actingAs($hr, 'api');
         $this->putJson(self::API.'/'.$draft->id, ['application_start_date' => '2030-01-11'])->assertOk();
-        $this->travelTo(Carbon::parse('2030-01-04'));
+        $this->travelTo(Carbon::parse('2030-01-07 12:00:00'));
+        $this->artisan('training-programs:remind-hr')->assertSuccessful();
+        $this->assertDatabaseCount('notifications', 1);
+
+        $this->travelTo(Carbon::parse('2030-01-08'));
         $this->artisan('training-programs:remind-hr')->assertSuccessful();
         $this->assertDatabaseCount('notifications', 2);
+
+        $this->travelTo(Carbon::parse('2030-03-07'));
+        $this->artisan('training-programs:remind-hr')->assertSuccessful();
+        $this->assertDatabaseCount('notifications', 2);
+        Mail::assertNothingSent();
     }
 
     public function test_archive_preserves_records_and_restores_only_to_completed(): void
