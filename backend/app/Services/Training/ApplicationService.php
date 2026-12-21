@@ -253,6 +253,7 @@ class ApplicationService
                 ApplicationStatus::REJECTED->value,
                 ApplicationStatus::COMPLETED->value,
             ])->where(fn ($available) => $available->where('commitment', true)
+                ->when($current, fn ($query) => $query->orWhere('commitment', false))
                 ->orWhere(fn ($reused) => $reused->whereNull('commitment')->has('reassignment')))
                 ->where('previous_training', false));
 

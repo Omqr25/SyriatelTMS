@@ -26,6 +26,22 @@ class CurrentHrProgramRecordsTest extends TestCase
 {
     use AttendanceFixtures, RefreshDatabase;
 
+    public function test_current_applicants_include_both_commitment_answers_only_without_previous_training(): void
+    {
+        $this->travelTo(Carbon::parse('2030-07-12', 'UTC'));
+        $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api');
+        $applicants = Application::factory()->forProgram($this->program())->state(['status' => ApplicationStatus::PENDING]);
+        $yes = $applicants->create(['commitment' => true, 'previous_training' => false]);
+        $no = $applicants->create(['commitment' => false, 'previous_training' => false]);
+        $applicants->create(['commitment' => true, 'previous_training' => true]);
+        $applicants->create(['commitment' => false, 'previous_training' => true]);
+        $applicants->create(['commitment' => null, 'previous_training' => false]);
+
+        $ids = $this->getJson('/api/v1/hr/current/applicants')->assertOk()->json('data.*.id');
+        $this->assertEqualsCanonicalizing([$yes->id, $no->id], $ids);
+        $this->getJson('/api/v1/application')->assertOk()->assertJsonPath('data.*.id', [$yes->id]);
+    }
+
     public function test_operational_lists_include_concurrent_programs_and_keep_history_separate(): void
     {
         Bus::fake([DeliverInboxPush::class]);
