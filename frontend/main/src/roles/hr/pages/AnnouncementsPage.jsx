@@ -21,6 +21,10 @@ import {
 } from "../../../Api/HrApi/hrApi";
 import styles from "./AnnouncementsPage.module.css";
 
+const announcementDate = new Intl.DateTimeFormat("en-GB", {
+  day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Damascus",
+});
+
 function AnnouncementFormModal({
   editing,
   program,
@@ -145,8 +149,8 @@ export default function AnnouncementsPage() {
   const noActiveProgram = sendingContext?.blocked_reason === "no_active_program";
   const editing = activeDialog?.announcement;
   const allTrainees = t("common:audience.allTrainees");
-  const dateFormat = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: "short", timeStyle: "short", timeZone: "Asia/Damascus",
+  const timeFormat = new Intl.DateTimeFormat(i18n.language, {
+    timeStyle: "short", timeZone: "Asia/Damascus",
   });
 
   useEffect(() => {
@@ -240,7 +244,7 @@ export default function AnnouncementsPage() {
       {activeDialog?.type === "details" && (
         <AnnouncementDetailsDialog
           announcement={editing}
-          dateFormat={dateFormat}
+          formatDateTime={(date) => `${announcementDate.format(date)}, ${timeFormat.format(date)}`}
           audience={editing.survey_id ? t("traineeSurvey:managedAnnouncement") : editing.department_name || allTrainees}
           onClose={closeDialog}
         />

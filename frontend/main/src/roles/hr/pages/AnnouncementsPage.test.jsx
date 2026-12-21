@@ -13,7 +13,7 @@ vi.mock("../../../Api/SupervisorApi/supervisorApi");
 vi.mock("react-toastify", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("react-i18next", () => {
   const t = (key) => key;
-  return { useTranslation: () => ({ t, i18n: { language: "en-GB", dir: () => "ltr" } }) };
+  return { useTranslation: () => ({ t, i18n: { language: "en", dir: () => "ltr" } }) };
 });
 
 const announcement = {
@@ -101,8 +101,8 @@ it("prefills the announcement and replaces the saved card while preserving publi
   expect(screen.queryByRole("heading", { name: "Schedule" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "announcements.open" }));
   const details = within(screen.getByRole("dialog", { name: "Updated schedule" }));
-  expect(details.getByText(/10:30/)).toBeTruthy();
-  expect(details.getByText(/11:15/)).toBeTruthy();
+  expect(details.getByText(/^22\/11\/2026, 10:30 AM$/)).toBeTruthy();
+  expect(details.getByText(/^22\/11\/2026, 11:15 AM$/)).toBeTruthy();
   expect(api.updateAnnouncementApi).toHaveBeenCalledWith(7, {
     title: "Updated schedule", description: "Meet at nine.", department_id: 1,
   });
