@@ -1,0 +1,57 @@
+{
+  "source_sha256": "39de9770ac6eda8bf83af65bf298f6f398b8fc069c8df9a07280199e2427b8a7",
+  "labels": "synthetic-v2, no independent HR labels",
+  "groups": {
+    "development": [
+      "billing",
+      "inventory",
+      "routing",
+      "training",
+      "energy",
+      "traffic"
+    ],
+    "holdout": [
+      "telemetry",
+      "scheduling",
+      "metering",
+      "provisioning"
+    ]
+  },
+  "dependencies": {
+    "PyMuPDF": "2.3",
+    "PyMuPDF4LLM": "2.3",
+    "python-docx": "1.2.0",
+    "numpy": "2.5.5",
+    "ortools": "9.15.6755",
+    "sentence-transformers": "6.3.0"
+  },
+  "control": {
+    "weights": {
+      "skills_semantic": 0.35,
+      "academic_semantic": 0.15,
+      "practical_semantic": 0.2,
+      "required_skills_lexical": 0.2,
+      "preferred_skills_lexical": 0.1
+    },
+    "threshold": 0.45
+  },
+  "cohort_sha256": "8346cb80422924012612c8d5452c71e0554ea39dfa2e5986309dc27737e49a09",
+  "scoring": "experiment",
+  "weights": {
+    "skills_semantic": 0.25,
+    "academic_semantic": 0.15,
+    "practical_semantic": 0.3,
+    "required_skills_lexical": 0.2,
+    "preferred_skills_lexical": 0.1
+  },
+  "threshold": 0.45,
+  "policy": "shadow-v2",
+  "registry": "test-v1",
+  "registry_sha256": "5c1cd4d9ea055c928593b8120471a99d7b480e037f6beb8dc61fae2448a0045c",
+  "model": "offline-concept-encoder",
+  "revision": null,
+  "suggestion_preprocessing": null,
+  "extractor": "fallback_heuristic",
+  "minimum_characters": 80,
+  "max_markdown_characters": 100000
+}

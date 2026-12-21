@@ -1,0 +1,823 @@
+{
+  "extraction": {
+    "ar": {
+      "certifications": [10, 10, 0.72247, 1],
+      "completed": [12, 12, 0.75751, 1],
+      "education_summary": [12, 12, 0.75751, 1],
+      "experience_summary": [10, 10, 0.72247, 1],
+      "failed": [0, 12, 0, 0.24249],
+      "languages": [12, 12, 0.75751, 1],
+      "needs_ocr": [0, 12, 0, 0.24249],
+      "present_fields": [66, 66, 0.945, 1],
+      "projects_summary": [12, 12, 0.75751, 1],
+      "skills": [10, 10, 0.72247, 1],
+      "spurious_fields": [0, 6, 0, 0.39033]
+    },
+    "bilingual": {
+      "certifications": [9, 10, 0.59585, 0.98212],
+      "completed": [11, 12, 0.64612, 0.98513],
+      "education_summary": [11, 12, 0.64612, 0.98513],
+      "experience_summary": [9, 10, 0.59585, 0.98212],
+      "failed": [0, 12, 0, 0.24249],
+      "languages": [11, 12, 0.64612, 0.98513],
+      "needs_ocr": [1, 12, 0.01487, 0.35388],
+      "present_fields": [60, 66, 0.81551, 0.95767],
+      "projects_summary": [11, 12, 0.64612, 0.98513],
+      "skills": [9, 10, 0.59585, 0.98212],
+      "spurious_fields": [0, 6, 0, 0.39033]
+    },
+    "en": {
+      "certifications": [15, 16, 0.71671, 0.98888],
+      "completed": [15, 16, 0.71671, 0.98888],
+      "education_summary": [15, 16, 0.71671, 0.98888],
+      "experience_summary": [15, 16, 0.71671, 0.98888],
+      "failed": [0, 16, 0, 0.19361],
+      "languages": [15, 16, 0.71671, 0.98888],
+      "needs_ocr": [1, 16, 0.01112, 0.28329],
+      "present_fields": [90, 96, 0.87029, 0.97104],
+      "projects_summary": [15, 16, 0.71671, 0.98888],
+      "skills": [15, 16, 0.71671, 0.98888],
+      "spurious_fields": [0, 0, null, null]
+    },
+    "overall": {
+      "certifications": [34, 36, 0.81855, 0.98463],
+      "completed": [38, 40, 0.83496, 0.98618],
+      "education_summary": [38, 40, 0.83496, 0.98618],
+      "experience_summary": [34, 36, 0.81855, 0.98463],
+      "failed": [0, 40, 0, 0.08762],
+      "languages": [38, 40, 0.83496, 0.98618],
+      "needs_ocr": [2, 40, 0.01382, 0.16504],
+      "present_fields": [216, 228, 0.91027, 0.96964],
+      "projects_summary": [38, 40, 0.83496, 0.98618],
+      "skills": [34, 36, 0.81855, 0.98463],
+      "spurious_fields": [0, 12, 0, 0.24249]
+    }
+  },
+  "paired_checks": {
+    "ar": {
+      "eligibility": {
+        "applicants_needing_review": [23, 38, 0.44718, 0.74402],
+        "expected_reviews_found": [39, 39, 0.91033, 1],
+        "expected_rules_found": [39, 39, 0.91033, 1],
+        "false_auto_approvals": [0, 629, 0, 0.00607],
+        "false_hard_exclusions": [0, 170, 0, 0.0221],
+        "median_seconds": null,
+        "open_pairs": [39, 760, 0.03776, 0.06938],
+        "reviewer_hours": null,
+        "rules_per_applicant": [39, 38],
+        "suggestion_acceptance": [0, 0, null, null],
+        "suggestion_top3": [0, 0, null, null],
+        "terminology_only_exclusions": [0, 170, 0, 0.0221],
+        "timed_rules": 0
+      },
+      "extraction": {
+        "certifications": [33, 36, 0.78173, 0.97125],
+        "completed": [38, 40, 0.83496, 0.98618],
+        "education_summary": [37, 40, 0.80136, 0.97416],
+        "experience_summary": [33, 36, 0.78173, 0.97125],
+        "failed": [0, 40, 0, 0.08762],
+        "languages": [37, 40, 0.80136, 0.97416],
+        "needs_ocr": [2, 40, 0.01382, 0.16504],
+        "present_fields": [210, 228, 0.87867, 0.94948],
+        "projects_summary": [37, 40, 0.80136, 0.97416],
+        "skills": [33, 36, 0.78173, 0.97125],
+        "spurious_fields": [0, 12, 0, 0.24249]
+      },
+      "reviewed": {
+        "acceptable_assigned": [24, 24, 0.86202, 1],
+        "acceptable_placeable": [24, 34, 0.53831, 0.83165],
+        "all_ineligible": [0, 34, 0, 0.10151],
+        "below_threshold": [4, 34, 0.04671, 0.26621],
+        "capacity_full": [4, 34, 0.04671, 0.26621],
+        "correct_nonplacement": [6, 6, 0.60967, 1],
+        "coverage": [24, 34, 0.53831, 0.83165],
+        "failed": [0, 34, 0, 0.10151],
+        "needs_ocr": [2, 34, 0.01628, 0.19094],
+        "top1": [28, 32, 0.71932, 0.9503],
+        "top3": [28, 32, 0.71932, 0.9503],
+        "unauthorized_assignments": [0, 24, 0, 0.13798]
+      },
+      "status": "OPTIMAL"
+    },
+    "en": {
+      "eligibility": {
+        "applicants_needing_review": [23, 38, 0.44718, 0.74402],
+        "expected_reviews_found": [39, 39, 0.91033, 1],
+        "expected_rules_found": [39, 39, 0.91033, 1],
+        "false_auto_approvals": [0, 629, 0, 0.00607],
+        "false_hard_exclusions": [0, 170, 0, 0.0221],
+        "median_seconds": null,
+        "open_pairs": [39, 760, 0.03776, 0.06938],
+        "reviewer_hours": null,
+        "rules_per_applicant": [39, 38],
+        "suggestion_acceptance": [0, 0, null, null],
+        "suggestion_top3": [0, 0, null, null],
+        "terminology_only_exclusions": [0, 170, 0, 0.0221],
+        "timed_rules": 0
+      },
+      "extraction": {
+        "certifications": [34, 36, 0.81855, 0.98463],
+        "completed": [38, 40, 0.83496, 0.98618],
+        "education_summary": [38, 40, 0.83496, 0.98618],
+        "experience_summary": [34, 36, 0.81855, 0.98463],
+        "failed": [0, 40, 0, 0.08762],
+        "languages": [38, 40, 0.83496, 0.98618],
+        "needs_ocr": [2, 40, 0.01382, 0.16504],
+        "present_fields": [216, 228, 0.91027, 0.96964],
+        "projects_summary": [38, 40, 0.83496, 0.98618],
+        "skills": [34, 36, 0.81855, 0.98463],
+        "spurious_fields": [0, 12, 0, 0.24249]
+      },
+      "reviewed": {
+        "acceptable_assigned": [27, 27, 0.87544, 1],
+        "acceptable_placeable": [27, 34, 0.63202, 0.8965],
+        "all_ineligible": [0, 34, 0, 0.10151],
+        "below_threshold": [1, 34, 0.00521, 0.14916],
+        "capacity_full": [4, 34, 0.04671, 0.26621],
+        "correct_nonplacement": [6, 6, 0.60967, 1],
+        "coverage": [27, 34, 0.63202, 0.8965],
+        "failed": [0, 34, 0, 0.10151],
+        "needs_ocr": [2, 34, 0.01628, 0.19094],
+        "top1": [31, 32, 0.84256, 0.99446],
+        "top3": [31, 32, 0.84256, 0.99446],
+        "unauthorized_assignments": [0, 27, 0, 0.12456]
+      },
+      "status": "OPTIMAL"
+    }
+  },
+  "paired_documents": {
+    "acceptable_placeable": {
+      "absolute_gap_pp": 8.82,
+      "ar": [24, 34, 0.53831, 0.83165],
+      "ar_only": [0, 34, 0, 0.10151],
+      "en": [27, 34, 0.63202, 0.8965],
+      "en_only": [3, 34, 0.03047, 0.2296]
+    },
+    "correct_nonplacement": {
+      "absolute_gap_pp": 0.0,
+      "ar": [6, 6, 0.60967, 1],
+      "ar_only": [0, 6, 0, 0.39033],
+      "en": [6, 6, 0.60967, 1],
+      "en_only": [0, 6, 0, 0.39033]
+    },
+    "coverage": {
+      "absolute_gap_pp": 8.82,
+      "ar": [24, 34, 0.53831, 0.83165],
+      "ar_only": [0, 34, 0, 0.10151],
+      "en": [27, 34, 0.63202, 0.8965],
+      "en_only": [3, 34, 0.03047, 0.2296]
+    },
+    "top1": {
+      "absolute_gap_pp": 9.38,
+      "ar": [28, 32, 0.71932, 0.9503],
+      "ar_only": [0, 32, 0, 0.10718],
+      "en": [31, 32, 0.84256, 0.99446],
+      "en_only": [3, 32, 0.0324, 0.24218]
+    },
+    "top3": {
+      "absolute_gap_pp": 9.38,
+      "ar": [28, 32, 0.71932, 0.9503],
+      "ar_only": [0, 32, 0, 0.10718],
+      "en": [31, 32, 0.84256, 0.99446],
+      "en_only": [3, 32, 0.0324, 0.24218]
+    }
+  },
+  "parsed": {
+    "aliases_preview": {
+      "ar": {
+        "top1": [4, 8, 0.21522, 0.78478],
+        "top3": [4, 8, 0.21522, 0.78478]
+      },
+      "bilingual": {
+        "top1": [7, 11, 0.3538, 0.84834],
+        "top3": [8, 11, 0.43435, 0.90254]
+      },
+      "en": {
+        "top1": [10, 13, 0.49744, 0.9182],
+        "top3": [10, 13, 0.49744, 0.9182]
+      },
+      "overall": {
+        "top1": [21, 32, 0.48311, 0.7959],
+        "top3": [22, 32, 0.51433, 0.82047]
+      }
+    },
+    "baseline": {
+      "ar": {
+        "acceptable_assigned": [3, 3, 0.4385, 1.0],
+        "acceptable_placeable": [3, 8, 0.13684, 0.69426],
+        "all_ineligible": [2, 8, 0.07148, 0.59072],
+        "below_threshold": [3, 8, 0.13684, 0.69426],
+        "capacity_full": [0, 8, 0, 0.32441],
+        "correct_nonplacement": [4, 4, 0.51011, 1.0],
+        "coverage": [3, 8, 0.13684, 0.69426],
+        "failed": [0, 8, 0, 0.32441],
+        "needs_ocr": [0, 8, 0, 0.32441],
+        "top1": [3, 8, 0.13684, 0.69426],
+        "top3": [3, 8, 0.13684, 0.69426],
+        "unauthorized_assignments": [0, 3, 0, 0.5615]
+      },
+      "bilingual": {
+        "acceptable_assigned": [8, 8, 0.67559, 1],
+        "acceptable_placeable": [8, 12, 0.39062, 0.86188],
+        "all_ineligible": [0, 12, 0, 0.24249],
+        "below_threshold": [2, 12, 0.04697, 0.44803],
+        "capacity_full": [1, 12, 0.01487, 0.35388],
+        "correct_nonplacement": [0, 0, null, null],
+        "coverage": [8, 12, 0.39062, 0.86188],
+        "failed": [0, 12, 0, 0.24249],
+        "needs_ocr": [1, 12, 0.01487, 0.35388],
+        "top1": [7, 11, 0.3538, 0.84834],
+        "top3": [8, 11, 0.43435, 0.90254],
+        "unauthorized_assignments": [0, 8, 0, 0.32441]
+      },
+      "en": {
+        "acceptable_assigned": [10, 10, 0.72247, 1],
+        "acceptable_placeable": [10, 14, 0.45351, 0.88279],
+        "all_ineligible": [2, 14, 0.04009, 0.39941],
+        "below_threshold": [1, 14, 0.01272, 0.31469],
+        "capacity_full": [0, 14, 0, 0.21531],
+        "correct_nonplacement": [2, 2, 0.34238, 1],
+        "coverage": [10, 14, 0.45351, 0.88279],
+        "failed": [0, 14, 0, 0.21531],
+        "needs_ocr": [1, 14, 0.01272, 0.31469],
+        "top1": [10, 13, 0.49744, 0.9182],
+        "top3": [10, 13, 0.49744, 0.9182],
+        "unauthorized_assignments": [0, 10, 0, 0.27753]
+      },
+      "overall": {
+        "acceptable_assigned": [21, 21, 0.84536, 1],
+        "acceptable_placeable": [21, 34, 0.45041, 0.761],
+        "all_ineligible": [4, 34, 0.04671, 0.26621],
+        "below_threshold": [6, 34, 0.08349, 0.33514],
+        "capacity_full": [1, 34, 0.00521, 0.14916],
+        "correct_nonplacement": [6, 6, 0.60967, 1],
+        "coverage": [21, 34, 0.45041, 0.761],
+        "failed": [0, 34, 0, 0.10151],
+        "needs_ocr": [2, 34, 0.01628, 0.19094],
+        "top1": [20, 32, 0.45254, 0.77066],
+        "top3": [21, 32, 0.48311, 0.7959],
+        "unauthorized_assignments": [0, 21, 0, 0.15464]
+      }
+    },
+    "baseline_status": "OPTIMAL",
+    "eligibility": {
+      "aliases": {
+        "ar": {
+          "applicants_needing_review": [3, 12, 0.08894, 0.53231],
+          "expected_reviews_found": [11, 11, 0.74117, 1],
+          "expected_rules_found": [11, 11, 0.74117, 1],
+          "false_auto_approvals": [0, 206, 0, 0.01831],
+          "false_hard_exclusions": [0, 45, 0, 0.07865],
+          "median_seconds": null,
+          "open_pairs": [11, 240, 0.02578, 0.08019],
+          "reviewer_hours": null,
+          "rules_per_applicant": [11, 12],
+          "suggestion_acceptance": [0, 0, null, null],
+          "suggestion_top3": [0, 0, null, null],
+          "terminology_only_exclusions": [0, 45, 0, 0.07865],
+          "timed_rules": 0
+        },
+        "bilingual": {
+          "applicants_needing_review": [6, 11, 0.28009, 0.78729],
+          "expected_reviews_found": [6, 6, 0.60967, 1],
+          "expected_rules_found": [6, 6, 0.60967, 1],
+          "false_auto_approvals": [0, 171, 0, 0.02197],
+          "false_hard_exclusions": [0, 55, 0, 0.06528],
+          "median_seconds": null,
+          "open_pairs": [6, 220, 0.01256, 0.05821],
+          "reviewer_hours": null,
+          "rules_per_applicant": [6, 11],
+          "suggestion_acceptance": [0, 0, null, null],
+          "suggestion_top3": [0, 0, null, null],
+          "terminology_only_exclusions": [0, 55, 0, 0.06528],
+          "timed_rules": 0
+        },
+        "en": {
+          "applicants_needing_review": [14, 15, 0.70183, 0.98813],
+          "expected_reviews_found": [22, 22, 0.85135, 1],
+          "expected_rules_found": [22, 22, 0.85135, 1],
+          "false_auto_approvals": [0, 252, 0, 0.01501],
+          "false_hard_exclusions": [0, 70, 0, 0.05202],
+          "median_seconds": null,
+          "open_pairs": [22, 300, 0.04892, 0.10853],
+          "reviewer_hours": null,
+          "rules_per_applicant": [22, 15],
+          "suggestion_acceptance": [0, 0, null, null],
+          "suggestion_top3": [0, 0, null, null],
+          "terminology_only_exclusions": [0, 70, 0, 0.05202],
+          "timed_rules": 0
+        },
+        "overall": {
+          "applicants_needing_review": [23, 38, 0.44718, 0.74402],
+          "expected_reviews_found": [39, 39, 0.91033, 1],
+          "expected_rules_found": [39, 39, 0.91033, 1],
+          "false_auto_approvals": [0, 629, 0, 0.00607],
+          "false_hard_exclusions": [0, 170, 0, 0.0221],
+          "median_seconds": null,
+          "open_pairs": [39, 760, 0.03776, 0.06938],
+          "reviewer_hours": null,
+          "rules_per_applicant": [39, 38],
+          "suggestion_acceptance": [0, 0, null, null],
+          "suggestion_top3": [0, 0, null, null],
+          "terminology_only_exclusions": [0, 170, 0, 0.0221],
+          "timed_rules": 0
+        }
+      },
+      "baseline": {
+        "ar": {
+          "applicants_needing_review": [0, 12, 0, 0.24249],
+          "expected_reviews_found": [0, 11, 0, 0.25883],
+          "expected_rules_found": [0, 11, 0, 0.25883],
+          "false_auto_approvals": [0, 206, 0, 0.01831],
+          "false_hard_exclusions": [24, 45, 0.39077, 0.67065],
+          "median_seconds": null,
+          "open_pairs": [0, 240, 0, 0.01575],
+          "reviewer_hours": null,
+          "rules_per_applicant": [0, 12],
+          "suggestion_acceptance": [0, 0, null, null],
+          "terminology_only_exclusions": [14, 45, 0.19529, 0.45665],
+          "timed_rules": 0
+        },
+        "bilingual": {
+          "applicants_needing_review": [0, 11, 0, 0.25883],
+          "expected_reviews_found": [0, 6, 0, 0.39033],
+          "expected_rules_found": [0, 6, 0, 0.39033],
+          "false_auto_approvals": [0, 171, 0, 0.02197],
+          "false_hard_exclusions": [11, 55, 0.11552, 0.32365],
+          "median_seconds": null,
+          "open_pairs": [0, 220, 0, 0.01716],
+          "reviewer_hours": null,
+          "rules_per_applicant": [0, 11],
+          "suggestion_acceptance": [0, 0, null, null],
+          "terminology_only_exclusions": [11, 55, 0.11552, 0.32365],
+          "timed_rules": 0
+        },
+        "en": {
+          "applicants_needing_review": [0, 15, 0, 0.20388],
+          "expected_reviews_found": [0, 22, 0, 0.14865],
+          "expected_rules_found": [0, 22, 0, 0.14865],
+          "false_auto_approvals": [0, 252, 0, 0.01501],
+          "false_hard_exclusions": [25, 70, 0.25503, 0.47412],
+          "median_seconds": null,
+          "open_pairs": [0, 300, 0, 0.01264],
+          "reviewer_hours": null,
+          "rules_per_applicant": [0, 15],
+          "suggestion_acceptance": [0, 0, null, null],
+          "terminology_only_exclusions": [15, 70, 0.13439, 0.32391],
+          "timed_rules": 0
+        },
+        "overall": {
+          "applicants_needing_review": [0, 38, 0, 0.09181],
+          "expected_reviews_found": [0, 39, 0, 0.08967],
+          "expected_rules_found": [0, 39, 0, 0.08967],
+          "false_auto_approvals": [0, 629, 0, 0.00607],
+          "false_hard_exclusions": [60, 170, 0.28508, 0.4273],
+          "median_seconds": null,
+          "open_pairs": [0, 760, 0, 0.00503],
+          "reviewer_hours": null,
+          "rules_per_applicant": [0, 38],
+          "suggestion_acceptance": [0, 0, null, null],
+          "terminology_only_exclusions": [40, 170, 0.17782, 0.30447],
+          "timed_rules": 0
+        }
+      }
+    },
+    "reviewed": {
+      "ar": {
+        "acceptable_assigned": [7, 7, 0.64567, 1],
+        "acceptable_placeable": [7, 8, 0.52911, 0.97758],
+        "all_ineligible": [0, 8, 0, 0.32441],
+        "below_threshold": [0, 8, 0, 0.32441],
+        "capacity_full": [1, 8, 0.02242, 0.47089],
+        "correct_nonplacement": [4, 4, 0.51011, 1.0],
+        "coverage": [7, 8, 0.52911, 0.97758],
+        "failed": [0, 8, 0, 0.32441],
+        "needs_ocr": [0, 8, 0, 0.32441],
+        "top1": [8, 8, 0.67559, 1],
+        "top3": [8, 8, 0.67559, 1],
+        "unauthorized_assignments": [0, 7, 0, 0.35433]
+      },
+      "bilingual": {
+        "acceptable_assigned": [7, 7, 0.64567, 1],
+        "acceptable_placeable": [7, 12, 0.31951, 0.80674],
+        "all_ineligible": [0, 12, 0, 0.24249],
+        "below_threshold": [0, 12, 0, 0.24249],
+        "capacity_full": [4, 12, 0.13812, 0.60938],
+        "correct_nonplacement": [0, 0, null, null],
+        "coverage": [7, 12, 0.31951, 0.80674],
+        "failed": [0, 12, 0, 0.24249],
+        "needs_ocr": [1, 12, 0.01487, 0.35388],
+        "top1": [11, 11, 0.74117, 1],
+        "top3": [11, 11, 0.74117, 1],
+        "unauthorized_assignments": [0, 7, 0, 0.35433]
+      },
+      "en": {
+        "acceptable_assigned": [13, 13, 0.7719, 1],
+        "acceptable_placeable": [13, 14, 0.68531, 0.98728],
+        "all_ineligible": [0, 14, 0, 0.21531],
+        "below_threshold": [0, 14, 0, 0.21531],
+        "capacity_full": [0, 14, 0, 0.21531],
+        "correct_nonplacement": [2, 2, 0.34238, 1],
+        "coverage": [13, 14, 0.68531, 0.98728],
+        "failed": [0, 14, 0, 0.21531],
+        "needs_ocr": [1, 14, 0.01272, 0.31469],
+        "top1": [13, 13, 0.7719, 1],
+        "top3": [13, 13, 0.7719, 1],
+        "unauthorized_assignments": [0, 13, 0, 0.2281]
+      },
+      "overall": {
+        "acceptable_assigned": [27, 27, 0.87544, 1],
+        "acceptable_placeable": [27, 34, 0.63202, 0.8965],
+        "all_ineligible": [0, 34, 0, 0.10151],
+        "below_threshold": [0, 34, 0, 0.10151],
+        "capacity_full": [5, 34, 0.06449, 0.30128],
+        "correct_nonplacement": [6, 6, 0.60967, 1],
+        "coverage": [27, 34, 0.63202, 0.8965],
+        "failed": [0, 34, 0, 0.10151],
+        "needs_ocr": [2, 34, 0.01628, 0.19094],
+        "top1": [32, 32, 0.89282, 1],
+        "top3": [32, 32, 0.89282, 1],
+        "unauthorized_assignments": [0, 27, 0, 0.12456]
+      }
+    },
+    "reviewed_default": {
+      "ar": {
+        "acceptable_assigned": [6, 6, 0.60967, 1],
+        "acceptable_placeable": [6, 8, 0.40928, 0.92852],
+        "all_ineligible": [0, 8, 0, 0.32441],
+        "below_threshold": [2, 8, 0.07148, 0.59072],
+        "capacity_full": [0, 8, 0, 0.32441],
+        "correct_nonplacement": [4, 4, 0.51011, 1.0],
+        "coverage": [6, 8, 0.40928, 0.92852],
+        "failed": [0, 8, 0, 0.32441],
+        "needs_ocr": [0, 8, 0, 0.32441],
+        "top1": [6, 8, 0.40928, 0.92852],
+        "top3": [6, 8, 0.40928, 0.92852],
+        "unauthorized_assignments": [0, 6, 0, 0.39033]
+      },
+      "bilingual": {
+        "acceptable_assigned": [7, 7, 0.64567, 1],
+        "acceptable_placeable": [7, 12, 0.31951, 0.80674],
+        "all_ineligible": [0, 12, 0, 0.24249],
+        "below_threshold": [0, 12, 0, 0.24249],
+        "capacity_full": [4, 12, 0.13812, 0.60938],
+        "correct_nonplacement": [0, 0, null, null],
+        "coverage": [7, 12, 0.31951, 0.80674],
+        "failed": [0, 12, 0, 0.24249],
+        "needs_ocr": [1, 12, 0.01487, 0.35388],
+        "top1": [9, 11, 0.52302, 0.94863],
+        "top3": [10, 11, 0.62264, 0.98377],
+        "unauthorized_assignments": [0, 7, 0, 0.35433]
+      },
+      "en": {
+        "acceptable_assigned": [13, 13, 0.7719, 1],
+        "acceptable_placeable": [13, 14, 0.68531, 0.98728],
+        "all_ineligible": [0, 14, 0, 0.21531],
+        "below_threshold": [0, 14, 0, 0.21531],
+        "capacity_full": [0, 14, 0, 0.21531],
+        "correct_nonplacement": [2, 2, 0.34238, 1],
+        "coverage": [13, 14, 0.68531, 0.98728],
+        "failed": [0, 14, 0, 0.21531],
+        "needs_ocr": [1, 14, 0.01272, 0.31469],
+        "top1": [13, 13, 0.7719, 1],
+        "top3": [13, 13, 0.7719, 1],
+        "unauthorized_assignments": [0, 13, 0, 0.2281]
+      },
+      "overall": {
+        "acceptable_assigned": [26, 26, 0.87127, 1],
+        "acceptable_placeable": [26, 34, 0.60004, 0.87563],
+        "all_ineligible": [0, 34, 0, 0.10151],
+        "below_threshold": [2, 34, 0.01628, 0.19094],
+        "capacity_full": [4, 34, 0.04671, 0.26621],
+        "correct_nonplacement": [6, 6, 0.60967, 1],
+        "coverage": [26, 34, 0.60004, 0.87563],
+        "failed": [0, 34, 0, 0.10151],
+        "needs_ocr": [2, 34, 0.01628, 0.19094],
+        "top1": [28, 32, 0.71932, 0.9503],
+        "top3": [29, 32, 0.75782, 0.9676],
+        "unauthorized_assignments": [0, 26, 0, 0.12873]
+      }
+    },
+    "reviewed_default_status": "OPTIMAL",
+    "reviewed_status": "OPTIMAL"
+  },
+  "structured": {
+    "aliases_preview": {
+      "ar": {
+        "top1": [4, 8, 0.21522, 0.78478],
+        "top3": [4, 8, 0.21522, 0.78478]
+      },
+      "bilingual": {
+        "top1": [8, 12, 0.39062, 0.86188],
+        "top3": [9, 12, 0.46769, 0.91106]
+      },
+      "en": {
+        "top1": [11, 14, 0.52411, 0.92429],
+        "top3": [11, 14, 0.52411, 0.92429]
+      },
+      "overall": {
+        "top1": [23, 34, 0.50843, 0.80868],
+        "top3": [24, 34, 0.53831, 0.83165]
+      }
+    },
+    "baseline": {
+      "ar": {
+        "acceptable_assigned": [3, 3, 0.4385, 1.0],
+        "acceptable_placeable": [3, 8, 0.13684, 0.69426],
+        "all_ineligible": [2, 8, 0.07148, 0.59072],
+        "below_threshold": [3, 8, 0.13684, 0.69426],
+        "capacity_full": [0, 8, 0, 0.32441],
+        "correct_nonplacement": [4, 4, 0.51011, 1.0],
+        "coverage": [3, 8, 0.13684, 0.69426],
+        "failed": [0, 8, 0, 0.32441],
+        "needs_ocr": [0, 8, 0, 0.32441],
+        "top1": [3, 8, 0.13684, 0.69426],
+        "top3": [3, 8, 0.13684, 0.69426],
+        "unauthorized_assignments": [0, 3, 0, 0.5615]
+      },
+      "bilingual": {
+        "acceptable_assigned": [9, 9, 0.70085, 1],
+        "acceptable_placeable": [9, 12, 0.46769, 0.91106],
+        "all_ineligible": [0, 12, 0, 0.24249],
+        "below_threshold": [2, 12, 0.04697, 0.44803],
+        "capacity_full": [1, 12, 0.01487, 0.35388],
+        "correct_nonplacement": [0, 0, null, null],
+        "coverage": [9, 12, 0.46769, 0.91106],
+        "failed": [0, 12, 0, 0.24249],
+        "needs_ocr": [0, 12, 0, 0.24249],
+        "top1": [8, 12, 0.39062, 0.86188],
+        "top3": [9, 12, 0.46769, 0.91106],
+        "unauthorized_assignments": [0, 9, 0, 0.29915]
+      },
+      "en": {
+        "acceptable_assigned": [11, 11, 0.74117, 1],
+        "acceptable_placeable": [11, 14, 0.52411, 0.92429],
+        "all_ineligible": [2, 14, 0.04009, 0.39941],
+        "below_threshold": [1, 14, 0.01272, 0.31469],
+        "capacity_full": [0, 14, 0, 0.21531],
+        "correct_nonplacement": [2, 2, 0.34238, 1],
+        "coverage": [11, 14, 0.52411, 0.92429],
+        "failed": [0, 14, 0, 0.21531],
+        "needs_ocr": [0, 14, 0, 0.21531],
+        "top1": [11, 14, 0.52411, 0.92429],
+        "top3": [11, 14, 0.52411, 0.92429],
+        "unauthorized_assignments": [0, 11, 0, 0.25883]
+      },
+      "overall": {
+        "acceptable_assigned": [23, 23, 0.85688, 1],
+        "acceptable_placeable": [23, 34, 0.50843, 0.80868],
+        "all_ineligible": [4, 34, 0.04671, 0.26621],
+        "below_threshold": [6, 34, 0.08349, 0.33514],
+        "capacity_full": [1, 34, 0.00521, 0.14916],
+        "correct_nonplacement": [6, 6, 0.60967, 1],
+        "coverage": [23, 34, 0.50843, 0.80868],
+        "failed": [0, 34, 0, 0.10151],
+        "needs_ocr": [0, 34, 0, 0.10151],
+        "top1": [22, 34, 0.47914, 0.78512],
+        "top3": [23, 34, 0.50843, 0.80868],
+        "unauthorized_assignments": [0, 23, 0, 0.14312]
+      }
+    },
+    "baseline_status": "OPTIMAL",
+    "eligibility": {
+      "aliases": {
+        "ar": {
+          "applicants_needing_review": [3, 12, 0.08894, 0.53231],
+          "expected_reviews_found": [11, 11, 0.74117, 1],
+          "expected_rules_found": [11, 11, 0.74117, 1],
+          "false_auto_approvals": [0, 206, 0, 0.01831],
+          "false_hard_exclusions": [0, 45, 0, 0.07865],
+          "median_seconds": null,
+          "open_pairs": [11, 240, 0.02578, 0.08019],
+          "reviewer_hours": null,
+          "rules_per_applicant": [11, 12],
+          "suggestion_acceptance": [0, 0, null, null],
+          "suggestion_top3": [0, 0, null, null],
+          "terminology_only_exclusions": [0, 45, 0, 0.07865],
+          "timed_rules": 0
+        },
+        "bilingual": {
+          "applicants_needing_review": [6, 12, 0.25378, 0.74622],
+          "expected_reviews_found": [6, 6, 0.60967, 1],
+          "expected_rules_found": [6, 6, 0.60967, 1],
+          "false_auto_approvals": [0, 186, 0, 0.02024],
+          "false_hard_exclusions": [0, 60, 0, 0.06017],
+          "median_seconds": null,
+          "open_pairs": [6, 240, 0.01151, 0.05346],
+          "reviewer_hours": null,
+          "rules_per_applicant": [6, 12],
+          "suggestion_acceptance": [0, 0, null, null],
+          "suggestion_top3": [0, 0, null, null],
+          "terminology_only_exclusions": [0, 60, 0, 0.06017],
+          "timed_rules": 0
+        },
+        "en": {
+          "applicants_needing_review": [15, 16, 0.71671, 0.98888],
+          "expected_reviews_found": [23, 23, 0.85688, 1],
+          "expected_rules_found": [23, 23, 0.85688, 1],
+          "false_auto_approvals": [0, 268, 0, 0.01413],
+          "false_hard_exclusions": [0, 75, 0, 0.04872],
+          "median_seconds": null,
+          "open_pairs": [23, 320, 0.04837, 0.10554],
+          "reviewer_hours": null,
+          "rules_per_applicant": [23, 16],
+          "suggestion_acceptance": [0, 0, null, null],
+          "suggestion_top3": [0, 0, null, null],
+          "terminology_only_exclusions": [0, 75, 0, 0.04872],
+          "timed_rules": 0
+        },
+        "overall": {
+          "applicants_needing_review": [24, 40, 0.44596, 0.73652],
+          "expected_reviews_found": [40, 40, 0.91238, 1],
+          "expected_rules_found": [40, 40, 0.91238, 1],
+          "false_auto_approvals": [0, 660, 0, 0.00579],
+          "false_hard_exclusions": [0, 180, 0, 0.0209],
+          "median_seconds": null,
+          "open_pairs": [40, 800, 0.03693, 0.06737],
+          "reviewer_hours": null,
+          "rules_per_applicant": [40, 40],
+          "suggestion_acceptance": [0, 0, null, null],
+          "suggestion_top3": [0, 0, null, null],
+          "terminology_only_exclusions": [0, 180, 0, 0.0209],
+          "timed_rules": 0
+        }
+      },
+      "baseline": {
+        "ar": {
+          "applicants_needing_review": [0, 12, 0, 0.24249],
+          "expected_reviews_found": [0, 11, 0, 0.25883],
+          "expected_rules_found": [0, 11, 0, 0.25883],
+          "false_auto_approvals": [0, 206, 0, 0.01831],
+          "false_hard_exclusions": [24, 45, 0.39077, 0.67065],
+          "median_seconds": null,
+          "open_pairs": [0, 240, 0, 0.01575],
+          "reviewer_hours": null,
+          "rules_per_applicant": [0, 12],
+          "suggestion_acceptance": [0, 0, null, null],
+          "terminology_only_exclusions": [14, 45, 0.19529, 0.45665],
+          "timed_rules": 0
+        },
+        "bilingual": {
+          "applicants_needing_review": [0, 12, 0, 0.24249],
+          "expected_reviews_found": [0, 6, 0, 0.39033],
+          "expected_rules_found": [0, 6, 0, 0.39033],
+          "false_auto_approvals": [0, 186, 0, 0.02024],
+          "false_hard_exclusions": [12, 60, 0.11829, 0.31782],
+          "median_seconds": null,
+          "open_pairs": [0, 240, 0, 0.01575],
+          "reviewer_hours": null,
+          "rules_per_applicant": [0, 12],
+          "suggestion_acceptance": [0, 0, null, null],
+          "terminology_only_exclusions": [12, 60, 0.11829, 0.31782],
+          "timed_rules": 0
+        },
+        "en": {
+          "applicants_needing_review": [0, 16, 0, 0.19361],
+          "expected_reviews_found": [0, 23, 0, 0.14312],
+          "expected_rules_found": [0, 23, 0, 0.14312],
+          "false_auto_approvals": [0, 268, 0, 0.01413],
+          "false_hard_exclusions": [26, 75, 0.24882, 0.45945],
+          "median_seconds": null,
+          "open_pairs": [0, 320, 0, 0.01186],
+          "reviewer_hours": null,
+          "rules_per_applicant": [0, 16],
+          "suggestion_acceptance": [0, 0, null, null],
+          "terminology_only_exclusions": [16, 75, 0.1358, 0.3188],
+          "timed_rules": 0
+        },
+        "overall": {
+          "applicants_needing_review": [0, 40, 0, 0.08762],
+          "expected_reviews_found": [0, 40, 0, 0.08762],
+          "expected_rules_found": [0, 40, 0, 0.08762],
+          "false_auto_approvals": [0, 660, 0, 0.00579],
+          "false_hard_exclusions": [62, 180, 0.27893, 0.41646],
+          "median_seconds": null,
+          "open_pairs": [0, 800, 0, 0.00478],
+          "reviewer_hours": null,
+          "rules_per_applicant": [0, 40],
+          "suggestion_acceptance": [0, 0, null, null],
+          "terminology_only_exclusions": [42, 180, 0.17751, 0.3003],
+          "timed_rules": 0
+        }
+      }
+    },
+    "reviewed": {
+      "ar": {
+        "acceptable_assigned": [7, 7, 0.64567, 1],
+        "acceptable_placeable": [7, 8, 0.52911, 0.97758],
+        "all_ineligible": [0, 8, 0, 0.32441],
+        "below_threshold": [0, 8, 0, 0.32441],
+        "capacity_full": [1, 8, 0.02242, 0.47089],
+        "correct_nonplacement": [4, 4, 0.51011, 1.0],
+        "coverage": [7, 8, 0.52911, 0.97758],
+        "failed": [0, 8, 0, 0.32441],
+        "needs_ocr": [0, 8, 0, 0.32441],
+        "top1": [8, 8, 0.67559, 1],
+        "top3": [8, 8, 0.67559, 1],
+        "unauthorized_assignments": [0, 7, 0, 0.35433]
+      },
+      "bilingual": {
+        "acceptable_assigned": [8, 8, 0.67559, 1],
+        "acceptable_placeable": [8, 12, 0.39062, 0.86188],
+        "all_ineligible": [0, 12, 0, 0.24249],
+        "below_threshold": [0, 12, 0, 0.24249],
+        "capacity_full": [4, 12, 0.13812, 0.60938],
+        "correct_nonplacement": [0, 0, null, null],
+        "coverage": [8, 12, 0.39062, 0.86188],
+        "failed": [0, 12, 0, 0.24249],
+        "needs_ocr": [0, 12, 0, 0.24249],
+        "top1": [12, 12, 0.75751, 1],
+        "top3": [12, 12, 0.75751, 1],
+        "unauthorized_assignments": [0, 8, 0, 0.32441]
+      },
+      "en": {
+        "acceptable_assigned": [14, 14, 0.78469, 1],
+        "acceptable_placeable": [14, 14, 0.78469, 1],
+        "all_ineligible": [0, 14, 0, 0.21531],
+        "below_threshold": [0, 14, 0, 0.21531],
+        "capacity_full": [0, 14, 0, 0.21531],
+        "correct_nonplacement": [2, 2, 0.34238, 1],
+        "coverage": [14, 14, 0.78469, 1],
+        "failed": [0, 14, 0, 0.21531],
+        "needs_ocr": [0, 14, 0, 0.21531],
+        "top1": [14, 14, 0.78469, 1],
+        "top3": [14, 14, 0.78469, 1],
+        "unauthorized_assignments": [0, 14, 0, 0.21531]
+      },
+      "overall": {
+        "acceptable_assigned": [29, 29, 0.88303, 1],
+        "acceptable_placeable": [29, 34, 0.69872, 0.93551],
+        "all_ineligible": [0, 34, 0, 0.10151],
+        "below_threshold": [0, 34, 0, 0.10151],
+        "capacity_full": [5, 34, 0.06449, 0.30128],
+        "correct_nonplacement": [6, 6, 0.60967, 1],
+        "coverage": [29, 34, 0.69872, 0.93551],
+        "failed": [0, 34, 0, 0.10151],
+        "needs_ocr": [0, 34, 0, 0.10151],
+        "top1": [34, 34, 0.89849, 1],
+        "top3": [34, 34, 0.89849, 1],
+        "unauthorized_assignments": [0, 29, 0, 0.11697]
+      }
+    },
+    "reviewed_default": {
+      "ar": {
+        "acceptable_assigned": [6, 6, 0.60967, 1],
+        "acceptable_placeable": [6, 8, 0.40928, 0.92852],
+        "all_ineligible": [0, 8, 0, 0.32441],
+        "below_threshold": [2, 8, 0.07148, 0.59072],
+        "capacity_full": [0, 8, 0, 0.32441],
+        "correct_nonplacement": [4, 4, 0.51011, 1.0],
+        "coverage": [6, 8, 0.40928, 0.92852],
+        "failed": [0, 8, 0, 0.32441],
+        "needs_ocr": [0, 8, 0, 0.32441],
+        "top1": [6, 8, 0.40928, 0.92852],
+        "top3": [6, 8, 0.40928, 0.92852],
+        "unauthorized_assignments": [0, 6, 0, 0.39033]
+      },
+      "bilingual": {
+        "acceptable_assigned": [8, 8, 0.67559, 1],
+        "acceptable_placeable": [8, 12, 0.39062, 0.86188],
+        "all_ineligible": [0, 12, 0, 0.24249],
+        "below_threshold": [0, 12, 0, 0.24249],
+        "capacity_full": [4, 12, 0.13812, 0.60938],
+        "correct_nonplacement": [0, 0, null, null],
+        "coverage": [8, 12, 0.39062, 0.86188],
+        "failed": [0, 12, 0, 0.24249],
+        "needs_ocr": [0, 12, 0, 0.24249],
+        "top1": [10, 12, 0.55197, 0.95303],
+        "top3": [11, 12, 0.64612, 0.98513],
+        "unauthorized_assignments": [0, 8, 0, 0.32441]
+      },
+      "en": {
+        "acceptable_assigned": [14, 14, 0.78469, 1],
+        "acceptable_placeable": [14, 14, 0.78469, 1],
+        "all_ineligible": [0, 14, 0, 0.21531],
+        "below_threshold": [0, 14, 0, 0.21531],
+        "capacity_full": [0, 14, 0, 0.21531],
+        "correct_nonplacement": [2, 2, 0.34238, 1],
+        "coverage": [14, 14, 0.78469, 1],
+        "failed": [0, 14, 0, 0.21531],
+        "needs_ocr": [0, 14, 0, 0.21531],
+        "top1": [14, 14, 0.78469, 1],
+        "top3": [14, 14, 0.78469, 1],
+        "unauthorized_assignments": [0, 14, 0, 0.21531]
+      },
+      "overall": {
+        "acceptable_assigned": [28, 28, 0.87936, 1],
+        "acceptable_placeable": [28, 34, 0.66486, 0.91651],
+        "all_ineligible": [0, 34, 0, 0.10151],
+        "below_threshold": [2, 34, 0.01628, 0.19094],
+        "capacity_full": [4, 34, 0.04671, 0.26621],
+        "correct_nonplacement": [6, 6, 0.60967, 1],
+        "coverage": [28, 34, 0.66486, 0.91651],
+        "failed": [0, 34, 0, 0.10151],
+        "needs_ocr": [0, 34, 0, 0.10151],
+        "top1": [30, 34, 0.73379, 0.95329],
+        "top3": [31, 34, 0.7704, 0.96953],
+        "unauthorized_assignments": [0, 28, 0, 0.12064]
+      }
+    },
+    "reviewed_default_status": "OPTIMAL",
+    "reviewed_status": "OPTIMAL"
+  }
+}
