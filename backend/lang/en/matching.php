@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'reviews_pending' => 'Resolve every actionable mandatory rule before generating placements or saving locks.',
+    'generation_paused' => 'Placement generation is paused for this cycle. Review the matching configuration.',
+    'run_stale' => 'Inputs, locks or decisions changed during this run. Check eligibility and generate again.',
+    'lock_stale' => 'A lock needs a fresh check. Open the placement details and save the lock again, or remove it.',
+    'invalid_locks' => 'Review the cycle’s placement locks before running matching again.',
     'assessment_queued' => 'Eligibility assessment queued.',
     'assessment_completed' => 'Eligibility assessment complete.',
     'assessment_required' => 'Complete a new eligibility assessment before reviewing cases.',

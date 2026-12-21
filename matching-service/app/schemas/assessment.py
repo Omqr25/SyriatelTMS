@@ -2,9 +2,11 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
-from app.schemas.allocation import ScoringWeights
+from app.schemas.allocation import (
+    AllocationSolveRequest, AllocationSolveResponse, CandidateExplanation, LockedOverride, ScoringWeights,
+)
 from app.schemas.candidate import CandidateForAllocation, CandidateMetadata
 from app.schemas.position import PositionConstraints, PositionForAllocation
 
@@ -146,3 +148,37 @@ class ShadowLockResponse(BaseModel):
     failed_rules: list[RuleCode]
     review_rules: list[RuleCode]
     score: float = Field(ge=0, le=1)
+
+
+class ReviewedPair(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    assessment: PairDecision
+    # Same order as the assessed rules, including a separate slot for each keyword.
+    resolutions: list[Literal["approved", "declined"] | None]
+
+
+class ReviewedLockRequest(ShadowLockRequest):
+    reviewed_pair: ReviewedPair
+
+
+class ReviewedLock(LockedOverride):
+    checked_score: float = Field(ge=0, le=1)
+    confirmed_exception: StrictBool
+
+
+class ReviewedSolveRequest(AllocationSolveRequest, TerminologyRequest):
+    snapshot_version: str = Field(pattern=r"^[a-f0-9]{64}$")
+    candidates: list[AssessmentCandidate] = Field(min_length=1)
+    positions: list[AssessmentPosition] = Field(min_length=1)
+    reviewed_pairs: list[ReviewedPair]
+    locked_overrides: list[ReviewedLock]
+
+
+class ReviewedSolveResponse(AllocationSolveResponse):
+    snapshot_version: str
+    explanations: list[CandidateExplanation]
+
+
+class ReviewedLockResponse(ShadowLockResponse):
+    model_version: str

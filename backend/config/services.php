@@ -48,6 +48,7 @@ return [
         'url' => env('MATCHING_SERVICE_URL'),
         'api_key' => env('MATCHING_SERVICE_API_KEY'),
         'review_programs' => env('MATCHING_REVIEW_PROGRAMS'),
+        'review_only' => env('MATCHING_REVIEW_ONLY', false),
         'shadow_enabled' => filter_var(env('ELIGIBILITY_SHADOW_ENABLED', false), FILTER_VALIDATE_BOOL),
         'run_timeout' => max(195, (int) env('MATCHING_RUN_TIMEOUT', 1800)),
     ],

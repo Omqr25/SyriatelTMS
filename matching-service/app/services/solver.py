@@ -24,7 +24,10 @@ from app.schemas.allocation import (
     UnassignedReason,
     UnfilledPosition,
 )
+from app.schemas.assessment import ReviewedSolveRequest, ReviewedSolveResponse
 from app.schemas.position import PositionForAllocation
+from app.services.assessment import reviewed_eligibility
+from app.services.explainer import explain_reviewed
 from app.services.constraints import EligibilityResult, evaluate_eligibility
 from app.services.scorer import (
     SCORE_SCALE_FACTOR,
@@ -34,6 +37,7 @@ from app.services.scorer import (
     prune_sparse_graph,
     score_pairs,
 )
+from app.services.terminology import Registry
 
 DEFAULT_UNFILLED_PENALTY: int = 50_000
 DEFAULT_SOLVER_MAX_TIME_SECONDS: float = 10.0
@@ -198,35 +202,38 @@ def _build_review_reasons(
     pos_idx = edge.position_idx
     cv_score = request.candidates[cand_idx].parsed_cv.cv_completeness_score
 
+    reviewed = isinstance(request, ReviewedSolveRequest)
     if cv_score < low_cv_completeness_threshold:
         reasons.append(
-            f"Low CV completeness score ({cv_score:.2f} < "
+            "low_completeness" if reviewed else f"Low CV completeness score ({cv_score:.2f} < "
             f"{low_cv_completeness_threshold:.2f})."
         )
 
-    if edge.is_locked and not bool(eligibility.eligibility_matrix[cand_idx, pos_idx]):
+    if not reviewed and edge.is_locked and not bool(eligibility.eligibility_matrix[cand_idx, pos_idx]):
         disq_reasons = eligibility.reasons_for_pair(cand_idx, pos_idx)
         detail = f": {'; '.join(disq_reasons)}" if disq_reasons else "."
         reasons.append(f"Locked override bypasses hard eligibility constraints{detail}")
 
-    if edge.score < request.min_match_threshold:
+    if not reviewed and edge.score < request.min_match_threshold:
         reasons.append(
             f"Match score ({edge.score:.3f}) is below minimum threshold "
             f"({request.min_match_threshold:.2f}) via locked override."
         )
     elif (
-        near_threshold_margin > 0.0
+        edge.score >= request.min_match_threshold
+        and near_threshold_margin > 0.0
         and edge.score
         <= request.min_match_threshold + near_threshold_margin + _NEAR_THRESHOLD_EPSILON
     ):
         reasons.append(
-            f"Match score ({edge.score:.3f}) is near minimum threshold "
+            "near_threshold" if reviewed else f"Match score ({edge.score:.3f}) is near minimum threshold "
             f"({request.min_match_threshold:.2f})."
         )
 
     top_2_eligible = scoring.top_eligible_alternatives(
         cand_idx,
         eligibility.eligibility_matrix,
+        min_score=request.min_match_threshold if reviewed else 0.0,
         exclude_position_idx=None,
         limit=2,
     )
@@ -234,7 +241,7 @@ def _build_review_reasons(
         gap = top_2_eligible[0].score - top_2_eligible[1].score
         if gap < near_tie_gap:
             reasons.append(
-                f"Top two eligible positions ({top_2_eligible[0].position_id} vs "
+                "near_tie" if reviewed else f"Top two eligible positions ({top_2_eligible[0].position_id} vs "
                 f"{top_2_eligible[1].position_id}) have a narrow score gap "
                 f"({gap:.3f} < {near_tie_gap:.2f})."
             )
@@ -268,6 +275,7 @@ def _extract_assignments(
         alternatives = scoring.top_eligible_alternatives(
             edge.candidate_idx,
             eligibility.eligibility_matrix,
+            min_score=request.min_match_threshold if isinstance(request, ReviewedSolveRequest) else 0.0,
             exclude_position_idx=edge.position_idx,
             limit=2,
         )
@@ -331,6 +339,7 @@ def _build_unassigned_candidates(
     graph: PrunedGraph,
     scoring: ScoringResult,
     eligibility: EligibilityResult,
+    min_score: float = 0.0,
 ) -> list[UnassignedCandidate]:
     unassigned: list[UnassignedCandidate] = []
     for cand_idx, candidate_id in enumerate(scoring.candidate_ids):
@@ -343,6 +352,7 @@ def _build_unassigned_candidates(
                 alternatives=scoring.top_eligible_alternatives(
                     cand_idx,
                     eligibility.eligibility_matrix,
+                    min_score=min_score,
                     limit=2,
                 ),
                 disqualification_summary=eligibility.disqualification_summary_for_candidate(
@@ -357,6 +367,7 @@ def solve_allocations(
     request: AllocationSolveRequest,
     *,
     model_version: str = "",
+    registry: Registry | None = None,
     unfilled_penalty: int | None = None,
     max_time_seconds: float = DEFAULT_SOLVER_MAX_TIME_SECONDS,
     low_cv_completeness_threshold: float = DEFAULT_LOW_CV_COMPLETENESS_THRESHOLD,
@@ -380,10 +391,30 @@ def solve_allocations(
         near_tie_gap=near_tie_gap,
     )
 
-    eligibility = evaluate_eligibility(request.candidates, request.positions)
-    scoring = score_pairs(
-        request.candidates, request.positions, weights=request.weights
-    )
+    reviewed = isinstance(request, ReviewedSolveRequest)
+    if reviewed:
+        if registry is None:
+            raise ValueError("review_registry_required")
+        eligibility = reviewed_eligibility(request, request.reviewed_pairs, registry)
+        scoring = score_pairs(request.candidates, request.positions, weights=request.weights, registry=registry)
+        seen = set()
+        seats = [0] * len(request.positions)
+        for lock in request.locked_overrides:
+            i = eligibility.candidate_ids.index(lock.candidate_id)
+            j = eligibility.position_ids.index(lock.position_id)
+            score = scoring.total_scores[i, j]
+            exception = not eligibility.eligibility_matrix[i, j] or score < request.min_match_threshold
+            seats[j] += 1
+            if (
+                i in seen or seats[j] > request.positions[j].max_seats
+                or exception != lock.confirmed_exception
+                or not math.isclose(score, lock.checked_score, abs_tol=1e-12)
+            ):
+                raise ValueError("invalid_lock_confirmation")
+            seen.add(i)
+    else:
+        eligibility = evaluate_eligibility(request.candidates, request.positions)
+        scoring = score_pairs(request.candidates, request.positions, weights=request.weights)
     graph = prune_sparse_graph(
         scoring,
         eligibility.eligibility_matrix,
@@ -424,8 +455,16 @@ def solve_allocations(
         graph,
         scoring,
         eligibility,
+        min_score=request.min_match_threshold if reviewed else 0.0,
     )
 
+    if reviewed:
+        return ReviewedSolveResponse(
+            solver_status=solver_status, assignments=assignments, unfilled_positions=unfilled_positions,
+            unassigned_candidates=unassigned_candidates, model_version=model_version,
+            snapshot_version=request.snapshot_version,
+            explanations=explain_reviewed(request.reviewed_pairs, assignments, unassigned_candidates),
+        )
     return AllocationSolveResponse(
         solver_status=solver_status,
         assignments=assignments,

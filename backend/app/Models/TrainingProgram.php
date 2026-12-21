@@ -20,6 +20,8 @@ class TrainingProgram extends Model
 
     protected $attributes = ['registration_has_opened' => false, 'revision' => 1];
 
+    protected $hidden = ['matching_lock_revision'];
+
     protected $fillable = [
         'name',
         'description',

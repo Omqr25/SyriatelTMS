@@ -8,7 +8,7 @@ import { MatchingLoadError } from "./MatchingFeedback";
 import useMatchingQuery from "./useMatchingQuery";
 import styles from "./MatchingPlacements.module.css";
 
-function EvidenceValue({ value }) {
+export function EvidenceValue({ value }) {
   const { t, i18n } = useTranslation("matching");
   if (value == null || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length)) {
     return <strong>{t("queue.missing")}</strong>;

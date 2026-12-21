@@ -27,9 +27,11 @@ final class AssessmentBatch
 
     public readonly string $fingerprint;
 
+    public readonly array $inputs;
+
     public function __construct(TrainingProgram $program, bool $lock = false)
     {
-        $inputs = MatchingInputs::capture($program, $lock);
+        $this->inputs = $inputs = MatchingInputs::capture($program, $lock);
         $this->candidates = $inputs['candidates'];
         $this->positions = $inputs['positions'];
         foreach ($inputs['applications'] as $application) {

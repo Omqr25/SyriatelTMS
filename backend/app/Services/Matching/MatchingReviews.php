@@ -40,7 +40,7 @@ final class MatchingReviews
                 ->selectRaw('count(*) as total')->groupBy('c.pair_id', 'p.application_id', 'c.status')
                 ->get()->groupBy('pair_id');
             foreach ($groups as $group) {
-                $state = $this->outcome($group->pluck('status')->all());
+                $state = self::outcome($group->pluck('status')->all());
                 $counts[$state]++;
                 if ($state === 'unresolved') {
                     $affected[$group->first()->application_id] = true;
@@ -61,7 +61,7 @@ final class MatchingReviews
             $page = $query->orderBy('c.id')->paginate($perPage, $columns);
             foreach ($page as $case) {
                 $case->keyword_index = $case->keyword_index === -1 ? null : $case->keyword_index;
-                $case->pair_status = $this->outcome($groups[$case->pair_id]->pluck('status')->all());
+                $case->pair_status = self::outcome($groups[$case->pair_id]->pluck('status')->all());
             }
 
             return [...$info, 'counts' => $counts, 'cases' => $page->items(), 'pagination' => [
@@ -100,7 +100,7 @@ final class MatchingReviews
             ->where('p.assessment_id', $assessmentId);
     }
 
-    private function outcome(array $statuses): string
+    public static function outcome(array $statuses): string
     {
         return in_array('declined', $statuses, true) ? 'declined'
             : (in_array('open', $statuses, true) ? 'unresolved' : 'approved');
@@ -152,7 +152,7 @@ final class MatchingReviews
             return [
                 'assessment_id' => $latest->id, ...AssessmentBatch::PINS,
                 'case' => $case, 'evidence' => $batch->evidence($case),
-                'pair_status' => $this->outcome($siblings->pluck('status')->all()),
+                'pair_status' => self::outcome($siblings->pluck('status')->all()),
                 'state' => $primary['state'] ?? 'eligible', 'primary_reason' => $primary['rule'] ?? null, 'rules' => $rules,
                 'history' => DB::table('matching_decisions')->where('case_id', $caseId)->orderBy('version')->get(),
             ];

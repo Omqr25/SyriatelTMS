@@ -23,6 +23,7 @@ final class AuditWriter
 
     private const RESOURCES = [
         'account', 'application', 'attachment', 'certificate', 'applicant_export',
+        'allocation_run', 'allocation_lock',
         'training_program', 'absence', 'leave_request', 'evaluation', 'reevaluation_request',
         'trainee', 'supervisor', 'interview', 'task', 'attendance_record',
         'certificate_batch', 'certificate_package', 'english_score_import', 'evidence', 'application_answers', 'api_route',

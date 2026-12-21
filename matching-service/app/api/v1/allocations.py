@@ -15,13 +15,17 @@ from app.schemas.assessment import (
     AssessmentRequest,
     AssessmentResponse,
     RegistryVersion,
+    ReviewedLockRequest,
+    ReviewedLockResponse,
+    ReviewedSolveRequest,
+    ReviewedSolveResponse,
     ShadowLockRequest,
     ShadowLockResponse,
     TerminologyRequest,
 )
 from app.services import explainer as explainer_service
 from app.services import solver as solver_service
-from app.services.assessment import assess
+from app.services.assessment import assess, reviewed_eligibility
 from app.services.constraints import evaluate_eligibility
 from app.services.scorer import score_pairs
 from app.services.terminology import Registry, load_registry
@@ -64,7 +68,9 @@ def assess_allocations(payload: AssessmentRequest | TerminologyRequest) -> Asses
 
 
 @router.post("/check-lock", response_model_exclude_unset=True)
-def check_lock(payload: LockCheckRequest | ShadowLockRequest) -> LockCheckResponse | ShadowLockResponse:
+def check_lock(
+    payload: ReviewedLockRequest | ShadowLockRequest | LockCheckRequest, request: Request,
+) -> ReviewedLockResponse | ShadowLockResponse | LockCheckResponse:
     candidates, positions = [payload.candidate], [payload.position]
     if isinstance(payload, ShadowLockRequest):
         _require_shadow()
@@ -73,8 +79,16 @@ def check_lock(payload: LockCheckRequest | ShadowLockRequest) -> LockCheckRespon
             policy_version=payload.policy_version, registry_version=registry.version,
             candidates=candidates, positions=positions,
         )
-        pair, = assess(batch, registry).pairs
         try:
+            if isinstance(payload, ReviewedLockRequest):
+                eligibility = reviewed_eligibility(batch, [payload.reviewed_pair], registry)
+                scoring = score_pairs(candidates, positions, weights=payload.weights, registry=registry)
+                return ReviewedLockResponse(
+                    pair=payload.reviewed_pair.assessment,
+                    failed_rules=eligibility.reasons_for_pair(0, 0), review_rules=[],
+                    score=float(scoring.total_scores[0, 0]), model_version=_resolve_model_version(request),
+                )
+            pair, = assess(batch, registry).pairs
             scoring = score_pairs(candidates, positions, weights=payload.weights, registry=registry)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="invalid_shadow_lock") from exc
@@ -97,17 +111,22 @@ def check_lock(payload: LockCheckRequest | ShadowLockRequest) -> LockCheckRespon
     )
 
 
-@router.post("/solve", response_model=AllocationSolveResponse)
+@router.post("/solve")
 async def solve_allocations(
-    payload: AllocationSolveRequest,
+    payload: ReviewedSolveRequest | AllocationSolveRequest,
     request: Request,
-) -> AllocationSolveResponse:
+) -> ReviewedSolveResponse | AllocationSolveResponse:
+    registry = None
+    if isinstance(payload, ReviewedSolveRequest):
+        _require_shadow()
+        registry = _registry(payload.registry_version)
     model_version = _resolve_model_version(request)
     try:
         return await run_in_threadpool(
             solver_service.solve_allocations,
             payload,
             model_version=model_version,
+            registry=registry,
             unfilled_penalty=settings.SOLVER_UNFILLED_PENALTY,
             max_time_seconds=settings.SOLVER_MAX_TIME_SECONDS,
             low_cv_completeness_threshold=settings.REVIEW_MIN_CV_COMPLETENESS,
@@ -117,7 +136,7 @@ async def solve_allocations(
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-            detail=str(exc),
+            detail="invalid_review_snapshot" if registry else str(exc),
         ) from exc
 
 

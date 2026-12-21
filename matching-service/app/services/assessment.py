@@ -1,5 +1,7 @@
 """Project the shared gate's comparisons onto the shadow evidence policy."""
 
+import numpy as np
+
 from app.schemas.assessment import (
     AssessmentCandidate,
     AssessmentPosition,
@@ -7,10 +9,11 @@ from app.schemas.assessment import (
     AssessmentResponse,
     PairDecision,
     PolicyVersion,
+    ReviewedPair,
     RuleDecision,
     TerminologyRequest,
 )
-from app.services.constraints import evaluate_eligibility
+from app.services.constraints import DisqualificationReason, EligibilityResult, evaluate_eligibility
 from app.services.terminology import NEGATION, UNKNOWN, V1_NEGATION, Registry, negated
 from app.services.text_matching import build_candidate_corpus_segments, normalize_text
 
@@ -128,3 +131,40 @@ def assess(
             failed = {reason.rule for reason in gate.disqualifications.get((i, j), ())}
             pairs.append(_decision(candidate, position, failed, skills, request.policy_version, registry))
     return AssessmentResponse(pairs=pairs)
+
+
+def reviewed_eligibility(
+    batch: TerminologyRequest, reviews: list[ReviewedPair], registry: Registry,
+) -> EligibilityResult:
+    """Recheck the exact assessed evidence before applying Laravel's scoped decisions."""
+    pairs = assess(batch, registry).pairs
+    if len(reviews) != len(pairs):
+        raise ValueError("review_snapshot_incomplete")
+    by_id = {(r.assessment.candidate_id, r.assessment.position_id): r for r in reviews}
+    shape = (len(batch.candidates), len(batch.positions))
+    eligible = np.zeros(shape, dtype=bool)
+    failures = {}
+    for index, pair in enumerate(pairs):
+        review = by_id.get((pair.candidate_id, pair.position_id))
+        if not review or review.assessment != pair:
+            raise ValueError("review_snapshot_changed")
+        failed = []
+        unresolved = False
+        for rule, resolution in zip(pair.rules, review.resolutions, strict=True):
+            if resolution and (pair.state != "needs_review" or rule.state != "needs_review"):
+                raise ValueError("invalid_review_scope")
+            if rule.state == "ineligible" or resolution == "declined":
+                failed.append(DisqualificationReason(rule.rule, rule.rule))
+            if rule.state == "needs_review" and resolution is None:
+                unresolved = True
+        key = divmod(index, shape[1])
+        if failed:
+            failures[key] = failed
+        elif unresolved:
+            raise ValueError("reviews_pending")
+        else:
+            eligible[key] = True
+    return EligibilityResult(
+        eligible, tuple(c.candidate_id for c in batch.candidates),
+        tuple(p.position_id for p in batch.positions), failures,
+    )

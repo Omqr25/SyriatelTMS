@@ -9,6 +9,8 @@ class AllocationLock extends Model
 {
     protected $guarded = ['id'];
 
+    protected $casts = ['review_check' => 'array'];
+
     public function application(): BelongsTo
     {
         return $this->belongsTo(Application::class);

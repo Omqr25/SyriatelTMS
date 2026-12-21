@@ -29,6 +29,7 @@ class AllocationRun extends Model
     {
         return [
             'scoring_configuration' => 'array',
+            'review_snapshot' => 'array',
             'counts' => 'array',
             'unfilled_positions' => 'array',
             'position_titles' => 'array',

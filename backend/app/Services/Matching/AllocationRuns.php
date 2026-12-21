@@ -3,18 +3,27 @@
 namespace App\Services\Matching;
 
 use App\Enums\TrainingProgramOperation;
-use App\Services\Training\ProgramLifecycleGuard;
+use App\Enums\UserRole;
 use App\Jobs\RunAllocationJob;
 use App\Models\AllocationLock;
 use App\Models\AllocationRun;
 use App\Models\TrainingProgram;
+use App\Services\Audit\SecurityAudit;
 use App\Services\MatchingServiceClient;
+use App\Services\Training\ProgramLifecycleGuard;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 
 class AllocationRuns
 {
     public function readiness(TrainingProgram $program): array
+    {
+        return DB::transaction(fn () => [
+            ...$this->inputCounts($program), 'assessment' => GenerationReview::readiness($program),
+        ]);
+    }
+
+    private function inputCounts(TrainingProgram $program): array
     {
         $applications = $program->applications()->eligibleForMatching()->withStoredCv()
             ->groupBy('extraction_status')->selectRaw('extraction_status, count(*) as total')
@@ -54,7 +63,7 @@ class AllocationRuns
                 throw new AllocationProblem('run_in_progress');
             }
 
-            $readiness = $this->readiness($program);
+            $readiness = $this->inputCounts($program);
             if ($readiness['applications']['pending'] > 0) {
                 throw new AllocationProblem('applications_pending');
             }
@@ -68,7 +77,10 @@ class AllocationRuns
                 throw new AllocationProblem('positions_not_ready');
             }
 
+            $review = GenerationReview::capture($program, $userId, true);
+            $review?->requireReady();
             $run = AllocationRun::create([
+                'review_snapshot' => $review?->snapshot,
                 'program_id' => $program->id,
                 'created_by' => $userId,
                 'status' => 'queued',
@@ -76,6 +88,9 @@ class AllocationRuns
                 'scoring_configuration' => AllocationRun::SCORING_CONFIGURATION,
             ]);
 
+            if ($review) {
+                app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'create', 'allocation_run', $run->id, $program->id);
+            }
             Bus::dispatch((new RunAllocationJob($run->id, app()->getLocale()))->beforeCommit());
 
             return $run;
@@ -91,7 +106,9 @@ class AllocationRuns
         }
 
         app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
-        [$payload] = $this->lockInputs($program, $applicationId, $positionId);
+        $inputs = DB::transaction(fn () => $this->lockInputs($program, $applicationId, $positionId, $userId));
+        $payload = $inputs['payload'];
+        $version = $inputs['version'];
         // Keep network I/O outside the write transaction.
         try {
             $check = app(MatchingServiceClient::class)->checkLock($payload);
@@ -106,10 +123,15 @@ class AllocationRuns
             throw new AllocationProblem('invalid_response');
         }
 
+        if ($version && (($check['model_version'] ?? null) !== $inputs['model'] || ($check['review_rules'] ?? null) !== []
+            || ($check['pair'] ?? null) != $payload['reviewed_pair']['assessment'] || $rules !== $inputs['failed'])) {
+            throw new AllocationProblem('invalid_response');
+        }
+
         $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
         $override = $rules !== [] || $score < $threshold;
         if ($override) {
-            $token = hash_hmac('sha256', json_encode([$userId, $payload, $rules, $score, $threshold], JSON_THROW_ON_ERROR), config('app.key'));
+            $token = hash_hmac('sha256', json_encode([$userId, $payload, $rules, $score, $threshold, $version, $inputs['prior']], JSON_THROW_ON_ERROR), config('app.key'));
             if (blank($reason) || ! hash_equals($token, $confirmation ?? '')) {
                 throw new AllocationProblem('override_required', 409, [
                     'failed_rules' => $rules, 'score' => $score, 'threshold' => $threshold, 'confirmation' => $token,
@@ -117,23 +139,36 @@ class AllocationRuns
             }
         }
 
-        return DB::transaction(function () use ($program, $applicationId, $positionId, $userId, $payload, $override, $reason) {
+        return DB::transaction(function () use ($program, $applicationId, $positionId, $userId, $inputs, $override, $reason, $version, $score) {
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
             app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
-            [$current, $application, $position] = $this->lockInputs($program, $applicationId, $positionId, true);
-            if ($current !== $payload) {
+            $current = $this->lockInputs($program, $applicationId, $positionId, $userId, true);
+            if ($current['payload'] !== $inputs['payload'] || $current['version'] !== $version || $current['prior'] !== $inputs['prior']) {
                 throw new AllocationProblem('lock_inputs_changed');
             }
 
-            return AllocationLock::updateOrCreate(
+            $lock = AllocationLock::updateOrCreate(
                 ['program_id' => $program->id, 'application_id' => $applicationId],
-                ['position_id' => $positionId, 'locked_by' => $userId, 'override_reason' => $override ? $reason : null],
-            )->setRelation('application', $application)->setRelation('position', $position);
+                ['position_id' => $positionId, 'locked_by' => $userId, 'override_reason' => $override ? $reason : null,
+                    'review_check' => $version ? [
+                        'version' => $version, 'score' => $score,
+                        'confirmed_at' => $override ? now()->toISOString() : null,
+                    ] : null],
+            );
+            if ($version) {
+                DB::table('training_programs')->where('id', $program->id)->increment('matching_lock_revision');
+                app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, $lock->wasRecentlyCreated ? 'create' : 'update',
+                    'allocation_lock', $lock->id, $program->id);
+            }
+
+            return $lock->setRelation('application', $current['application'])->setRelation('position', $current['position']);
         });
     }
 
-    private function lockInputs(TrainingProgram $program, int $applicationId, int $positionId, bool $forUpdate = false): array
+    private function lockInputs(TrainingProgram $program, int $applicationId, int $positionId, int $actor, bool $forUpdate = false): array
     {
+        $review = GenerationReview::capture($program, $actor, $forUpdate);
+        $review?->requireReady(savingLock: true);
         $application = $program->applications()->when($forUpdate, fn ($query) => $query->lockForUpdate())->findOrFail($applicationId);
         $position = $program->positions()->when($forUpdate, fn ($query) => $query->lockForUpdate())->findOrFail($positionId);
         if (! $application->isEligibleForMatching() || $application->extraction_status !== 'completed' || blank($application->cv)) {
@@ -152,11 +187,20 @@ class AllocationRuns
             throw new AllocationProblem('lock_capacity');
         }
 
-        return [[
+        $version = $review?->lockVersion($applicationId, $positionId);
+
+        $payload = [
+            ...($review ? [...AssessmentBatch::PINS, 'reviewed_pair' => $review->pairs["$applicationId:$positionId"]] : []),
             'candidate' => CandidateMetadata::allocationPayload($application),
             'position' => $position->allocationPayload(),
             'weights' => AllocationRun::SCORING_CONFIGURATION['weights'],
-        ], $application, $position];
+        ];
+
+        return [
+            'payload' => $payload, 'application' => $application, 'position' => $position,
+            'version' => $version, 'prior' => $review ? $program->matching_lock_revision : null, 'failed' => $review->failures[$applicationId][$positionId] ?? [],
+            'model' => $application->embedding_model_version,
+        ];
     }
 
     public function unlock(TrainingProgram $program, int $applicationId): void
@@ -165,7 +209,12 @@ class AllocationRuns
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
             app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
             $program->applications()->findOrFail($applicationId, ['id']);
-            AllocationLock::where('program_id', $program->id)->where('application_id', $applicationId)->delete();
+            $lock = AllocationLock::where('program_id', $program->id)->where('application_id', $applicationId)->lockForUpdate()->first();
+            if ($lock?->review_check) {
+                DB::table('training_programs')->where('id', $program->id)->increment('matching_lock_revision');
+                app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'delete', 'allocation_lock', $lock->id, $program->id);
+            }
+            $lock?->delete();
         });
     }
 }

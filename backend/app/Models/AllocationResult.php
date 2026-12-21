@@ -19,6 +19,7 @@ class AllocationResult extends Model
             'score_breakdown' => 'array',
             'alternatives' => 'array',
             'explanation' => 'array',
+            'eligibility' => 'array',
             'uncertainty_flag' => 'boolean',
             'is_locked' => 'boolean',
             'review_reasons' => 'array',

@@ -73,6 +73,7 @@ class ScoringResult:
         *,
         exclude_position_idx: int | np.integer | None = None,
         limit: int = 2,
+        min_score: float = 0.0,
     ) -> list[AlternativePlacement]:
         """Return up to ``limit`` highest-scoring eligible positions for candidate ``i``."""
         cand_idx = validate_index(i, len(self.candidate_ids), "candidate")
@@ -94,7 +95,7 @@ class ScoringResult:
         if resolved_limit == 0:
             return []
 
-        eligible_indices = np.flatnonzero(eligible[cand_idx])
+        eligible_indices = np.flatnonzero(eligible[cand_idx] & (self.total_scores[cand_idx] >= min_score))
         candidates_j = [
             int(j) for j in eligible_indices if int(j) != excluded_idx
         ]

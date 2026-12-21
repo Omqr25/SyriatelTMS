@@ -21,10 +21,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.core.config import settings
 from app.schemas.allocation import (
     AllocationExplainResponse,
+    AssignmentResult,
+    UnassignedCandidate,
     CandidateExplanation,
     ExplanationItemInput,
     UnassignedReason,
 )
+from app.schemas.assessment import ReviewedPair
 from app.schemas.position import PositionForAllocation
 from app.services.constraints import evaluate_eligibility
 from app.services.text_matching import (
@@ -856,3 +859,29 @@ async def explain_allocations(
         *(_explain_single(item) for item in validated_items)
     )
     return AllocationExplainResponse(explanations=list(explanations))
+
+
+def explain_reviewed(
+    reviews: list[ReviewedPair], assignments: list[AssignmentResult], unassigned: list[UnassignedCandidate],
+) -> list[CandidateExplanation]:
+    """Explain the verified solver input locally, without another policy or provider call."""
+    pairs = {(r.assessment.candidate_id, r.assessment.position_id): r for r in reviews}
+    explanations = []
+    for assignment in assignments:
+        pair = pairs[assignment.candidate_id, assignment.position_id]
+        passed, failed = [], []
+        for rule, resolution in zip(pair.assessment.rules, pair.resolutions, strict=True):
+            if rule.state == "eligible" or resolution == "approved":
+                passed.append(rule.rule)
+            elif rule.state == "ineligible" or resolution == "declined":
+                failed.append(rule.rule)
+        explanations.append(CandidateExplanation(
+            candidate_id=assignment.candidate_id, position_id=assignment.position_id,
+            supporting_evidence=list(dict.fromkeys(passed)),
+            missing_requirements=list(dict.fromkeys(failed)),
+        ))
+    for candidate in unassigned:
+        explanations.append(CandidateExplanation(
+            candidate_id=candidate.candidate_id, missing_requirements=[candidate.reason],
+        ))
+    return explanations
