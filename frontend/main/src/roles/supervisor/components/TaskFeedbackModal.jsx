@@ -1,6 +1,7 @@
 
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 
 import GuardedFormModal from "../../../components/ui/GuardedFormModal";
 import Button from "../../../components/ui/Button";
@@ -34,9 +35,9 @@ export default function TaskFeedbackModal({
     const value = feedback.trim();
 
     if (!value) {
-      setError(
-        t("task.feedbackRequired", "يرجى كتابة الملاحظات أولاً")
-      );
+      const message = t("task.feedbackRequired", "يرجى كتابة الملاحظات أولاً");
+      setError(message);
+      toast.error(message);
       return;
     }
 
@@ -44,11 +45,11 @@ export default function TaskFeedbackModal({
       const ok = await onSubmit(value);
       if (ok !== false) markSubmitted();
     } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          t("task.feedbackError", "حدث خطأ، يرجى المحاولة مجدداً")
-      );
+      const message = err?.response?.data?.message ||
+        err?.message ||
+        t("task.feedbackError", "حدث خطأ، يرجى المحاولة مجدداً");
+      setError(message);
+      toast.error(message);
     }
   };
 

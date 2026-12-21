@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import { getCertificateName, saveCertificateName } from '../../Api/certificateApi';
 import Button from '../../components/ui/Button';
 import { Field, Input } from '../../components/ui/Field';
@@ -10,7 +11,6 @@ export default function CertificateNameForm() {
   const [window, setWindow] = useState(null);
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [error, setError] = useState('');
   useEffect(() => {
     const controller = new AbortController();
@@ -25,12 +25,15 @@ export default function CertificateNameForm() {
 
   async function submit(event) {
     event.preventDefault();
-    setSaving(true); setError(''); setSaved(false);
+    setSaving(true); setError('');
     try {
       const data = await saveCertificateName(name);
-      setWindow(data); setName(data.submitted_name ?? ''); setSaved(true);
+      setWindow(data); setName(data.submitted_name ?? '');
+      toast.success(t('issuance.nameSaved'));
     } catch (err) {
-      setError(err.response?.data?.errors?.name?.[0] ?? t('failed'));
+      const text = err.response?.data?.errors?.name?.[0] ?? t('failed');
+      setError(text);
+      toast.error(text);
     } finally {
       setSaving(false);
     }
@@ -47,10 +50,9 @@ export default function CertificateNameForm() {
     {window.state === 'closed' && <p>{t('issuance.nameClosed')}</p>}
     {window.state === 'open' ? <form className={styles.actions} onSubmit={submit}>
       <Field label={t('issuance.nameTitle')}><Input value={name} required dir="ltr" lang="en" maxLength={200}
-        onChange={event => { setName(event.target.value); setSaved(false); }} disabled={saving} /></Field>
+        onChange={event => setName(event.target.value)} disabled={saving} /></Field>
       <Button type="submit" loading={saving}>{t('issuance.saveName')}</Button>
     </form> : window.submitted_name && <p><bdi>{window.submitted_name}</bdi></p>}
-    {saved && <p role="status">{t('issuance.nameSaved')}</p>}
     {error && <p role="alert">{error}</p>}
   </section>;
 }

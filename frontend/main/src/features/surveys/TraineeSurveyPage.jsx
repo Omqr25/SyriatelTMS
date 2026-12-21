@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import BackLink from "../../components/ui/BackLink";
 import { Link, useParams } from "react-router-dom";
 import layout from "../../components/layout/PageLayout.module.css";
@@ -162,19 +163,25 @@ function SurveyForm({ id }) {
       const result = action === "submit" ? await submitSurvey(id, payload) : await saveSurveyDraft(id, payload);
       setSurvey(result);
       setSavedValues(values);
-      if (action === "submit") setValues(valuesFromSurvey(result));
+      if (action === "submit") {
+        setValues(valuesFromSurvey(result));
+        toast.success(t("status.submitted"));
+      }
     } catch (failure) {
       const { data: details = {}, status } = failure.response ?? {};
       const reason = details.data?.reason ?? details.reason;
+      let message;
       if (status === 409) {
         setConflicted(true);
-        setError(t(`conflict.${reason}`, { defaultValue: t("conflict.default") }));
+        message = t(`conflict.${reason}`, { defaultValue: t("conflict.default") });
       } else if (status === 422) {
         setFieldErrors(validationErrors(details, answers));
-        setError(t("validationError"));
+        message = t("validationError");
       } else {
-        setError(t(action === "submit" ? "submitError" : "saveError"));
+        message = t(action === "submit" ? "submitError" : "saveError");
       }
+      setError(message);
+      toast.error(message);
     } finally {
       inFlight.current = false;
       setBusy("");

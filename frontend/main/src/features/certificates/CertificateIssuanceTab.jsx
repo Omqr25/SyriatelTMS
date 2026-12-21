@@ -2,6 +2,7 @@ import TableActionButton from "../../components/ui/TableActionButton";
 import { FileBadge, CircleMinus, RotateCcw, FileWarning, RefreshCw, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import { Link, useSearchParams } from 'react-router-dom';
 import layout from "../../components/layout/PageLayout.module.css";
 import Button from '../../components/ui/Button';
@@ -148,7 +149,9 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
     event.preventDefault();
     if (submitting.current || (isIssuing && !dialog.plan && !version)) return;
     if (dialog.plan?.trainee_ids.length === 0) {
-      setActionError(t('issuance.noneInPlan'));
+      const text = t('issuance.noneInPlan');
+      setActionError(text);
+      toast.error(text);
       return;
     }
     submitting.current = true;
@@ -166,23 +169,33 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
           ...(dialog.input.override_reason ? { override_reason: dialog.input.override_reason } : {}),
           request_key: dialog.requestKey, confirmed: true,
         });
-        setNotice(t('issuance.queuedNotice', { count: result.total }));
+        const text = t('issuance.queuedNotice', { count: result.total });
+        setNotice(text);
+        toast.success(text);
         selection.clear();
       } else if (dialog.kind === 'retry' || dialog.kind === 'retryAll') {
         const result = await postIssuance(program, 'retry', dialog.row ? { certificate_id: dialog.row.certificate_id } : {});
-        setNotice(t('issuance.queuedNotice', { count: result.total }));
+        const text = t('issuance.queuedNotice', { count: result.total });
+        setNotice(text);
+        toast.success(text);
       } else if (dialog.kind === 'openWindow') {
         await postIssuance(program, 'name-window');
-        setNotice(t('issuance.saved'));
+        const text = t('issuance.saved');
+        setNotice(text);
+        toast.success(text);
       } else {
         const name = dialog.kind === 'setName';
         await updateIssuanceTrainee(program, dialog.row.id, name ? 'name' : 'exclusion',
           name ? { name: entry } : { reason: entry, excluded: dialog.kind === 'exclude' });
-        setNotice(t('issuance.saved'));
+        const text = t('issuance.saved');
+        setNotice(text);
+        toast.success(text);
       }
       setEntry(''); forceClose(); setRefresh(value => value + 1);
     } catch (error) {
-      setActionError(errorMessage(error, t('failed')));
+      const text = errorMessage(error, t('failed'));
+      setActionError(text);
+      toast.error(text);
     } finally {
       submitting.current = false;
       setBusy(false);

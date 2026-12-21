@@ -1,6 +1,7 @@
 import BackLink from "../../components/ui/BackLink";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   createEvaluationApi, createReEvaluationApi, getEvaluationFormApi,
@@ -132,11 +133,14 @@ export default function EvaluationEditor({ isReevaluation = false }) {
     };
     try {
       await (isReevaluation ? createReEvaluationApi : createEvaluationApi)(id, payload, locale);
+      toast.success(t("savedTitle"));
       navigate(returnPath, { replace: true });
     } catch (failure) {
       const response = failure.response;
+      const message = response?.data?.message || t("submitError");
       setConflict(response?.status === 409);
-      setError(response?.data?.message || t("submitError"));
+      setError(message);
+      toast.error(message);
       setConfirming(false);
     } finally {
       setBusy(false);

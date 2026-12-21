@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import { assessMatching, searchMatchingReviews } from "../../../../Api/HrApi/matchingApi";
 import Badge from "../../../../components/ui/Badge";
 import Button from "../../../../components/ui/Button";
@@ -184,6 +185,8 @@ export default function MatchingReviewQueue({ program, positions, revision, onLo
         setSelected(null);
         if (message) {
           setNotice(message);
+          if (message === "queue.saved") toast.success(t(message));
+          else toast.error(t(message));
           setFilters({ ...filters });
         }
       }} />}

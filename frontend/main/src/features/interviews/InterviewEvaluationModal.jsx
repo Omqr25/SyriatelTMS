@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import { ClipboardList } from 'lucide-react';
 import { SetInterviewResult } from '../../Api/SupervisorApi/supervisorApi';
 import Button from '../../components/ui/Button';
@@ -115,8 +116,10 @@ export default function InterviewEvaluationModal({ interview, initialRecommendat
       onSaved(result.data);
     } catch (failure) {
       const response = failure.response?.data;
-      setError(Object.values(response?.errors ?? {}).flat().find((message) => typeof message === 'string')
-        ?? response?.message ?? t('saveError'));
+      const message = Object.values(response?.errors ?? {}).flat().find((entry) => typeof entry === 'string')
+        ?? response?.message ?? t('saveError');
+      setError(message);
+      toast.error(message);
     } finally {
       inFlight.current = false;
       setSaving(false);

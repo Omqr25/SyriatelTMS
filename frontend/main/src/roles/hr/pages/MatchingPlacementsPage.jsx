@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { RefreshCw, Workflow } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import { generatePlacements, getMatchingPositions, getMatchingRuns } from "../../../Api/HrApi/matchingApi";
 import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
 import Badge from "../../../components/ui/Badge";
@@ -128,7 +129,11 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
         onSelectRun(created.id);
       }
     } catch (failure) {
-      if (mounted.current) setError(matchingError(t, failure));
+      if (mounted.current) {
+        const message = matchingError(t, failure);
+        setError(message);
+        toast.error(message);
+      }
     } finally {
       if (mounted.current) {
         setGenerating(false);

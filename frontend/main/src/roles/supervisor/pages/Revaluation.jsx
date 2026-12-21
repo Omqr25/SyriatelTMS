@@ -2,6 +2,7 @@ import TableActionButton from "../../../components/ui/TableActionButton";
 import { ClipboardList, Eye } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import PaginatedTable from "../../../components/ui/PaginatedTable";
 import styles from "./Pages.module.css";
 
@@ -61,10 +62,13 @@ export default function Revaluation({ requests, refresh }) {
     setError("");
     try {
       await rejectReevaluationApi(selected.id, reason.trim(), i18n.resolvedLanguage);
+      toast.success(t("evaluation:rejectedRequest"));
       forceClose();
       await refresh();
     } catch (failure) {
-      setError(failure.response?.data?.message || t("evaluation:rejectError"));
+      const message = failure.response?.data?.message || t("evaluation:rejectError");
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }

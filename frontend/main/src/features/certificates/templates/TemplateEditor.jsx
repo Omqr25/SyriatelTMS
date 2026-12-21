@@ -2,6 +2,7 @@ import BackLink from "../../../components/ui/BackLink";
 import { Redo2, Undo2 } from "lucide-react";
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import Button from '../../../components/ui/Button';
 import FileUpload from '../../../components/ui/FileUpload';
 import Loading from '../../../components/ui/Loading';
@@ -154,7 +155,11 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
   async function run(fn) {
     setBusy(true); setError('');
     try { await fn(); }
-    catch (err) { setError(await templateError(err, t('requestFailed'))); }
+    catch (err) {
+      const text = await templateError(err, t('requestFailed'));
+      setError(text);
+      toast.error(text);
+    }
     finally { setBusy(false); }
   }
 
@@ -189,15 +194,18 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
     event.preventDefault();
     if (!editable || busy) return;
     if (!draft.name.trim()) {
-      setNotice(''); setError(t('nameRequired'));
+      const text = t('nameRequired');
+      setNotice(''); setError(text); toast.error(text);
       return;
     }
     if (!hasBackground) {
-      setNotice(''); setError(t('backgroundRequired'));
+      const text = t('backgroundRequired');
+      setNotice(''); setError(text); toast.error(text);
       return;
     }
     if (!dirty) {
-      setError(''); setNotice(t('nothingToSave'));
+      const text = t('nothingToSave');
+      setError(''); setNotice(text); toast.info(text);
       return;
     }
     await run(async () => {
@@ -206,7 +214,9 @@ export default function TemplateEditor({ template, mode, onClose, onSaved, guard
       setId(saved.id); setVersion(saved.version_id);
       setBaseline(state);
       setHistory({ past: [], present: state, future: [] });
-      setNotice(t('saved', { version: saved.version }));
+      const text = t('saved', { version: saved.version });
+      setNotice(text);
+      toast.success(text);
       onSaved();
     });
   }

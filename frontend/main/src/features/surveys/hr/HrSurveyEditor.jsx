@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import { programPhase } from "../../../roles/hr/workspace/programPresentation";
 import { isFormDirty } from "../../../utils/formEquality";
 import Button from "../../../components/ui/Button";
@@ -258,8 +259,14 @@ export default function HrSurveyEditor({ id, programs, availablePrograms, onClos
         accept(nextSurvey);
         setNotice(t("saved"));
       }
+      toast.success(t("saved"));
     } catch (reason) {
       setError(reason);
+      const response = reason.response?.data;
+      const messages = Object.values(response?.errors ?? {}).flat();
+      const stale = response?.reason === "survey_stale" || response?.data?.reason === "survey_stale"
+        || response?.code === "survey_stale";
+      toast.error(messages.length > 0 ? messages.join(" ") : stale ? t("stale") : response?.message ?? t("requestFailed"));
     } finally {
       inFlight.current = false;
       setBusy(false);

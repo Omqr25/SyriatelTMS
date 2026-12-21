@@ -5,6 +5,7 @@ import { Link, useLocation, useParams, useSearchParams } from "react-router-dom"
 import BackLink from "../../../components/ui/BackLink";
 import { ArrowRight, ChevronDown, ClipboardList, Layers3, Plus, UserRound, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import TabBar from "../../../components/ui/TabBar";
 import Button from "../../../components/ui/Button";
 import SearchFilterBar from "../../../components/ui/SearchFilterBar";
@@ -31,7 +32,6 @@ function Workspace({ programId, milestoneId }) {
   const candidates = useProgramQuery(getTaskCandidatesApi, canAssign ? programId : null);
   const [selected, setSelected] = useState([]);
   const [recipients, setRecipients] = useState(null);
-  const [announcement, setAnnouncement] = useState("");
   const [filter, setFilter] = useState("");
   const appliedFilter = useDebouncedValue(filter).trim().toLocaleLowerCase(i18n.language);
   const view = params.get("view") === "groups" ? "groups" : "trainees";
@@ -70,7 +70,6 @@ function Workspace({ programId, milestoneId }) {
 
   function togglePerson(id) {
     setSelected(previous => previous.includes(id) ? previous.filter(item => item !== id) : [...previous, id]);
-    setAnnouncement("");
   }
 
   function saved(result) {
@@ -79,7 +78,7 @@ function Workspace({ programId, milestoneId }) {
       const group = created[0]?.assignment_group_id;
       setParams(group ? { view: "groups", group } : { view: "groups" });
     }
-    setAnnouncement(recipients.length ? t("assignmentSaved", { count: recipients.length }) : t("draftSaved"));
+    toast.success(recipients.length ? t("assignmentSaved", { count: recipients.length }) : t("draftSaved"));
     setSelected(previous => previous.filter(id => !recipients.some(person => String(person.id) === id)));
     program.reload();
   }
@@ -112,8 +111,6 @@ function Workspace({ programId, milestoneId }) {
             { id: "trainees", text: t("trainees"), to: pathname },
             { id: "groups", text: t("groups"), to: pathname + "?view=groups", count: batches.length },
           ]} />
-
-          {announcement && <p className={styles.success} role="status">{announcement}</p>}
 
           {view === "groups" ? (
             batches.length ? (

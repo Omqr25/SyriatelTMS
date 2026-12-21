@@ -50,9 +50,11 @@ function ProgramCard({ item, reloadPrograms }) {
       details.reload();
     } catch (error) {
       const response = error.response?.data;
-      setDeleteError(response?.errors?.program?.length
+      const message = response?.errors?.program?.length
         ? t("hr:program.removeWithTasksError")
-        : response?.message || t("loadError"));
+        : response?.message || t("loadError");
+      setDeleteError(message);
+      toast.error(message);
     } finally {
       setDeleting(false);
     }

@@ -1,6 +1,7 @@
 import TableActionButton from "../../../../components/ui/TableActionButton";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import { Eye, Pencil, Trash2, Plus, RefreshCw } from "lucide-react";
 import { getDepartmentsApi } from "../../../../Api/HrApi/departmentsApi";
 import { deleteMatchingPosition, retryPositionEmbedding, saveMatchingPosition } from "../../../../Api/HrApi/matchingApi";
@@ -36,7 +37,9 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
       await retryPositionEmbedding(program, row.id, i18n.language);
       onChange();
     } catch (failure) {
-      setError(matchingError(t, failure));
+      const message = matchingError(t, failure);
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy("");
     }
@@ -50,7 +53,9 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
       setRemoving(null);
       onChange();
     } catch (failure) {
-      setDeleteError(matchingError(t, failure));
+      const message = matchingError(t, failure);
+      setDeleteError(message);
+      toast.error(message);
     } finally {
       setBusy("");
     }

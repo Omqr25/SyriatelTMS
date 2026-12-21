@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import {
   Play,
   UploadCloud,
@@ -29,7 +30,6 @@ export default function TaskDetailsPage() {
   const [busy, setBusy] = useState(false);
   const fileInput = useRef(null);
   const [files, setFiles] = useState([]);
-  const [success, setSuccess] = useState("");
   const [retry, setRetry] = useState(0);
   const load = async () =>
     (await api.get(`task/tasks/${taskId}`)).data.data.task;
@@ -38,7 +38,6 @@ export default function TaskDetailsPage() {
     setLoading(true);
     setTask(null);
     setError("");
-    setSuccess("");
     setFiles([]);
     load()
       .then((data) => {
@@ -68,7 +67,6 @@ export default function TaskDetailsPage() {
     if (busy) return;
     setBusy(true);
     setError("");
-    setSuccess("");
     try {
       await action();
       setFiles([]);
@@ -79,16 +77,16 @@ export default function TaskDetailsPage() {
         can_submit: false,
       }));
       setTask(await load());
-      setSuccess(t("saved"));
+      toast.success(t("saved"));
     } catch (err) {
       const data = err.response?.data;
-      setError(
-        err.response?.status === 413
-          ? t("uploadTooLarge")
-          : data?.errors
-          ? Object.values(data.errors).flat().join(" ")
-          : data?.message || t("failed"),
-      );
+      const message = err.response?.status === 413
+        ? t("uploadTooLarge")
+        : data?.errors
+        ? Object.values(data.errors).flat().join(" ")
+        : data?.message || t("failed");
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -99,7 +97,9 @@ export default function TaskDetailsPage() {
     try {
       await downloadTaskEvidence(taskId, evidence.id, file);
     } catch {
-      setError(t("downloadFailed"));
+      const message = t("downloadFailed");
+      setError(message);
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -172,11 +172,6 @@ export default function TaskDetailsPage() {
             {t("retry")}
           </Button>
         </div>
-      )}
-      {success && (
-        <p className={styles.success} role="status">
-          {success}
-        </p>
       )}
       <div className={styles.layout}>
         <div className={styles.content}>

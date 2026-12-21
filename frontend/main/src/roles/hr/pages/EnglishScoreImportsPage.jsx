@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { FileText, Upload } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { toast } from "react-toastify";
 import {
   confirmEnglishScores,
   downloadEnglishScoreTemplate,
@@ -92,6 +93,7 @@ function BatchRows({ batch, programId }) {
       await downloadEnglishScoreExceptions(batch.id, i18n.language, programId);
     } catch {
       setDownloadFailed(true);
+      toast.error(t("downloadFailed"));
     } finally {
       setDownloading(false);
     }

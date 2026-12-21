@@ -157,7 +157,9 @@ export default function CreateTaskModal({
         if (JSON.stringify(payload[key]) === JSON.stringify(previous[key])) delete payload[key];
       }
       if (Object.keys(payload).length === 0) {
-        setError(t("noChanges", { ns: "supervisorTask" }));
+        const message = t("noChanges", { ns: "supervisorTask" });
+        setError(message);
+        toast.error(message);
         setLoading(false);
         return;
       }
@@ -181,12 +183,12 @@ export default function CreateTaskModal({
       await onUpdated?.(result);
       forceClose();
     } catch (err) {
-      setError(
-        Object.values(err?.response?.data?.errors || {}).flat().join(" ") ||
-          err?.response?.data?.message ||
-          err?.message ||
-          "تعذر إنشاء المهمة، يرجى المحاولة مجدداً.",
-      );
+      const message = Object.values(err?.response?.data?.errors || {}).flat().join(" ") ||
+        err?.response?.data?.message ||
+        err?.message ||
+        "تعذر إنشاء المهمة، يرجى المحاولة مجدداً.";
+      setError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }

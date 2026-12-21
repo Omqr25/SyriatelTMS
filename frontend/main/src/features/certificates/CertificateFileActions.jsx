@@ -2,6 +2,7 @@ import TableActionButton from "../../components/ui/TableActionButton";
 import { Eye, Download } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'react-toastify';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
 import { getCertificateFile } from '../../Api/certificateApi';
@@ -38,7 +39,13 @@ export function CertificateFileProvider({ children, filePath }) {
         document.body.appendChild(link); link.click(); link.remove();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       } else setPreview({ url, certificate });
-    } catch (err) { if (mounted.current) setActionError(await message(err)); }
+    } catch (err) {
+      if (mounted.current) {
+        const text = await message(err);
+        setActionError(text);
+        toast.error(text);
+      }
+    }
     finally { if (mounted.current) setBusy(false); }
   }
 
