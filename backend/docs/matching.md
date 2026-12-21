@@ -84,3 +84,20 @@ history retain legacy generation. To pause reviewed generation, set
 `MATCHING_REVIEW_ONLY=true` on both Laravel web and worker processes and
 restart them with the same configuration. Preserve the list, evaluator and
 review records so HR can continue reviewing.
+
+## Optional semantic suggestions for HR
+
+For isolated review cycles only, set `MATCHING_SUGGESTIONS_ENABLED=true` on
+Laravel and FastAPI after completing the Phase 5 setup. The default is off.
+Use a cached, locally served `BAAI/bge-m3` checkpoint with a resolved commit
+revision. Keep the model offline. Production cannot use the test registry.
+
+In **Review evidence**, unverified suggestions appear separately from
+mandatory evidence. Expand **Model and terminology versions** to inspect
+their source. **None apply** hides the list for this dialog. Reviewers can
+still approve or decline the rule with a reason and confirmation while
+suggestions load or fail. No suggestion changes a decision or adds an alias.
+
+To recover, disable the flag on both services, refresh configuration and
+restart the processes to clear the in-memory cache. Keep the review settings
+and history intact. See the [Phase 6 verification report](../../docs/matching-phase-6.md).

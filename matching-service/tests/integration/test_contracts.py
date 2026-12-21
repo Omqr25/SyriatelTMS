@@ -2119,3 +2119,54 @@ def test_reviewed_minima_missing_and_declined_commitment(client, preview):
     _reject_reviewed(client, batch)
     excluded, = _allocation(client, "solve", **_reviewed(client, [candidate], [position]))["unassigned_candidates"]
     assert excluded["disqualification_summary"] == {"p1": ["requires_full_time_commitment"]}
+
+
+def test_semantic_lookup_is_independent_of_review_solve_and_lock(client, preview, monkeypatch):
+    from tests.unit.test_suggestions import Encoder
+
+    model = Encoder()
+    app.state.embedding_model = model
+    path = "/api/v1/allocations/suggestions"
+    payload = dict(domain="major", terms=["Botany", "Artificial Intelligence", "AI studies"],
+                   registry_version="test-v1")
+
+    def outcomes():
+        candidate = _ai_candidate("Botany")
+        position = dict(_sample_position(), constraints=AI_RULE)
+        batch = _reviewed(client, [candidate], [position])
+        pair, = batch["reviewed_pairs"]
+        assert pair["assessment"]["state"] == "needs_review"
+        _reject_reviewed(client, batch)
+        results = [pair["assessment"]]
+        for resolution in ["approved", "declined"]:
+            pair["resolutions"] = [resolution]
+            solve = _allocation(client, "solve", **batch)
+            assert len(solve["assignments"]) == int(resolution == "approved")
+            check = _allocation(client, "check-lock", **PIN, candidate=candidate, position=position,
+                                reviewed_pair=pair, weights={})
+            assert check["failed_rules"] == ([] if resolution == "approved" else MAJOR_FAILURE)
+            results.append((solve["assignments"], solve["unassigned_candidates"], check))
+        return results
+
+    monkeypatch.setattr(settings, "MATCHING_SUGGESTIONS_ENABLED", False)
+    assert client.post(path, json=payload, headers=AUTH_HEADERS).status_code == 404
+    baseline = outcomes()
+    monkeypatch.setattr(settings, "MATCHING_SUGGESTIONS_ENABLED", True)
+    assert client.post(path, json=payload).status_code in (401, 403)
+    for change in [dict(domain="city"), dict(candidate_id="private"), dict(registry_version="stale")]:
+        assert client.post(path, json=payload | change, headers=AUTH_HEADERS).status_code == 422
+    result = _allocation(client, "suggestions", **payload)
+    assert result["groups"][0]["concepts"][0]["id"] == "major.ai"
+    assert result["groups"][1]["concepts"][-1]["id"] == "major.ai"
+    assert "score" not in str(result) and "Botany" not in str(result)
+    assert outcomes() == baseline
+    assert len(model.batches) == 1
+    for failure in [TimeoutError, RuntimeError]:
+        def fail(texts):
+            raise failure("private")
+        monkeypatch.setattr(model, "encode_texts", fail)
+        response = client.post(path, json=payload | dict(terms=["Other"]), headers=AUTH_HEADERS)
+        assert response.status_code == 503 and "private" not in response.text
+    app.state.embedding_model = None
+    assert client.post(path, json=payload, headers=AUTH_HEADERS).status_code == 503
+    assert outcomes() == baseline

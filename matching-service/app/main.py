@@ -9,6 +9,7 @@ from app.api.v1 import allocations, candidates, health, positions
 from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.request_context import request_id_middleware
+from app.services.suggestions import SuggestionIndex
 
 setup_logging()
 logger = logging.getLogger(__name__)
@@ -67,6 +68,7 @@ async def _load_embedding_model_into_state(app: FastAPI, model_name: str) -> Non
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     validate_runtime_security()
+    app.state.suggestion_index = SuggestionIndex()
     app.state.models_loaded = False
     app.state.embedding_model = None
     app.state.embedding_model_version = "none"

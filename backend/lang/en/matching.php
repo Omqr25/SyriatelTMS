@@ -1,6 +1,8 @@
 <?php
 
 return [
+    'suggestions' => 'Unverified semantic suggestions.',
+    'suggestions_unavailable' => 'Suggestions are unavailable. Continue reviewing the evidence.',
     'reviews_pending' => 'Resolve every actionable mandatory rule before generating placements or saving locks.',
     'generation_paused' => 'Placement generation is paused for this cycle. Review the matching configuration.',
     'run_stale' => 'Inputs, locks or decisions changed during this run. Check eligibility and generate again.',

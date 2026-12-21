@@ -61,6 +61,11 @@ class EmbeddingModel:
                 "Embedding model ready: %s (dimension=%d)", model_name, self.dimension
             )
 
+    @property
+    def revision(self) -> str | None:
+        """Use the loaded Hugging Face checkpoint, never a moving model name."""
+        return getattr(self._model.model_card_data, "base_model_revision", None)
+
     def encode_texts(
         self,
         texts: list[str],

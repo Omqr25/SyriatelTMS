@@ -56,6 +56,7 @@ class _Snapshot(BaseModel):
 class Registry:
     def __init__(self, snapshot: _Snapshot):
         self.version = snapshot.version
+        self.approved = tuple(c for c in snapshot.concepts if c.status == "approved")
         self._index: dict[tuple[Domain, str], Concept] = {}
         ids = set()
         for concept in snapshot.concepts:

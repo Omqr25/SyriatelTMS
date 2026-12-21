@@ -184,6 +184,16 @@
     "run_stale": "Inputs, locks or decisions changed during this run. Check eligibility and generate again.",
     "lock_stale": "A lock needs a fresh check. Open the placement details and save the lock again, or remove it."
   },
+  "semantic": {
+    "title": "Semantic suggestions · Unverified",
+    "loading": "Finding related terms… You can continue reviewing.",
+    "failure": "Suggestions are unavailable. You can still decide using the evidence above.",
+    "empty": "No suggestions for this rule. Review the evidence above.",
+    "hint": "These terms may be related. They do not prove eligibility or change your decision.",
+    "none": "None apply",
+    "restore": "Show suggestions again",
+    "source": "Model and terminology versions"
+  },
   "queue": {
     "heading": "Mandatory rule reviews",
     "disabled": "Reviews are unavailable for this cycle.",

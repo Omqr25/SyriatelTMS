@@ -425,3 +425,57 @@ it.each(["en", "ar"])("keeps historical exception evidence separate from live lo
   }
   expect(dialog.queryByText("min_gpa")).toBeNull();
 });
+
+const semanticDetail = { ...evidence, suggestions_enabled: true, registry_version: "test-v1" };
+const suggestion = {
+  version: review.version, fingerprint: review.fingerprint, registry_version: "test-v1",
+  model: "BAAI/bge-m3", model_revision: "a".repeat(40), preprocessing: "qualification-v1",
+  groups: [{ index: 0, term: "Intelligent Systems Engineering", concepts: [
+    { id: "major.ai", en: "Artificial Intelligence", ar: "الذكاء الاصطناعي", revision: 1 },
+  ] }],
+};
+
+it.each(["en", "ar"])("keeps semantic suggestions separate from proof and decisions in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  const label = (key) => i18n.t(`matching:${key}`);
+  matching.searchMatchingReviews.mockResolvedValue(page);
+  matching.getMatchingReview.mockResolvedValue(semanticDetail);
+  matching.getMatchingSuggestions.mockResolvedValue(suggestion);
+  showQueue();
+  fireEvent.click(await screen.findByText(label("queue.inspect")));
+  const dialog = within(screen.getByRole("dialog"));
+  const term = suggestion.groups[0].concepts[0][language];
+  await dialog.findByText(term);
+  expect(dialog.getByText(label("semantic.title"))).toBeTruthy();
+  expect(dialog.getByText(label("semantic.hint"))).toBeTruthy();
+  expect(dialog.getByText(/BAAI\/bge-m3/)).toBeTruthy();
+  fireEvent.click(dialog.getByText(label("semantic.none")));
+  expect(dialog.queryByText(term)).toBeNull();
+  expect(dialog.getByRole("textbox").value).toBe("");
+  expect(dialog.getByRole("button", { name: label("queue.approve") }).disabled).toBe(true);
+  expect(matching.decideMatchingReview).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByText(label("semantic.restore")));
+  expect(dialog.getByText(term)).toBeTruthy();
+});
+
+it("rejects stale hints and lets HR finish through retry, outage and empty results", async () => {
+  matching.searchMatchingReviews.mockResolvedValue(page);
+  matching.getMatchingReview.mockResolvedValue(semanticDetail);
+  matching.getMatchingSuggestions.mockResolvedValueOnce({ ...suggestion, version: 9 })
+    .mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce({ ...suggestion, groups: [] });
+  matching.decideMatchingReview.mockResolvedValue({ case: { version: 1 } });
+  showQueue();
+  fireEvent.click(await screen.findByText("Review evidence"));
+  const dialog = within(screen.getByRole("dialog"));
+  await dialog.findByText(/Suggestions are unavailable/);
+  expect(dialog.queryByText("Artificial Intelligence")).toBeNull();
+  fireEvent.change(dialog.getByRole("textbox"), { target: { value: "Evidence checked" } });
+  fireEvent.click(dialog.getByText("Try again"));
+  await waitFor(() => expect(matching.getMatchingSuggestions).toHaveBeenCalledTimes(2));
+  expect(dialog.getByRole("button", { name: "Approve" }).disabled).toBe(false);
+  fireEvent.click(dialog.getByText("Try again"));
+  await dialog.findByText(/No suggestions for this rule/);
+  fireEvent.click(dialog.getByText("Approve"));
+  fireEvent.click(dialog.getByText(i18n.t("matching:queue.confirm.approve")));
+  expect(matching.decideMatchingReview).toHaveBeenCalledWith(5, review, "approve", "Evidence checked");
+});
