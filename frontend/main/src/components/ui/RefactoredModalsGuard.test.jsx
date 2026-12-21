@@ -255,6 +255,7 @@ describe("Refactored modal forms close guard integration", () => {
     // Open nested task modal
     fireEvent.click(screen.getByRole("button", { name: "Add Task" }));
     const taskDialog = screen.getByRole("dialog", { name: "Create New Task" });
+    expect(within(taskDialog).getByLabelText("Instructions").maxLength).toBe(2000);
     fireEvent.change(within(taskDialog).getByLabelText("Task Name"), { target: { value: "Setup Repo" } });
     fireEvent.change(within(taskDialog).getByLabelText("Deadline"), { target: { value: "2030-05-01T10:00" } });
 

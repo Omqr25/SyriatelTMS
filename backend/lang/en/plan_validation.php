@@ -23,6 +23,7 @@ return [
         'description' => 'Limit the task description to 2,000 characters.',
         'deadline' => 'Choose a future task deadline.',
         'priority' => 'Choose a priority from 1 to 3.',
+        'instructions.max' => 'Limit task instructions to 2,000 characters.',
         'instructions' => 'Enter task instructions as text.',
         'subtasks.max' => 'Use at most 50 subtasks.',
         'subtasks' => 'Check the subtask list.',

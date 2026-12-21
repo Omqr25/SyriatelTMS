@@ -166,4 +166,37 @@ class TrainingPlanValidationTest extends TestCase
         $this->assertDatabaseCount('tasks', 0);
         $this->assertDatabaseCount('programs', 0);
     }
+
+    public function test_task_instructions_limit_applies_to_create_update_and_staging(): void
+    {
+        $valid = str_repeat('م', 2000);
+        $tooLong = $valid.'س';
+
+        $plan = $this->plan;
+        $plan['phases'][0]['tasks'][0]['instructions'] = $tooLong;
+        $response = $this->withHeader('Accept-Language', 'en')->postJson('/api/v1/program', $plan)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('phases.0.tasks.0.instructions');
+        $this->assertStringContainsString('2,000', $response->json('errors')['phases.0.tasks.0.instructions'][0]);
+        $this->assertDatabaseCount('tasks', 0);
+
+        $plan['phases'][0]['tasks'][0]['instructions'] = $valid;
+        $this->postJson('/api/v1/program', $plan)->assertOk();
+        $task = Task::sole();
+        $this->assertSame($valid, $task->instructions);
+
+        $storeUrl = '/api/v1/task/'.$task->milestone_id.'/tasks';
+        $this->withHeader('Accept-Language', 'ar')->postJson($storeUrl, ['instructions' => $tooLong] + $this->task)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.instructions.0', __('plan_validation.task', [], 'ar')['instructions.max']);
+        $this->postJson($storeUrl, ['instructions' => $valid] + $this->task)->assertOk();
+
+        $updateUrl = '/api/v1/task/tasks/'.$task->id;
+        $this->putJson($updateUrl, ['instructions' => $tooLong])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('instructions');
+        $updated = str_repeat('س', 2000);
+        $this->putJson($updateUrl, ['instructions' => $updated])->assertOk();
+        $this->assertSame($updated, $task->refresh()->instructions);
+    }
 }

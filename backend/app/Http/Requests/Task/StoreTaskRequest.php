@@ -37,7 +37,7 @@ class StoreTaskRequest extends FormRequest
             'description' => ['nullable', 'string','max:2000'],
             'deadline' => ['required', 'date', 'after:now'],
             'priority' => ['required', 'integer', 'between:1,3'],
-            'instructions' => ['nullable', 'string'],
+            'instructions' => ['nullable', 'string', 'max:2000'],
             'subtasks' => ['sometimes', 'array', 'max:50'],
             'subtasks.*' => ['array:title,completed'],
             'subtasks.*.title' => ['required', 'string', 'max:255'],
