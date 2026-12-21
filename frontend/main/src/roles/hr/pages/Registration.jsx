@@ -317,6 +317,7 @@ export default function Registration() {
   const [params, setParams] = useSearchParams();
   const scrollRestored = useRef(false);
   const query = params.get("search") ?? "";
+  const oldestFirst = params.get("sort") === "oldest";
   const requestedFilter = params.get("filter");
   const filter = ["all", ...phases].includes(requestedFilter) ? requestedFilter : "current";
 
@@ -347,7 +348,13 @@ export default function Registration() {
   const visiblePrograms = programs.filter((program) =>
     program.name.toLocaleLowerCase().includes(search) &&
     (filter === "all" || (filter === "current" ? !program.archived_at : program.phase === filter))
-  );
+  ).sort((first, second) => {
+    const priority = Number(second.phase === "in_progress") - Number(first.phase === "in_progress");
+    if (priority !== 0) return priority;
+
+    const byStartDate = (first.start_date ?? "").localeCompare(second.start_date ?? "");
+    return oldestFirst ? byStartDate : -byStartDate;
+  });
 
   const cards = cardPage(visiblePrograms, cardPageSizes.hrPrograms, params.get("page"),
     page => setParam("page", page === 1 ? "" : String(page)));
@@ -401,6 +408,13 @@ export default function Registration() {
               <option value="current">{t("registration.current")}</option>
               <option value="all">{t("registration.all")}</option>
               {phases.map((phase) => <option key={phase} value={phase}>{t(`registration.phases.${phase}`)}</option>)}
+            </Select>
+          </Field>
+          <Field label={t("registration.sortByStartDate")}>
+            <Select value={oldestFirst ? "oldest" : "newest"} onChange={(event) =>
+              setParam("sort", event.target.value === "oldest" ? "oldest" : "")}>
+              <option value="newest">{t("workspace.newest")}</option>
+              <option value="oldest">{t("workspace.oldest")}</option>
             </Select>
           </Field>
         </SearchFilterBar>
