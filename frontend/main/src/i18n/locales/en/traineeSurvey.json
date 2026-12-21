@@ -9,6 +9,7 @@
   "open": "Open survey",
   "resume": "Resume draft",
   "view": "View survey",
+  "deadlineLabel": "Deadline in Damascus time",
   "closesAt": "Deadline {{date}} (Damascus time)",
   "anonymous": "Your submitted answers are anonymous.",
   "closed": "This survey is closed for responses.",

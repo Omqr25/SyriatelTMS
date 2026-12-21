@@ -18,7 +18,7 @@ function QuestionChoices({ choices, selected, multiple, name, onChange }) {
         checked={selected.includes(id)}
         onChange={(event) => onChange(id, event.target.checked)}
       />
-      <span dir="auto">{label}</span>
+      <bdi>{label}</bdi>
     </label>
   ));
 }
@@ -55,7 +55,7 @@ export default function SurveyQuestionField({ question, index, value, onChange, 
   }
 
   return (
-    <Card className={styles.survey}>
+    <Card padded={false} className={styles.questionCard}>
       <fieldset
         className={styles.question}
         disabled={disabled}
@@ -63,12 +63,16 @@ export default function SurveyQuestionField({ question, index, value, onChange, 
         aria-invalid={error ? true : undefined}
       >
         <legend className={styles.prompt} id={`${id}-prompt`}>
-          <span>{index + 1}. </span>
-          <bdi>{question.prompt}</bdi>
-          {question.required && <span className={styles.required}> {t("required")}</span>}
+          <span className={styles.promptLine}>
+            <span className={styles.questionNumber}>{formatNumber.format(index + 1)}</span>
+            <span className={styles.promptText}>
+              <bdi>{question.prompt}</bdi>
+              {question.required && <span className={styles.required}> {t("required")}</span>}
+            </span>
+          </span>
         </legend>
         <div id={helpId} className={styles.helper}>
-          {question.helper_text && <p dir="auto">{question.helper_text}</p>}
+          {question.helper_text && <p><bdi>{question.helper_text}</bdi></p>}
           {hasBounds && (
             <p>
               {question.min_value != null && t("min", { value: question.min_value })}

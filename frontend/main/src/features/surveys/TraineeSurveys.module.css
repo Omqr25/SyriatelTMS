@@ -5,16 +5,11 @@
 }
 
 .heading,
-.footer,
-.actions {
+.footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-}
-
-.heading,
-.footer {
   justify-content: space-between;
 }
 
@@ -84,3 +79,97 @@
 .choice input { accent-color: var(--red-700); }
 .question:disabled .choice { cursor: default; }
 .message > button { justify-self: start; }
+
+.formPage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--page-stack-gap, 16px);
+  inline-size: min(100%, 48rem);
+  min-inline-size: 0;
+  margin-inline: auto;
+  container-type: inline-size;
+}
+.formNavigation { display: flex; }
+.formOverview, .answerForm, .formFooter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.formOverview, .questionCard, .formFooter { padding: clamp(14px, 2.8vw, 22px); }
+.formTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px 14px;
+}
+.formTitle h1 {
+  flex: 1 1 15rem;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: clamp(20px, 2.6vw, 26px);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.formOverview p, .formFooter p, .questionCard p { margin: 0; }
+.timing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--ink-200);
+}
+.deadline, .countdown {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--ink-700);
+}
+.deadline svg, .countdown svg { flex: none; }
+.deadline span { display: block; color: var(--ink-500); }
+.deadline time { display: block; margin-block-start: 3px; font-weight: 600; }
+.countdown { align-items: center; }
+.countdown[data-urgent="true"] { color: var(--amber-700); }
+
+.questionCard { min-inline-size: 0; }
+.promptLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.questionNumber {
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-inline-size: 1.5rem;
+  min-block-size: 1.5rem;
+  padding-inline: 4px;
+  border-radius: 6px;
+  background: var(--ink-100);
+  color: var(--ink-700);
+  font-size: 12px;
+}
+.promptText { min-inline-size: 0; }
+.questionCard .prompt { max-inline-size: 100%; margin-block-end: 8px; line-height: 1.5; }
+.questionCard .required { font-size: 12px; }
+.questionCard :is(textarea, input[type="text"]) { min-inline-size: 0; inline-size: 100%; }
+.questionCard .choice input { flex: none; }
+.questionCard .helper { overflow-wrap: anywhere; }
+
+.formFooter p { color: var(--ink-700); font-size: 13px; }
+.formActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.formActions button {
+  min-block-size: 44px;
+  max-inline-size: 100%;
+  white-space: normal;
+}
+@container (max-width: 440px) {
+  .formActions { display: grid; grid-template-columns: minmax(0, 1fr); }
+}

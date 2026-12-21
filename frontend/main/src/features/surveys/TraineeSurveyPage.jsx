@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useParams } from "react-router-dom";
+import { CalendarDays, Clock } from "lucide-react";
 import BackLink from "../../components/ui/BackLink";
-import { Link, useParams } from "react-router-dom";
-import layout from "../../components/layout/PageLayout.module.css";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import Loading from "../../components/ui/Loading";
 import Modal from "../../components/ui/Modal";
-import PageHeader from "../../components/ui/PageHeader";
 import useEvaluationDiscardGuard from "../evaluation/useEvaluationDiscardGuard";
 import SurveyQuestionField from "./SurveyQuestionField";
 import { getTraineeSurvey, saveSurveyDraft, submitSurvey } from "./traineeSurveyApi";
@@ -66,7 +65,12 @@ function Countdown({ remainingMs }) {
   const number = new Intl.NumberFormat(i18n.language);
   const duration = units.filter(([, count]) => count > 0).slice(0, 2)
     .map(([unit, count]) => t(`duration.${unit}`, { value: number.format(count) })).join(" ");
-  return <Badge tone={remainingMs <= 7200000 ? "amber" : "blue"}>{t("countdown", { duration })}</Badge>;
+  return (
+    <p className={styles.countdown} data-urgent={remainingMs <= 7200000}>
+      <Clock size={16} aria-hidden="true" />
+      {t("countdown", { duration })}
+    </p>
+  );
 }
 
 function SurveyForm({ id }) {
@@ -218,8 +222,8 @@ function SurveyForm({ id }) {
   const submittedAt = survey?.submitted_at ?? survey?.response?.submitted_at;
 
   return (
-    <div className={layout.stack} data-page-scroll="">
-      <div><BackLink to={traineeSurveysPath}>{t("back")}</BackLink></div>
+    <div className={styles.formPage} data-page-scroll="">
+      <nav className={styles.formNavigation}><BackLink to={traineeSurveysPath}>{t("back")}</BackLink></nav>
       {loading && !survey && <Loading />}
       {loadError && (
         <Card className={styles.message} role="alert">
@@ -229,14 +233,24 @@ function SurveyForm({ id }) {
       )}
       {survey && (
         <>
-          <PageHeader title={<bdi>{survey.title}</bdi>} />
-          <Card className={styles.survey}>
-            <div className={styles.heading}>
+          <Card as="header" padded={false} className={styles.formOverview}>
+            <div className={styles.formTitle}>
+              <h1><bdi>{survey.title}</bdi></h1>
               <Badge tone={statusTone(status)}>{t(`status.${status}`)}</Badge>
-              {canRespond && <Countdown remainingMs={remaining} />}
             </div>
-            {survey.description && <p dir="auto" className={styles.description}>{survey.description}</p>}
-            {survey.closes_at && <p>{t("closesAt", { date: formatter.format(new Date(survey.closes_at)) })}</p>}
+            {survey.description && <p className={styles.description}><bdi>{survey.description}</bdi></p>}
+            {survey.closes_at && (
+              <div className={styles.timing}>
+                <div className={styles.deadline}>
+                  <CalendarDays size={16} aria-hidden="true" />
+                  <div>
+                    <span>{t("deadlineLabel")}</span>
+                    <time dateTime={survey.closes_at}><bdi>{formatter.format(new Date(survey.closes_at))}</bdi></time>
+                  </div>
+                </div>
+                {canRespond && <Countdown remainingMs={remaining} />}
+              </div>
+            )}
             {survey.is_anonymous && <p>{t("anonymous")}</p>}
             {isSubmitted && submittedAt && (
               <p role="status">{t("receipt", { date: formatter.format(new Date(submittedAt)) })}</p>
@@ -250,7 +264,7 @@ function SurveyForm({ id }) {
               </div>
             )}
           </Card>
-          <form className={layout.stack} noValidate onSubmit={reviewSubmission}>
+          <form className={styles.answerForm} aria-label={survey.title} noValidate onSubmit={reviewSubmission}>
             {!(isSubmitted && survey.is_anonymous) && survey.questions.map((question, index) => (
               <SurveyQuestionField
                 key={question.id}
@@ -269,12 +283,15 @@ function SurveyForm({ id }) {
               </Card>
             )}
             {canRespond && (
-              <Card className={styles.footer}>
+              <Card padded={false} className={styles.formFooter}>
                 <p role="status">
                   {busy === "autosave" || busy === "draft" ? t("saving")
                     : lastSaved ? t("lastSaved", { date: formatter.format(new Date(lastSaved)) }) : t("draftHelp")}
                 </p>
-                <div className={styles.actions}>
+                <div className={styles.formActions}>
+                  <Button type="submit" loading={busy === "submit"} disabled={Boolean(busy) || loading || conflicted}>
+                    {t("submit")}
+                  </Button>
                   <Button
                     variant="secondary"
                     loading={busy === "draft"}
@@ -282,9 +299,6 @@ function SurveyForm({ id }) {
                     onClick={() => void persist("draft")}
                   >
                     {t("saveDraft")}
-                  </Button>
-                  <Button type="submit" loading={busy === "submit"} disabled={Boolean(busy) || loading || conflicted}>
-                    {t("submit")}
                   </Button>
                 </div>
               </Card>
