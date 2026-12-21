@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Matching\AllocationProblem;
 use App\Services\Matching\MatchingAssessments;
 use App\Services\Matching\MatchingReviews;
+use App\Services\Matching\MatchingSuggestions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -52,7 +53,22 @@ final class MatchingReviewController extends Controller
     public function show(Request $request, int $program, int $case): JsonResponse
     {
         try {
-            return $this->success($this->reviews->review($program, $request->user()->id, $case), __('matching.review_detail'));
+            $detail = $this->reviews->review($program, $request->user()->id, $case);
+            $detail['suggestions_enabled'] = MatchingSuggestions::available($program, $detail);
+
+            return $this->success($detail, __('matching.review_detail'));
+        } catch (AllocationProblem $error) {
+            return $this->problem($error);
+        }
+    }
+
+    public function suggestions(Request $request, int $program, int $case, MatchingSuggestions $suggestions): JsonResponse
+    {
+        try {
+            $detail = $this->reviews->review($program, $request->user()->id, $case);
+            $data = $suggestions->fetch($program, $detail);
+
+            return $this->success($data, __('matching.suggestions'))->header('Cache-Control', 'private, no-store');
         } catch (AllocationProblem $error) {
             return $this->problem($error);
         }

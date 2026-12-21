@@ -28,6 +28,7 @@ from app.services import solver as solver_service
 from app.services.assessment import assess, reviewed_eligibility
 from app.services.constraints import evaluate_eligibility
 from app.services.scorer import score_pairs
+from app.services.suggestions import SuggestionRequest
 from app.services.terminology import Registry, load_registry
 
 router = APIRouter(
@@ -56,6 +57,19 @@ def _registry(version: RegistryVersion) -> Registry:
         return load_registry(version)
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="invalid_terminology_registry") from exc
+
+
+@router.post("/suggestions", dependencies=[Depends(_require_shadow)])
+def suggest_concepts(payload: SuggestionRequest, request: Request) -> dict:
+    if not settings.MATCHING_SUGGESTIONS_ENABLED:
+        raise HTTPException(status_code=404, detail="suggestions_disabled")
+    registry = _registry(payload.registry_version)
+    state = request.app.state
+    try:
+        return state.suggestion_index.retrieve(payload, registry, state.embedding_model)
+    except Exception:
+        # Encoder errors can contain input text. Keep review independent of retrieval.
+        raise HTTPException(status_code=503, detail="suggestions_unavailable") from None
 
 
 @router.post("/assess", dependencies=[Depends(_require_shadow)], response_model_exclude_unset=True)

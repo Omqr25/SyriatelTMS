@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { decideMatchingReview, getMatchingReview } from "../../../../Api/HrApi/matchingApi";
+import { decideMatchingReview, getMatchingReview, getMatchingSuggestions } from "../../../../Api/HrApi/matchingApi";
 import Button from "../../../../components/ui/Button";
 import { Field, Textarea } from "../../../../components/ui/Field";
 import Modal from "../../../../components/ui/Modal";
@@ -16,6 +16,57 @@ export function EvidenceValue({ value }) {
   if (typeof value === "boolean") return t(value ? "queue.yes" : "queue.no");
   if (typeof value === "number") return new Intl.NumberFormat(i18n.language).format(value);
   return <bdi>{Array.isArray(value) ? value.join(" · ") : value}</bdi>;
+}
+
+function SemanticSuggestions({ programId, review, registry }) {
+  const { t, i18n } = useTranslation("matching");
+  const [dismissed, setDismissed] = useState(false);
+  const load = useCallback(async (signal) => {
+    const result = await getMatchingSuggestions(programId, review.id, signal);
+    if (result.version !== review.version || result.fingerprint !== review.fingerprint
+      || result.registry_version !== registry || !Array.isArray(result.groups)) {
+      throw new Error("Invalid suggestions");
+    }
+    return result;
+  }, [programId, review, registry]);
+  const { data, loading, error, refresh } = useMatchingQuery(load);
+
+  return (
+    <section className={styles.banner} aria-label={t("semantic.title")}>
+      <strong>{t("semantic.title")}</strong>
+      {loading && <span role="status">{t("semantic.loading")}</span>}
+      {error && <>
+        <span role="status">{t("semantic.failure")}</span>
+        <Button variant="secondary" onClick={refresh}>{t("retry")}</Button>
+      </>}
+      {data && !data.groups.length && <span role="status">{t("semantic.empty")}</span>}
+      {data && data.groups.length > 0 && <>
+        <span>{t("semantic.hint")}</span>
+        {!dismissed && <div className={styles.subsection}>
+          {data.groups.map(({ index, term, concepts }) => (
+            <div key={index}>
+              <bdi>{term}</bdi>
+              <ol className={styles.detailList}>
+                {concepts.map((concept) => (
+                  <li key={concept.id}>
+                    <bdi>{i18n.dir() === "rtl" ? concept.ar : concept.en}</bdi>{" "}
+                    <small><bdi>{concept.id} · v{concept.revision}</bdi></small>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          ))}
+          <details>
+            <summary>{t("semantic.source")}</summary>
+            <bdi>{data.model} · {data.model_revision} · {data.preprocessing} · {registry}</bdi>
+          </details>
+        </div>}
+        <Button variant="secondary" onClick={() => setDismissed(!dismissed)}>
+          {t(dismissed ? "semantic.restore" : "semantic.none")}
+        </Button>
+      </>}
+    </section>
+  );
 }
 
 export default function MatchingReviewDialog({ program, row, onClose }) {
@@ -70,6 +121,9 @@ export default function MatchingReviewDialog({ program, row, onClose }) {
             )) : t("queue.none")}</dd></div>
             <div><dt>{t("queue.pair")}</dt><dd>{t(`queue.${data.pair_status}`)}</dd></div>
           </dl>
+          {data.suggestions_enabled && (
+            <SemanticSuggestions programId={program.id} review={review} registry={data.registry_version} />
+          )}
           {data.history.length > 0 && (
             <details>
               <summary>{t("queue.history")}</summary>

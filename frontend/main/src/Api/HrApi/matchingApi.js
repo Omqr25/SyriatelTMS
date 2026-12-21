@@ -59,3 +59,7 @@ export async function getMatchingReview(program, id, signal) {
 export async function decideMatchingReview(program, { id, fingerprint, version }, action, reason) {
   return (await api.post(`${matchingPath(program)}/reviews/${id}/${action}`, { fingerprint, version, reason })).data.data;
 }
+
+export async function getMatchingSuggestions(program, id, signal) {
+  return (await api.get(`${matchingPath(program)}/reviews/${id}/suggestions`, { signal, timeout: 6000 })).data.data;
+}

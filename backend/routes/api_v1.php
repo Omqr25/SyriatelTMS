@@ -241,6 +241,8 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                         Route::post('assessments', 'store')->middleware('throttle:10,1,matching-assess-');
                         Route::get('reviews', 'index');
                         Route::post('reviews/search', 'index');
+                        Route::get('reviews/{case}/suggestions', 'suggestions')->whereNumber('case')
+                            ->middleware('throttle:30,1,matching-suggestions-');
                         Route::get('reviews/{case}', 'show')->whereNumber('case');
                         Route::post('reviews/{case}/{action}', 'decide')->whereNumber('case')
                             ->whereIn('action', ['approve', 'decline', 'reopen']);
