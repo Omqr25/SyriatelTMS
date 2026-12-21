@@ -11,6 +11,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
+use Symfony\Component\Mailer\Exception\TransportException;
+use Symfony\Component\Mailer\SentMessage;
+use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Tests\TestCase;
 
 final class A2AccountTest extends TestCase
@@ -140,5 +143,50 @@ final class A2AccountTest extends TestCase
         $this->app['env'] = 'local';
         $this->postJson('http://localhost'.self::LOGIN, $body)->assertOk();
         $this->assertStringStartsWith('http://localhost/reset-password?', PasswordLink::url($user, 'token'));
+    }
+
+    public function test_failed_activation_email_drops_undelivered_token_and_retries_visibly(): void
+    {
+        $user = User::factory()->create(['must_change_password' => true]);
+        $state = (object) ['attempts' => 0, 'failing' => true, 'sent' => 0];
+        Mail::extend('flaky-test', static fn () => new class($state) extends AbstractTransport
+        {
+            public function __construct(private readonly object $state)
+            {
+                parent::__construct();
+            }
+
+            protected function doSend(SentMessage $message): void
+            {
+                $this->state->attempts++;
+                if ($this->state->failing) {
+                    throw new TransportException('Simulated provider failure.');
+                }
+                $this->state->sent++;
+            }
+
+            public function __toString(): string
+            {
+                return 'flaky-test';
+            }
+        });
+        config(['mail.mailers.flaky-test' => ['transport' => 'flaky-test'], 'mail.default' => 'flaky-test']);
+        Mail::forgetMailers();
+
+        foreach ([1, 2] as $expectedAttempts) {
+            try {
+                SendAccountCreatedEmailJob::dispatchSync($user);
+                $this->fail('Expected delivery failure to propagate.');
+            } catch (TransportException) {
+            }
+            $this->assertSame($expectedAttempts, $state->attempts);
+            $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+        }
+
+        $state->failing = false;
+        SendAccountCreatedEmailJob::dispatchSync($user);
+        $this->assertSame(3, $state->attempts);
+        $this->assertSame(1, $state->sent);
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);
     }
 }

@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Password;
 use PHPOpenSourceSaver\JWTAuth\Facades\JWTAuth;
 use RuntimeException;
+use Throwable;
 
 class AuthService
 {
@@ -164,12 +165,27 @@ class AuthService
             ], static function (User $user, string $token) use ($activationUserId): void {
                 app(SecurityAudit::class)->account($activationUserId === null ? 'password_recovery' : 'activation_link', $user);
                 DB::afterCommit(static function () use ($user, $token, $activationUserId): void {
-                    if ($activationUserId !== null) {
-                        Mail::to($user->email)->send(
-                            new AccountCreatedMail($user->name, PasswordLink::url($user, $token, true))
-                        );
-                    } else {
-                        $user->sendPasswordResetNotification($token);
+                    try {
+                        if ($activationUserId !== null) {
+                            Mail::to($user->email)->send(
+                                new AccountCreatedMail($user->name, PasswordLink::url($user, $token, true))
+                            );
+                        } else {
+                            $user->sendPasswordResetNotification($token);
+                        }
+                    } catch (Throwable $exception) {
+                        // Drop only the undelivered token so retries are not skipped by the broker throttle.
+                        try {
+                            DB::transaction(static function () use ($user, $token): void {
+                                $locked = User::lockForUpdate()->find($user->id);
+                                if ($locked && Password::tokenExists($locked, $token)) {
+                                    Password::deleteToken($locked);
+                                }
+                            }, 3);
+                        } catch (Throwable) {
+                            // Keep the original delivery exception.
+                        }
+                        throw $exception;
                     }
                     event(new PasswordResetLinkSent($user));
                 });
