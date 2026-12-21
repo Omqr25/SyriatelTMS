@@ -50,20 +50,35 @@ function useImportPageData(fetchData, page, refreshKey) {
   return result;
 }
 
-function BatchSummary({ summary }) {
+export function BatchSummary({ summary, confirmed = false, replaceExisting = false }) {
   const { t } = useTranslation("englishScores");
+  const { counts, total_rows: total, exception_rows: exceptions } = summary;
+  // Confirmation reclassifies the valid preview rows, including skipped and stale scores.
+  const valid = ["ready", "replacement", "unchanged", "applied", "replacement_skipped", "stale"]
+    .reduce((sum, status) => sum + (counts[status] ?? 0), 0);
+  const ready = (counts.ready ?? 0) + (replaceExisting ? counts.replacement ?? 0 : 0);
+  const count = confirmed ? counts.applied ?? 0 : ready;
+  let tone = "neutral";
+  if (exceptions > (counts.replacement_skipped ?? 0) && !count) tone = "red";
+  else if (exceptions || (!confirmed && !replaceExisting && counts.replacement)) tone = "amber";
+  else if (confirmed && count === total && count > 0) tone = "green";
+  else if (count) tone = "blue";
+
   return (
     <>
       <div className={styles.metrics}>
         <div>
           <strong>{t("matched", { matched: summary.matched_rows, total: summary.total_rows })}</strong>
-          {summary.fully_matched && <Badge tone="green">{t("allMatched")}</Badge>}
+        </div>
+        <div>
+          <strong>{t("validMatches", { valid, total })}</strong>
+          <Badge tone={tone}>{t(confirmed ? "appliedCount" : "readyCount", { count, total })}</Badge>
         </div>
         <div><strong>{t("withoutScores", { remaining: summary.applicants_without_scores, total: summary.applicant_count })}</strong></div>
         <div><strong>{t("exceptionsCount", { count: summary.exception_rows })}</strong></div>
       </div>
       <div className={styles.chips}>
-        {Object.entries(summary.counts).map(([status, count]) => (
+        {Object.entries(counts).filter(([status]) => status !== "applied").map(([status, count]) => (
           <Badge key={status} tone={ROW_TONES[status] ?? "red"}>
             {t(`rowStatus.${status}`)} · {count}
           </Badge>
@@ -176,7 +191,7 @@ function ImportReport({ batch, programId }) {
   return (
     <>
       <p className={styles.description}><bdi>{batch.file_name}</bdi> · {batch.uploader_name}</p>
-      <BatchSummary summary={batch.summary} />
+      <BatchSummary summary={batch.summary} confirmed />
       <BatchRows key={batch.id} batch={batch} programId={programId} />
     </>
   );
@@ -295,7 +310,7 @@ function ImportWorkflow({ onClose, onConfirmed }) {
         {preview && (
           <Card className={styles.section}>
             <h2>{t("previewFor", { program: preview.program_name })}</h2>
-            <BatchSummary summary={preview.summary} />
+            <BatchSummary summary={preview.summary} replaceExisting={replaceExisting} />
             <BatchRows key={preview.id} batch={preview} />
             <div className={styles.heading}>
               {preview.summary.counts.replacement > 0 && (
