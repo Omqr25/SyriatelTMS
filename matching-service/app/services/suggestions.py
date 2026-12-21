@@ -6,9 +6,9 @@ from threading import Lock
 from typing import Annotated
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
-from app.schemas.assessment import CITY_IDS, RegistryVersion
+from app.schemas.assessment import CITY_IDS, RegistryPin
 from app.services.embedder import EmbeddingModel
 from app.services.terminology import NEGATION, UNKNOWN, Domain, Registry
 from app.services.text_matching import normalize_text
@@ -22,10 +22,9 @@ CITIES = CITY_IDS | set(map(normalize_text, (
 CITY = re.compile(r"\b(?:" + "|".join(map(re.escape, CITIES)) + r")\b")
 
 
-class SuggestionRequest(BaseModel):
+class SuggestionRequest(RegistryPin):
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    registry_version: RegistryVersion
     domain: Domain
     terms: list[Annotated[str, Field(max_length=100)]] = Field(max_length=32)
 

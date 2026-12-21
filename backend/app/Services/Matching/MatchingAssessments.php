@@ -65,35 +65,43 @@ final class MatchingAssessments
     {
         return DB::transaction(function () use ($programId, $actor) {
             $program = $this->authorize($programId, $actor, true);
-            if (! MatchingServiceClient::configured()) {
-                throw new AllocationProblem('matching_disabled', 409);
-            }
-            $batch = new AssessmentBatch($program, true);
-            $latest = DB::table('matching_assessments')->where('program_id', $programId)->latest('id')->first();
-            if ($latest?->status === 'queued') {
-                if ($latest->fingerprint !== $batch->fingerprint) {
-                    throw new AllocationProblem('assessment_pending');
-                }
 
-                return $latest->id;
-            }
-            $id = DB::table('matching_assessments')->insertGetId([
-                'program_id' => $programId, 'created_by' => $actor, ...AssessmentBatch::PINS,
-                'status' => 'queued', 'fingerprint' => $batch->fingerprint,
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
-            Bus::dispatch((new AssessMatchingJob($id))->beforeCommit());
-
-            return $id;
+            return $this->enqueueLocked($program, $actor);
         }, 3);
+    }
+
+    /** Caller holds the recruiting program lock and has authorized the actor. */
+    public function enqueueLocked(TrainingProgram $program, int $actor): int
+    {
+        $programId = $program->id;
+        if (! MatchingServiceClient::configured()) {
+            throw new AllocationProblem('matching_disabled', 409);
+        }
+        $batch = new AssessmentBatch($program, true);
+        $latest = DB::table('matching_assessments')->where('program_id', $programId)->latest('id')->first();
+        if ($latest?->status === 'queued') {
+            if ($latest->fingerprint !== $batch->fingerprint) {
+                throw new AllocationProblem('assessment_pending');
+            }
+
+            return $latest->id;
+        }
+        $id = DB::table('matching_assessments')->insertGetId([
+            'program_id' => $programId, 'created_by' => $actor, ...$batch->pins,
+            'status' => 'queued', 'fingerprint' => $batch->fingerprint,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        Bus::dispatch((new AssessMatchingJob($id))->beforeCommit());
+
+        return $id;
     }
 
     public function currentInputs(object $assessment, TrainingProgram $program, bool $lock): AssessmentBatch
     {
         $batch = new AssessmentBatch($program, $lock);
         if ($assessment->fingerprint !== $batch->fingerprint
-            || $assessment->policy_version !== AssessmentBatch::PINS['policy_version']
-            || $assessment->registry_version !== AssessmentBatch::PINS['registry_version']) {
+            || $assessment->policy_version !== $batch->pins['policy_version']
+            || $assessment->registry_version !== $batch->pins['registry_version']) {
             throw new AllocationProblem('review_stale');
         }
 

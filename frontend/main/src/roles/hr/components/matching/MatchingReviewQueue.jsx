@@ -139,7 +139,7 @@ export default function MatchingReviewQueue({ program, positions, revision, onLo
         </div>
       </div>
       <p className={styles.muted}>{t("queue.hint")}</p>
-      {notice && <p role={notice === "queue.saved" ? "status" : "alert"} className={styles.banner}
+      {notice && <p role={notice === "queue.saved" || notice.startsWith("terms.") ? "status" : "alert"} className={styles.banner}
         tabIndex={-1} ref={focusNotice}>{t(notice)}</p>}
       {positions.error && <MatchingLoadError retry={positions.refresh} />}
       <ReviewFilters filters={filters} positions={positions.data ?? []} onChange={(next) => { setFilters(next); setNotice(""); }} />
@@ -185,7 +185,7 @@ export default function MatchingReviewQueue({ program, positions, revision, onLo
         setSelected(null);
         if (message) {
           setNotice(message);
-          if (message === "queue.saved") toast.success(t(message));
+          if (message === "queue.saved" || message.startsWith("terms.")) toast.success(t(message));
           else toast.error(t(message));
           setFilters({ ...filters });
         }

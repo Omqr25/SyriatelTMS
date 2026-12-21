@@ -14,7 +14,8 @@ from app.schemas.allocation import (
 from app.schemas.assessment import (
     AssessmentRequest,
     AssessmentResponse,
-    RegistryVersion,
+    RegistryPin,
+    RegistryPreviewRequest,
     ReviewedLockRequest,
     ReviewedLockResponse,
     ReviewedSolveRequest,
@@ -29,7 +30,7 @@ from app.services.assessment import assess, reviewed_eligibility
 from app.services.constraints import evaluate_eligibility
 from app.services.scorer import score_pairs
 from app.services.suggestions import SuggestionRequest
-from app.services.terminology import Registry, load_registry
+from app.services.terminology import AliasCollision, Registry, load_registry
 
 router = APIRouter(
     prefix="/api/v1/allocations",
@@ -50,20 +51,54 @@ def _require_shadow() -> None:
         raise HTTPException(status_code=404, detail="shadow_disabled")
 
 
-def _registry(version: RegistryVersion) -> Registry:
+def _registry(pin: RegistryPin) -> Registry:
     if settings.APP_ENV.strip().lower() not in {"development", "local", "test", "testing"}:
         raise HTTPException(status_code=404, detail="test_registry_disabled")
     try:
-        return load_registry(version)
+        return load_registry(pin.registry_version, pin.registry_snapshot)
     except (OSError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="invalid_terminology_registry") from exc
+
+
+@router.post("/registry", dependencies=[Depends(_require_shadow)])
+def validate_registry(payload: RegistryPin) -> dict:
+    try:
+        registry = _registry(payload)
+    except HTTPException as error:
+        if error.status_code != 503 or payload.registry_snapshot is None:
+            raise
+        collision = isinstance(error.__cause__, AliasCollision)
+        return {"error": "alias_collision" if collision else "registry_invalid"}
+    return {"registry_version": registry.version, "concepts": registry.concepts}
+
+
+@router.post("/registry/preview", dependencies=[Depends(_require_shadow)])
+def preview_registry(payload: RegistryPreviewRequest) -> dict:
+    current, proposed = _registry(payload.previous), _registry(payload)
+    try:
+        pairs = assess(payload, proposed).pairs
+        before, after = (
+            score_pairs(payload.candidates, payload.positions, payload.weights, registry=registry)
+            for registry in (current, proposed)
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="invalid_assessment_batch") from exc
+    changed = (
+        (before.required_skills_lexical != after.required_skills_lexical)
+        | (before.preferred_skills_lexical != after.preferred_skills_lexical)
+        | (before.total_scores != after.total_scores)
+    )
+    return {"previous_version": current.version, "pairs": [
+        {**pair.model_dump(), "score_changed": bool(flag)}
+        for pair, flag in zip(pairs, changed.flat, strict=True)
+    ]}
 
 
 @router.post("/suggestions", dependencies=[Depends(_require_shadow)])
 def suggest_concepts(payload: SuggestionRequest, request: Request) -> dict:
     if not settings.MATCHING_SUGGESTIONS_ENABLED:
         raise HTTPException(status_code=404, detail="suggestions_disabled")
-    registry = _registry(payload.registry_version)
+    registry = _registry(payload)
     state = request.app.state
     try:
         return state.suggestion_index.retrieve(payload, registry, state.embedding_model)
@@ -74,7 +109,7 @@ def suggest_concepts(payload: SuggestionRequest, request: Request) -> dict:
 
 @router.post("/assess", dependencies=[Depends(_require_shadow)], response_model_exclude_unset=True)
 def assess_allocations(payload: AssessmentRequest | TerminologyRequest) -> AssessmentResponse:
-    registry = _registry(payload.registry_version) if isinstance(payload, TerminologyRequest) else None
+    registry = _registry(payload) if isinstance(payload, TerminologyRequest) else None
     try:
         return assess(payload, registry)
     except ValueError as exc:
@@ -88,7 +123,7 @@ def check_lock(
     candidates, positions = [payload.candidate], [payload.position]
     if isinstance(payload, ShadowLockRequest):
         _require_shadow()
-        registry = _registry(payload.registry_version)
+        registry = _registry(payload)
         batch = TerminologyRequest(
             policy_version=payload.policy_version, registry_version=registry.version,
             candidates=candidates, positions=positions,
@@ -133,7 +168,7 @@ async def solve_allocations(
     registry = None
     if isinstance(payload, ReviewedSolveRequest):
         _require_shadow()
-        registry = _registry(payload.registry_version)
+        registry = _registry(payload)
     model_version = _resolve_model_version(request)
     try:
         return await run_in_threadpool(

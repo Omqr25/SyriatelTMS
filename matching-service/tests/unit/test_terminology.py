@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import pytest
@@ -13,6 +14,7 @@ def snapshot(monkeypatch, tmp_path):
 
     def load(version="test-v1"):
         path.write_text(json.dumps(data))
+        monkeypatch.setattr(terminology, "SEED_DIGEST", hashlib.sha256(path.read_bytes()).hexdigest())
         return terminology.load_registry(version)
 
     return data, load

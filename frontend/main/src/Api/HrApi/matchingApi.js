@@ -63,3 +63,31 @@ export async function decideMatchingReview(program, { id, fingerprint, version }
 export async function getMatchingSuggestions(program, id, signal) {
   return (await api.get(`${matchingPath(program)}/reviews/${id}/suggestions`, { signal, timeout: 6000 })).data.data;
 }
+
+export async function getMatchingTerminology(program, signal) {
+  const { data } = (await api.get(`${matchingPath(program)}/terminology`, { signal })).data;
+  if (!data?.registry_version || ![data.concepts, data.pending, data.history, data.exceptions].every(Array.isArray)) {
+    throw new Error("Invalid terminology catalog");
+  }
+  return data;
+}
+
+export async function changeMatchingTerminology(program, change) {
+  const { data } = (await api.post(`${matchingPath(program)}/terminology`, change)).data;
+  if (change.action === "preview" && (!data?.confirmation || !Array.isArray(data.changes) || data.collisions !== 0)) {
+    throw new Error("Invalid terminology preview");
+  }
+  return data;
+}
+
+export async function downloadMatchingTerminology(program, revision) {
+  const response = await api.get(`${matchingPath(program)}/terminology`, { params: { revision } });
+  const snapshot = response.data.data;
+  if (snapshot?.version !== revision || !Array.isArray(snapshot.concepts)) throw new Error("Invalid snapshot");
+  const file = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = `terminology-${revision}.json`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}

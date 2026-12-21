@@ -190,9 +190,9 @@ class AllocationRuns
         $version = $review?->lockVersion($applicationId, $positionId);
 
         $payload = [
-            ...($review ? [...AssessmentBatch::PINS, 'reviewed_pair' => $review->pairs["$applicationId:$positionId"]] : []),
+            ...($review ? [...$review->batch->contract, 'reviewed_pair' => $review->pairs["$applicationId:$positionId"]] : []),
             'candidate' => CandidateMetadata::allocationPayload($application),
-            'position' => $position->allocationPayload(),
+            'position' => $review->batch->inputs['positions'][$positionId] ?? $position->allocationPayload(),
             'weights' => AllocationRun::SCORING_CONFIGURATION['weights'],
         ];
 

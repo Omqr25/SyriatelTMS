@@ -153,6 +153,7 @@ function ResultDetails({ result, run, program, positions, locks, reviewed, canLo
                     {pair.rules.map((rule) => (
                       <li key={rule.rule + rule.keyword_index}>
                         {t(`positions.${rule.rule}`)} · {rule.resolution ? t(`queue.${rule.resolution}`) : t(`gate.${rule.state}`)}
+                        {rule.match_method === "position_exception" && <> · {t("terms.policy")}</>}
                         {rule.concept_id && <> · <bdi>{rule.concept_id}</bdi></>}
                         <div>{t(`queue.sourceLabels.${rule.evidence_source}`)} · <EvidenceValue value={rule.declared} /></div>
                         <div>{t("queue.required")} · <EvidenceValue value={rule.required} /></div>

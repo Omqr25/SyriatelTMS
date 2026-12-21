@@ -41,6 +41,16 @@ class MatchingServiceClient
         return $this->json('/api/v1/allocations/assess', $payload);
     }
 
+    public function registry(array $payload): array
+    {
+        return $this->json('/api/v1/allocations/registry', $payload);
+    }
+
+    public function previewRegistry(array $payload): array
+    {
+        return $this->json('/api/v1/allocations/registry/preview', $payload);
+    }
+
     public function suggestions(array $payload): array
     {
         return $this->json('/api/v1/allocations/suggestions', $payload,

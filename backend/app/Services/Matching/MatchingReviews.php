@@ -150,7 +150,7 @@ final class MatchingReviews
             $primary = collect($rules)->firstWhere('state', 'ineligible') ?? collect($rules)->firstWhere('state', 'needs_review');
 
             return [
-                'assessment_id' => $latest->id, ...AssessmentBatch::PINS,
+                'assessment_id' => $latest->id, ...$batch->pins,
                 'case' => $case, 'evidence' => $batch->evidence($case),
                 'pair_status' => self::outcome($siblings->pluck('status')->all()),
                 'state' => $primary['state'] ?? 'eligible', 'primary_reason' => $primary['rule'] ?? null, 'rules' => $rules,

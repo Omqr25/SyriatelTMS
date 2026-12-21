@@ -143,3 +143,8 @@
   .reviewRow, .evidence { grid-template-columns: minmax(0, 1fr); }
   .reviewRow button { justify-self: start; }
 }
+
+.terminology { min-width: 0; overflow-wrap: anywhere; }
+.terminology summary { font-weight: 600; cursor: pointer; padding-block: 8px; }
+.terminology pre { white-space: pre-wrap; max-height: 18rem; overflow: auto; }
+.terminology select { max-width: 100%; }

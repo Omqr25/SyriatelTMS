@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\Support\IsolatedTestDatabase;
 use Tests\Support\MatchingReviewFixtures;
 use Tests\TestCase;
@@ -11,19 +12,59 @@ class MatchingReviewConcurrencyTest extends TestCase
 {
     use MatchingReviewFixtures;
 
-    public function test_only_one_reviewer_can_resolve_the_same_version(): void
+    protected function setUp(): void
     {
+        parent::setUp();
         if (DB::getDriverName() !== 'mysql' || ! function_exists('pcntl_fork')) {
             $this->markTestSkipped('Requires isolated MySQL and CLI PCNTL.');
         }
         IsolatedTestDatabase::verify($this->app);
         $this->artisan('migrate')->assertSuccessful();
         $this->fixtures();
+    }
+
+    public function test_only_one_reviewer_can_resolve_the_same_version(): void
+    {
         $other = $this->reviewer();
         $case = $this->assess();
         $path = "$this->url/reviews/{$case['id']}";
         $body = $this->body($case);
 
+        $this->race(fn () => $this->postJson("$path/approve", $body), function () use ($other, $path, $body) {
+            $this->actingAs($other, 'api');
+
+            return $this->postJson("$path/decline", $body);
+        });
+        $event = DB::table('matching_decisions')->where('case_id', $case['id'])->sole();
+        $this->assertSame('approve', $event->action);
+        $this->assertSame($this->hr->id, $event->actor_id);
+    }
+
+    public function test_concurrent_publications_cannot_fork_the_registry(): void
+    {
+        $publisher = $this->reviewer();
+        config(['services.matching.review_programs' => (string) $this->program->id,
+            'services.matching.publishers' => (string) $publisher->id]);
+        Http::fake(['*/allocations/registry' => fn ($r) => Http::response([
+            'registry_version' => $r['registry_version'],
+            'concepts' => [['id' => 'major.ai', 'revision' => 1, 'status' => 'approved', 'aliases' => []]],
+        ])]);
+        $path = "$this->url/terminology";
+        foreach (['Synthetic A', 'Synthetic B'] as $alias) {
+            $ids[] = $this->postJson($path, ['action' => 'alias', 'base' => 'test-v1', 'concept' => 'major.ai',
+                'aliases' => [$alias], 'reason' => 'Fixture'])->assertOk()->json('data.id');
+        }
+        $this->actingAs($publisher, 'api');
+        foreach ($ids as $id) {
+            $token = $this->postJson($path, ['action' => 'preview', 'proposal' => $id])->assertOk()->json('data.confirmation');
+            $requests[] = ['action' => 'publish', 'proposal' => $id, 'confirmation' => $token];
+        }
+        $this->race(fn () => $this->postJson($path, $requests[0]), fn () => $this->postJson($path, $requests[1]));
+        $this->assertSame($ids[0], DB::table('matching_terminology')->whereNotNull('published_from')->sole()->id);
+    }
+
+    private function race(callable $first, callable $second): void
+    {
         DB::disconnect();
         [$parent, $child] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
         $pid = pcntl_fork();
@@ -34,20 +75,21 @@ class MatchingReviewConcurrencyTest extends TestCase
             if (fgets($child) !== "go\n") {
                 exit(1);
             }
-            $this->actingAs($other, 'api');
             DB::connection()->beforeExecuting(static function ($sql) use ($child) {
-                if (str_contains($sql, 'training_programs') && str_contains($sql, 'for update')) {
+                static $signalled = false;
+                if (! $signalled && str_contains($sql, 'training_programs') && str_contains($sql, 'for update')) {
+                    $signalled = true;
                     fwrite($child, "locking\n");
                 }
             });
-            $response = $this->postJson("$path/decline", $body);
+            $response = $second();
             exit($response->status() === 409 && $response->json('data.reason') === 'review_stale' ? 0 : 2);
         }
         fclose($child);
         stream_set_timeout($parent, 15);
         try {
-            DB::transaction(function () use ($path, $body, $parent) {
-                $this->postJson("$path/approve", $body)->assertOk();
+            DB::transaction(function () use ($first, $parent) {
+                $first()->assertOk();
                 fwrite($parent, "go\n");
                 $this->assertSame("locking\n", fgets($parent));
                 $deadline = microtime(true) + 5;
@@ -68,8 +110,5 @@ class MatchingReviewConcurrencyTest extends TestCase
         }
         $this->assertTrue(pcntl_wifexited($status));
         $this->assertSame(0, pcntl_wexitstatus($status));
-        $event = DB::table('matching_decisions')->where('case_id', $case['id'])->sole();
-        $this->assertSame('approve', $event->action);
-        $this->assertSame($this->hr->id, $event->actor_id);
     }
 }

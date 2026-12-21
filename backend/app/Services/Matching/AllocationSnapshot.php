@@ -26,7 +26,7 @@ class AllocationSnapshot
                 'candidates' => array_values($candidates),
                 'positions' => array_values($positions),
                 ...($review ? [
-                    ...AssessmentBatch::PINS, 'reviewed_pairs' => array_values($review->pairs),
+                    ...$review->batch->contract, 'reviewed_pairs' => array_values($review->pairs),
                     'snapshot_version' => $review->snapshot['snapshot_version'],
                 ] : []),
                 'locked_overrides' => $review->locks ?? array_map(

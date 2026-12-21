@@ -1904,10 +1904,14 @@ def test_registry_recovery_and_invalid_snapshot(preview, client, monkeypatch, tm
     position["constraints"] = {**AI_RULE, "must_have_keywords": ["JavaScript"]}
     position["required_skills"] = ["JavaScript"]
     path.write_text(json.dumps(snapshot))
+    assert client.post(ASSESS, json={**PIN, "candidates": [candidate], "positions": [position]},
+                       headers=AUTH_HEADERS).status_code == 503
+    monkeypatch.setattr(terminology, "SEED_DIGEST", hashlib.sha256(path.read_bytes()).hexdigest())
     removed = preview(candidate, position)
     assert removed["review_rules"] == ["required_majors", "must_have_keywords"]
     assert removed["score"] == pytest.approx(0.70 / 0.90)
     path.write_bytes(original)
+    monkeypatch.setattr(terminology, "SEED_DIGEST", hashlib.sha256(original).hexdigest())
     restored = preview(candidate, position)
     assert restored["pair"]["state"] == "eligible"
     assert restored["score"] == pytest.approx(1)
@@ -2170,3 +2174,77 @@ def test_semantic_lookup_is_independent_of_review_solve_and_lock(client, preview
     app.state.embedding_model = None
     assert client.post(path, json=payload, headers=AUTH_HEADERS).status_code == 503
     assert outcomes() == baseline
+
+
+def _published(concepts, parent="test-v1"):
+    snapshot = json.dumps({"parent": parent, "concepts": concepts}, ensure_ascii=False)
+    return {**PIN, "registry_version": hashlib.sha256(snapshot.encode()).hexdigest()[:32],
+            "registry_snapshot": snapshot}
+
+
+def test_publication_is_symmetric_and_pinned_across_solve_lock_and_restore(client, preview):
+    concepts = _allocation(client, "registry", registry_version="test-v1")["concepts"]
+    restored = _published(concepts, "b" * 32)
+    labels = ["Novel Intelligence", "ذكاء تجريبي"]
+    concepts[0]["aliases"].extend(labels)
+    concepts[0]["revision"] += 1
+    pin = _published(concepts)
+    for alias in labels:
+        for major, required in [(alias, "AI"), ("AI", alias)]:
+            candidate = _ai_candidate(major)
+            position = dict(_sample_position(), constraints={"required_majors": [required]})
+            batch = dict(candidates=[candidate], positions=[position])
+            pair, = _allocation(client, "assess", **pin, **batch)["pairs"]
+            assert pair["state"] == "eligible" and pair["registry_version"] == pin["registry_version"]
+            review = {"assessment": pair, "resolutions": [None]}
+            solve = dict(**batch, reviewed_pairs=[review], locked_overrides=[], snapshot_version="a"*64)
+            assert len(_allocation(client, "solve", **pin, **solve)["assignments"]) == 1
+            lock = dict(candidate=candidate, position=position, weights={}, reviewed_pair=review)
+            assert not _allocation(client, "check-lock", **pin, **lock)["failed_rules"]
+            assert _allocation(client, "assess", **restored, **batch)["pairs"][0]["state"] == "needs_review"
+            _reject_reviewed(client, {**restored, **solve})
+            assert client.post(LOCK, json={**restored, **lock}, headers=AUTH_HEADERS).status_code == 422
+    for wrong in [None, pin["registry_snapshot"] + " "]:
+        invalid = dict(pin, registry_snapshot=wrong)
+        for url, payload in [(LOCK, lock), (ASSESS, batch)]:
+            assert client.post(url, json={**invalid, **payload}, headers=AUTH_HEADERS).status_code == 503
+        _reject_reviewed(client, {**invalid, **solve}, 503)
+
+
+def test_snapshot_collisions_and_skill_scope(client, preview):
+    concepts = _allocation(client, "registry", registry_version="test-v1")["concepts"]
+    python = next(c for c in concepts if c["id"] == "skill.python")
+    for alias, expected in [("  js ", "alias_collision"), ("بَايْثُون", "alias_collision"),
+                            ("No Python", "registry_invalid")]:
+        python["aliases"] = [alias]
+        pin = _published(concepts)
+        del pin["policy_version"]
+        assert _allocation(client, "registry", **pin) == {"error": expected}
+    python["aliases"] = ["Synthetic scripting"]
+    pin = _published(concepts)
+    candidate = _ai_candidate("Synthetic scripting")
+    candidate["metadata"]["technical_skills"] = ["Synthetic scripting"]
+    position = dict(_sample_position(), constraints={"required_majors": ["Python"],
+                                                     "must_have_keywords": ["بايثون"]})
+    rules = _allocation(client, "check-lock", **pin, candidate=candidate, position=position,
+                        weights={})["pair"]["rules"]
+    assert [rule["state"] for rule in rules] == ["needs_review", "eligible"]
+    lexical = dict(_sample_position(), required_skills=["Synthetic scripting"], constraints={})
+    candidate["parsed_cv"] = _sample_candidate()["parsed_cv"]
+    candidate["metadata"]["technical_skills"] = ["Python"]
+    impact = _allocation(client, "registry/preview", **pin, previous={"registry_version": "test-v1"},
+                         weights={}, candidates=[candidate], positions=[lexical])
+    assert impact["previous_version"] == "test-v1"
+    assert impact["pairs"][0]["score_changed"] and impact["pairs"][0]["state"] == "eligible"
+
+
+def test_related_major_exception_only_applies_to_the_exact_position(client, preview):
+    candidate = _ai_candidate("Related major")
+    position = dict(_sample_position(), constraints=AI_RULE, accepted_majors=["related major"])
+    other = dict(_sample_position("other"), constraints=AI_RULE)
+    pairs = _allocation(client, "assess", **PIN, candidates=[candidate], positions=[position, other])["pairs"]
+    assert [pair["state"] for pair in pairs] == ["eligible", "needs_review"]
+    assert pairs[0]["rules"][0]["match_method"] == "position_exception"
+    assert "concept_id" not in pairs[0]["rules"][0]
+    candidate["conflicting_rules"] = ["required_majors"]
+    assert preview(candidate, position)["review_rules"] == ["required_majors"]

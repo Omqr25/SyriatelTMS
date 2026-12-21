@@ -1,6 +1,6 @@
 """Internal shadow contract. Evidence references are relative to the submitted pair."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator
 
@@ -11,7 +11,16 @@ from app.schemas.candidate import CandidateForAllocation, CandidateMetadata
 from app.schemas.position import PositionConstraints, PositionForAllocation
 
 PolicyVersion = Literal["shadow-v1", "shadow-v2"]
-RegistryVersion = Literal["test-v1"]
+RegistryVersion = Annotated[str, Field(pattern=r"^(test-v1|[a-f0-9]{32})$")]
+
+
+class RegistryPin(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    registry_version: RegistryVersion
+    registry_snapshot: str | None = Field(default=None, max_length=500_000)
+
+
 RuleCode = Literal[
     "allowed_cities", "min_gpa", "min_year_of_study", "requires_full_time_commitment",
     "required_majors", "must_have_keywords",
@@ -83,6 +92,7 @@ class AssessmentConstraints(PositionConstraints):
 
 
 class AssessmentPosition(PositionForAllocation):
+    accepted_majors: list[str] = Field(default_factory=list)
     constraints: AssessmentConstraints
 
 
@@ -97,16 +107,19 @@ class AssessmentRequest(_Batch):
     policy_version: Literal["shadow-v1"]
 
 
-class TerminologyRequest(_Batch):
+class TerminologyRequest(_Batch, RegistryPin):
     policy_version: Literal["shadow-v2"]
-    registry_version: RegistryVersion
 
 
-class ShadowLockRequest(BaseModel):
+class RegistryPreviewRequest(TerminologyRequest):
+    previous: RegistryPin
+    weights: ScoringWeights
+
+
+class ShadowLockRequest(RegistryPin):
     model_config = ConfigDict(extra="forbid")
 
     policy_version: Literal["shadow-v2"]
-    registry_version: RegistryVersion
     candidate: AssessmentCandidate
     position: AssessmentPosition
     weights: ScoringWeights
@@ -120,7 +133,7 @@ class RuleDecision(BaseModel):
         "metadata.full_time_commitment", "metadata.major", "metadata.field",
         "metadata.technical_skills",
     ]
-    match_method: Literal["city_id", "inclusive_minimum", "boolean", "exact_term", "registry"]
+    match_method: Literal["city_id", "inclusive_minimum", "boolean", "exact_term", "registry", "position_exception"]
     concept_id: str | None = None
     reason: Literal[
         "matched", "missing_or_invalid", "conflicting_evidence", "city_not_allowed",

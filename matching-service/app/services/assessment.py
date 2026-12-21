@@ -92,8 +92,12 @@ def _decision(
             )
         else:
             matched = any(term == normalize_text(item) for item in requirements.required_majors)
-        record("required_majors", source, method, term not in UNKNOWN, concept=concept,
-               review=None if matched else "unresolved_major")
+        exception = (isinstance(position, AssessmentPosition) and registry is not None
+                     and not matched and term not in UNKNOWN and not NEGATION.search(term)
+                     and any(term == normalize_text(label) for label in position.accepted_majors))
+        record("required_majors", source, "position_exception" if exception else method,
+               term not in UNKNOWN, concept=None if exception else concept,
+               review=None if matched or exception else "unresolved_major")
 
     for index, item in enumerate(requirements.must_have_keywords):
         review = skills.get(normalize_text(item), "unverified_keyword")

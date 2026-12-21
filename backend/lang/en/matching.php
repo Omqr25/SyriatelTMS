@@ -1,6 +1,11 @@
 <?php
 
 return [
+    'terminology' => 'Matching terminology',
+    'alias_collision' => 'This label already belongs to a concept in this domain.',
+    'registry_invalid' => 'Check the terminology, scope and revision.',
+    'publication_forbidden' => 'Publishing requires terminology permission.',
+    'second_reviewer' => 'A different authorized reviewer must publish this proposal.',
     'suggestions' => 'Unverified semantic suggestions.',
     'suggestions_unavailable' => 'Suggestions are unavailable. Continue reviewing the evidence.',
     'reviews_pending' => 'Resolve every actionable mandatory rule before generating placements or saving locks.',
