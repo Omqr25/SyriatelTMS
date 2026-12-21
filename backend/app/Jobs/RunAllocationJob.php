@@ -11,6 +11,7 @@ use App\Models\AllocationRun;
 use App\Models\User;
 use App\Services\Matching\AllocationProblem;
 use App\Services\Matching\AllocationSnapshot;
+use App\Services\Matching\GenerationReview;
 use App\Services\Matching\MatchingServiceException;
 use App\Services\Notification\InboxPublisher;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -59,7 +60,7 @@ class RunAllocationJob implements ShouldQueue
 
         try {
             $snapshot = $builder->build($run);
-            $this->complete($snapshot, $inbox);
+            $this->complete($run->program_id, $snapshot, $inbox);
         } catch (AllocationProblem $error) {
             $this->markFailed($error->reason);
         } catch (MatchingServiceException $error) {
@@ -71,11 +72,10 @@ class RunAllocationJob implements ShouldQueue
         }
     }
 
-    private function complete(array $snapshot, InboxPublisher $inbox): void
+    private function complete(int $programId, array $snapshot, InboxPublisher $inbox): void
     {
-        DB::transaction(function () use ($snapshot, $inbox) {
-            $programId = AllocationRun::whereKey($this->runId)->value('program_id');
-            $program = $programId ? TrainingProgram::sharedLock()->find($programId) : null;
+        DB::transaction(function () use ($programId, $snapshot, $inbox) {
+            $program = TrainingProgram::lockForUpdate()->find($programId);
             $run = AllocationRun::query()->inProgress()->lockForUpdate()->find($this->runId);
             if ($run === null) {
                 return;
@@ -87,6 +87,7 @@ class RunAllocationJob implements ShouldQueue
                 return;
             }
 
+            GenerationReview::forRun($program, $run);
             $run->results()->createMany($snapshot['rows']);
             $run->update([...$snapshot['run'], 'status' => 'completed', 'finished_at' => now()]);
 

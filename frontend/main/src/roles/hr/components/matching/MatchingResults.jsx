@@ -12,6 +12,7 @@ import Pagination from "../../../../components/ui/Pagination";
 import Table from "../../../../components/ui/Table";
 import PaginatedTable from "../../../../components/ui/PaginatedTable";
 import { MatchingLoadError, MatchingStatus, matchingError } from "./MatchingFeedback";
+import { EvidenceValue } from "./MatchingReviewDialog";
 import useMatchingQuery from "./useMatchingQuery";
 import styles from "./MatchingPlacements.module.css";
 
@@ -49,16 +50,19 @@ function ScoreBreakdown({ values }) {
   );
 }
 
-function ResultDetails({ result, run, program, positions, locks, canLock, onLockChange, onClose }) {
+function ResultDetails({ result, run, program, positions, locks, reviewed, canLock, onLockChange, onClose }) {
   const { t, i18n } = useTranslation("matching");
   const applicant = result.application_name ?? t("applicationById", { id: result.application_id });
   const positionName = (id, title) => title ?? run.position_titles?.[id] ?? t("positionById", { id });
   const locked = locks.find((lock) => lock.application_id === result.application_id);
-  const choices = [result, ...(result.alternatives ?? [])].flatMap((item) => {
-    const position = positions.find((entry) => entry.id === item.position_id && entry.embedding_status === "completed");
-    return position ? [position] : [];
-  });
-  const initialSelected = String(choices.find((position) => position.id === locked?.position_id)?.id ?? choices[0]?.id ?? "");
+  const exception = run.review_snapshot?.locks.find((lock) => lock.application_id === result.application_id && lock.confirmed_at);
+  const localize = (items) => result.eligibility
+    ? items?.map((code) => t([`positions.${code}`, `unassigned.${code}`, `gate.${code}`, "statusUnknown"])) : items;
+  const ready = positions.filter((position) => position.embedding_status === "completed");
+  const choices = reviewed ? ready : [result, ...(result.alternatives ?? [])]
+    .map((item) => ready.find((position) => position.id === item.position_id)).filter(Boolean);
+  const initialSelected = String(choices.find((position) => position.id === locked?.position_id)?.id
+    ?? choices.find((position) => position.id === result.position_id)?.id ?? choices[0]?.id ?? "");
   const [selected, setSelected] = useState(initialSelected);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -131,16 +135,44 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
               </ul>
             </section>
           )}
-          <EvidenceList heading={t("detail.evidence")} entries={result.explanation?.supporting_evidence} />
-          <EvidenceList heading={t("detail.missingRequirements")} entries={result.explanation?.missing_requirements} />
-          <EvidenceList heading={t("detail.reviewReasons")} entries={result.review_reasons} />
+          {exception && (
+            <div className={styles.banner}>
+              <strong>{t("gate.exception", { actor: exception.actor, date: formatDate(exception.confirmed_at, i18n.language) })}</strong>
+              <bdi>{exception.reason}</bdi>
+              {exception.score < run.scoring_configuration.min_match_threshold && <span>{t("unassigned.below_threshold")}</span>}
+            </div>
+          )}
+          {result.eligibility && (
+            <section>
+              <h4>{t("detail.eligibilityChecks")}</h4>
+              {Object.entries(result.eligibility).map(([id, pair]) => (
+                <details key={id} open={String(result.position_id) === id || (result.position_id == null && pair.state === "ineligible")}>
+                  <summary><bdi>{positionName(id)}</bdi> · {t(`gate.${pair.state}`)}</summary>
+                  {!pair.rules.length && <p className={styles.muted}>{t("gate.noRules")}</p>}
+                  <ul className={styles.detailList}>
+                    {pair.rules.map((rule) => (
+                      <li key={rule.rule + rule.keyword_index}>
+                        {t(`positions.${rule.rule}`)} · {rule.resolution ? t(`queue.${rule.resolution}`) : t(`gate.${rule.state}`)}
+                        {rule.concept_id && <> · <bdi>{rule.concept_id}</bdi></>}
+                        <div>{t(`queue.sourceLabels.${rule.evidence_source}`)} · <EvidenceValue value={rule.declared} /></div>
+                        <div>{t("queue.required")} · <EvidenceValue value={rule.required} /></div>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              ))}
+            </section>
+          )}
+          <EvidenceList heading={t("detail.evidence")} entries={localize(result.explanation?.supporting_evidence)} />
+          <EvidenceList heading={t("detail.missingRequirements")} entries={localize(result.explanation?.missing_requirements)} />
+          <EvidenceList heading={t("detail.reviewReasons")} entries={localize(result.review_reasons)} />
           {result.explanation?.uncertainty && (
             <section>
               <h4>{t("detail.uncertainty")}</h4>
               <p dir="auto">{result.explanation.uncertainty}</p>
             </section>
           )}
-          {Object.keys(result.disqualification_summary ?? {}).length > 0 && (
+          {!result.eligibility && Object.keys(result.disqualification_summary ?? {}).length > 0 && (
             <details>
               <summary>{t("detail.eligibilityChecks")}</summary>
               {Object.entries(result.disqualification_summary).map(([id, reasons]) => (
@@ -165,7 +197,7 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
                 <>
                   <div role="alert" className={styles.error}>
                     <strong>{t("locks.warning")}</strong>
-                    {warning.failed_rules.map((rule) => <p key={rule}>{t("locks.unmet", { rule: t(`positions.${rule}`) })}</p>)}
+                    {warning.failed_rules.map((rule, index) => <p key={index}>{t("locks.unmet", { rule: t(`positions.${rule}`) })}</p>)}
                     {warning.score < warning.threshold && (
                       <p>{t("locks.lowScore", {
                         score: new Intl.NumberFormat(i18n.language, {
@@ -175,13 +207,13 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
                       })}</p>
                     )}
                   </div>
-                  <Field label={t("locks.reason")}>
+                  <Field label={t("locks.reason")} help={t("queue.privacy")}>
                     <Textarea required maxLength={500} value={reason} disabled={busy} onChange={(event) => setReason(event.target.value)} />
                   </Field>
                 </>
               )}
               <Button type="submit" icon={LockKeyhole} loading={busy}
-                disabled={String(locked?.position_id) === selected || Boolean(warning && !reason.trim())}>
+                disabled={(!reviewed && String(locked?.position_id) === selected) || Boolean(warning && !reason.trim())}>
                 {t(warning ? "locks.confirm" : "locks.save")}
               </Button>
               {error && <p role="alert" className={styles.error}>{error}</p>}
@@ -193,7 +225,7 @@ function ResultDetails({ result, run, program, positions, locks, canLock, onLock
   );
 }
 
-function PlacementResults({ run, program, positions, locks, canLock, onLockChange, onPage }) {
+function PlacementResults({ run, program, positions, locks, reviewed, canLock, onLockChange, onPage }) {
   const { t, i18n } = useTranslation("matching");
   const [detail, setDetail] = useState(null);
   const number = new Intl.NumberFormat(i18n.language);
@@ -248,12 +280,12 @@ function PlacementResults({ run, program, positions, locks, canLock, onLockChang
           />
         </section>
       )}
-      {detail && <ResultDetails result={detail} run={run} program={program} positions={positions} locks={locks} canLock={canLock} onLockChange={onLockChange} onClose={() => setDetail(null)} />}
+      {detail && <ResultDetails result={detail} run={run} program={program} positions={positions} locks={locks} reviewed={reviewed} canLock={canLock} onLockChange={onLockChange} onClose={() => setDetail(null)} />}
     </>
   );
 }
 
-export function MatchingRunDetails({ program, id, positions, locks, canLock, onLockChange }) {
+export function MatchingRunDetails({ program, id, positions, locks, reviewed, canLock, onLockChange }) {
   const { t, i18n } = useTranslation("matching");
   const [page, setPage] = useState(1);
   const loadRun = useCallback((signal) => getMatchingRun(program, id, page, signal), [program, id, page]);
@@ -278,9 +310,13 @@ export function MatchingRunDetails({ program, id, positions, locks, canLock, onL
                 <div><dt>{t("finishedAt")}</dt><dd>{formatDate(run.finished_at, i18n.language)}</dd></div>
                 <div><dt>{t("solverStatus")}</dt><dd>{t([`solver.${run.solver_status}`, "statusUnknown"])}</dd></div>
                 {run.model_version && <div><dt>{t("modelVersion")}</dt><dd><bdi>{run.model_version}</bdi></dd></div>}
+                {run.review_snapshot && <div>
+                  <dt>{t("gate.snapshot")}</dt>
+                  <dd><bdi>{run.review_snapshot.policy_version} · {run.review_snapshot.registry_version} · {run.review_snapshot.snapshot_version.slice(0, 12)}</bdi></dd>
+                </div>}
                 {run.weights_version && <div><dt>{t("weightsVersion")}</dt><dd><bdi>{run.weights_version}</bdi></dd></div>}
               </dl>
-              <PlacementResults run={run} program={program} positions={positions} locks={locks} canLock={canLock} onLockChange={onLockChange} onPage={setPage} />
+              <PlacementResults run={run} program={program} positions={positions} locks={locks} reviewed={reviewed} canLock={canLock} onLockChange={onLockChange} onPage={setPage} />
             </>
           )}
         </>

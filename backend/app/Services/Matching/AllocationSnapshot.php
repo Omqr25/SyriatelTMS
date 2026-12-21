@@ -3,11 +3,11 @@
 namespace App\Services\Matching;
 
 use App\Enums\TrainingProgramOperation;
-use App\Services\Training\ProgramLifecycleGuard;
 use App\Models\AllocationLock;
 use App\Models\AllocationRun;
 use App\Models\TrainingProgram;
 use App\Services\MatchingServiceClient;
+use App\Services\Training\ProgramLifecycleGuard;
 use Illuminate\Support\Facades\DB;
 
 class AllocationSnapshot
@@ -19,19 +19,26 @@ class AllocationSnapshot
 
     public function build(AllocationRun $run): array
     {
-        [$candidates, $positions, $names, $locked, $modelVersion] = $this->captureInputs($run);
+        [$candidates, $positions, $names, $locked, $modelVersion, $review] = $this->captureInputs($run);
 
         try {
             $solved = $this->client->solve([
                 'candidates' => array_values($candidates),
                 'positions' => array_values($positions),
-                'locked_overrides' => array_map(
+                ...($review ? [
+                    ...AssessmentBatch::PINS, 'reviewed_pairs' => array_values($review->pairs),
+                    'snapshot_version' => $review->snapshot['snapshot_version'],
+                ] : []),
+                'locked_overrides' => $review->locks ?? array_map(
                     fn ($candidateId, $positionId) => ['candidate_id' => (string) $candidateId, 'position_id' => $positionId],
                     array_keys($locked), array_values($locked),
                 ),
                 ...$run->scoring_configuration,
             ]);
         } catch (MatchingServiceException $error) {
+            if ($review && in_array($error->httpStatus, [404, 422, 503], true)) {
+                throw new AllocationProblem('assessment_unavailable');
+            }
             if ($error->httpStatus === 422 && $locked !== []) {
                 throw new AllocationProblem('invalid_locks');
             }
@@ -50,8 +57,13 @@ class AllocationSnapshot
         }
 
         $rows = $this->resultRows($solved, $names, $positions, $locked);
+        if ($review) {
+            $this->requireResponse(($solved['snapshot_version'] ?? null) === $review->snapshot['snapshot_version']);
+            $this->checkReviewedRows($rows, $review);
+        }
         $unfilled = $this->unfilledPositions($solved, $positions, $rows);
-        $rows = $this->addExplanations($rows, $candidates, $positions);
+        $rows = $review ? $this->applyExplanations($rows, array_keys($rows), $solved)
+            : $this->addExplanations($rows, $candidates, $positions);
         $assigned = count($solved['assignments']);
 
         return [
@@ -78,11 +90,15 @@ class AllocationSnapshot
             if ($denial = app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
                 throw new AllocationProblem(strtolower($denial));
             }
-            $inputs = MatchingInputs::capture($program);
+            $review = GenerationReview::forRun($program, $run);
+            $inputs = $review->batch->inputs ?? MatchingInputs::capture($program);
             $candidates = $inputs['candidates'];
             $positions = $inputs['positions'];
             $names = $inputs['applications']->pluck('full_name', 'id')->all();
 
+            if ($review) {
+                return [$candidates, $positions, $names, array_column($review->locks, 'position_id', 'candidate_id'), $inputs['model'], $review];
+            }
             $locked = $seatCounts = [];
             $locks = AllocationLock::where('program_id', $program->id)->orderBy('application_id')->get();
             foreach ($locks as $lock) {
@@ -94,8 +110,29 @@ class AllocationSnapshot
                 $locked[$lock->application_id] = (string) $lock->position_id;
             }
 
-            return [$candidates, $positions, $names, $locked, $inputs['model']];
+            return [$candidates, $positions, $names, $locked, $inputs['model'], null];
         });
+    }
+
+    private function checkReviewedRows(array &$rows, GenerationReview $review): void
+    {
+        $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
+        $locks = array_column($review->locks, 'checked_score', 'candidate_id');
+        foreach ($rows as $id => &$row) {
+            $failed = $review->failures[$id] ?? [];
+            $row['eligibility'] = $review->evidence[$id];
+            if ($row['is_locked']) {
+                $this->requireResponse(abs($row['score'] - $locks[$id]) < 1e-9);
+            } elseif ($row['position_id'] !== null) {
+                $this->requireResponse(! isset($failed[$row['position_id']]) && $row['score'] >= $threshold);
+            } else {
+                $this->requireResponse((array) $row['disqualification_summary'] == $failed
+                    && ($row['unassigned_reason'] === 'all_ineligible') === (count($row['eligibility']) === count($failed)));
+            }
+            foreach ($row['alternatives'] as $alternative) {
+                $this->requireResponse(! isset($failed[$alternative['position_id']]) && $alternative['score'] >= $threshold);
+            }
+        }
     }
 
     private function resultRows(array $solved, array $names, array $positions, array $locked): array
@@ -224,28 +261,35 @@ class AllocationSnapshot
             }
 
             $response = $this->client->explain(['items' => $items]);
-            $explanations = $response['explanations'] ?? null;
-            $this->requireResponse(is_array($explanations) && array_is_list($explanations) && count($explanations) === count($ids));
-            $remaining = array_fill_keys($ids, true);
-            foreach ($explanations as $explanation) {
-                $id = $explanation['candidate_id'] ?? null;
-                $this->requireResponse(is_string($id) && isset($remaining[$id]));
-                $positionId = $rows[$id]['position_id'];
-                $uncertainty = $explanation['uncertainty'] ?? null;
-                $this->requireResponse(array_key_exists('position_id', $explanation)
-                    && $explanation['position_id'] === ($positionId === null ? null : (string) $positionId)
-                    && ($uncertainty === null || is_string($uncertainty))
-                    && $this->isStringList($explanation['supporting_evidence'] ?? null)
-                    && $this->isStringList($explanation['missing_requirements'] ?? null));
+            $rows = $this->applyExplanations($rows, $ids, $response);
+        }
 
-                $rows[$id]['explanation'] = [
-                    'supporting_evidence' => $explanation['supporting_evidence'],
-                    'missing_requirements' => $explanation['missing_requirements'],
-                    'uncertainty' => $uncertainty,
-                ];
-                $rows[$id]['uncertainty_flag'] = $rows[$id]['uncertainty_flag'] || filled($uncertainty);
-                unset($remaining[$id]);
-            }
+        return $rows;
+    }
+
+    private function applyExplanations(array $rows, array $ids, array $response): array
+    {
+        $explanations = $response['explanations'] ?? null;
+        $this->requireResponse(is_array($explanations) && array_is_list($explanations) && count($explanations) === count($ids));
+        $remaining = array_fill_keys($ids, true);
+        foreach ($explanations as $explanation) {
+            $id = $explanation['candidate_id'] ?? null;
+            $this->requireResponse(is_string($id) && isset($remaining[$id]));
+            $positionId = $rows[$id]['position_id'];
+            $uncertainty = $explanation['uncertainty'] ?? null;
+            $this->requireResponse(array_key_exists('position_id', $explanation)
+                && $explanation['position_id'] === ($positionId === null ? null : (string) $positionId)
+                && ($uncertainty === null || is_string($uncertainty))
+                && $this->isStringList($explanation['supporting_evidence'] ?? null)
+                && $this->isStringList($explanation['missing_requirements'] ?? null));
+
+            $rows[$id]['explanation'] = [
+                'supporting_evidence' => $explanation['supporting_evidence'],
+                'missing_requirements' => $explanation['missing_requirements'],
+                'uncertainty' => $uncertainty,
+            ];
+            $rows[$id]['uncertainty_flag'] = $rows[$id]['uncertainty_flag'] || filled($uncertainty);
+            unset($remaining[$id]);
         }
 
         return $rows;

@@ -21,6 +21,13 @@ final class MatchingAssessments
         return config('services.matching.review_programs') !== null && self::enabled($programId);
     }
 
+    public static function listed(int $programId): bool
+    {
+        $ids = explode(',', (string) config('services.matching.review_programs'));
+
+        return in_array((string) $programId, array_map('trim', $ids), true);
+    }
+
     private static function enabled(int $programId): bool
     {
         // An unset allowlist preserves the Phase 3 API without enabling the dashboard.
@@ -28,7 +35,7 @@ final class MatchingAssessments
 
         return app()->environment('local', 'development', 'testing', 'test')
             && config('services.matching.shadow_enabled')
-            && ($programs === null || in_array((string) $programId, array_map('trim', explode(',', (string) $programs)), true));
+            && ($programs === null || self::listed($programId));
     }
 
     public function authorize(int $programId, int $actor, bool $write): TrainingProgram
@@ -37,15 +44,21 @@ final class MatchingAssessments
             throw new AllocationProblem('matching_disabled', 404);
         }
         $program = TrainingProgram::query()->when($write, fn ($q) => $q->lockForUpdate())->findOrFail($programId);
-        $user = User::where('status', UserStatus::ACTIVE)->when($write, fn ($q) => $q->sharedLock())->find($actor);
-        if (! $user || $user->locked_until?->isFuture() || $user->dormant_at || $user->must_change_password
-            || AccountLifecycle::overdue($user) || ! $user->roles()->where('role', UserRole::TRAINING_TEAM)
-                ->when($write, fn ($q) => $q->sharedLock())->first()) {
+        if (! self::activeReviewer($actor, $write)) {
             throw new AllocationProblem('review_forbidden', 403);
         }
         app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
 
         return $program;
+    }
+
+    public static function activeReviewer(int $actor, bool $write): bool
+    {
+        $user = User::where('status', UserStatus::ACTIVE)->when($write, fn ($q) => $q->sharedLock())->find($actor);
+
+        return $user && ! $user->locked_until?->isFuture() && ! $user->dormant_at && ! $user->must_change_password
+            && ! AccountLifecycle::overdue($user) && $user->roles()->where('role', UserRole::TRAINING_TEAM)
+                ->when($write, fn ($q) => $q->sharedLock())->first();
     }
 
     public function queue(int $programId, int $actor): int

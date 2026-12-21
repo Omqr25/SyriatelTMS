@@ -55,6 +55,7 @@ class MatchingAllocationController extends Controller
 
         return $this->success([
             ...$this->summary($run),
+            'review_snapshot' => $run->review_snapshot,
             'scoring_configuration' => $run->scoring_configuration,
             'position_titles' => (object) $run->position_titles,
             'results' => $results->items(),

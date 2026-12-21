@@ -18,11 +18,18 @@ import styles from "../components/matching/MatchingPlacements.module.css";
 import { isHistoricalProgram, isRecruitingProgram } from "../workspace/programPresentation";
 
 const pendingOverview = (overview) => Boolean(overview) && (
-  Boolean(overview.active_run_id) || overview.runs?.some(activeRun)
+  overview.readiness.assessment?.status === "queued" || Boolean(overview.active_run_id) || overview.runs?.some(activeRun)
   || (overview.enabled && (overview.readiness.applications.pending > 0 || overview.readiness.positions.pending > 0))
 );
 
-function Readiness({ readiness }) {
+function currentAssessment(value) {
+  return value?.status === "completed" && /^[a-f0-9]{64}$/.test(value.snapshot_version)
+    && [value.affected_applicants, value.unresolved, value.open_rules].every((n) => Number.isInteger(n) && n >= 0)
+    && value.affected_applicants <= value.unresolved && value.unresolved <= value.open_rules
+    && Boolean(value.affected_applicants) === Boolean(value.open_rules);
+}
+
+function Readiness({ readiness, showAssessment }) {
   const { t, i18n } = useTranslation("matching");
   const format = new Intl.NumberFormat(i18n.language);
   const applicationStates = [
@@ -47,6 +54,20 @@ function Readiness({ readiness }) {
           {readiness.positions.pending > 0 && <Badge tone="blue">{t("readiness.positionsPending", { value: format.format(readiness.positions.pending) })}</Badge>}
         </div>
       </div>
+      {showAssessment && readiness.assessment && (
+        <div role="status">
+          <h2>{t("queue.heading")}</h2>
+          {currentAssessment(readiness.assessment) ? (
+            <div className={styles.controls}>
+              <Badge tone={readiness.assessment.unresolved ? "amber" : "green"}>
+                {t("gate.totals", { applicants: format.format(readiness.assessment.affected_applicants),
+                  pairs: format.format(readiness.assessment.unresolved), rules: format.format(readiness.assessment.open_rules) })}
+              </Badge>
+              <small>{t("gate.snapshot")} <bdi>{readiness.assessment.snapshot_version.slice(0, 12)}</bdi></small>
+            </div>
+          ) : <p>{t([`errors.${readiness.assessment.block}`, "errors.assessment_failed"])}</p>}
+        </div>
+      )}
     </Card>
   );
 }
@@ -77,7 +98,7 @@ function RunPicker({ runs, run, onSelect }) {
 
 function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelectSection }) {
   const { t, i18n } = useTranslation("matching");
-  const loadOverview = useCallback((signal) => getMatchingRuns(program.id, signal), [program.id]);
+  const loadOverview = useCallback((signal) => getMatchingRuns(program.id, signal), [program.id, section]);
   const overview = useMatchingQuery(loadOverview, pendingOverview);
   const enabled = overview.data?.enabled === true;
   const loadPositions = useCallback((signal) => getMatchingPositions(program.id, signal), [program.id]);
@@ -104,6 +125,12 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
     return () => { mounted.current = false; };
   }, []);
 
+  const assessment = readiness?.assessment;
+  let assessmentBlock = assessment?.block;
+  if (!assessmentBlock && (assessment || reviews)) {
+    if (!currentAssessment(assessment)) assessmentBlock = "assessment_failed";
+    else if (assessment.unresolved) assessmentBlock = "reviews_pending";
+  }
   let generationBlock = "";
   if (readiness) {
     if (active) generationBlock = "run_in_progress";
@@ -111,6 +138,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
     else if (!readiness.applications.completed) generationBlock = "no_completed_applications";
     else if (!readiness.positions.total) generationBlock = "no_positions";
     else if (readiness.positions.ready < readiness.positions.total) generationBlock = "positions_not_ready";
+    else generationBlock = assessmentBlock;
   }
 
   function refresh() {
@@ -148,7 +176,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
       {overview.loading && <p role="status" className={styles.muted}>{t("loading")}</p>}
       {overview.data && !enabled && <p role="status" className={styles.banner}>{t("errors.matching_disabled")}</p>}
       {archived && <p className={styles.banner}>{t("archivedNotice")}</p>}
-      {readiness && <Readiness readiness={readiness} />}
+      {readiness && !overview.error && <Readiness readiness={readiness} showAssessment={section !== "reviews"} />}
       <div className={styles.controls}>
         <Field label={t("sectionNavigation")}>
           <Select value={section} onChange={(event) => onSelectSection(event.target.value)}>
@@ -174,13 +202,23 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
               </Button>
             </div>
             {error && <p role="alert" className={styles.error}>{error}</p>}
-            {enabled && !archived && generationBlock && <p className={styles.muted}>{t(`errors.${generationBlock}`)}</p>}
+            {enabled && !archived && generationBlock && !overview.error && (
+              <div className={styles.controls}>
+                {(!assessment || currentAssessment(assessment) || assessmentBlock !== generationBlock)
+                  && <p className={styles.muted}>{t([`errors.${generationBlock}`, "errors.assessment_failed"])}</p>}
+                {reviews && assessmentBlock && !["invalid_locks", "lock_stale"].includes(assessmentBlock) && <Button variant="secondary" size="sm" onClick={() => onSelectSection("reviews")}>
+                  {t("gate.review")}
+                </Button>}
+              </div>
+            )}
             {!run && !overview.loading && !overview.error && <p className={styles.muted}>{t("noRuns")}</p>}
             {Boolean(runs.length || run) && <RunPicker runs={runs} run={run} onSelect={onSelectRun} />}
             {run && (
               <MatchingRunDetails
                 key={run} program={program.id} id={run} locks={locks} positions={positions.data ?? []}
-                canLock={enabled && canRecruit && !active} onLockChange={overview.refresh}
+                reviewed={Boolean(assessment)}
+                canLock={enabled && canRecruit && !active && !overview.error
+                  && (!assessmentBlock || ["lock_stale", "invalid_locks"].includes(assessmentBlock))} onLockChange={overview.refresh}
               />
             )}
           </Card>

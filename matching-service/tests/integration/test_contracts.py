@@ -1990,3 +1990,132 @@ def test_approved_and_unresolved_pairs_coexist_in_batch(client, monkeypatch):
         assert {p["position_id"]: p["state"] for p in result["pairs"]} == {
             "first": "eligible", "second": "needs_review",
         }
+
+
+def _reviewed(client, candidates, positions):
+    for position in positions:
+        position.setdefault("constraints", {})
+    batch = dict(**PIN, candidates=candidates, positions=positions)
+    pairs = _allocation(client, "assess", **batch)["pairs"]
+    return dict(**batch, snapshot_version="a"*64, locked_overrides=[], reviewed_pairs=[
+        {"assessment": pair, "resolutions": [None] * len(pair["rules"])} for pair in pairs
+    ])
+
+
+def _reject_reviewed(client, batch, status=422):
+    response = client.post("/api/v1/allocations/solve", json=batch, headers=AUTH_HEADERS)
+    assert response.status_code == status
+
+
+def test_reviewed_equivalence_explanations_and_legacy_comparison(client, preview):
+    for major, required in [("AI", AI_DEGREE), ("الذَّكاء الاصطناعي", "A.I."), (AI_DEGREE, "AI")]:
+        candidate = _ai_candidate(major)
+        position = dict(_sample_position(), constraints={"required_majors": [required]})
+        assert _allocation(client, "solve", candidates=[candidate], positions=[position])["assignments"] == []
+        batch = _reviewed(client, [candidate], [position])
+        result = _allocation(client, "solve", **batch)
+        assert result["snapshot_version"] == batch["snapshot_version"]
+        assert result["assignments"][0]["score"] == pytest.approx(1)
+        assert result["explanations"][0]["supporting_evidence"] == MAJOR_FAILURE
+        assert result["explanations"][0]["missing_requirements"] == []
+        check = _allocation(client, "check-lock", **PIN, candidate=candidate, position=position,
+                            weights={}, reviewed_pair=batch["reviewed_pairs"][0])
+        assert check["failed_rules"] == [] and check["score"] == pytest.approx(1)
+
+
+def test_reviewed_no_ordinary_or_locked_bypass_and_scoped_decisions(client, preview):
+    candidate = _ai_candidate("Intelligent Systems Engineering")
+    research = dict(_sample_position(), constraints=AI_RULE)
+    other = _sample_position("general")
+    batch = _reviewed(client, [candidate], [research, other])
+    _reject_reviewed(client, batch)
+    lock = dict(candidate_id="c1", position_id="p1", checked_score=1, confirmed_exception=True)
+    _reject_reviewed(client, dict(batch, locked_overrides=[lock]))
+    pair = batch["reviewed_pairs"][0]
+    pair["resolutions"] = ["declined"]
+    assigned, = _allocation(client, "solve", **batch)["assignments"]
+    assert assigned["position_id"] == "general" and assigned["alternatives"] == []
+    check = _allocation(client, "check-lock", **PIN, candidate=candidate, position=research,
+                        reviewed_pair=pair, weights={})
+    assert check["failed_rules"] == MAJOR_FAILURE
+    _reject_reviewed(client, dict(batch, locked_overrides=[dict(lock, confirmed_exception=False)]))
+    _reject_reviewed(client, dict(batch, locked_overrides=[dict(lock, checked_score=0.2)]))
+    _reject_reviewed(client, dict(batch, locked_overrides=[lock, dict(lock, position_id="general")]))
+    result = _allocation(client, "solve", **batch | {"locked_overrides": [lock]})
+    assert result["assignments"][0]["is_locked"]
+    assert result["explanations"][0]["missing_requirements"] == MAJOR_FAILURE
+    pair["resolutions"] = ["approved"]
+    assigned, = _allocation(client, "solve", **batch)["assignments"]
+    assert {assigned["position_id"], assigned["alternatives"][0]["position_id"]} == {"general", "p1"}
+    assert "near_tie" in assigned["review_reasons"] and not assigned["is_locked"]
+
+
+def test_reviewed_precedence_keywords_and_low_score(client, preview):
+    candidate = _ai_candidate("Invented Degree")
+    candidate["metadata"].update(gpa=65, technical_skills=["JavaScript", "C++", "Python"])
+    position = dict(_sample_position(), constraints={**AI_RULE, "min_gpa": 80})
+    batch = _reviewed(client, [candidate], [position])
+    excluded, = _allocation(client, "solve", **batch)["unassigned_candidates"]
+    assert excluded["reason"] == "all_ineligible" and excluded["disqualification_summary"] == {"p1": ["min_gpa"]}
+    batch["reviewed_pairs"][0]["resolutions"] = ["approved", None]
+    _reject_reviewed(client, batch)
+    candidate["metadata"].update(gpa=80, major="AI", additional_info="No Python experience")
+    position["constraints"] = {"min_gpa": 80, "must_have_keywords": ["Java", "C", "Python"]}
+    batch = _reviewed(client, [candidate], [position])
+    pair = batch["reviewed_pairs"][0]
+    assert [r["state"] for r in pair["assessment"]["rules"]] == ["eligible"] + ["needs_review"]*3
+    pair["resolutions"] = [None, "approved", "approved", None]
+    _reject_reviewed(client, batch)
+    pair["resolutions"][3] = "declined"
+    assert _allocation(client, "solve", **batch)["unassigned_candidates"][0]["reason"] == "all_ineligible"
+    position["constraints"] = {"min_gpa": 80}
+    position["vectors"] = {key: [-1.0] for key in position["vectors"]}
+    batch = _reviewed(client, [candidate], [position])
+    excluded, = _allocation(client, "solve", **batch)["unassigned_candidates"]
+    assert excluded == dict(candidate_id="c1", reason="below_threshold", alternatives=[], disqualification_summary={})
+
+
+def test_reviewed_pins_coverage_and_no_top_12(client, preview, monkeypatch):
+    candidates = [_sample_candidate(str(i)) for i in range(13)]
+    positions = [_sample_position(str(i), max_seats=1) for i in range(13)]
+    batch = _reviewed(client, candidates, positions)
+    assignments = _allocation(client, "solve", **batch)["assignments"]
+    assert len(assignments) == len({a["candidate_id"] for a in assignments}) == len({a["position_id"] for a in assignments}) == 13
+    _reject_reviewed(client, dict(batch, reviewed_pairs=batch["reviewed_pairs"][1:]))
+    _reject_reviewed(client, dict(batch, registry_version="invalid"))
+    _reject_reviewed(client, {k: v for k, v in batch.items() if k != "policy_version"})
+    positions[0]["constraints"] = AI_RULE
+    _reject_reviewed(client, batch)
+    monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", False)
+    _reject_reviewed(client, batch, 404)
+
+
+def test_reviewed_capacity_and_over_capacity_locks(client, preview):
+    batch = _reviewed(client, [_sample_candidate("a"), _sample_candidate("b")], [_sample_position(max_seats=1)])
+    batch["locked_overrides"] = [
+        dict(candidate_id=c, position_id="p1", checked_score=1, confirmed_exception=False) for c in ("a", "b")
+    ]
+    _reject_reviewed(client, batch)
+    batch["locked_overrides"].pop()
+    result = _allocation(client, "solve", **batch)
+    assert [a["candidate_id"] for a in result["assignments"]] == ["a"]
+    assert result["unassigned_candidates"][0]["reason"] == "capacity_full"
+
+
+def test_reviewed_minima_missing_and_declined_commitment(client, preview):
+    candidate = _ai_candidate("AI")
+    candidate["metadata"].update(gpa=80, year_of_study=3, full_time_commitment=None)
+    position = dict(_sample_position(), constraints={
+        "required_majors": ["Unfamiliar", AI_DEGREE], "min_year_of_study": 3,
+        "min_gpa": 80, "requires_full_time_commitment": True,
+    })
+    batch = _reviewed(client, [candidate], [position])
+    _reject_reviewed(client, batch)
+    review = batch["reviewed_pairs"][0]
+    assert [r["state"] for r in review["assessment"]["rules"]] == ["eligible", "eligible", "needs_review", "eligible"]
+    review["resolutions"][2] = "approved"
+    assert len(_allocation(client, "solve", **batch)["assignments"]) == 1
+    candidate["metadata"]["full_time_commitment"] = False
+    _reject_reviewed(client, batch)
+    excluded, = _allocation(client, "solve", **_reviewed(client, [candidate], [position]))["unassigned_candidates"]
+    assert excluded["disqualification_summary"] == {"p1": ["requires_full_time_commitment"]}

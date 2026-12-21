@@ -178,12 +178,16 @@
     "assessment_unavailable": "Assessment unavailable. Check the policy and terminology versions before reassessing.",
     "assessment_failed": "Assessment failed. Check the worker and reassess.",
     "review_forbidden": "You do not have permission to review this cycle.",
-    "program_unavailable": "This cycle is unavailable for review."
+    "program_unavailable": "This cycle is unavailable for review.",
+    "reviews_pending": "Resolve every actionable mandatory rule before generating placements or saving locks.",
+    "generation_paused": "Placement generation is paused for this cycle. Review the matching configuration.",
+    "run_stale": "Inputs, locks or decisions changed during this run. Check eligibility and generate again.",
+    "lock_stale": "A lock needs a fresh check. Open the placement details and save the lock again, or remove it."
   },
   "queue": {
     "heading": "Mandatory rule reviews",
     "disabled": "Reviews are unavailable for this cycle.",
-    "hint": "Test cycle only. These reviews do not change placement runs. Check CV processing and score warnings separately.",
+    "hint": "Test cycle only. Resolve all actionable rules before generation. Approval allows competition for a seat. Score and CV warnings are separate.",
     "locks": "Placement runs and locks",
     "assess": "Assess eligibility",
     "position": "Position",
@@ -259,5 +263,18 @@
     "loading": "Loading mandatory rule reviews…",
     "pending": "Assessment queued. Waiting for results…",
     "failure": "Could not verify the queue. Review counts are unavailable."
+  },
+  "gate": {
+    "noRules": "No mandatory rules for this position.",
+    "totals": "Affected applicants {{applicants}} · Unresolved pairs {{pairs}} · Open rules {{rules}}",
+    "snapshot": "Eligibility snapshot",
+    "review": "Review eligibility",
+    "eligible": "Eligible",
+    "ineligible": "Ineligible",
+    "needs_review": "Unresolved evidence",
+    "exception": "Override confirmed by HR #{{actor}} · {{date}}",
+    "near_tie": "The two highest qualifying scores are close.",
+    "near_threshold": "The score is close to the minimum.",
+    "low_completeness": "The CV has limited information."
   }
 }

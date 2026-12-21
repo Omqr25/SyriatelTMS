@@ -360,3 +360,68 @@ it("polls queued assessments and drops results from an earlier cycle", async () 
   expect(screen.queryByRole("article")).toBeNull();
   expect(matching.searchMatchingReviews).toHaveBeenLastCalledWith(7, expect.any(Object), expect.any(AbortSignal));
 });
+
+const assessment = {
+  status: "completed", policy_version: "shadow-v2", registry_version: "test-v1", snapshot_version: "a".repeat(64),
+  affected_applicants: 0, unresolved: 0, open_rules: 0, block: null,
+};
+
+it.each(["en", "ar"])("blocks actionable pairs and links directly to the whole queue in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  const pending = { ...assessment, affected_applicants: 1, unresolved: 2, open_rules: 3, block: "reviews_pending" };
+  matching.getMatchingRuns.mockResolvedValue({
+    ...overview, review_queue: true, readiness: { ...overview.readiness, assessment: pending },
+  });
+  matching.searchMatchingReviews.mockResolvedValue(page);
+  showPage();
+  const generate = await screen.findByRole("button", { name: i18n.t("matching:generate") });
+  expect(generate.disabled).toBe(true);
+  fireEvent.click(generate);
+  expect(matching.generatePlacements).not.toHaveBeenCalled();
+  expect(screen.getByText(i18n.t("matching:errors.reviews_pending"))).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: i18n.t("matching:gate.review") }));
+  await screen.findByRole("button", { name: i18n.t("matching:queue.inspect") });
+});
+
+it.each([
+  { status: "failed", block: "assessment_unavailable" },
+  { status: "stale", block: "review_stale" },
+  { status: "paused", block: "generation_paused" },
+  { ...assessment, snapshot_version: null },
+  { ...assessment, open_rules: 1 },
+  { ...assessment, block: "lock_stale" },
+])("rejects incomplete or blocked readiness $status $block", async (state) => {
+  matching.getMatchingRuns.mockResolvedValue({
+    ...overview, review_queue: true, readiness: { ...overview.readiness, assessment: state },
+  });
+  showPage();
+  expect((await screen.findByRole("button", { name: "Generate placements" })).disabled).toBe(true);
+  expect(screen.getByText(i18n.t("matching:errors." + (state.block || "assessment_failed")))).toBeTruthy();
+});
+
+it.each(["en", "ar"])("keeps historical exception evidence separate from live locks and warnings in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  matching.getMatchingRuns.mockResolvedValue({
+    ...overview, review_queue: true, readiness: { ...overview.readiness, assessment }, runs: [completed],
+  });
+  matching.getMatchingRun.mockResolvedValue({
+    ...completed, scoring_configuration: { min_match_threshold: 0.45 },
+    review_snapshot: { ...assessment, locks: [{ application_id: 106, actor: 7, confirmed_at: date, reason: "Test exception", score: 0.65 }] },
+    results: [{ ...completed.results[0], review_reasons: ["near_tie"], is_locked: true,
+      explanation: { supporting_evidence: ["required_majors"], missing_requirements: ["min_gpa"] },
+      eligibility: { 81: { state: "ineligible", rules: [
+        { rule: "min_gpa", state: "ineligible", evidence_source: "metadata.gpa", declared: 65, required: 80 },
+        { rule: "required_majors", state: "eligible", evidence_source: "metadata.major", declared: "AI", required: ["Artificial Intelligence"] },
+      ] } },
+    }],
+  });
+  showPage();
+  const detail = await screen.findByRole("button", { name: i18n.t("matching:detail.openFor", { applicant: "Sara" }) });
+  expect(screen.getByRole("button", { name: i18n.t("matching:generate") }).disabled).toBe(false);
+  fireEvent.click(detail);
+  const dialog = within(screen.getByRole("dialog"));
+  for (const text of ["Test exception", "AI", "Artificial Intelligence", i18n.t("matching:gate.near_tie")]) {
+    expect(dialog.getByText(text)).toBeTruthy();
+  }
+  expect(dialog.queryByText("min_gpa")).toBeNull();
+});
