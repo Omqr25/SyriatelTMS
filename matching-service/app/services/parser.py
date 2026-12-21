@@ -5,6 +5,7 @@ import inspect
 import io
 import logging
 import re
+import unicodedata
 import zipfile
 from collections import Counter
 from dataclasses import dataclass
@@ -289,9 +290,11 @@ def _arabic_glyphs(page, name: str, glyphs: set[int]) -> dict[int, str]:
     result = {}
     for gid in glyphs:
         label = font.this.fz_get_glyph_name2(gid)
-        match = re.fullmatch(r"uni(06[0-9A-Fa-f]{2})\.(?:init|medi|fina|isol)", label or "")
-        if match and (letter := chr(int(match[1], 16))).isalpha():
-            result[gid] = letter
+        match = re.fullmatch(r"uni([0-9A-Fa-f]{4})\.(?:init|medi|fina|isol|rlig)", label or "")
+        if match:
+            letter = unicodedata.normalize("NFKC", chr(int(match[1], 16)))
+            if len(letter) == 1 and "\u0600" <= letter <= "\u06ff" and letter.isalpha():
+                result[gid] = letter
     return result
 
 
@@ -308,8 +311,10 @@ def _labelled_pdf_text(page, markdown: str) -> str | None:
         "".join(char["c"] for span in line["spans"] for char in span["chars"])
         for line in lines
     )
-    visible = re.sub(r"(?m)^#+ |^\|-+\|$|\||<br>", " ", markdown)
-    if Counter(source.split()) != Counter(visible.split()):
+    visible = re.sub(r"(?m)^#+ |^\|-+\|$|\||<br>", " ", markdown.replace("**", ""))
+    # Layout can split a single Arabic word around a missing ligature.
+    tokens = re.compile(r"[\u0600-\u06ff�]|[^\s\u0600-\u06ff�]+")
+    if Counter(tokens.findall(source)) != Counter(tokens.findall(visible)):
         return None
 
     missing = {}
@@ -320,9 +325,7 @@ def _labelled_pdf_text(page, markdown: str) -> str | None:
         for code, gid, origin, _ in span["chars"]:
             if code == 0xFFFD and gid > 0:
                 name = span["font"]
-                if (name, origin) in origins:
-                    return None
-                origins[name, origin] = gid
+                origins.setdefault((name, origin), []).append(gid)
                 missing.setdefault(name, set()).add(gid)
     maps = {name: _arabic_glyphs(page, name, ids) for name, ids in missing.items()}
 
@@ -335,8 +338,11 @@ def _labelled_pdf_text(page, markdown: str) -> str | None:
             for char in span["chars"]:
                 letter = char["c"]
                 if letter == "�":
-                    gid = origins.get((name, char["origin"]))
-                    letter = maps.get(name, {}).get(gid, "�")
+                    ids = origins.pop((name, char["origin"]), [])
+                    letter = "".join(maps.get(name, {}).get(gid, "�") for gid in ids)
+                    # Lam-alef can be two glyphs at one origin but one replacement in the text layer.
+                    if len(letter) != 1 and letter not in {"لا", "لأ", "لإ", "لآ"}:
+                        return None
                 chars.append(letter)
         text = "".join(chars)
         _, y0, x1, _ = line["bbox"]

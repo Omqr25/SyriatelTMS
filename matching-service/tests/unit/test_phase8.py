@@ -238,3 +238,14 @@ def test_experimental_threshold_does_not_change_default_comparison():
         assert default[name] == experiment[name]
     assert experiment["reviewed_default"]["overall"]["top1"][:2] == [1, 1]
     assert experiment["reviewed"]["overall"]["top1"][:2] == [0, 1]
+
+
+def test_arabic_lam_alef_ligature_preserves_language():
+    from app.services.extractor import extract_with_heading_fallback
+    from app.services.parser import parse_cv, scrub_pii
+
+    card = list(cards("development", document_language="ar"))[1]
+    name, data = card.document()
+    parsed = extract_with_heading_fallback(scrub_pii(parse_cv(data, name).markdown))
+    assert parsed.languages == ["الإنجليزية"]
+    assert parsed.skills == card.truth.skills
