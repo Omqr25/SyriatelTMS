@@ -120,6 +120,11 @@ class MatchingServiceClient
                     $error->response->serverError() || in_array($error->response->status(), [408, 429], true)
                 )), throw: false);
 
+        $bearerToken = config('services.matching.bearer_token');
+        if (filled($bearerToken)) {
+            $request = $request->withToken($bearerToken);
+        }
+
         if ($configure !== null) {
             $request = $configure($request);
         }
