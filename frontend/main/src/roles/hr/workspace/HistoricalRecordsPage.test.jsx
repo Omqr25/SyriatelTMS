@@ -214,3 +214,38 @@ it("lets HR view and copy application questions from the historical overview", a
   ]);
   expect(api.get.mock.calls.every(([url]) => url.startsWith(base))).toBe(true);
 });
+
+it("combines historical employability with search and resets pagination when filtering", async () => {
+  await i18n.changeLanguage("en");
+  api.get.mockImplementation(async url => {
+    if (url === base) return { data: overview };
+    const params = new URLSearchParams(url.split("?")[1]);
+    return { data: {
+      current_page: Number(params.get("page")), last_page: 2,
+      data: [true, false, null].map((answer, id) => ({
+        id: id + 1, name: "Archive " + id, date: "2026-03-30T12:00:00Z", overall_rating: "4.00", score: "80", potential_for_hiring: answer,
+      })),
+    } };
+  });
+  open("/hr/historical-records/7?tab=evaluations");
+  const table = within(await screen.findByRole("table"));
+  expect(table.getByRole("columnheader", { name: "Employability" })).toBeTruthy();
+  expect(table.getByText("Yes")).toBeTruthy();
+  expect(table.getByText("No")).toBeTruthy();
+  expect(within(table.getByRole("row", { name: /Archive 2/ })).getByText("—")).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Archive" } });
+  await waitFor(() => expect(api.get.mock.lastCall[0]).toContain("search=Archive"));
+  fireEvent.click(await screen.findByRole("button", { name: "2" }));
+  await waitFor(() => expect(api.get.mock.lastCall[0]).toContain("page=2"));
+  fireEvent.click(screen.getByRole("button", { name: /filters/i }));
+  const filter = screen.getByRole("combobox", { name: "Employability" });
+  fireEvent.change(filter, { target: { value: "unspecified" } });
+  await waitFor(() => expect(api.get.mock.lastCall[0]).toContain("employability=unspecified"));
+  expect(api.get.mock.lastCall[0]).toContain(`${base}/evaluations?page=1`);
+  expect(api.get.mock.lastCall[0]).toContain("search=Archive");
+  fireEvent.click(await screen.findByRole("button", { name: "2" }));
+  await waitFor(() => expect(api.get.mock.lastCall[0]).toContain("page=2"));
+  expect(api.get.mock.lastCall[0]).toContain("employability=unspecified");
+  fireEvent.change(filter, { target: { value: "" } });
+  await waitFor(() => expect(api.get.mock.lastCall[0]).not.toContain("employability="));
+});

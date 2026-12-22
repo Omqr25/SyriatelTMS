@@ -5,8 +5,8 @@ export const getDashboardDataApi = async () => {
   return response.data;
 };
 
-export const getAllEvaluationApi = async () => {
-  const response = await api.get("hr/current/evaluations");
+export const getAllEvaluationApi = async (params, signal) => {
+  const response = await api.get("hr/current/evaluations", { params, signal });
   return response.data;
 };
 

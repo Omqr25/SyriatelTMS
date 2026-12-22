@@ -19,6 +19,7 @@ import TableActionButton from "../../../components/ui/TableActionButton";
 import { CertificateFileProvider } from "../../../features/certificates/CertificateFileActions";
 import useDebouncedValue from "../../../hooks/useDebouncedValue";
 import { ACADEMIC_YEAR_KEYS, CITY_KEYS, MAJOR_KEYS } from "../../../constants";
+import { employabilityColumn, employabilityOptions } from "../components/Employability";
 import AdmissionFilters, { admissionFilterGroups } from "../components/AdmissionFilters";
 import { ApplicationQuestionsPreview } from "../components/ApplicationFormEditor";
 import StatusBadge from "../components/StatusBadge";
@@ -104,7 +105,7 @@ function RecordList({ path, kind, open, statusLabel, formatDate, selectAbsenceVi
     leave: [column("trainee", common("name"), row => row.trainee.name), state,
       column("end_date", label("endDate"), row => formatDate(row.end_date)), column("reason", common("reason"))],
     evaluations: [name, column("overall_rating", t("evaluation:overall"), row => row.overall_rating == null ? "—" : `${row.overall_rating} / 5`),
-      column("score", t("evaluation:percentage"), row => row.score == null ? "—" : `${row.score}%`)],
+      column("score", t("evaluation:percentage"), row => row.score == null ? "—" : `${row.score}%`), employabilityColumn(t)],
     announcements: [name, column("publisher", label("publisher")), column("audience_count", label("audience"))],
     surveys: [name, state],
     certificates: [name, column("number", label("number")), state],
@@ -116,6 +117,7 @@ function RecordList({ path, kind, open, statusLabel, formatDate, selectAbsenceVi
 
   const statusField = kind === "absences" ? label("classification") : common("status");
   const selects = statuses[kind] ? [["status", statusField, statuses[kind].map(value => [value, statusLabel(kind, value)])]] : [];
+  if (kind === "evaluations") selects.push(["employability", t("evaluation:employability"), employabilityOptions(t)]);
   const admission = kind === "applicants" ? admissionFilterGroups(t, { gpa: 70, english: 45 }) : [];
   const filterDate = ["absences", "leave"].includes(kind);
   if (kind === "applicants") {

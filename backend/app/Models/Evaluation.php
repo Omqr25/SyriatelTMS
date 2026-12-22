@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\EvaluationRequestStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Model;
@@ -31,6 +32,15 @@ class Evaluation extends Model
             'potential_for_hiring' => 'boolean',
             'evaluation_profile' => 'array',
         ];
+    }
+
+    public function scopeEmployability(Builder $query, ?string $value): Builder
+    {
+        return match ($value) {
+            'yes', 'no' => $query->where('potential_for_hiring', $value === 'yes'),
+            'unspecified' => $query->whereNull('potential_for_hiring'),
+            default => $query,
+        };
     }
 
     public function trainee()

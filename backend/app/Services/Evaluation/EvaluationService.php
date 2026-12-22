@@ -37,7 +37,10 @@ class EvaluationService
 
     public function findAll(Request $request, bool $current = false)
     {
+        $filters = $current ? $request->validate(['employability' => ['nullable', 'in:all,yes,no,unspecified']]) : [];
+
         return DB::transaction(fn () => Evaluation::with(self::DETAILS)
+            ->employability($filters['employability'] ?? null)
             ->when($current, fn ($query) => $query->whereHas('trainee.application',
                 fn ($application) => $application->whereIn('training_program_id', CurrentProgramRecords::evaluationProgramIds())))
             ->when($current ? null : ProgramWorkspace::selected(), fn ($query, $program) => $query->whereHas('trainee.application',
