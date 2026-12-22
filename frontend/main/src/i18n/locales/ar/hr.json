@@ -184,7 +184,7 @@
   "trainees": {
     "dismissed": "تم إنهاء تدريب المتدرب.",
     "dismissFailed": "تعذّر إنهاء تدريب المتدرب.",
-    "status": { "active": "نشط", "completed": "مكتمل" },
+    "status": { "all": "جميع الحالات", "active": "نشط", "completed": "مكتمل", "inactive": "غير نشط", "fired": "مستبعد" },
     "dismiss": "فصل المتدرب",
     "traineeId": "الرقم التدريبي",
     "startDate": "تاريخ البدء",

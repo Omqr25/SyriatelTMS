@@ -253,7 +253,7 @@
   "trainees": {
     "dismissed": "Trainee dismissed.",
     "dismissFailed": "Could not dismiss the trainee.",
-    "status": { "active": "Active", "completed": "Completed" },
+    "status": { "all": "All Statuses", "active": "Active", "completed": "Completed", "inactive": "Inactive", "fired": "Fired" },
     "dismiss": "Dismiss trainee",
     "traineeId": "Trainee ID",
     "startDate": "Start date",

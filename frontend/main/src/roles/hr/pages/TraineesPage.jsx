@@ -34,7 +34,7 @@ export default function TraineesPage() {
   const [fireTraineeModel, setFireTraineeModel] = useState(false);
   const [reason, setReason] = useState("");
   const [loadingFire, setLoadingFire] = useState("");
-  const completed = appliedFilters.status === "completed";
+  const showActions = ["active", "all"].includes(appliedFilters.status);
 
   const handelFire = (tr) => {
     setTrainee(tr);
@@ -92,17 +92,17 @@ export default function TraineesPage() {
       key: "status",
       compact: true,
       header: c("label.status"),
-      render: () => <Badge tone={completed ? "neutral" : "green"}>{t(`trainees.status.${appliedFilters.status}`)}</Badge>,
+      render: (tr) => <Badge tone={tr.status === "active" ? "green" : "neutral"}>{t(`trainees.status.${tr.status}`)}</Badge>,
     },
-    ...(!completed ? [{
+    ...(showActions ? [{
       key: "actions",
       align: "center",
       compact: true,
       header: t("label.actions", { ns: "common" }),
-      render: (tr) => (
+      render: (tr) => tr.status === "active" ? (
         <TableActionButton icon={UserMinus} variant="danger" label={t("trainees.dismiss")}
           onClick={() => handelFire(tr)} />
-      ),
+      ) : null,
     }] : []),
   ];
 
@@ -118,8 +118,9 @@ export default function TraineesPage() {
           value={filters.status}
           onChange={(e) => updateFilter("status", e.target.value)}
         >
-          <option value="active">{t("trainees.status.active")}</option>
-          <option value="completed">{t("trainees.status.completed")}</option>
+          {["all", "active", "completed", "inactive", "fired"].map((status) => (
+            <option key={status} value={status}>{t(`trainees.status.${status}`)}</option>
+          ))}
         </Select>
       )} />
 

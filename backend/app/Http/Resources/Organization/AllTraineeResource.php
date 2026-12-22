@@ -17,6 +17,7 @@ class AllTraineeResource extends JsonResource
     {
         return [
             'id'=>$this->id,
+            'status' => $this->status->value,
             'name'=>$this->user->name,
             'email'=>$this->user->email,
             'department'=>$this->department->name,

@@ -4,7 +4,7 @@ import Card from "../../components/ui/Card";
 import PaginatedTable from "../../components/ui/PaginatedTable";
 import styles from "./Evaluation.module.css";
 
-export default function EvaluationHistory({ columns, rows, emptyText, targetId, requests = false }) {
+export default function EvaluationHistory({ columns, rows, emptyText, targetId }) {
   const { t } = useTranslation("evaluation");
   const historyColumns = [
     { key: "training_program_id", compact: true, header: t("trainingProgramId"), render: (row) => row.training_program_id ?? "—" },
@@ -13,7 +13,7 @@ export default function EvaluationHistory({ columns, rows, emptyText, targetId, 
 
   return (
     <Card as="details" className={styles.history}>
-      <summary>{t(requests ? "previousRequests" : "previousEvaluations")} <ChevronDown size={16} aria-hidden="true" /></summary>
+      <summary>{t("previousRequests")} <ChevronDown size={16} aria-hidden="true" /></summary>
       <PaginatedTable targetId={targetId} columns={historyColumns} rows={rows} emptyText={emptyText} />
     </Card>
   );

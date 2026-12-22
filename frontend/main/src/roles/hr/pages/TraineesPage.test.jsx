@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { getAllTraineesApi } from "../../../Api/HrApi/traineesApi";
 import i18n from "../../../i18n";
@@ -14,7 +14,7 @@ afterEach(cleanup);
 it("lets HR review completed trainees and reserves dismissal for active trainees", async () => {
   await i18n.changeLanguage("en");
   getAllTraineesApi.mockImplementation(async ({ status }) => ({
-    data: [{ id: 1, name: status === "completed" ? "Former trainee" : "Current trainee" }],
+    data: [{ id: 1, status, name: status === "completed" ? "Former trainee" : "Current trainee" }],
     meta: { total: 1, total_pages: 1 },
   }));
   render(<TraineesPage />);
@@ -27,4 +27,41 @@ it("lets HR review completed trainees and reserves dismissal for active trainees
   expect(within(former).getByText("Completed")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Dismiss trainee" })).toBeNull();
   expect(getAllTraineesApi).toHaveBeenLastCalledWith({ page: 1, limit: 10, search: "", status: "completed" });
+});
+
+it("pages through mixed statuses and resets to page one when searching or filtering", async () => {
+  await i18n.changeLanguage("en");
+  const statuses = ["active", "completed", "inactive", "fired"];
+  const people = Array.from({ length: 12 }, (_, id) => ({
+    id, status: statuses[id % statuses.length], name: `Trainee ${id}`,
+  }));
+  getAllTraineesApi.mockImplementation(async ({ status, page, search, limit }) => {
+    const matches = people.filter(row => (status === "all" || row.status === status) && row.name.includes(search));
+    return { data: matches.slice((page - 1) * limit, page * limit),
+      meta: { total: matches.length, total_pages: Math.ceil(matches.length / limit) } };
+  });
+  render(<TraineesPage />);
+  const status = screen.getByRole("combobox", { name: "Status" });
+  expect(status.value).toBe("active");
+  await screen.findByText("Trainee 0");
+  fireEvent.change(status, { target: { value: "all" } });
+  const active = await screen.findByRole("row", { name: /Trainee 4/ });
+  expect(within(active).getByRole("button", { name: "Dismiss trainee" })).toBeTruthy();
+  const fired = screen.getByRole("row", { name: /Trainee 3/ });
+  expect(within(fired).getByText("Fired")).toBeTruthy();
+  expect(within(fired).queryByRole("button", { name: "Dismiss trainee" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByText("Trainee 11");
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "Trainee 10" } });
+  expect(getAllTraineesApi).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, search: "", status: "all" }));
+  await waitFor(() => expect(getAllTraineesApi).toHaveBeenLastCalledWith(
+    expect.objectContaining({ page: 1, search: "Trainee 10", status: "all" }),
+  ));
+  fireEvent.change(status, { target: { value: "inactive" } });
+  const inactive = await screen.findByRole("row", { name: /Trainee 10/ });
+  expect(within(inactive).getByText("Inactive")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Dismiss trainee" })).toBeNull();
+  expect(getAllTraineesApi).toHaveBeenLastCalledWith(expect.objectContaining({
+    page: 1, search: "Trainee 10", status: "inactive",
+  }));
 });

@@ -29,6 +29,32 @@ class AbsenceLeaveManagementTest extends TestCase
         Queue::fake();
     }
 
+    public function test_supervisor_absence_and_leave_filters_apply_before_pagination(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        foreach (range(0, 25) as $offset) {
+            Absence::factory()->for($trainee)->for($trainee->trainer)->create([
+                'date' => today()->subDays($offset)->toDateString(),
+            ]);
+            $this->attendanceLeave($trainee, ['status' => VacationRequestStatus::PENDING]);
+        }
+        $other = $this->attendanceTrainee();
+        Absence::factory()->for($other)->for($other->trainer)->create(['date' => today()->toDateString()]);
+        $this->attendanceLeave($other, ['status' => VacationRequestStatus::PENDING]);
+
+        $this->actingAs($trainee->trainer->user, 'api');
+        foreach ([
+            '/api/v1/attendance/absences?classification=unexcused',
+            '/api/v1/vacation_request/listForTrainer?status=pending',
+        ] as $url) {
+            $first = $this->getJson($url)->assertOk()->assertJsonCount(25, 'data')
+                ->assertJsonPath('meta.total_pages', 2)->assertJsonPath('meta.total', 26);
+            $second = $this->getJson("$url&page=2")->assertOk()->assertJsonCount(1, 'data')
+                ->assertJsonPath('meta.current_page', 2)->assertJsonPath('meta.total', 26);
+            $this->assertNotContains($second->json('data.0.id'), array_column($first->json('data'), 'id'));
+        }
+    }
+
     public function test_absence_requires_a_reason_and_only_the_current_supervisor_can_edit_or_delete_historical_records(): void
     {
         $trainee = $this->attendanceTrainee();
