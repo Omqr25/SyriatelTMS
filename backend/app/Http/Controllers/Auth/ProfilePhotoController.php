@@ -11,13 +11,21 @@ use Illuminate\Support\Facades\DB;
 
 class ProfilePhotoController extends Controller
 {
-    public function show(Request $request): Response
+    public function show(Request $request, WebImage $images): Response
     {
         $photo = $this->photoFor($request)->value('webp_base64');
 
-        return $photo === null
-            ? response()->noContent(204, ['Cache-Control' => 'private, no-store'])
-            : $this->imageResponse(base64_decode($photo, true));
+        if ($photo === null) {
+            return response()->noContent(204, ['Cache-Control' => 'private, no-store']);
+        }
+
+        $image = base64_decode($photo, true);
+        abort_if($image === false, 500, __('gallery.storage_error'));
+        if ($request->query('variant') === 'thumbnail') {
+            $image = $images->thumbnail($image, 96);
+        }
+
+        return $this->imageResponse($image);
     }
 
     public function store(Request $request, WebImage $images): Response

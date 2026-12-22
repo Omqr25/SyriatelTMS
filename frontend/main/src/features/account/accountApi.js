@@ -14,10 +14,11 @@ export async function changePassword(body, token) {
 
 const profilePhotoPath = 'profile/photo';
 
-export async function getProfilePhoto(token, signal) {
+export async function getProfilePhoto(token, signal, variant) {
   const response = await api.get(profilePhotoPath, {
     headers: { Authorization: `Bearer ${token}` },
     responseType: 'blob',
+    params: variant ? { variant } : undefined,
     signal,
   });
   return response.status === 204 ? null : response.data;
