@@ -36,7 +36,7 @@ export default function ApplicantDetailsModal({
           <dd>{applicant.gpa == null ? "—" : `${applicant.gpa}%`}</dd>
         </div>
         <div>
-          <dt>{c("label.academicYear")}</dt>
+          <dt>{t("profile.yearOfStudy", { ns: "trainee" })}</dt>
           <dd>{applicant.year_of_study}</dd>
         </div>
         <div>
