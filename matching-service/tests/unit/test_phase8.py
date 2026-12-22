@@ -97,9 +97,13 @@ def test_real_ingestion_and_both_solves_on_development_subset(monkeypatch):
         assert stages["reviewed"] == stages["reviewed_default"]
     assert report["parsed"]["reviewed"]["overall"]["top1"][1] == 7
     assert report["structured"]["reviewed"]["overall"]["top1"][1] == 8
+    assert report["paired_structured"]["top1"]["en"][1] == 8
     assert report["paired_documents"]["top1"]["en"][1] == 7
     for language in ("en", "ar"):
         checks = report["paired_checks"][language]
+        assert checks["structured"]["top1"] == report["paired_structured"]["top1"][language]
+        assert checks["structured"]["needs_ocr"][:2] == [0, 8]
+        assert checks["reviewed"]["needs_ocr"][:2] == [1, 8]
         assert checks["extraction"]["completed"][:2] == [9, 10]
         assert checks["reviewed"]["unauthorized_assignments"][0] == 0
     assert sample[0].key not in json.dumps(report)

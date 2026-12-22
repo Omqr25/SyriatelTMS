@@ -228,10 +228,8 @@ async def documents(references, roles, model, weights, threshold, observations=(
     return metrics.summarize(fields), report, outcomes
 
 
-async def evaluate(split, model, weights, threshold, observations):
-    roles = positions(model)
-    references = {card.key: card for card in cards(split)}
-    structured = [
+def structured(references, roles, model, weights, threshold):
+    candidates = [
         AssessmentCandidate(
             candidate_id=card.key,
             metadata=card.metadata,
@@ -240,14 +238,23 @@ async def evaluate(split, model, weights, threshold, observations):
         )
         for card in references.values()
     ]
-    control, _ = evaluate_path(structured, roles, references, {}, model, weights, threshold)
+    return evaluate_path(candidates, roles, references, {}, model, weights, threshold)
+
+
+async def evaluate(split, model, weights, threshold, observations):
+    roles = positions(model)
+    references = {card.key: card for card in cards(split)}
+    control, _ = structured(references, roles, model, weights, threshold)
     fields, parsed, _ = await documents(references, roles, model, weights, threshold, observations)
     # Separate solves keep translations out of competition for the same seats.
-    paired, checks = {}, {}
+    paired, paired_truth, checks = {}, {}, {}
     for language in ("en", "ar"):
         translated = {card.key: card for card in cards(split, document_language=language)}
+        truth, paired_truth[language] = structured(translated, roles, model, weights, threshold)
         extraction, report, paired[language] = await documents(translated, roles, model, weights, threshold)
         checks[language] = {
+            "structured": truth["reviewed"]["overall"],
+            "structured_status": truth["reviewed_status"],
             "extraction": extraction["overall"],
             "reviewed": report["reviewed"]["overall"],
             "status": report["reviewed_status"],
@@ -258,5 +265,6 @@ async def evaluate(split, model, weights, threshold, observations):
         "structured": control,
         "parsed": parsed,
         "paired_checks": checks,
+        "paired_structured": metrics.paired_documents(paired_truth["en"], paired_truth["ar"]),
         "paired_documents": metrics.paired_documents(paired["en"], paired["ar"]),
     }
