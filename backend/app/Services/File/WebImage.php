@@ -22,17 +22,42 @@ class WebImage
             throw ValidationException::withMessages(['image' => __('gallery.image_invalid')]);
         }
 
-        $scale = min(1, $maxEdge / max($size[0], $size[1]));
-        if ($scale < 1) {
-            $image = imagescale($image, max(1, (int) round($size[0] * $scale)), max(1, (int) round($size[1] * $scale)));
-            abort_unless($image, 500, __('gallery.storage_error'));
-        }
+        $image = $this->resize($image, $maxEdge);
 
         if ($size[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
             $orientation = (int) (@exif_read_data($file->getPathname())['Orientation'] ?? 1);
             $image = $this->orient($image, $orientation);
         }
 
+        return $this->toWebp($image);
+    }
+
+    public function thumbnail(string $webp, int $maxEdge): string
+    {
+        $image = @imagecreatefromstring($webp);
+        abort_unless($image, 500, __('gallery.storage_error'));
+
+        $thumbnail = $this->resize($image, $maxEdge);
+
+        return $thumbnail === $image ? $webp : $this->toWebp($thumbnail);
+    }
+
+    private function resize(GdImage $image, int $maxEdge): GdImage
+    {
+        $width = imagesx($image);
+        $height = imagesy($image);
+        $scale = $maxEdge / max($width, $height);
+        if ($scale >= 1) {
+            return $image;
+        }
+        $resized = imagescale($image, max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale)));
+        abort_unless($resized, 500, __('gallery.storage_error'));
+
+        return $resized;
+    }
+
+    private function toWebp(GdImage $image): string
+    {
         // Re-encoding makes the file suitable for web viewing and drops source
         // EXIF data (including camera details and GPS coordinates).
         imagepalettetotruecolor($image);

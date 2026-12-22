@@ -4,9 +4,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LayoutDashboard } from "lucide-react";
 import AppShell from "./AppShell";
 import i18n from "../../i18n";
+import { getProfilePhoto } from "../../features/account/accountApi";
+
+vi.mock("../../features/account/accountApi");
 
 vi.mock("../../context/AuthContext", () => ({
-  useAuth: () => ({ user: { sub: 1 }, logout: vi.fn() }),
+  useAuth: () => ({ user: { sub: 1 }, token: "test-token", logout: vi.fn() }),
 }));
 vi.mock("../../context/NotificationContext", () => ({
   NotificationProvider: ({ children }) => children,
@@ -31,7 +34,10 @@ const sidebar = () => document.getElementById("staff-sidebar");
 const toggle = () => document.querySelector('[aria-controls="staff-sidebar"]');
 const close = () => within(sidebar()).getByRole("button", { name: /close menu/i });
 
-beforeEach(() => i18n.changeLanguage("en"));
+beforeEach(() => {
+  getProfilePhoto.mockReset().mockResolvedValue(null);
+  return i18n.changeLanguage("en");
+});
 
 afterEach(() => {
   cleanup();
@@ -104,4 +110,33 @@ it("isolates the drawer, wraps focus and restores the trigger on Escape and rese
   fireEvent.click(toggle());
   fireEvent.click(within(sidebar()).getByRole("link", { name: "Dashboard" }));
   expect(document.activeElement).toBe(toggle());
+});
+
+it("shows the trainee photo beside the bell only on the dashboard and refreshes it on return", async () => {
+  const avatar = new Blob(["photo"], { type: "image/webp" });
+  getProfilePhoto.mockResolvedValue(avatar);
+  const create = vi.fn().mockReturnValueOnce("blob:original").mockReturnValueOnce("blob:replacement");
+  const revoke = vi.fn();
+  vi.stubGlobal("URL", class extends URL {
+    static createObjectURL = create;
+    static revokeObjectURL = revoke;
+  });
+  const page = mount("TRAINEE");
+  const bell = screen.getByRole("button", { name: "Notifications" });
+  const photo = await screen.findByRole("img", { name: i18n.t("account:photo.alt") });
+  expect(bell.previousElementSibling.contains(photo)).toBe(true);
+  expect(photo.getAttribute("src")).toBe("blob:original");
+  expect(getProfilePhoto).toHaveBeenCalledWith("test-token", expect.any(AbortSignal), "thumbnail");
+
+  fireEvent.click(within(sidebar()).getByRole("link", { name: "Announcements" }));
+  expect(screen.queryByRole("img", { name: i18n.t("account:photo.alt") })).toBeNull();
+  expect(revoke).toHaveBeenCalledWith("blob:original");
+  fireEvent.click(within(sidebar()).getByRole("link", { name: "Dashboard" }));
+  expect((await screen.findByRole("img", { name: i18n.t("account:photo.alt") })).getAttribute("src")).toBe("blob:replacement");
+  expect(getProfilePhoto).toHaveBeenCalledTimes(2);
+  page.unmount();
+
+  getProfilePhoto.mockClear();
+  mount("HR");
+  expect(getProfilePhoto).not.toHaveBeenCalled();
 });

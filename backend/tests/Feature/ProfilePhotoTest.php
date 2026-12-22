@@ -71,6 +71,30 @@ class ProfilePhotoTest extends TestCase
         $this->assertSame($saved->getContent(), $this->asSession($owner)->get(self::PHOTO)->getContent());
     }
 
+    public function test_thumbnail_preserves_aspect_ratio_and_reflects_replacement_and_removal(): void
+    {
+        $path = self::PHOTO.'?variant=thumbnail';
+        $token = JWTAuth::fromUser($this->staff('TRAINEE'));
+        $peer = JWTAuth::fromUser($this->staff('TRAINEE'));
+
+        $this->getJson($path)->assertUnauthorized();
+        $this->asSession($token)->getJson($path)->assertNoContent();
+
+        $original = $this->upload($token, UploadedFile::fake()->image('wide.png', 800, 400))->assertOk();
+        $thumbnail = $this->asSession($token)->get($path)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $this->assertSame([96, 48, IMAGETYPE_WEBP], array_slice(getimagesizefromstring($thumbnail->getContent()), 0, 3));
+        $this->assertTrue($thumbnail->baseResponse->headers->hasCacheControlDirective('no-store'));
+        $this->assertSame($original->getContent(), $this->asSession($token)->get(self::PHOTO)->getContent());
+        $this->asSession($peer)->getJson($path)->assertNoContent();
+
+        $this->upload($token, UploadedFile::fake()->image('tall.jpg', 240, 480))->assertOk();
+        $replacement = $this->asSession($token)->get($path)->assertOk();
+        $this->assertSame([48, 96, IMAGETYPE_WEBP], array_slice(getimagesizefromstring($replacement->getContent()), 0, 3));
+
+        $this->asSession($token)->deleteJson(self::PHOTO)->assertNoContent();
+        $this->asSession($token)->getJson($path)->assertNoContent();
+    }
+
     private function staff(string $role): User
     {
         $user = User::factory()->create();
