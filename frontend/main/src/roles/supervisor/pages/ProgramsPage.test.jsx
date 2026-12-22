@@ -80,3 +80,18 @@ it("returns stale milestone links to the current workspace without loading train
   await screen.findByText("There is currently no active training program.");
   expect(getTaskCandidatesApi).not.toHaveBeenCalled();
 });
+
+it("hides stale create action when a workspace refresh fails", async () => {
+  await i18n.changeLanguage("en");
+  getMyProgramApi.mockResolvedValueOnce({ training, reviews: [], data: [], can_create: true })
+    .mockRejectedValueOnce(new Error("boom"))
+    .mockResolvedValueOnce({ training, reviews: [], data: [plan], can_create: false });
+  openPage();
+  await screen.findByRole("button", { name: i18n.t("milestoneWorkspace:createPlan") });
+  fireEvent.focus(window);
+  await screen.findByRole("alert");
+  expect(screen.queryByRole("button", { name: i18n.t("milestoneWorkspace:createPlan") })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: i18n.t("taskWorkspace:retry") }));
+  await screen.findByText(plan.title);
+  expect(screen.queryByRole("alert")).toBeNull();
+});

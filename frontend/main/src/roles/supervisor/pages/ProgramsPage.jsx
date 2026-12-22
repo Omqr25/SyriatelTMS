@@ -67,7 +67,7 @@ function ProgramCard({ program, reload, dates }) {
   );
 }
 
-function CurrentTraining({ workspace, reload }) {
+function CurrentTraining({ workspace, reload, failed }) {
   const { t, i18n } = useTranslation("milestoneWorkspace");
   const [creating, setCreating] = useState(false);
   const [reviewing, setReviewing] = useState(null);
@@ -99,7 +99,7 @@ function CurrentTraining({ workspace, reload }) {
 
   return (
     <>
-      {can_create && (
+      {can_create && !failed && (
         <FloatingActionButton icon={Plus} onClick={() => setCreating(true)}>{t("createPlan")}</FloatingActionButton>
       )}
       <div className={styles.heroBody}>
@@ -179,7 +179,7 @@ export default function ProgramsPage() {
         <Button onClick={reload}>{t("taskWorkspace:retry")}</Button>
       </div>}
       {!workspace && !failed && <Loading />}
-      {workspace?.training && <CurrentTraining key={workspace.training.id} workspace={workspace} reload={reload} />}
+      {workspace?.training && <CurrentTraining key={workspace.training.id} workspace={workspace} reload={reload} failed={failed} />}
       {workspace && !workspace.training && !failed && (
         <div className={styles.empty}><Layers3 aria-hidden="true" /><p>{t("noTraining")}</p></div>
       )}
