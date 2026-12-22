@@ -365,6 +365,60 @@ class InterviewSchedulingTest extends TestCase
         $this->assertDatabaseCount('notification_deliveries', 0);
     }
 
+    public function test_supervisor_sees_own_interviews_across_open_and_closed_registration(): void
+    {
+        $trainer = $this->trainer();
+        $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        $closed = $this->recruitmentProgram();
+        $open = TrainingProgram::factory()->create([
+            'application_start_date' => today(), 'application_end_date' => today()->addDays(7),
+            'start_date' => today()->addMonths(4), 'end_date' => today()->addMonths(6),
+            'status' => 'Open',
+        ]);
+        $first = $this->application($trainer, $closed);
+        $second = $this->application($trainer, $open);
+        foreach ([$first, $second] as $index => $application) {
+            $this->postJson("/api/v1/application/{$application->id}/interview", [
+                'trainer_id' => $trainer->id, 'location' => 'HQ', 'duration_minutes' => 60,
+                'time' => now()->addDay()->setTime(10 + $index, 0)->toDateTimeString(),
+            ])->assertOk();
+        }
+
+        $url = '/api/v1/application/trainer/interview';
+        $this->actingAs($trainer->user, 'api');
+        $rows = $this->getJson($url)->assertOk()->json('data');
+        $this->assertEqualsCanonicalizing([$first->id, $second->id], collect($rows)->pluck('application.id')->all());
+
+        $other = $this->trainer();
+        $other->user->roles()->attach(Role::where('role', 'SUPERVISOR')->firstOrFail());
+        $this->actingAs($other->user, 'api')->getJson($url)->assertOk()->assertJsonPath('data', []);
+    }
+
+    public function test_supervisor_interview_list_excludes_historical_draft_and_cancelled_records(): void
+    {
+        $trainer = $this->trainer();
+        $trainer->user->roles()->attach(Role::firstOrCreate(['role' => 'SUPERVISOR']));
+        foreach ([
+            ['completed_on' => today()],
+            ['end_date' => today()->subDay(), 'start_date' => today()->subDays(10)],
+            ['archived_at' => now()],
+            ['drafted_at' => now()],
+            [],
+        ] as $attributes) {
+            $program = $this->recruitmentProgram();
+            $program->forceFill($attributes)->save();
+            $application = $this->application($trainer, $program);
+            $application->update(['status' => 'for interview']);
+            Interview::factory()->for($trainer)->for($application)->create([
+                'cancelled_at' => $attributes === [] ? now() : null,
+            ]);
+        }
+
+        $this->actingAs($trainer->user, 'api')->getJson('/api/v1/application/trainer/interview')
+            ->assertOk()->assertJsonPath('data', []);
+        $this->assertDatabaseCount('interviews', 5);
+    }
+
     public function test_interview_list_and_result_only_include_an_applicant_summary(): void
     {
         $trainer = $this->trainer();
