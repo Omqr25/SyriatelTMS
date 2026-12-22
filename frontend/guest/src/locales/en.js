@@ -56,7 +56,7 @@ const en = {
     title2: "Future with",
     title3: "Syriatel",
     description:
-      "Join our practical training program and gain real-world experience while working with talented professionals in the telecommunications industry.",
+      "Join Syriatel's paid internship program and gain valuable hands-on experience in a professional work environment alongside experienced telecommunications specialists.",
     cta: "Apply Now",
     explore: "Explore the program",
   },
