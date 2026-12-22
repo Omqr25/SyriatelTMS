@@ -867,26 +867,11 @@ class ApplicationService
 
     public function trainerInterviews(Trainer $trainer)
     {
-        $training_program = $this->trainingProgramService->upcomingTrainingProgram();
-        if (! $training_program) {
-            return collect();
-        }
-
-        return $trainer
-            ->interviews()
+        return $trainer->interviews()
             ->whereNull('cancelled_at')
-            ->whereHas('application', function ($query) use (
-                $training_program,
-            ) {
-                $query->where('training_program_id', $training_program->id);
-            })
+            ->whereHas('application.trainingProgram', fn (Builder $program) => $program->operational())
             ->with(['trainer.user.roles', 'trainer.department', 'application'])
             ->latest()
             ->get();
-        //        $interviews=  $trainer->interviews()->latest()->get();
-        //        $applications=  $interviews->map(function($interview){
-        //            return $interview->load(['trainer.user','application']);
-        //        });
-        //        return $applications;
     }
 }
