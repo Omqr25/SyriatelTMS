@@ -10,31 +10,13 @@
 
 .programFields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 
 .fullWidth {
   overflow-wrap: anywhere;
   grid-column: 1 / -1;
-}
-
-.dateField {
-  position: relative;
-}
-
-.dateField input {
-  width: 100%;
-  padding-inline-end: 42px;
-}
-
-.dateIcon {
-  position: absolute;
-  inset-inline-end: 13px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: light-dark(#68758b, var(--blue-700));
-  pointer-events: none;
 }
 
 .phasesSection {

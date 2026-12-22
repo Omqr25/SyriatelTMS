@@ -19,8 +19,7 @@ class TaskResource extends JsonResource
         $cycle = $this->milestone?->program?->trainingProgram;
         $guard = app(ProgramLifecycleGuard::class);
         $trainingAllowed = $guard->allows($cycle, TrainingProgramOperation::Train);
-        $setupAllowed = $guard->allows($cycle, TrainingProgramOperation::Setup);
-        $canUpdate = ($this->trainee_id ? $trainingAllowed : $setupAllowed) && $gate->allows('update', $this->resource);
+        $canUpdate = $trainingAllowed && $gate->allows('update', $this->resource);
         $canManageFeedback = $gate->allows('manageFeedback', $this->resource);
         $latestEvidence = $this->relationLoaded('evidences') ? $this->evidences->sortByDesc('id')->first() : null;
 
@@ -33,7 +32,7 @@ class TaskResource extends JsonResource
             'can_start' => $trainingAllowed && $gate->allows('start', $this->resource),
             'can_submit' => $trainingAllowed && $gate->allows('submit', $this->resource),
             'can_update' => $canUpdate,
-            'can_delete' => $setupAllowed && $gate->allows('delete', $this->resource),
+            'can_delete' => $trainingAllowed && $gate->allows('delete', $this->resource),
             'can_assign' => $trainingAllowed && $canUpdate && in_array($this->status, [TaskStatus::DRAFT, TaskStatus::PENDING], true),
             'can_review' => $trainingAllowed && $canManageFeedback && $this->status === TaskStatus::ForReview
                 && $latestEvidence !== null && $latestEvidence->targetFeedback === null,

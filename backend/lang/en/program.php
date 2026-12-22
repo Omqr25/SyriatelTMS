@@ -10,6 +10,6 @@ return [
     'delete_milestones_error'=>'One or more phases do not belong to this program',
     'milestone_not_found'=>'Phase :milestoneId does not belong to this program.',
     'no_open_training'=>'There is no open training program.',
-    'program_in_this_training_program_exist'=>'There is already a program in this training program.',
+    'program_in_this_training_program_exist'=>'You already have a plan for this training program.',
     'no_program_for_you'=>'There is no program for you in this training program.',
 ];

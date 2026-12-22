@@ -1,7 +1,7 @@
 import Pagination from "../../../components/ui/Pagination";
 import useCardPage, { cardPageSizes } from "../../../hooks/useCardPage";
 import { useState } from "react";
-import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom";
 import BackLink from "../../../components/ui/BackLink";
 import { ArrowRight, ChevronDown, ClipboardList, Layers3, Plus, UserRound, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -38,7 +38,7 @@ function Workspace({ programId, milestoneId }) {
   const traineeId = view === "trainees" ? params.get("trainee") : null;
   const phase = program.data?.phases?.find(item => String(item.id) === milestoneId);
   const returnTo = pathname + search;
-  const programsPath = "/supervisor/programs?program=" + encodeURIComponent(programId);
+  const programsPath = "/supervisor/programs";
 
   const roster = new Map((candidates.data ?? []).map(trainee => [String(trainee.id), { ...trainee, eligible: true, tasks: [] }]));
   const groups = new Map();
@@ -83,6 +83,8 @@ function Workspace({ programId, milestoneId }) {
     program.reload();
   }
 
+  if (program.error?.response?.status === 409) return <Navigate replace to={programsPath} />;
+
   return (
     <div className={`${styles.page} ${styles.workspace}`} data-page-scroll="">
       <nav className={styles.breadcrumbs} aria-label={t("breadcrumbLabel")}>
@@ -102,7 +104,6 @@ function Workspace({ programId, milestoneId }) {
             <div className={styles.heroBody}>
               <h1 dir="auto">{phase.name}</h1>
               {phase.description && <p>{phase.description}</p>}
-              {program.data.historical && <p>{t("historicalReadOnly")}</p>}
             </div>
             {canCreateDraft && <Button variant="secondary" size="sm" icon={Plus} onClick={() => setRecipients([])}>{t("newDraft")}</Button>}
           </header>

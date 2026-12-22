@@ -391,7 +391,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                 Route::get('{program_id}/task-candidates', [ProgramController::class, 'taskCandidates'])->whereNumber('program_id');
                 Route::get('{program_id}', [ProgramController::class, 'find']);
                 Route::put('{program_id}', [ProgramController::class, 'update']);
-                Route::delete('{program_id}', [ProgramController::class, 'delete']);
+                Route::put('{programId}/date-reviews/{revision}', [ProgramController::class, 'reviewDates'])->whereNumber(['programId', 'revision']);
             });
 
             Route::get('trainee/trainer', [TraineeController::class, 'myTrainees']);

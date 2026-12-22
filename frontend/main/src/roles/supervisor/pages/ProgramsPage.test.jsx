@@ -1,11 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import {
-  getMyProgramApi,
-  getProgramApi,
-  getTaskCandidatesApi,
-} from "../../../Api/SupervisorApi/supervisorApi";
+import i18n from "../../../i18n";
+import { getMyProgramApi, getProgramApi, getTaskCandidatesApi, reviewPlanDatesApi } from "../../../Api/SupervisorApi/supervisorApi";
 import MilestoneWorkspace from "./MilestoneWorkspace";
 import ProgramsPage from "./ProgramsPage";
 
@@ -13,76 +10,73 @@ vi.mock("../../../Api/SupervisorApi/supervisorApi", () => ({
   getMyProgramApi: vi.fn(),
   getProgramApi: vi.fn(),
   getTaskCandidatesApi: vi.fn(),
-}));
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key, values) => key === "progressText" ? `${values.completed} of ${values.total} assignments complete` : key,
-    i18n: { language: "en", dir: () => "ltr" },
-  }),
+  reviewPlanDatesApi: vi.fn(),
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
 
-it("defaults to the current plan and opens historical milestones without write actions", async () => {
-  const current = { id: 1, title: "Current plan", historical: false, can_update: true, can_delete: true, phases: [{ id: 8, name: "Empty milestone", tasks: [] }] };
-  const second = { id: 9, title: "Another current plan", historical: false };
-  const past = {
-    id: 2, title: "Past plan", historical: true, can_update: false, can_delete: false, can_assign_tasks: false,
-    phases: [{
-      id: 3,
-      name: "Past milestone",
-      tasks: [{ id: 4, name: "Archived task", status: "completed", trainee: { id: 5, name: "Leen" } }],
-    }],
-  };
-  getMyProgramApi.mockResolvedValue({ data: [past, current, second], can_create: false });
-  getProgramApi.mockImplementation(async id => ({ data: [current, past, second].find(item => item.id === Number(id)) }));
+const training = { id: 7, name: "HR cycle", start_date: "2026-04-01", end_date: "2026-05-10" };
+const plan = {
+  id: 1, title: "Current plan", can_update: true,
+  phases: [{ id: 8, name: "Practice", tasks: [
+    { trainee: { id: 3 }, status: "completed" }, { status: "draft" },
+  ] }],
+};
+const review = {
+  revision: 2, previous_start: training.start_date, previous_end: "2026-05-01",
+  new_start: training.start_date, new_end: training.end_date,
+};
 
+function openPage() {
+  render(<MemoryRouter initialEntries={["/supervisor/programs?program=99"]}><ProgramsPage /></MemoryRouter>);
+}
+
+it.each(["ar", "en"])("shows a localized empty state and a manual, dateless create form in %s", async lang => {
+  await i18n.changeLanguage(lang);
+  getMyProgramApi.mockResolvedValueOnce({ training: null, data: [] })
+    .mockResolvedValue({ training, reviews: [], data: [], can_create: true });
+  openPage();
+  await screen.findByText(lang === "ar" ? "لا يوجد برنامج تدريبي نشط حالياً" : "There is currently no active training program.");
+  expect(screen.queryByRole("button")).toBeNull();
+  fireEvent.focus(window);
+  fireEvent.click(await screen.findByRole("button", { name: i18n.t("milestoneWorkspace:createPlan") }));
+  await screen.findByRole("dialog");
+  expect(document.querySelectorAll("time")).toHaveLength(2);
+  expect(document.querySelector("input[type=date], select, details")).toBeNull();
+});
+
+it("reuses the current plan and acknowledges only the displayed revision", async () => {
+  await i18n.changeLanguage("en");
+  const workspace = { training, reviews: [review], data: [plan], can_create: false };
+  getMyProgramApi.mockResolvedValueOnce(workspace)
+    .mockResolvedValue({ ...workspace, reviews: [{ ...review, revision: 3, previous_end: "2026-04-12" }] });
+  openPage();
+  await screen.findByText(plan.title);
+  expect(screen.queryByText("Create Training Program")).toBeNull();
+  expect(screen.getByRole("progressbar").value).toBe(100);
+  expect(screen.getByRole("link").getAttribute("href")).toBe("/supervisor/programs/1/milestones/8");
+  expect(document.querySelector("select, details")).toBeNull();
+  fireEvent.click(screen.getByText("Reviewed"));
+  expect(reviewPlanDatesApi).toHaveBeenCalledWith(1, 2);
+  await waitFor(() => expect(screen.getByText(/Apr 12, 2026/)).toBeTruthy());
+  expect(screen.getByText("Reviewed")).toBeTruthy();
+});
+
+it("returns stale milestone links to the current workspace without loading trainees", async () => {
+  await i18n.changeLanguage("en");
+  getProgramApi.mockRejectedValue({ response: { status: 409 } });
+  getMyProgramApi.mockResolvedValue({ training: null, data: [] });
   render(
-    <MemoryRouter initialEntries={["/supervisor/programs"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <MemoryRouter initialEntries={["/supervisor/programs/99/milestones/3"]}>
       <Routes>
         <Route path="/supervisor/programs" element={<ProgramsPage />} />
         <Route path="/supervisor/programs/:programId/milestones/:milestoneId" element={<MilestoneWorkspace />} />
       </Routes>
     </MemoryRouter>,
   );
-
-  await screen.findByRole("heading", { name: current.title });
-  expect(screen.getByRole("button", { name: "editProgram" })).toBeTruthy();
-  await screen.findByRole("heading", { name: second.title });
-  expect(screen.getByRole("progressbar", { name: "Empty milestone" }).value).toBe(0);
-  expect(screen.getByRole("combobox").value).toBe("1");
-  fireEvent.change(screen.getByRole("combobox"), { target: { value: "9" } });
-  expect(screen.getByRole("combobox").value).toBe("9");
-  const summary = screen.getByText("historicalPrograms");
-  const disclosure = summary.closest("details");
-  expect(disclosure.open).toBe(false);
-  fireEvent.click(summary);
-  fireEvent.click(within(disclosure).getByRole("link", { name: past.title }));
-
-  await within(disclosure).findByRole("heading", { name: past.title });
-  expect(within(disclosure).queryByRole("button", { name: "editProgram" })).toBeNull();
-  expect(within(disclosure).queryByRole("button", { name: "deleteProgram" })).toBeNull();
-  expect(within(disclosure).getByRole("progressbar", { name: "Past milestone" }).value).toBe(100);
-  fireEvent.click(screen.getByRole("link", { name: /Past milestone.*1 of 1 assignments complete/ }));
-
-  fireEvent.click(await screen.findByRole("link", { name: /Leen/ }));
-  const task = await screen.findByRole("link", { name: /Archived task/ });
-  expect(task.getAttribute("href")).toBe("/supervisor/tasks/details/4");
-  expect(screen.queryByRole("button", { name: "newDraft" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "assignTask" })).toBeNull();
+  await screen.findByText("There is currently no active training program.");
   expect(getTaskCandidatesApi).not.toHaveBeenCalled();
-});
-
-it("opens the page containing a linked program and keeps all selector options", async () => {
-  const data = Array.from({ length: 5 }, (_, i) => ({ id: i + 1, title: `Plan ${i + 1}`, phases: [] }));
-  getMyProgramApi.mockResolvedValue({ data });
-  getProgramApi.mockImplementation(async id => ({ data: data[id - 1] }));
-  render(<MemoryRouter initialEntries={["/supervisor/programs?program=5"]}><ProgramsPage /></MemoryRouter>);
-  await screen.findByRole("heading", { name: "Plan 5" });
-  expect(screen.getAllByRole("option")).toHaveLength(5);
-  expect(screen.queryByRole("heading", { name: "Plan 1" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "pagination.previous" }));
-  await screen.findByRole("heading", { name: "Plan 4" });
-  expect(screen.getByRole("combobox").value).toBe("1");
-  expect(screen.queryByRole("heading", { name: "Plan 5" })).toBeNull();
 });

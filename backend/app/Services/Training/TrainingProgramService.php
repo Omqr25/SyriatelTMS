@@ -107,10 +107,21 @@ class TrainingProgramService
             if ($program->isDirty()) {
                 $program->revision++;
                 $program->save();
-                $this->audit($program, $actor, 'update', $before, $this->snapshot($program));
+                $after = $this->snapshot($program);
+                $this->audit($program, $actor, 'update', $before, $after);
+                if (array_intersect(['start_date', 'end_date'], $changedDates)) {
+                    DB::table('plan_date_reviews')->insertUsing(
+                        ['program_id', 'revision', 'previous_start', 'previous_end', 'new_start', 'new_end'],
+                        DB::table('programs')->where('training_program_id', $program->id)->whereNotNull('trainer_id')
+                            ->selectRaw('id, ?, ?, ?, ?, ?', [
+                                $program->revision, $before['start_date'], $before['end_date'],
+                                $after['start_date'], $after['end_date'],
+                            ])
+                    );
+                }
                 $this->scheduleTransitions($program, $changedDates);
                 if ($changedDates) {
-                    $this->dateChanges->notify($program, $actor, $this->snapshot($program));
+                    $this->dateChanges->notify($program, $actor, $after);
                 }
             }
 

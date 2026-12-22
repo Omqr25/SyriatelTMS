@@ -5,7 +5,6 @@ import {
   Layers3,
   Plus,
   Trash2,
-  CalendarDays,
   Save,
 } from "lucide-react";
 
@@ -30,8 +29,7 @@ const createPhase = () => ({
   
 export default function CreateProgramModal({
   onClose,
-  onSubmit,
-  //   loading = false,
+  cycleId,
   program2,
   onSuccess,
 }) {
@@ -41,7 +39,6 @@ export default function CreateProgramModal({
     program: {
       name: program2?.title || "",
       description: program2?.description || "",
-      endDate: program2?.deadline?.slice(0, 10) || "",
     },
     phases: program2?.phases || [createPhase()],
   }));
@@ -105,7 +102,6 @@ export default function CreateProgramModal({
     setLoading(true);
     const payload = {
       ...program,
-      endDate: program.endDate === program2?.deadline?.slice(0, 10) ? undefined : program.endDate,
       phases: phases.map(({ id, name, description, tasks }) => ({
         ...(program2 && typeof id === "number" ? { id } : {}),
         ...(!program2 && tasks ? { tasks } : {}),
@@ -117,7 +113,7 @@ export default function CreateProgramModal({
     try {
       const result = update
         ? await updateProgramApi(id, payload)
-        : await createProgramApi(payload);
+        : await createProgramApi(payload, cycleId);
       toast.success(t(update ? "milestoneWorkspace:programUpdated" : "milestoneWorkspace:programCreated"));
       guard.markSubmitted();
       await onSuccess?.(result.data);
@@ -147,7 +143,7 @@ export default function CreateProgramModal({
 
   return (
     <>
-      <Modal size="large" title={t("program.createTitle")} {...guard.modalProps}
+      <Modal size="large" title={program2 ? t("milestoneWorkspace:editProgram") : t("milestoneWorkspace:createPlan")} {...guard.modalProps}
         footer={
           <>
             <Button
@@ -184,19 +180,6 @@ export default function CreateProgramModal({
               required
             />
           </Field>
-
-          <div className={styles.dateField}>
-            <Field localizeValidation label={t("program.endDate")}>
-              <Input
-                type="date"
-                name="endDate"
-                value={program.endDate}
-                onChange={handleProgramChange}
-                min={program2 ? undefined : new Date().toLocaleDateString("en-CA")}
-                required
-              />
-            </Field>
-          </div>
 
           <div className={styles.fullWidth}>
             <Field localizeValidation label={t("program.description")}>
