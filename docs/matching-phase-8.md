@@ -1,8 +1,10 @@
 # Phase 8 · Matching accuracy and calibration
 
 **HOLD for release.** These are synthetic engineering checks. Independent HR
-labels, an agreed coverage tolerance and language comparison, representative
-samples and inference with the pinned checkpoint are still missing.
+labels, an agreed coverage tolerance and language comparison, and representative
+samples are still missing. See [Phase 8A](matching-phase-8/real-model/README.md)
+for pinned BGE-M3 inference on the original 24 CVs and development only.
+The results below describe the earlier offline experiment.
 The [new holdout](#results-and-release-decision) reached 32/32 at
 both ranks and 27/27 acceptable assignments. The [paired language
 comparison](#paired-document-probes) missed the proposed limit by
@@ -43,7 +45,7 @@ translations were needed.
   The seed is for development only.
 - The intended encoder is `BAAI/bge-m3` at
   `5617a9f61b028005a4858fdac845db406aefb181`. The golden CLI requests that
-  exact revision and checks the loaded revision. Actual archived measurements
+  exact revision and checks the loaded revision. The original and v2 archives
   used the deterministic eight-dimensional concept encoder. It uses vocabulary
   from the original fixtures. Suggestions were off. No external inference.
 - The [configuration](matching-phase-8/v2/configuration.json) records group IDs,
@@ -324,7 +326,7 @@ future release claims.
 | Complete approved alias regression | All 68 ordered label combinations across five approved concepts passed eligibility, solve and lock checks. | Pass for test-v1 |
 | Pre-agreed policy, representative adjudicated labels and manual field verification | Scripted references and limited engineering inspection only. No independent HR panel or approved comparison. | Blocked |
 | Human time and suggestion acceptance | Zero timed observations and zero observed responses. No median, total hours or acceptance estimate. | Blocked |
-| Real model and suggestion recall | Download of the pinned checkpoint returned HTTP 403, including retry. The environment denied the network grant and the local cache lacked the files. No real-model queries were measured. | Blocked |
+| Real model and suggestion recall | The v2 run encountered HTTP 403. [Phase 8A](matching-phase-8/real-model/README.md) subsequently verified the pinned checkpoint and measured development retrieval. | Development only |
 | Connected deployment evidence | Local synthetic stack with the offline encoder passed. Shared staging, real embeddings, operational terminology approval and large-cycle performance remain outstanding. | Limited to local development |
 
 ## Verification log
@@ -341,7 +343,7 @@ Vitest 4.1.12, Playwright 1.62.0 and Chromium 156.0.8078.79.
 | --- | --- | --- | --- |
 | P · Full pytest including fourteen [Phase 8 tests](../matching-service/tests/unit/test_phase8.py) | Correct splits, metrics, review isolation, ingestion, solver, redaction and archive guards | 637 tests and four subtests passed. The holdout guard test uses a stub. CI scores development samples only. | Pass |
 | P · [Original 24 CVs × six roles](../matching-service/tests/unit/test_reviewed_golden.py) | Retain eligibility totals and offline benchmark | 20 eligible, 82 review, 42 ineligible. Top-one and top-three 19/19 with both weight sets, MRR 1, placements 18/18, coverage 18/19, expected non-placement reasons 5/5 | Pass |
-| P · BGE golden and BGE Phase 8 development commands | Load exact checkpoint locally | Network and cache failures above. No substitution or BGE holdout. | Blocked |
+| P · BGE golden and BGE Phase 8 development commands | Load exact checkpoint locally | Blocked at v2. See the [Phase 8A replay](matching-phase-8/real-model/README.md) for results. No BGE holdout. | Passed in Phase 8A |
 | L · SQLite matching | Portable checks pass | 61 passed, 961 assertions. Three MySQL-only checks ran separately. | Pass |
 | L · MySQL matching features excluding races | Preserve behavior | 57 passed, 873 assertions | Pass |
 | L · MySQL review and publication races | One writer per version | Two passed, 25 assertions | Pass |
@@ -432,7 +434,7 @@ profiles, two independent sets of labels for admissibility, acceptable
 positions, expected reviews and valid non-placement, plus manually checked
 extraction fields. Resolve disagreements before scoring. Freeze grouped
 splits, enlarge underpowered subgroups, measure reviewer time and verify
-the pinned local model and suggestion feature separately. If suggestions
+the pinned model and suggestions on the representative sample. If suggestions
 fail, explicitly scope a deterministic-only candidate and repeat the
 required checks. Use fresh held-out groups for any new calibration claim.
 The existing cards must never be treated as HR validation.

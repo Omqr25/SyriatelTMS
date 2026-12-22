@@ -1,0 +1,57 @@
+{
+  "source_sha256": "be32f6f9d8a7f93494c77e7ab6b8c3b7a1e613e144a6e613ab66cffbb5399f45",
+  "labels": "synthetic-v2, no independent HR labels",
+  "groups": {
+    "development": [
+      "billing",
+      "inventory",
+      "routing",
+      "training",
+      "energy",
+      "traffic"
+    ],
+    "holdout": [
+      "telemetry",
+      "scheduling",
+      "metering",
+      "provisioning"
+    ]
+  },
+  "dependencies": {
+    "PyMuPDF": "2.3",
+    "PyMuPDF4LLM": "2.3",
+    "python-docx": "1.2.0",
+    "numpy": "2.5.5",
+    "ortools": "9.15.6755",
+    "sentence-transformers": "6.3.0"
+  },
+  "control": {
+    "weights": {
+      "skills_semantic": 0.35,
+      "academic_semantic": 0.15,
+      "practical_semantic": 0.2,
+      "required_skills_lexical": 0.2,
+      "preferred_skills_lexical": 0.1
+    },
+    "threshold": 0.45
+  },
+  "cohort_sha256": "8346cb80422924012612c8d5452c71e0554ea39dfa2e5986309dc27737e49a09",
+  "scoring": "hybrid-v1",
+  "weights": {
+    "skills_semantic": 0.35,
+    "academic_semantic": 0.15,
+    "practical_semantic": 0.2,
+    "required_skills_lexical": 0.2,
+    "preferred_skills_lexical": 0.1
+  },
+  "threshold": 0.45,
+  "policy": "shadow-v2",
+  "registry": "test-v1",
+  "registry_sha256": "5c1cd4d9ea055c928593b8120471a99d7b480e037f6beb8dc61fae2448a0045c",
+  "model": "BAAI/bge-m3",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "suggestion_preprocessing": "qualification-v1",
+  "extractor": "fallback_heuristic",
+  "minimum_characters": 80,
+  "max_markdown_characters": 100000
+}
