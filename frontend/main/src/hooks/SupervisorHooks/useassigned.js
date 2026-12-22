@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { TrainerAcceptOrRejectApplicationApi } from "../../Api/SupervisorApi/assignedApi";
 import {
-  deleteProgramApi,
   getMyProgramApi,
   getMyTraineesApi,
   getProgramApi,
@@ -84,20 +83,6 @@ export default function useAssigned() {
     }
   }, []);
 
-  const deleteProgram = useCallback(async (id) => {
-    setLoadingAction(id);
-    try {
-      const data = await deleteProgramApi(id);
-      await getMyPrograms(true);
-      return data.message;
-    } catch (error) {
-      setError(error);
-      throw error;
-    } finally {
-      setLoadingAction("");
-    }
-  }, []);
-
   const getTask = useCallback(async (taskId, silent = false) => {
     if (!silent) {
       setLoading(true);
@@ -136,7 +121,6 @@ export default function useAssigned() {
     getMyTrainees,
     getMyPrograms,
     getProgram,
-    deleteProgram,
     getTask,
       getReevaluationRequests,
       // error

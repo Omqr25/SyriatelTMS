@@ -300,3 +300,21 @@
   .group > div .link { padding-inline-start: 45px; }
   .group > button[aria-expanded] > svg { flex-shrink: 0; }
 }
+
+.profilePhoto {
+  flex: none;
+  inline-size: 38px;
+  block-size: 38px;
+  border: 1px solid var(--ink-200);
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.profilePhoto img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center;
+}

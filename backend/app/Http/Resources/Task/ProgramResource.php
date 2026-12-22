@@ -20,21 +20,20 @@ class ProgramResource extends JsonResource
         $cycle = $this->trainingProgram;
         $guard = app(ProgramLifecycleGuard::class);
         $gate = Gate::forUser($request->user('api'));
-        $setupAllowed = $guard->allows($cycle, TrainingProgramOperation::Setup);
+        $canManage = $guard->allows($cycle, TrainingProgramOperation::Train)
+            && $gate->allows('update', $this->resource);
         $hasDetails = $this->relationLoaded('milestones');
 
         return [
             'id' => $this->id,
             'title' => $this->title,
             'description' => $this->description,
-            'deadline' => $this->deadline,
+            'start_date' => $cycle->start_date->toDateString(),
+            'end_date' => $cycle->end_date->toDateString(),
+            'deadline' => $cycle->end_date->toDateString(),
             'historical' => $cycle === null || $cycle->hasEnded() || $cycle->archived_at !== null,
-            'can_update' => $this->when($hasDetails, fn () => $setupAllowed && $gate->allows('update', $this->resource)),
-            'can_delete' => $this->when($hasDetails, fn () => $setupAllowed
-                && $gate->allows('delete', $this->resource)
-                && ! $this->milestones->contains(fn ($milestone) => $milestone->tasks->isNotEmpty())),
-            'can_assign_tasks' => $this->when($hasDetails, fn () => $gate->allows('update', $this->resource)
-                && $guard->allows($cycle, TrainingProgramOperation::Train)),
+            'can_update' => $this->when($hasDetails, $canManage),
+            'can_assign_tasks' => $this->when($hasDetails, $canManage),
             'phases_count' => $this->whenCounted('milestones'),
             'phases' => MilestoneResource::collection(
                 $this->whenLoaded('milestones')

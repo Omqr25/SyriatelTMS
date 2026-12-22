@@ -19,14 +19,13 @@ export const getMyTraineesApi = async () => {
   return response.data;
 };
 
-export const createProgramApi = async (data) => {
+export const createProgramApi = async (data, cycleId) => {
   const body = {
     title: data.name,
     description: data.description,
-    deadline: data.endDate,
     phases: data.phases,
   };
-  const response = await api.post("program", body);
+  const response = await api.post("program", body, { headers: { "X-Training-Program": cycleId } });
   return response.data;
 };
 
@@ -50,17 +49,14 @@ export const updateProgramApi = async (id, data) => {
   const body = {
     title: data.name,
     description: data.description,
-    deadline: data.endDate,
     phases: data.phases,
   };
   const response = await api.put(`program/${id}`, body);
   return response.data;
 };
 
-export const deleteProgramApi = async (id) => {
-  const response = await api.delete(`program/${id}`);
-  return response.data;
-};
+export const reviewPlanDatesApi = (id, revision) =>
+  api.put(`program/${id}/date-reviews/${revision}`);
 
 export const createTaskApi = async (phaseId, data) => {
   const response = await api.post(`task/${phaseId}/tasks`, data);

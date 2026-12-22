@@ -108,10 +108,10 @@ class TaskService
     // Called inside the task or program creation transaction.
     public function createForPhase(Milestone $phase, Program $program, array $data, User $user): array
     {
-        $data['deadline'] = $this->validateDeadline($program, $data['deadline']);
         $ids = $data['trainee_ids'] ?? (isset($data['trainee_id']) ? [$data['trainee_id']] : []);
         $cycle = app(ProgramLifecycleGuard::class)->lock($program->training_program_id);
-        app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, $ids === [] ? TrainingProgramOperation::Setup : TrainingProgramOperation::Train);
+        app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Train);
+        $data['deadline'] = $this->validateDeadline($cycle, $data['deadline']);
         $attachments = $data['attachments'] ?? [];
         unset($data['trainee_ids'], $data['trainee_id'], $data['attachments']);
 
@@ -145,11 +145,10 @@ class TaskService
             $task = Task::lockForUpdate()->findOrFail($taskId);
             $user = auth('api')->user();
             Gate::forUser($user)->authorize('update', $task);
-            $operation = $task->trainee_id || isset($data['trainee_id']) ? TrainingProgramOperation::Train : TrainingProgramOperation::Setup;
-            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, $operation);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Train);
 
             if (isset($data['deadline'])) {
-                $data['deadline'] = $this->validateDeadline($program, $data['deadline']);
+                $data['deadline'] = $this->validateDeadline($cycle, $data['deadline']);
             }
 
             $trainee = null;
@@ -157,6 +156,9 @@ class TaskService
                 if ($data['trainee_id'] === null || !$task->deadline->isFuture() && !isset($data['deadline'])
                     || !in_array($task->status, [TaskStatus::DRAFT, TaskStatus::PENDING], true)) {
                     throw ValidationException::withMessages(['trainee_id' => __('task.cannot_reassign')]);
+                }
+                if (! isset($data['deadline'])) {
+                    $this->validateDeadline($cycle, $task->deadline->toIso8601String());
                 }
                 $trainee = $this->eligibleTrainee($program, $data['trainee_id']);
                 $data['status'] = TaskStatus::PENDING;
@@ -197,7 +199,7 @@ class TaskService
             $cycle = $this->cycleForTask($taskId);
             $task = Task::lockForUpdate()->findOrFail($taskId);
             Gate::forUser(auth('api')->user())->authorize('delete', $task);
-            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Setup);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Train);
             $task->attachments()->delete();
             $task->delete();
         });
@@ -213,10 +215,10 @@ class TaskService
         return $this->cycleForPlan(Task::findOrFail($taskId)->milestone->program_id);
     }
 
-    private function validateDeadline(Program $program, string $deadline): Carbon
+    private function validateDeadline(TrainingProgram $cycle, string $deadline): Carbon
     {
         $date = Carbon::parse($deadline)->setTimezone(config('app.timezone'));
-        if ($program->deadline && !$date->lt($program->deadline)) {
+        if ($date->gte($cycle->end_date->startOfDay())) {
             throw ValidationException::withMessages(['deadline' => __('task.before_program_deadline')]);
         }
         return $date;
