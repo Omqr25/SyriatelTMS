@@ -1,0 +1,1242 @@
+{
+  "phase": "8C",
+  "tested_commit": "a243e456d27475cd2478440060b13dadc58243aa",
+  "runtime_base": "7c2ef9c4d28ff842fa147acff4fed22a092b9f56",
+  "seed": 8172039,
+  "groups": {
+    "practicum-8c-001": "drift",
+    "practicum-8c-002": "version",
+    "practicum-8c-003": "vector",
+    "practicum-8c-004": "catalog",
+    "practicum-8c-005": "mail",
+    "practicum-8c-006": "trial",
+    "practicum-8c-007": "roster",
+    "practicum-8c-008": "expiry",
+    "practicum-8c-009": "vendor",
+    "practicum-8c-010": "ferry",
+    "practicum-8c-011": "wallet",
+    "practicum-8c-012": "accent",
+    "practicum-8c-013": "batch",
+    "practicum-8c-014": "rollback",
+    "practicum-8c-015": "cancel",
+    "practicum-8c-016": "warehouse",
+    "practicum-8c-017": "passbook",
+    "practicum-8c-018": "parcel",
+    "practicum-8c-019": "build",
+    "practicum-8c-020": "print",
+    "practicum-8c-021": "seed",
+    "practicum-8c-022": "backup",
+    "practicum-8c-023": "overtime",
+    "practicum-8c-024": "clay",
+    "practicum-8c-025": "refund",
+    "practicum-8c-026": "join",
+    "practicum-8c-027": "font",
+    "practicum-8c-028": "parcelmap",
+    "practicum-8c-029": "grant",
+    "practicum-8c-030": "intent",
+    "practicum-8c-031": "ticket",
+    "practicum-8c-032": "remind",
+    "practicum-8c-033": "tariff",
+    "practicum-8c-034": "dialect",
+    "practicum-8c-035": "branch",
+    "practicum-8c-036": "permit",
+    "practicum-8c-037": "mirror",
+    "practicum-8c-038": "headset",
+    "practicum-8c-039": "stock",
+    "practicum-8c-040": "cost",
+    "practicum-8c-041": "campus",
+    "practicum-8c-042": "sun",
+    "practicum-8c-043": "warning",
+    "practicum-8c-044": "contrast",
+    "practicum-8c-045": "ring",
+    "practicum-8c-046": "reader",
+    "practicum-8c-047": "ridge",
+    "practicum-8c-048": "tunnel",
+    "practicum-8c-049": "tenant",
+    "practicum-8c-050": "prompt",
+    "practicum-8c-051": "audit",
+    "practicum-8c-052": "locker",
+    "practicum-8c-053": "tabs",
+    "practicum-8c-054": "badgeaudit",
+    "practicum-8c-055": "vlan",
+    "practicum-8c-056": "index",
+    "practicum-8c-057": "serial",
+    "practicum-8c-058": "visit",
+    "practicum-8c-059": "fiber",
+    "practicum-8c-060": "patch",
+    "practicum-8c-061": "kiosk",
+    "practicum-8c-062": "queue",
+    "practicum-8c-063": "clinicmap",
+    "practicum-8c-064": "clinic",
+    "practicum-8c-065": "coupon",
+    "practicum-8c-066": "loadcell",
+    "practicum-8c-067": "atlas",
+    "practicum-8c-068": "beacon",
+    "practicum-8c-069": "poem",
+    "practicum-8c-070": "quota",
+    "practicum-8c-071": "pause",
+    "practicum-8c-072": "clock",
+    "practicum-8c-073": "bucket",
+    "practicum-8c-074": "halls",
+    "practicum-8c-075": "recipe",
+    "practicum-8c-076": "lake",
+    "practicum-8c-077": "lock",
+    "practicum-8c-078": "schema",
+    "practicum-8c-079": "weekend",
+    "practicum-8c-080": "wire",
+    "practicum-8c-081": "round",
+    "practicum-8c-082": "echo",
+    "practicum-8c-083": "bridge",
+    "practicum-8c-084": "label",
+    "practicum-8c-085": "cart",
+    "practicum-8c-086": "beam",
+    "practicum-8c-087": "returns",
+    "practicum-8c-088": "diff",
+    "practicum-8c-089": "meter",
+    "practicum-8c-090": "pass",
+    "practicum-8c-091": "lapse",
+    "practicum-8c-092": "locale",
+    "practicum-8c-093": "runner",
+    "practicum-8c-094": "jitter",
+    "practicum-8c-095": "driver",
+    "practicum-8c-096": "mast",
+    "practicum-8c-097": "buffer",
+    "practicum-8c-098": "scale",
+    "practicum-8c-099": "badge",
+    "practicum-8c-100": "dedup"
+  },
+  "sha256": {
+    "dataset": "e3ab430afbddeeba85c1ddaff5a9887d3a2aeefb4343b0acd46cb8f15eec4f86",
+    "jobs": "cc462bf898fdff67ca82498d85e8769668e6d34f938e41be09b3c1295a927a46",
+    "references": "b61397ba80bb79e061bb2fc93c92b63b8824c1e29f2dde7389a09bfe0d0bdda2",
+    "harness": {
+      "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "checkpoint.json": "db25935a050d52365a3f8115b8924edd81c4bd8c4ebf53ac74cd401659c7977e",
+      "documents.py": "4347a3a14b2472d08e4b75d440daea07b77f452579d95d5c950972801196af47",
+      "evaluate.py": "10f01a7030effccf0175a7fafba43c57dcad81de284b00a0dcc5dfd7d22b0e32",
+      "fixtures.py": "8e9dc9e988fead9994bbfefcba95495af854c413bf3076bbbfe49cfe7b778f6c",
+      "history.py": "5489bb2986df14822f7497595d90e5f79bd010a6e7c0fda3a0980595f29c37c3",
+      "report.py": "e80106eceb40fa6eac19fb52cec45876fe9f18459f7625beaa0b7797580ad380",
+      "run.py": "eec873b21cff07b19857e4a03b8a1ac11f7daee13225276b551dc7b589ae0eea",
+      "seal.py": "8c3ea2c8e2843c5a0092f52ceb339ebee7b1751429b147336eaf42d4d5c51f86"
+    },
+    "candidate_json": "370af26094ea2619d33da440fa5f46ca29ca3b8f0e8d2a27702f31ef8cb9412c",
+    "method": "907a333f5a43292d67b8f666b69c3baf208ae51f212035b4e2924b8d768729e7"
+  },
+  "summary_sha256": "58ff8d7ce6034a0348ded10eedd3ef4ac9f5c4dd86f55a0e2a924580d67e6790",
+  "document_fingerprints": {
+    "primary": {
+      "practicum-8c-001": "6bd4f0b4d2cbc790a9a401c0a5ae12472662dac1c03629ab92d86058da092445",
+      "practicum-8c-002": "c2ff4a2ada714c29b3412315f47c067cc19fda5a291e2ac07df4f4df5bf2144f",
+      "practicum-8c-003": "18a52971728fdba725b2da39791c66586384783c21410ab8a0ee8f084479d9dc",
+      "practicum-8c-004": "18bd932adc243986cb673e66da1eef8bee650ab5b40296e3072c6e23f896f3ef",
+      "practicum-8c-005": "f1f849bbdc14b6137d752e31274e66b2ce68a54505f60853879ba3a7de64a5fb",
+      "practicum-8c-006": "0f22464c829e482637be028f617159f2ac24ef9d4009ea80ccd07332494982ce",
+      "practicum-8c-007": "5c880d4978db6ccc9b0e8654f5a55ee35338e2447080ad171ba4d16ba12360df",
+      "practicum-8c-008": "515d619367a17777ad1d3d3d769553374e5e40a50b33c2bf339f75ba3b67248c",
+      "practicum-8c-009": "521826965c7736c9c6aa42d3de7bfb79c987e663ca7eab3f00b497b173465ee9",
+      "practicum-8c-010": "5e18a2ce6417b449c2cdebd7d84abff87df4bb66030b155069566dd027ecab01",
+      "practicum-8c-011": "041932e4014999781c9f058c7f28ef20968f5030252b7b10da0b59fd41b2fbca",
+      "practicum-8c-012": "bdfd8dbfa173cd0efa4b9ccda15ce46372109418e3e460452efeeed8571639b6",
+      "practicum-8c-013": "2abe4fef94fcd3ffb870a6c07764b5ac833cc33bae24ace34f57e8c988903d9e",
+      "practicum-8c-014": "6723aa0844b4d4a12517a60f4c477cb71f3f57182d3f3b4a58763ab433b51fab",
+      "practicum-8c-015": "4f2c5dfed42a6e16d874b835f7145d7c11e7000d11c0ccc115c72e24606eefc3",
+      "practicum-8c-016": "c0e0f00c008e38ec7e78739763d91a87ad5074453c0df6715bee437a33d63060",
+      "practicum-8c-017": "a5978e9c36a4b5338bde369918b9fc6e14c9da72c111e949c8e46f8ed7afda15",
+      "practicum-8c-018": "5462197f3f2a65042cd034a92855850bcc8466637b92d56a8831dc99bc6588bf",
+      "practicum-8c-019": "b6dd73a698eb851fbe009a74e14e072484f3d9b6a2a37cec9709f891fd5aaf38",
+      "practicum-8c-020": "f3e53d23e6a56e222203a5cb0a805ca9acc63c7402353ee97e00b7302328b000",
+      "practicum-8c-021": "868d5aea0fd6d7a5296acbe5b85f0933cd4f4c5198af8a7d2fa402ba7691d4cc",
+      "practicum-8c-022": "b24ae2f2450ca4ba47b709443abb3c45b5e2547d7f8652ba4377166b8d6d2c2d",
+      "practicum-8c-023": "ce0d519e92455b52e2c039694a660f5804a36cf90eff00c18ed25d639bf79e9f",
+      "practicum-8c-024": "d3d532e0210fbb46f6a1184b38c7c1d5758f7733449126202a93b0dd7e6ea767",
+      "practicum-8c-025": "2a6e32636b28c8bd73f7f38616f1a1859a72b6a7e93b967de0d154d7db36d572",
+      "practicum-8c-026": "8de9dcfce9a2368eb013507cc4fe07a15869c23730d0e1aed88e5f58e65f0247",
+      "practicum-8c-027": "6997ea9367b3c9b8dee308108f05b5c9344822a8dc97e8c6f3701d557255fa4f",
+      "practicum-8c-028": "a1d4b3708a178a539e0a114ba9fc8045c0a8f17fd558f9842260f5b927178ce2",
+      "practicum-8c-029": "22f6f06d982d2658ae303c868522eac18ec69b316615db6b28ad842b18005664",
+      "practicum-8c-030": "6cc6341036bb14b190e25fc54bbc5d95318d873a256d88514559e18d4aa03f4e",
+      "practicum-8c-031": "62e7097807efb6e34220dba51531e34a070f6a74509ec58e22ffc5aff5c6c319",
+      "practicum-8c-032": "7ccc3c77349589aabfd310a0c9d8a182d7cd7cc80d4e8c6b086f49fb5911e4ac",
+      "practicum-8c-033": "4951dd3689ebb906dc804336e3338b69d22a25c7ba36f329359ae3a1ef3a2a03",
+      "practicum-8c-034": "77b6a39b0966f666921eb87218368436adfcbfd2c9c9e6332f005d07be1ed727",
+      "practicum-8c-035": "3d284c444cd7f63795503c8e93a4bd4e24c67082445ecaf49e234e10bd5d1be6",
+      "practicum-8c-036": "b131f24c4c4ac182b6c9f235fb45dbefee922bf47432b24019b8887b5c08ff09",
+      "practicum-8c-037": "e4cfabad8db2dd740eb53b8860cec6fce59eaa478cde797c7973b84804e4129c",
+      "practicum-8c-038": "dc3de9ca1cf8e6c02ba38639bef23b6ec32313257a72159d5c63cec6f2228124",
+      "practicum-8c-039": "ded86e7d2d5a6a3dfa7cc0fe8b4abf989b3f1b04ae73b54ddfd1e2309a6eb5ea",
+      "practicum-8c-040": "08fbbebcd330c23297352f9e9d7d71027aae0ba526589aa1639ccc5afd68a6c7",
+      "practicum-8c-041": "62126c3d09026b7512fc36967eeb071b284e2be0ec246d9b13dc26dabcc2e89d",
+      "practicum-8c-042": "46eb50a438bd5e42e8fda15eb6230b84f7a607f568afd57083bda89493c4db5d",
+      "practicum-8c-043": "73883dc80ca8ff41dc35591a8deac8aad4e05378c5eef8d2337a70155627e30d",
+      "practicum-8c-044": "a4d147630e5214f3cd747c52353f2533142e09dffa91965f29be9c9156302688",
+      "practicum-8c-045": "8fdad8d3efdbdc2b3e4e6a0a644d60190f50b9dab9dac61d7b8b3fcef7375a10",
+      "practicum-8c-046": "24a056f13af12732ac22935fc2f97398cd947aa25789eae1918484dbbda716ae",
+      "practicum-8c-047": "f9b7acbb7c0ad0da97bf2e714d22fd8c6df821e998dc4827695d0817aaa36700",
+      "practicum-8c-048": "54fced22fe5aa66a7ce9b66ea08488b0c14bacbe3c0674441095c5acfe648a08",
+      "practicum-8c-049": "ebca26e121c2715fd673894c21839f99b861801065bba07b4e42d9847eac2466",
+      "practicum-8c-050": "d924af2931152650055c26c79e547a6bee6995db4239904e836de1dcb6aee6b3",
+      "practicum-8c-051": "564f400b003da3e9ac33e05700ce5e6d9dd9b37bf117df35f337e9154ee8a214",
+      "practicum-8c-052": "a647b53a4403bc22303fcef2b17469c4eef59345d0bb5f269015cf132b2c59e9",
+      "practicum-8c-053": "9312892f67363d723bb1c58a22a52e7afb6e21ab3b959438c0d17838b0a4ba47",
+      "practicum-8c-054": "30f10b46c8ca8083ce41520eb5fc9d9c17584f7ee9497ddf1f7eddf5f66a882a",
+      "practicum-8c-055": "67c6b5ea59c034085560a569242ceb6b070239984ca5a2fa3b733b07254f1412",
+      "practicum-8c-056": "c3e792b2cb495de992db68a3a633d16d50e2c0c0931bfbfb61c3c86536061407",
+      "practicum-8c-057": "e618f473aaedff5ec0645aca2651ca81542297c444664388a57dd8a4fbb9706d",
+      "practicum-8c-058": "b79ff1ab6030402d887180f42746e4e6011d341c0c8581a99eca88b2ee0a6e4f",
+      "practicum-8c-059": "a3a62bf0650752bb1e109e867613bf8d5e827e8f59a36e3721b29c504c10cd81",
+      "practicum-8c-060": "99f108933b0945da2ddf02775f491b3d8823c3d227d8feec31b9b8a9ff78c68d",
+      "practicum-8c-061": "82af247c00ad45100a138236b51dbfe3a8183f8afa8d87788d11a456bc58c3a4",
+      "practicum-8c-062": "98d697178600b0351c65e856292cf6332d2fee58b9ba8407f704f73297eed386",
+      "practicum-8c-063": "039f19935da52c17d2ad654f4cfd573a321a12ace0cddbd9137cbccc4cfac05c",
+      "practicum-8c-064": "e1d7ace0a03c626a96a77031e5d66efb14337a81b67a67873972fb57c345894b",
+      "practicum-8c-065": "2f7f103a1e55a0f645b50fe98e1f4c3343dceb803b440c212c8f4b0fef021d39",
+      "practicum-8c-066": "8bc4d860e25d6c94bbb38855665e6ace29b3a4e6114ea8ef1de29dee033c3c4a",
+      "practicum-8c-067": "35b0300efc2ea6c95b3a636b8ba491a758d7eb03ef7834e27a3d4824084d3e0e",
+      "practicum-8c-068": "77d2709ccf6f078def26ec81277d4050a18198eaf42a1e242ddae91836a87a2d",
+      "practicum-8c-069": "0cb9cfdbb3495a11d27a3c83666819a8bd438ccfb384d5d43dfbcabd213e4cf5",
+      "practicum-8c-070": "00a7c43d05147d7b42a8028fd5e4ac710e213345d2c63cfb96d9d56814dca176",
+      "practicum-8c-071": "a51f9569a558b9252d0321d9e6866a867f6ce29b0de583620704c1969731d64b",
+      "practicum-8c-072": "edbb3b8183f0baaef4c3071ce5522722f44f4ff6880f71a4946ba5b53a127535",
+      "practicum-8c-073": "ece05233b1ea47645cb616f591afa0d9538a018ebfaa85fb4b81bacbed5741d5",
+      "practicum-8c-074": "37e2f8eef398cc1c8d115130fb3ca480aeee31f31f8d0486cbe245cc78080eec",
+      "practicum-8c-075": "d8e09f64645bfa97b2f8ceeb26515d1e4bbcb71963785cf852329622f7777845",
+      "practicum-8c-076": "6a145ff64a28dd0a6ce7c7effec5649ff2300c68b142a96e0bd17a937a6b47e4",
+      "practicum-8c-077": "2570d0923d333047d095cb9a3cd77606be4161772789f50c52481ff896247a94",
+      "practicum-8c-078": "b7c9116fd9d5c8e1279be02d04f0a2dde0fe5687f69a315414600f2750b06290",
+      "practicum-8c-079": "9c1215c942fb6b7e04b00fbbf7816ca1a227a7f7e4507b63a15c8cb043a295de",
+      "practicum-8c-080": "9f469eb609681daebc6e2938e92422bcba8b9e87bee126780f7278a385517bf0",
+      "practicum-8c-081": "a49b729daf341d65b850d2e5c7eed9ef9858585c08237705f2cf73196112b8e6",
+      "practicum-8c-082": "fd7516f662d1729a421f80bf8c47627a2601a2eb86974aaf3d27acdcdb9fef84",
+      "practicum-8c-083": "8b4fe53fec8ebdb37e5e119405000e44347de6b84f01bd067db98d54248c6eb1",
+      "practicum-8c-084": "0c54c0c991e6686af77c0779299c696f73547c759b2d8e2f3e5f032243f1ce7c",
+      "practicum-8c-085": "b062a18b1e16fd651d67825e6a44fe94e8459ea374d6ad2f6cb9cffaf2bd7e38",
+      "practicum-8c-086": "8f9e032800c3461a6a6d2808ff99e5047145147c0ed108ac8e72b226b8e66803",
+      "practicum-8c-087": "870b69009662b65c375a718db416d58bc5aa856614e33fe1d0af655e73c713b9",
+      "practicum-8c-088": "460dd5ec2a0dab83943fb9e949c28841033501924a98c46487f2d433920b33a4",
+      "practicum-8c-089": "9a555d8205d0488d35d9f0f6308301ac7a3f906c88a5aab7a26adc33d81a349b",
+      "practicum-8c-090": "b765f3916cdec613c43e201025a8615d5b13f62826728efc1df6f0079d934a97",
+      "practicum-8c-091": "717ecf788fb6df618e7bcf6f72034efd7e22200b52b898347f3c16d1034b1e83",
+      "practicum-8c-092": "8e22ded2b2537d2ece4ac44727eb6c9e17ae1cf5cd95515958de3fe4fe71b409",
+      "practicum-8c-093": "1e2e11220021a68608b7314b4758917c6cd0531138e218c9c9dd9a2c63ce577e",
+      "practicum-8c-094": "196fb7fe2a982216e60226cf77316ddced08be7dc54fbd04a78cefb64a666024",
+      "practicum-8c-095": "5c699b00861213a4ba1f950cb514da170576619e3ca70b8a8e73a1ad38556115",
+      "practicum-8c-096": "586deae481649e76c03af1605f59b365f4cde1afae3ea693a44b5bd8fffa7848",
+      "practicum-8c-097": "c0f34d8649f0ff66d682a5287893d1f2e7db3eb25d174349e4f8a426079a7c58",
+      "practicum-8c-098": "e2440c27afc6ad0596b267b8cdf8421486170f78c8e951043d5b45a1a2a38330",
+      "practicum-8c-099": "2e2306d1741994a290ad190d4067154cb5e66526bb8d5ab81c604eabcdceb322",
+      "practicum-8c-100": "431ab678e063dfa1a86128f872b99937c2bb1920b3f8ccd2b3c1f8d5967466b9"
+    },
+    "en": {
+      "practicum-8c-001": "85f05184068c5fa8a855c6b8057a78f9c084b417471da2e12c77b699c0638221",
+      "practicum-8c-002": "48669a2f6a48acfd3a5ce92ab2b8498870563992579b1096f522f3a6d4a7f234",
+      "practicum-8c-003": "41bb033a5a1468cad2876cab8cab272691f9dc3ba7acc2c63a7866d678a0bfa8",
+      "practicum-8c-004": "18bd932adc243986cb673e66da1eef8bee650ab5b40296e3072c6e23f896f3ef",
+      "practicum-8c-005": "f1f849bbdc14b6137d752e31274e66b2ce68a54505f60853879ba3a7de64a5fb",
+      "practicum-8c-006": "0f22464c829e482637be028f617159f2ac24ef9d4009ea80ccd07332494982ce",
+      "practicum-8c-007": "efd158c987acd31ca5e9241f770f999e1283242f04a47db1f9f95b6fc4967f55",
+      "practicum-8c-008": "515d619367a17777ad1d3d3d769553374e5e40a50b33c2bf339f75ba3b67248c",
+      "practicum-8c-009": "5dc993de8f62362cf831dfd13b7de7519be1e7f1fddaaf90db874ffe2405a2dc",
+      "practicum-8c-010": "8291d394a386cd678fb55266368c4716fb6f8d3188e9f90e0091e44b5a3fbbba",
+      "practicum-8c-011": "2199465788eb3ebefe094606679fe5ec9f40b67c5707546fd4910547606f02b7",
+      "practicum-8c-012": "3f8c73d97e82563bf333319fe102c38d511659815669c5c5607d0fa4c7fc5b79",
+      "practicum-8c-013": "2abe4fef94fcd3ffb870a6c07764b5ac833cc33bae24ace34f57e8c988903d9e",
+      "practicum-8c-014": "8f2d663fb11884c7fa09cebbfa915f9a2a1dbbd159210b3f2afd6c8dd1369f0e",
+      "practicum-8c-015": "96e12788462ee9a86e3e160311e5f342c7b5eb662840b3c10d317d470799bfd3",
+      "practicum-8c-016": "c0e0f00c008e38ec7e78739763d91a87ad5074453c0df6715bee437a33d63060",
+      "practicum-8c-017": "b6e9585955a3f3230d6b5ddb7a623ba8c0833ef39364547b59663515003450bc",
+      "practicum-8c-018": "5462197f3f2a65042cd034a92855850bcc8466637b92d56a8831dc99bc6588bf",
+      "practicum-8c-019": "a08463132199b00aacaebee15edd4730cd0562a8f2088191d52dd96e7108e976",
+      "practicum-8c-020": "f3e53d23e6a56e222203a5cb0a805ca9acc63c7402353ee97e00b7302328b000",
+      "practicum-8c-021": "58a363482287a46e0a0f0ff1f3b1dfbee24c7bca54ebabf911cd14f4527e020a",
+      "practicum-8c-022": "25fe966b6dca28985811b427f30467199760f4ddae6c878e507647648a5f0d52",
+      "practicum-8c-023": "bc4efe21fda542d4dbaf3c1d772113050fa6cfedda3fd55bfcd645becf29faf0",
+      "practicum-8c-024": "cbbd87befe2c2c689511f88d0463f98d4dfc815ef2307cd4cdafda3b47d9416d",
+      "practicum-8c-025": "2a6e32636b28c8bd73f7f38616f1a1859a72b6a7e93b967de0d154d7db36d572",
+      "practicum-8c-026": "8de9dcfce9a2368eb013507cc4fe07a15869c23730d0e1aed88e5f58e65f0247",
+      "practicum-8c-027": "8276cb8422bd317cba826a8a0c86665e9c33f4cd03774c49e4fe3a289e197158",
+      "practicum-8c-028": "62ff19312835bf184df2d3e24518f067c0fe061b44bc722102ef33dab310e556",
+      "practicum-8c-029": "028b34c0b0e368b0e656648c2091d57bcd4605b05de8e0311c9286aeeb7f9832",
+      "practicum-8c-030": "e189a17a12ab7300122a8c68c2f083cf49bae73fea201965482652412f175f8c",
+      "practicum-8c-031": "21716a83a506c0c410aa93c0a6707cad57a594fafe31042fcbb75e29cf50ca1f",
+      "practicum-8c-032": "a3aa5854de331c651927178a4965525476e27aee8e404f10b5263727c50070a4",
+      "practicum-8c-033": "4951dd3689ebb906dc804336e3338b69d22a25c7ba36f329359ae3a1ef3a2a03",
+      "practicum-8c-034": "b6cc3441feb0a36600d891f2fd79c9dcab256d05a11605bd5184b54b0934881f",
+      "practicum-8c-035": "3d284c444cd7f63795503c8e93a4bd4e24c67082445ecaf49e234e10bd5d1be6",
+      "practicum-8c-036": "b131f24c4c4ac182b6c9f235fb45dbefee922bf47432b24019b8887b5c08ff09",
+      "practicum-8c-037": "e4cfabad8db2dd740eb53b8860cec6fce59eaa478cde797c7973b84804e4129c",
+      "practicum-8c-038": "5611a483f353bc44732ea0f2e9b558098e4a91fb34f65be35398f6f7526fddba",
+      "practicum-8c-039": "ded86e7d2d5a6a3dfa7cc0fe8b4abf989b3f1b04ae73b54ddfd1e2309a6eb5ea",
+      "practicum-8c-040": "08fbbebcd330c23297352f9e9d7d71027aae0ba526589aa1639ccc5afd68a6c7",
+      "practicum-8c-041": "53664781510f17402763bef6efb21e54edd28f50f7225335d1d413296137abbf",
+      "practicum-8c-042": "46eb50a438bd5e42e8fda15eb6230b84f7a607f568afd57083bda89493c4db5d",
+      "practicum-8c-043": "73883dc80ca8ff41dc35591a8deac8aad4e05378c5eef8d2337a70155627e30d",
+      "practicum-8c-044": "a2fccd9023e12daec2b85f4576683b4e6f7b0fe47a9ca89b48ef8012fed797fe",
+      "practicum-8c-045": "8fdad8d3efdbdc2b3e4e6a0a644d60190f50b9dab9dac61d7b8b3fcef7375a10",
+      "practicum-8c-046": "4181c0ccc5759827c99efe590385b5465f64c5aa5a4ee2f70fcf15bb9e1103c8",
+      "practicum-8c-047": "9735bc559eeb9bdea98001cb20da8190f634391a24d2c1d0f05fe9659b2ca262",
+      "practicum-8c-048": "7f337f2ecc8229905d09f5f7f584bc6c760a7b56309dc905a95662a41af4536c",
+      "practicum-8c-049": "ebca26e121c2715fd673894c21839f99b861801065bba07b4e42d9847eac2466",
+      "practicum-8c-050": "d315423f2ecab04dbc524ad26a779cf19969c849bf0ce77e9b23150bc43214b6",
+      "practicum-8c-051": "564f400b003da3e9ac33e05700ce5e6d9dd9b37bf117df35f337e9154ee8a214",
+      "practicum-8c-052": "a647b53a4403bc22303fcef2b17469c4eef59345d0bb5f269015cf132b2c59e9",
+      "practicum-8c-053": "9312892f67363d723bb1c58a22a52e7afb6e21ab3b959438c0d17838b0a4ba47",
+      "practicum-8c-054": "ce51315aba89637f52075e0aa196f969b2ce764028e09f95c28fa1f7d3f8f02e",
+      "practicum-8c-055": "557a0e5c492e1cbb387bfd8a4c2f10ed8bd0b9696f9476d88e7e966a72f1520f",
+      "practicum-8c-056": "7c01344c8aedcf52bec11e8760b66e8192014e5ddd02c23ea389ce533753ae6d",
+      "practicum-8c-057": "e618f473aaedff5ec0645aca2651ca81542297c444664388a57dd8a4fbb9706d",
+      "practicum-8c-058": "d4b41226fae2d2fdb22ca5919a681a77f2f8988b83b428d74e700a7df802eb7d",
+      "practicum-8c-059": "a3a62bf0650752bb1e109e867613bf8d5e827e8f59a36e3721b29c504c10cd81",
+      "practicum-8c-060": "f0bd185f9e4ae048e1f9218e287cb06bd050ef132d6ba1da10fe729093f997fb",
+      "practicum-8c-061": "a9c0e956201b02bde5bbf5aecbdd2ac9370f9507d89e981d2feefc04fb1b2e38",
+      "practicum-8c-062": "98d697178600b0351c65e856292cf6332d2fee58b9ba8407f704f73297eed386",
+      "practicum-8c-063": "794b73da6a181a56075260b9937687c03d1077d8c7b231b64f030f87f54051c2",
+      "practicum-8c-064": "4873d997eef5b19395ef39a3635d8d3c4fac86fe299b9eda1edf33c97e4fad12",
+      "practicum-8c-065": "2f7f103a1e55a0f645b50fe98e1f4c3343dceb803b440c212c8f4b0fef021d39",
+      "practicum-8c-066": "d058e831657f8676a32ddbd563b3c8fa82572427783989f6b9bf12dabda1b7f5",
+      "practicum-8c-067": "35b0300efc2ea6c95b3a636b8ba491a758d7eb03ef7834e27a3d4824084d3e0e",
+      "practicum-8c-068": "77d2709ccf6f078def26ec81277d4050a18198eaf42a1e242ddae91836a87a2d",
+      "practicum-8c-069": "0f3fa8173b692ebb3297ac7319aa132455fa7777dbc76ed29b62b2d7c9ca3b13",
+      "practicum-8c-070": "e25d76601a4f7379e79127d89a8a406804b490d06ee115b9f5759b330918e0e6",
+      "practicum-8c-071": "89b4291ccd57d0d68e3c665d1f14e7cb2932bed612f9901c0ca9801f0343c272",
+      "practicum-8c-072": "16dd5992eaec5aa6f2763a0fa7a4f74ac42cd039ca7b35eb552428bc76e714c2",
+      "practicum-8c-073": "a9357c1ff4630bd6ab3b76362af6b9291855cfcc9218a895cf7f9ce2fe90074c",
+      "practicum-8c-074": "6eb6d457f73b768a916f46bc3cacff15b83177c030e4f556bc0092bfa79dcdc1",
+      "practicum-8c-075": "d8e09f64645bfa97b2f8ceeb26515d1e4bbcb71963785cf852329622f7777845",
+      "practicum-8c-076": "b6680af67c08a0b0fb09491ff78c611f86741c3d1b2829da5aa7efd793d7af8b",
+      "practicum-8c-077": "5be052279fc264032c4d5bb20157a4b924448b9f079b41f3c41000bca88b3b78",
+      "practicum-8c-078": "b5649d7b987f64dec0f77a9551e44e9563cf66e68b8204e43ff865ed76c751a8",
+      "practicum-8c-079": "9c1215c942fb6b7e04b00fbbf7816ca1a227a7f7e4507b63a15c8cb043a295de",
+      "practicum-8c-080": "3e3063533ee78394cb090b9621da33cfb2eb94fcb304deff32cf2ac80c40ab55",
+      "practicum-8c-081": "a49b729daf341d65b850d2e5c7eed9ef9858585c08237705f2cf73196112b8e6",
+      "practicum-8c-082": "5d531dee864e12381df9663a7ffd4f83d89ce78bd8e754481335d49cdcd8e01b",
+      "practicum-8c-083": "8b4fe53fec8ebdb37e5e119405000e44347de6b84f01bd067db98d54248c6eb1",
+      "practicum-8c-084": "0c54c0c991e6686af77c0779299c696f73547c759b2d8e2f3e5f032243f1ce7c",
+      "practicum-8c-085": "1cca74bb21bca92ca9adb8e7dc1df79b86dc8d8831ac987dabba9dffc6aea887",
+      "practicum-8c-086": "8f9e032800c3461a6a6d2808ff99e5047145147c0ed108ac8e72b226b8e66803",
+      "practicum-8c-087": "870b69009662b65c375a718db416d58bc5aa856614e33fe1d0af655e73c713b9",
+      "practicum-8c-088": "460dd5ec2a0dab83943fb9e949c28841033501924a98c46487f2d433920b33a4",
+      "practicum-8c-089": "e7a29dd61996b4e155c4345e717347091206115cf9f51090fd6897a0a4f2d3a4",
+      "practicum-8c-090": "76d25984981a0bf4ac9e8633e6c372100f5e4342123ec859244be2007e100df2",
+      "practicum-8c-091": "717ecf788fb6df618e7bcf6f72034efd7e22200b52b898347f3c16d1034b1e83",
+      "practicum-8c-092": "b2ea525b51927ff42b1a13c536d6d3f0d0560445d67aca7dd3314a98cf1d16eb",
+      "practicum-8c-093": "b60178896b2b9666ee434aafd89c0ada46ec347d655eb8dc140235b139c5842d",
+      "practicum-8c-094": "26beb758a26051bcfaf1481222c0aabb45a74c56f4d4b22c5f450942df0655c0",
+      "practicum-8c-095": "31ae1dd6f4012fd1db17dae4c363142aabff5471e598eac509edad44eea36468",
+      "practicum-8c-096": "e7c82e63088f18523efbc99ae55df3f56aa4f81e59a7c8950351f6f7dc360cb2",
+      "practicum-8c-097": "c0f34d8649f0ff66d682a5287893d1f2e7db3eb25d174349e4f8a426079a7c58",
+      "practicum-8c-098": "c75cb47657b304138898e7b2724de5dbc9bb968e71f86e1e86823ec93adde0b4",
+      "practicum-8c-099": "2e2306d1741994a290ad190d4067154cb5e66526bb8d5ab81c604eabcdceb322",
+      "practicum-8c-100": "280e3c4bd11065a8ed984d59cd0f09b61c9ae4ec4a788e64cb779e8f0819ab25"
+    },
+    "ar": {
+      "practicum-8c-001": "9114004d99f29eb85d6877c5ca83e65125d149222da0e0e42726785287061e34",
+      "practicum-8c-002": "c2ff4a2ada714c29b3412315f47c067cc19fda5a291e2ac07df4f4df5bf2144f",
+      "practicum-8c-003": "2e4a2a28d2d16d7cc27c6fbc48905411212c741ae77691fe13dd1b8f43d22b7a",
+      "practicum-8c-004": "ecb263ce190149bd0c6528da7c46da9897faf027448a624708add34acf7eadd1",
+      "practicum-8c-005": "bcc945df209648c5a9b50e52ceb0651dfb458a5da43b533b6328ea8954bf8341",
+      "practicum-8c-006": "7c25da8aa7d3b7a21718138331e0412d31fe5fa136dac5fcc70239dd0fbfa779",
+      "practicum-8c-007": "7cf850459c2c47f8508a75b0d5c2c56b09dc31cffecec6d984b181ffe534f422",
+      "practicum-8c-008": "71bfa8f300be316379dac406d73ca2b46b2036eb5bbf8b3582d04961a1d2d3ad",
+      "practicum-8c-009": "521826965c7736c9c6aa42d3de7bfb79c987e663ca7eab3f00b497b173465ee9",
+      "practicum-8c-010": "5e18a2ce6417b449c2cdebd7d84abff87df4bb66030b155069566dd027ecab01",
+      "practicum-8c-011": "041932e4014999781c9f058c7f28ef20968f5030252b7b10da0b59fd41b2fbca",
+      "practicum-8c-012": "4689d6ddc1467ed47c8e8786a870a4c43337b0c1b7da62e94170ed076719caf4",
+      "practicum-8c-013": "6f065eebd1cf0742498b84dd409187f426d3c0064ef5f10b24bf24808ae6d8e4",
+      "practicum-8c-014": "6723aa0844b4d4a12517a60f4c477cb71f3f57182d3f3b4a58763ab433b51fab",
+      "practicum-8c-015": "4f2c5dfed42a6e16d874b835f7145d7c11e7000d11c0ccc115c72e24606eefc3",
+      "practicum-8c-016": "0a334489a7d53550ee50f493c638df91550cb7b1f0b8ca04b4a23ab92aa28a66",
+      "practicum-8c-017": "a5978e9c36a4b5338bde369918b9fc6e14c9da72c111e949c8e46f8ed7afda15",
+      "practicum-8c-018": "bd60a6c6da3cb8bdaa460c27fe035fb48d8926d72e90556ffb7b86c40a4cf19c",
+      "practicum-8c-019": "b6dd73a698eb851fbe009a74e14e072484f3d9b6a2a37cec9709f891fd5aaf38",
+      "practicum-8c-020": "7458166542885cae5925d6f2d0aa7eb716a0df47397d7b3dcfd0b8b9854f3d46",
+      "practicum-8c-021": "868d5aea0fd6d7a5296acbe5b85f0933cd4f4c5198af8a7d2fa402ba7691d4cc",
+      "practicum-8c-022": "e2b56af0a3592492f630b8c165e7f179c51a90eaa65ef41faa159ff2e0060796",
+      "practicum-8c-023": "ce0d519e92455b52e2c039694a660f5804a36cf90eff00c18ed25d639bf79e9f",
+      "practicum-8c-024": "8f2724c0b907947a9f8623bbba540b94c39d4d81978958c7e04e1f8cd6e2a3e9",
+      "practicum-8c-025": "96640c6e9489884e568182c92823c0e8672d74404ceb1e5a2291c8631ad95ef8",
+      "practicum-8c-026": "e6ed1cc9cd90faed636f724eee9394d60dddb458fd603c89cf413f3510a214d1",
+      "practicum-8c-027": "78338db66b0f656267951ad6c94eec146714007dd071e1b9a5ab226b947e10d1",
+      "practicum-8c-028": "5e69075f79a29231755470d5d902c3e7551fffb530d23555cb5c49f7f9800a03",
+      "practicum-8c-029": "862af03874e9f9073de70652159e4e7c45f490854178b0aa97275254f5e25ea8",
+      "practicum-8c-030": "8858b5f71df89a92f62e7169db9db1ab8582147457d55dcd6fb50d7ce6114950",
+      "practicum-8c-031": "b73219347127a2aa7c2aa0d199e30b9cf0a3bb34565b8ad5a953e0d65b129c68",
+      "practicum-8c-032": "7ccc3c77349589aabfd310a0c9d8a182d7cd7cc80d4e8c6b086f49fb5911e4ac",
+      "practicum-8c-033": "07c01e6edf399bc62d89e3bb3d177ca1728745d945809034d3cd99fea61635f0",
+      "practicum-8c-034": "e658174a009dc1e6bcfc64f38c00ac36e7fe59c78ca4a5100e7d09089be423e2",
+      "practicum-8c-035": "b6cd46f26c918b23cbdc1054f899b72591ca479879e7cd618d4a84a640ab68fb",
+      "practicum-8c-036": "f98683820422d1a4d40c170449b517d6a00235a4bc6fa4ee7bec236ea6211dc2",
+      "practicum-8c-037": "53e0468abc8066c59d6bc55cb6fb5caae737d707a8fc636d0877f6204cabeb48",
+      "practicum-8c-038": "ab224e1ee5d0f0a9d87916f79294919ae77a080dab6a59ee4ff7ea813665d11d",
+      "practicum-8c-039": "abced9018d9524679d074c51dcbd0b0bf83b55d193d0224ab7495348b34b2c73",
+      "practicum-8c-040": "1c526479e1cb552544627cb26ba6f850437ac4bb12f2a83473ede2c094a8acd0",
+      "practicum-8c-041": "62126c3d09026b7512fc36967eeb071b284e2be0ec246d9b13dc26dabcc2e89d",
+      "practicum-8c-042": "917ce2242e11eb78aed63b550eea59032d02373444d2a0dc25870b577a48399a",
+      "practicum-8c-043": "f9a32fed3c42189a4c98d34c30e5ce39526d6fcfb62d039e65ed0a60706f9523",
+      "practicum-8c-044": "a4d147630e5214f3cd747c52353f2533142e09dffa91965f29be9c9156302688",
+      "practicum-8c-045": "29a54dfe8cf5783ff1f7e62d9bc51c59a7436e050df833cf0256e8bf1271ede6",
+      "practicum-8c-046": "c2d2272c209480c33ec3b1d139bee8cbdcf8fc2cab2cf47a9fea59eb62f2f80c",
+      "practicum-8c-047": "f9b7acbb7c0ad0da97bf2e714d22fd8c6df821e998dc4827695d0817aaa36700",
+      "practicum-8c-048": "3902a5629e2b64d76e7e196f36db690bd630bbf52ca95bd04f6452d7265b7df7",
+      "practicum-8c-049": "5c2187d2669dd9515121801427995dd2bfc36ad97706c42f253c16e3d65bd262",
+      "practicum-8c-050": "0b74e606463f8fa2bcac1f34418137aa827f0e92ff0e02d91a9fd94155c587f5",
+      "practicum-8c-051": "bf37ca11b88d881177b3e6f6e50b9f2cb49289b9aceef9552cb103530d8c45a0",
+      "practicum-8c-052": "eaa01d031b8f7f19bec40b523b45c6d426c89493d7195d40612546528cc2cc0a",
+      "practicum-8c-053": "f804bb7ac4f6d87ab18959ee89b231cb4921b447208fe1adb872ab0499e4ac89",
+      "practicum-8c-054": "30f10b46c8ca8083ce41520eb5fc9d9c17584f7ee9497ddf1f7eddf5f66a882a",
+      "practicum-8c-055": "f9b5afe965b4631e752d7711a00782684d7c302daa91a17acfe5c825826edd69",
+      "practicum-8c-056": "c3e792b2cb495de992db68a3a633d16d50e2c0c0931bfbfb61c3c86536061407",
+      "practicum-8c-057": "757e805ce91d888b23664815285e847b4056721e3119634bef7b7f0bdf425873",
+      "practicum-8c-058": "b79ff1ab6030402d887180f42746e4e6011d341c0c8581a99eca88b2ee0a6e4f",
+      "practicum-8c-059": "ed1043f9b15a5af5c37760dbf5e4b27d5a90de94da2ab634d8192bd0f7c13977",
+      "practicum-8c-060": "99f108933b0945da2ddf02775f491b3d8823c3d227d8feec31b9b8a9ff78c68d",
+      "practicum-8c-061": "bc78d3dd18e2ec22452ca65f2eda0564da58707b0088555b233e7dcad7f979ed",
+      "practicum-8c-062": "5c2f6b1449ff782d31e55e6cb134566cb14ee819567a6efa3fdab2ecedf1e0d7",
+      "practicum-8c-063": "039f19935da52c17d2ad654f4cfd573a321a12ace0cddbd9137cbccc4cfac05c",
+      "practicum-8c-064": "e1d7ace0a03c626a96a77031e5d66efb14337a81b67a67873972fb57c345894b",
+      "practicum-8c-065": "c25cfb86d74ff0ff8d3fe25c7ff9c3455ba850b331606f68c772df4b00bd3d3a",
+      "practicum-8c-066": "037cb22e25ba6d90bd808d2b2edee8b60c3ef9c7525ef3d4b4dacc2f73ce726d",
+      "practicum-8c-067": "8d0663e39df3bd21c124d44355600a85552ad27ee0e8e2087d8e9a3d9916aef1",
+      "practicum-8c-068": "7bf4350537a8ba6629d4da9af2119f6290fbe4940ac825ebf52fd35cc6a7c22a",
+      "practicum-8c-069": "c5f2f5646dbee18a3219a39343e4a0c3379fe5bc200443854fffced3cb8f2395",
+      "practicum-8c-070": "14ea8d62c7b3c94dc135722a0d1243261dd5cf84dcc5a024992857a43d05b7f9",
+      "practicum-8c-071": "a51f9569a558b9252d0321d9e6866a867f6ce29b0de583620704c1969731d64b",
+      "practicum-8c-072": "aa0145be95ba7fc17b618147a825af059c9054984b6056f87baadc36b0385057",
+      "practicum-8c-073": "ece05233b1ea47645cb616f591afa0d9538a018ebfaa85fb4b81bacbed5741d5",
+      "practicum-8c-074": "daf72ddfe38e4e578e32b7fa07b7753b3750904afab792890e2e6cedc446da26",
+      "practicum-8c-075": "7d9c5ea2f7324035604c9049e2838fdc94e2cdd531906d3b8f98123455971d96",
+      "practicum-8c-076": "632507a8b042ccd76ca4b813926b2622433e175b05f7dcc3e6e37900238615da",
+      "practicum-8c-077": "2570d0923d333047d095cb9a3cd77606be4161772789f50c52481ff896247a94",
+      "practicum-8c-078": "6418bc848aad8921203f835b6cdfa0076ff654dc8e1b27b855a86350356cdd8f",
+      "practicum-8c-079": "43cb64f6bf04e3099fa44674425093ceac875b48f765d9a3796578e5e9471136",
+      "practicum-8c-080": "9f469eb609681daebc6e2938e92422bcba8b9e87bee126780f7278a385517bf0",
+      "practicum-8c-081": "a7dfb174b343a6d3b9dbec2b785455179e5e2d6af8d44e157660d8105df32b53",
+      "practicum-8c-082": "fd7516f662d1729a421f80bf8c47627a2601a2eb86974aaf3d27acdcdb9fef84",
+      "practicum-8c-083": "cab93b4a5903ccb58453c35222b21a118816e26967bc37314b01dcac19ccc7f1",
+      "practicum-8c-084": "76f8fe3749b317bd24ecdd7a349379f639d997ddc296a9ad8cc69ed48e750361",
+      "practicum-8c-085": "b062a18b1e16fd651d67825e6a44fe94e8459ea374d6ad2f6cb9cffaf2bd7e38",
+      "practicum-8c-086": "4d9119b34be941b6cb87cd8553ef0a334005d79831d72377b214cb09dcf89413",
+      "practicum-8c-087": "1a31386fd8fbb318849c790f17f4b6579ce8658a379412b64efa28dc20dd4c22",
+      "practicum-8c-088": "a3cc395dabdc0b2bfe042f2741e17f734bbbac0ae1140c4420f872ef076b5e0a",
+      "practicum-8c-089": "9a555d8205d0488d35d9f0f6308301ac7a3f906c88a5aab7a26adc33d81a349b",
+      "practicum-8c-090": "b765f3916cdec613c43e201025a8615d5b13f62826728efc1df6f0079d934a97",
+      "practicum-8c-091": "4f46ebf27d23f1e82e77e1b548d4f7b54a027b5c262a3907a138535db3f1ba0d",
+      "practicum-8c-092": "11b72ffa65f1f0b4267c7e8a819a94196324e218a4aed1d9624d8975538dcc33",
+      "practicum-8c-093": "1e2e11220021a68608b7314b4758917c6cd0531138e218c9c9dd9a2c63ce577e",
+      "practicum-8c-094": "7538a1e9c77453410f9c253a6a8d7f7204a181d8b2261c1ea710963e8ec7e33c",
+      "practicum-8c-095": "53ae40187f94082f863dd3ff240dedb5df38da19e79a7765f239de4c10b70400",
+      "practicum-8c-096": "586deae481649e76c03af1605f59b365f4cde1afae3ea693a44b5bd8fffa7848",
+      "practicum-8c-097": "fbea0a3aaf261b09d5a5dcb7ec5aaea2421a519cfb304e51bb497cac9c8ec319",
+      "practicum-8c-098": "c0717ca56352edfbfbbfc47e2ad3839b697ca324c03002e782c3cc168ae7dbe2",
+      "practicum-8c-099": "eccaf7fb4b7c06c94238b1de5880afd2ffbff6dfddd0dec7d76cd0a561a9f7f2",
+      "practicum-8c-100": "95a9f4720ac80546e8adf8188497a5be59d28f18baeb00ae3318fdcd19fc49d7"
+    }
+  },
+  "distribution": {
+    "single/docx": 13,
+    "table/pdf": 16,
+    "columns/docx": 18,
+    "single/pdf": 15,
+    "columns/pdf": 10,
+    "scan/pdf": 6,
+    "sparse/pdf": 6,
+    "table/docx": 12,
+    "sparse/docx": 4
+  },
+  "positions": [
+    {
+      "position_id": "voice",
+      "title": "Artificial intelligence for call routing",
+      "description": "الذكاء الاصطناعي لتوجيه المكالمات",
+      "target_majors": [
+        "Artificial Intelligence",
+        "Machine Learning"
+      ],
+      "required_skills": [
+        "Python",
+        "NLP",
+        "PyTorch"
+      ],
+      "preferred_skills": [
+        "Transformers",
+        "Whisper"
+      ],
+      "min_seats": 1,
+      "max_seats": 2,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 78,
+        "min_year_of_study": 3,
+        "required_majors": [
+          "Artificial Intelligence",
+          "Machine Learning"
+        ],
+        "must_have_keywords": [
+          "Python"
+        ],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "load",
+      "title": "Machine learning for traffic forecasting",
+      "description": "تعلم الآلة لتوقع حركة الاتصالات",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "Python",
+        "scikit-learn",
+        "Time series"
+      ],
+      "preferred_skills": [
+        "XGBoost",
+        "NumPy"
+      ],
+      "min_seats": 1,
+      "max_seats": 2,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 74,
+        "min_year_of_study": 3,
+        "required_majors": [],
+        "must_have_keywords": [
+          "Python"
+        ],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "risk",
+      "title": "Data science for subscriber retention",
+      "description": "علم البيانات للاحتفاظ بالمشتركين",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "Python",
+        "Statistics",
+        "SQL"
+      ],
+      "preferred_skills": [
+        "Pandas",
+        "R"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 72,
+        "min_year_of_study": 3,
+        "required_majors": [],
+        "must_have_keywords": [
+          "Python"
+        ],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "insight",
+      "title": "Business intelligence and sales analytics",
+      "description": "ذكاء الأعمال وتحليلات المبيعات",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "SQL",
+        "Power BI",
+        "Excel"
+      ],
+      "preferred_skills": [
+        "DAX",
+        "Tableau"
+      ],
+      "min_seats": 1,
+      "max_seats": 4,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 65,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "tools",
+      "title": "Software engineering for field utilities",
+      "description": "هندسة البرمجيات للأدوات الميدانية",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "C++",
+        "Git",
+        "OOP"
+      ],
+      "preferred_skills": [
+        "Qt",
+        "C#"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 65,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "orders",
+      "title": "Backend service activation",
+      "description": "تفعيل الخدمات في الأنظمة الخلفية",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "REST",
+        "SQL",
+        "Java"
+      ],
+      "preferred_skills": [
+        "Spring Boot",
+        "Redis"
+      ],
+      "min_seats": 1,
+      "max_seats": 4,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 68,
+        "min_year_of_study": 3,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": true,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "portal",
+      "title": "Frontend self service portal",
+      "description": "الواجهات الأمامية لبوابة الخدمة الذاتية",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "JavaScript",
+        "CSS",
+        "HTML"
+      ],
+      "preferred_skills": [
+        "React",
+        "Vue"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 65,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [
+          "JavaScript"
+        ],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "handset",
+      "title": "Mobile apps for subscribers",
+      "description": "تطبيقات الهاتف للمشتركين",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "Android",
+        "Kotlin",
+        "Flutter"
+      ],
+      "preferred_skills": [
+        "Swift",
+        "Firebase"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 67,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "rf",
+      "title": "Telecommunications radio planning",
+      "description": "التخطيط الراديوي للاتصالات",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "LTE",
+        "RF",
+        "MATLAB"
+      ],
+      "preferred_skills": [
+        "QGIS",
+        "5G"
+      ],
+      "min_seats": 1,
+      "max_seats": 4,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 64,
+        "min_year_of_study": 3,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": true,
+        "allowed_cities": [
+          "damascus",
+          "aleppo",
+          "homs",
+          "latakia"
+        ]
+      }
+    },
+    {
+      "position_id": "ip",
+      "title": "Network engineering and transport",
+      "description": "هندسة الشبكات والنقل",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "TCP/IP",
+        "Cisco",
+        "Routing"
+      ],
+      "preferred_skills": [
+        "OSPF",
+        "Wireshark"
+      ],
+      "min_seats": 1,
+      "max_seats": 4,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 66,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": [
+          "damascus",
+          "aleppo",
+          "homs",
+          "latakia"
+        ]
+      }
+    },
+    {
+      "position_id": "soc",
+      "title": "Cybersecurity operations",
+      "description": "عمليات الأمن السيبراني",
+      "target_majors": [
+        "Information Technology"
+      ],
+      "required_skills": [
+        "Linux",
+        "SIEM",
+        "Wireshark"
+      ],
+      "preferred_skills": [
+        "Splunk",
+        "Python"
+      ],
+      "min_seats": 1,
+      "max_seats": 2,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 72,
+        "min_year_of_study": 3,
+        "required_majors": [
+          "Information Technology"
+        ],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": true,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "store",
+      "title": "Database administration",
+      "description": "إدارة قواعد البيانات",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "SQL",
+        "PostgreSQL",
+        "Linux"
+      ],
+      "preferred_skills": [
+        "Oracle",
+        "Backup"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 70,
+        "min_year_of_study": 3,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": true,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "release",
+      "title": "DevOps delivery pipelines",
+      "description": "مسارات تسليم البرمجيات في التطوير والعمليات",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "Git",
+        "Docker",
+        "CI/CD"
+      ],
+      "preferred_skills": [
+        "Jenkins",
+        "Ansible"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 68,
+        "min_year_of_study": 3,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "host",
+      "title": "Cloud infrastructure",
+      "description": "البنية التحتية السحابية",
+      "target_majors": [
+        "Information Technology"
+      ],
+      "required_skills": [
+        "Linux",
+        "Terraform",
+        "AWS"
+      ],
+      "preferred_skills": [
+        "Kubernetes",
+        "OpenStack"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 68,
+        "min_year_of_study": 3,
+        "required_majors": [
+          "Information Technology"
+        ],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "test",
+      "title": "Quality assurance for billing",
+      "description": "ضمان جودة الفوترة",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "Testing",
+        "SQL",
+        "Postman"
+      ],
+      "preferred_skills": [
+        "Selenium",
+        "JUnit"
+      ],
+      "min_seats": 1,
+      "max_seats": 4,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 62,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "flow",
+      "title": "Information systems analysis",
+      "description": "تحليل نظم المعلومات",
+      "target_majors": [
+        "Information Technology"
+      ],
+      "required_skills": [
+        "BPMN",
+        "UML",
+        "SQL"
+      ],
+      "preferred_skills": [
+        "ERP",
+        "Jira"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 65,
+        "min_year_of_study": 2,
+        "required_majors": [
+          "Information Technology"
+        ],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "desk",
+      "title": "Technical support for branches",
+      "description": "الدعم الفني للفروع",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "Windows",
+        "Networking",
+        "Troubleshooting"
+      ],
+      "preferred_skills": [
+        "Linux",
+        "ITIL"
+      ],
+      "min_seats": 1,
+      "max_seats": 4,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 60,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": [
+          "damascus",
+          "aleppo",
+          "homs",
+          "latakia"
+        ]
+      }
+    },
+    {
+      "position_id": "map",
+      "title": "Geospatial coverage analysis",
+      "description": "التحليل الجغرافي المكاني للتغطية",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "QGIS",
+        "GIS",
+        "SQL"
+      ],
+      "preferred_skills": [
+        "PostGIS",
+        "RF"
+      ],
+      "min_seats": 1,
+      "max_seats": 2,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 65,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "feed",
+      "title": "Data engineering for usage events",
+      "description": "هندسة البيانات لأحداث الاستخدام",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "Python",
+        "SQL",
+        "ETL"
+      ],
+      "preferred_skills": [
+        "Spark",
+        "Kafka"
+      ],
+      "min_seats": 1,
+      "max_seats": 3,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 68,
+        "min_year_of_study": 3,
+        "required_majors": [],
+        "must_have_keywords": [
+          "Python"
+        ],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    },
+    {
+      "position_id": "design",
+      "title": "User experience and accessibility",
+      "description": "تجربة المستخدم وإمكانية الوصول",
+      "target_majors": [
+        "Computer Science"
+      ],
+      "required_skills": [
+        "Figma",
+        "Prototyping",
+        "UX"
+      ],
+      "preferred_skills": [
+        "CSS",
+        "Accessibility"
+      ],
+      "min_seats": 1,
+      "max_seats": 2,
+      "accepted_majors": [],
+      "constraints": {
+        "min_gpa": 60,
+        "min_year_of_study": 2,
+        "required_majors": [],
+        "must_have_keywords": [],
+        "requires_full_time_commitment": false,
+        "allowed_cities": []
+      }
+    }
+  ],
+  "dimensions": 1024,
+  "phase8b": {
+    "source_sha256": "be32f6f9d8a7f93494c77e7ab6b8c3b7a1e613e144a6e613ab66cffbb5399f45",
+    "labels": "synthetic-v2, no independent HR labels",
+    "groups": {
+      "development": [
+        "billing",
+        "inventory",
+        "routing",
+        "training",
+        "energy",
+        "traffic"
+      ]
+    },
+    "dependencies": {
+      "PyMuPDF": "2.3",
+      "PyMuPDF4LLM": "2.3",
+      "python-docx": "1.2.0",
+      "numpy": "2.5.5",
+      "ortools": "9.15.6755",
+      "sentence-transformers": "6.3.0"
+    },
+    "control": {
+      "weights": {
+        "skills_semantic": 0.35,
+        "academic_semantic": 0.15,
+        "practical_semantic": 0.2,
+        "required_skills_lexical": 0.2,
+        "preferred_skills_lexical": 0.1
+      },
+      "threshold": 0.45
+    },
+    "cohort_sha256": "8346cb80422924012612c8d5452c71e0554ea39dfa2e5986309dc27737e49a09",
+    "scoring": "experiment",
+    "weights": {
+      "skills_semantic": 0.25,
+      "academic_semantic": 0.15,
+      "practical_semantic": 0.3,
+      "required_skills_lexical": 0.2,
+      "preferred_skills_lexical": 0.1
+    },
+    "threshold": 0.425,
+    "policy": "shadow-v2",
+    "registry": "test-v1",
+    "registry_sha256": "5c1cd4d9ea055c928593b8120471a99d7b480e037f6beb8dc61fae2448a0045c",
+    "model": "BAAI/bge-m3",
+    "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "suggestion_preprocessing": "qualification-v1",
+    "extractor": "fallback_heuristic",
+    "minimum_characters": 80,
+    "max_markdown_characters": 100000,
+    "purpose": "Independent evaluation only. No runtime authorization.",
+    "development_variant": "aligned",
+    "role_descriptions": "Use the same bilingual titles as the paired probes. Rebuild position practical vectors with the existing composer.",
+    "weights_sha256": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+    "diagnostics_sha256": {
+      "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "comparison.py": "bf4587733937174cace657697ce0a8f75d113a5d707333db327426099531bf38",
+      "evidence.py": "58cbc18a77e32a7f257082a24988faf084996bf23af240635ffb7a5a1c2451c0",
+      "inputs.py": "c6b436bfc20b0afe032d6d160a3fa68e9605a1312da0916013beccb006ef524e",
+      "run.py": "15d9f2d1400fa61ccbf467d9f5a7fe40763b47c6c6328a8916f1a92a5f99d1f0"
+    }
+  },
+  "scoring": {
+    "control": {
+      "weights": {
+        "skills_semantic": 0.35,
+        "academic_semantic": 0.15,
+        "practical_semantic": 0.2,
+        "required_skills_lexical": 0.2,
+        "preferred_skills_lexical": 0.1
+      },
+      "threshold": 0.45
+    },
+    "candidate": {
+      "weights": {
+        "skills_semantic": 0.25,
+        "academic_semantic": 0.15,
+        "practical_semantic": 0.3,
+        "required_skills_lexical": 0.2,
+        "preferred_skills_lexical": 0.1
+      },
+      "threshold": 0.425
+    }
+  },
+  "protocol": [
+    "# Phase 8C preregistration",
+    "",
+    "One fresh synthetic comparison on PR 254. The engineering question is whether the",
+    "8B choice travels to unseen project and qualification combinations. No tuning,",
+    "new rules, external calls during evaluation, reviewer observations or HR claims.",
+    "",
+    "## Evidence boundary",
+    "",
+    "A separate synthetic custodian authors the projects, equivalent wording, role",
+    "briefs, allowable placements, hard-rule outcomes, review scripts and valid",
+    "non-placements without predictions or historical misses. The evaluator handles",
+    "layout, protocol, duplicate screening, sealing and execution. Both use the same",
+    "model family of AI assistants. They are separate contexts, without independent",
+    "human adjudication. Source review covers the policy and interface. Text",
+    "equivalence remains a judgment. Check paired metadata, tools, certifications,",
+    "degree descriptions, duration and project translations before sealing.",
+    "Use one person per project, with all variants in the same group. Reject duplicate",
+    "IDs, reused family names and word-set Jaccard ≥0.85 against historical reference",
+    "cards, golden qualifications or another new person. This screen can miss paraphrases.",
+    "",
+    "Freeze code and protocol first, then commit the manifest and cohort summary alone.",
+    "Pin exact normalized DOCX bytes. For PDFs hash the page raster at 144 dpi plus",
+    "positioned words because internal resource names vary. Record actual file digests",
+    "at execution. Compare source, label, configuration, seed registry and checkpoint",
+    "hashes and verify a local two-text inference probe. Reserve the entire archive",
+    "exclusively before encoding the roles. A technical interruption before observable",
+    "outcomes requires a documented recovery. Any subsequent defect leaves affected",
+    "groups exposed. Never use these groups again as fresh evidence.",
+    "",
+    "## Design",
+    "",
+    "Use only the two scoring configurations in the manifest, with inclusive gates.",
+    "Both receive the same title in English and its Arabic equivalent as the description,",
+    "target majors as in 8B, the existing three facet composers, identical metadata,",
+    "documents, registry, strict review decisions and seat pools. The control represents",
+    "production scoring on these inputs. It does not estimate deployed performance.",
+    "No suggestions, overrides or unreviewed shortcut. Cache exact ordered batches",
+    "in memory only, scoped to role, representation and model revision.",
+    "",
+    "Use structured truth and actual ingestion separately for the primary 40/30/30",
+    "pool and for complete English and Arabic pools. These are six separate pools of",
+    "the same people. Never combine competitors across languages. Use the existing",
+    "ingest handler, isolated conversion, scrubbing, fallback extraction and real BGE",
+    "vectors. OCR referrals remain unprocessed. Solve each pool with listed seat",
+    "limits and soft minima, then independently with a seat per assessed person at",
+    "every role and zero minima to remove competition and fill incentives.",
+    "Require OPTIMAL and one explained outcome per assessed person. Audit limited",
+    "allocations by expanding roles into slots with the same integer score and",
+    "minimum-fill bonus. Forbid each person's observed choice in turn on the fixed",
+    "matrix to identify equal optima. Check rounded best-score ties with ample seats.",
+    "An equally acceptable role and an equal solver optimum are different findings.",
+    "",
+    "## Measures and decisions",
+    "",
+    "- Primary endpoints are filtered top-1 and top-3 hits and limited acceptable",
+    "  placements among assigned on the original language mix of documents. Show",
+    "  every original language subgroup. Repeat separately for paired pools. Require",
+    "  ≥85%, ≥95% and ≥85% respectively. Treat raw ranks, structured paths and ample",
+    "  seats as diagnostics. Keep every failure visible.",
+    "- Rank all reviewed eligible roles in scorer order, then retain scores at least",
+    "  the frozen threshold. Among processed reference-placeable people, a hit means",
+    "  any acceptable role in the first k. Reciprocal rank uses the first acceptable",
+    "  role across the entire list, zero if absent. Empty lists count as misses.",
+    "  Count empty recommendations among all assessed and separately among rankable",
+    "  people, removed correct options among eligible acceptable edges, and people",
+    "  losing their last correct option among those with one before filtering.",
+    "- Report approvals against expected review or failure, hard and terminology-only",
+    "  exclusions against expected passes or reviews, alias matches over labelled",
+    "  alias opportunities and unknown reviews on actionable terminology cases.",
+    "  Compare each rule and pair to the reference and final permissions to the",
+    "  scripted admissible set. Count applicants, pairs and rules needing review",
+    "  before decisions per assessed population, including reasons. Track subsequent",
+    "  placement warning flags separately. No estimates of time, cost or acceptance.",
+    "- Ingestion denominators include every file. Exact list or string equality per",
+    "  present field, including losses on scans, with missing and changed fields",
+    "  separate. Invented fields use absent fields on completed records. The six",
+    "  substantive fields exclude derived completeness. Count scan referrals,",
+    "  failures and agreement with expected status.",
+    "- Placement precision includes all assignments. Coverage counts placements of",
+    "  placeable people over all placeable, including scans. Also report acceptable",
+    "  placements on that denominator, assignment rate across all, correct absences",
+    "  among non-placeable, and mutually exclusive unassigned causes for both all and",
+    "  placeable. Deficits and solver properties apply to the shared pool only.",
+    "  Compare candidate minus control. No HR materiality rule exists.",
+    "- For comparable English minus Arabic accuracy use identical people rankable",
+    "  on both paths of a language pair. Apply the absolute five percentage point",
+    "  ceiling to both filtered hit gaps. Also show placement precision, coverage,",
+    "  directional successes, first-choice agreement and top-three Jaccard on",
+    "  nonempty unions, joint absence separately, reviewed eligibility XOR over",
+    "  jointly assessed edges, absolute score differences and cutoff XOR over jointly",
+    "  eligible edges. Compare assignment status and position across all people and",
+    "  role changes among joint placements. Separate differences that persist with",
+    "  ample seats from those seen only with competition or soft minima.",
+    "- Any hidden actionable rule, silent terminology exclusion, mandatory bypass,",
+    "  ordinary pending or failed assignment, duplicate or seat overflow vetoes",
+    "  safety. Require all approved alias directions in regression. Keep runtime",
+    "  safeguards and defaults. Missing operational evidence blocks release.",
+    "",
+    "## Uncertainty",
+    "",
+    "Rate arrays give numerator, denominator and Wilson 95% limits as proportions.",
+    "Means use sum, count and applicant bootstrap limits. Null denotes no denominator.",
+    "For paired binary differences subtract simultaneous 97.5% exact binomial limits",
+    "on the two discordant proportions (Bonferroni). For placement precision with",
+    "changing denominators resample whole people together, omitting undefined draws.",
+    "Use 4,000 percentile draws with seed 815. Difference arrays give signed point,",
+    "lower and upper in percentage points. Treat a passing point as statistically",
+    "supported within this exercise only if its entire interval clears the criterion.",
+    "Repeated templates, correlated edges, shared seats and selection of synthetic",
+    "scenarios limit inference. Resampling describes the realized outcomes without",
+    "solving new pools. No adjustment for multiple exploratory subgroups, no",
+    "population-level fairness or release inference."
+  ]
+}
