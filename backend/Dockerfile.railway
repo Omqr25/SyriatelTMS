@@ -48,4 +48,4 @@ EXPOSE 8080
 ENTRYPOINT ["docker-entrypoint.sh"]
 
 # CMD ["sh", "-c", "php artisan serve --host=0.0.0.0 --port=${PORT:-8080}"]
-CMD ["sh", "-c", "php artisan schedule:work & php artisan queue:work database --queue=default --sleep=10 --tries=3 --timeout=60 & php artisan queue:work matching --queue=matching --sleep=5 --tries=3 --timeout=${MATCHING_RUN_TIMEOUT:-1800} & exec php artisan serve --host=0.0.0.0 --port=${PORT:-8080}"]
+CMD ["sh", "-c", "php artisan schedule:work & php artisan queue:work database --queue=default --sleep=10 --tries=3 --timeout=60 & php artisan queue:work matching --queue=matching --sleep=5 --tries=3 --timeout=${MATCHING_RUN_TIMEOUT:-1800} & php artisan queue:work applicant_exports --queue=applicant-exports-excel,applicant-exports --sleep=3 --tries=1 --timeout=1800 & php artisan certificates:work & exec php artisan serve --host=0.0.0.0 --port=${PORT:-8080}"]
