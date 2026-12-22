@@ -49,11 +49,11 @@ function clickedTab(name) {
 beforeEach(async () => {
   vi.resetAllMocks();
   await i18n.changeLanguage("en");
-  getAttendance.mockImplementation(async (path) => {
+  getAttendance.mockImplementation(async (path, query) => {
     if (path === "attendance/options") return { data: { programs: [{ id: 19, name: "Test program" }], supervisors: [] } };
     if (path === "hr/current/attendance/options") return { data: { programs: [], supervisors: [{ id: 19, name: "Test supervisor" }] } };
     if (["attendance/absences", "hr/current/attendance/absences"].includes(path)) return packet([absence], { counts });
-    if (path === "hr/current/attendance/summary") return packet([zero], null, 1, 2);
+    if (path === "hr/current/attendance/summary") return packet([zero], null, Number(new URLSearchParams(query).get("page") ?? 1), 2);
     if (path === "hr/current/attendance/trainees/42") return { data: zero };
     if (path === "hr/current/attendance/leaves") return packet([{ ...leave, status: "accepted" }]);
     if (path === "vacation_request/listForTrainer") return packet([leave]);
@@ -93,6 +93,7 @@ test("HR sees only read actions and loads an individual trainee's accepted-leave
   fireEvent.change(screen.getByLabelText("Record Type"), { target: { value: "leave" } });
   fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-11-27" } });
   fireEvent.click(screen.getByRole("button", { name: "Total recorded absences" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "2" }).disabled).toBe(false));
   fireEvent.click(screen.getByRole("button", { name: "2" }));
   await waitFor(() => expect(getAttendance.mock.calls.some(([path, query]) => path === "hr/current/attendance/summary"
     && !new URLSearchParams(query).has("program_id")
@@ -323,4 +324,59 @@ test.each(["Request leave", "Edit request"])("%s allows the same 2,000-character
     fireEvent.change(reason, { target: { value } });
     expect(reason.value).toBe(value);
   }
+});
+
+test.each([
+  ["en", "absence", "attendance/absences", "lucide-chevron-right"],
+  ["ar", "absence", "attendance/absences", "lucide-chevron-left"],
+  ["en", "leave", "vacation_request/listForTrainer", "lucide-chevron-right"],
+  ["ar", "leave", "vacation_request/listForTrainer", "lucide-chevron-left"],
+  ["en", "records", "attendance/trainees", "lucide-chevron-right"],
+  ["ar", "records", "attendance/trainees", "lucide-chevron-left"],
+])("paginates filtered supervisor results in %s for %s", async (locale, tab, endpoint, nextIcon) => {
+  await i18n.changeLanguage(locale);
+  const existing = getAttendance.getMockImplementation();
+  getAttendance.mockImplementation(async (path, query) => {
+    if (path !== endpoint) return existing(path, query);
+    const params = new URLSearchParams(query);
+    const page = Number(params.get("page") ?? 1);
+    const filtered = params.has("search") || !params.has("program_id");
+    const rows = Array.from({ length: filtered || page === 2 ? 2 : 10 }, (_, index) => {
+      const id = (page - 1) * 10 + index + 1;
+      const name = `Result ${id}`;
+      if (tab === "records") return { ...zero, id, name };
+      if (tab === "absence") return { ...absence, id, trainee_name: name };
+      return { ...leave, id, trainee: { ...leave.trainee, name } };
+    });
+    return { data: rows, meta: {
+      current_page: page, per_page: 10, total: filtered ? 2 : 12,
+      last_page: filtered ? 1 : 2, total_pages: filtered ? 1 : 2,
+    } };
+  });
+
+  mount("SUPERVISOR", `/attendance?tab=${tab}&program_id=19`);
+  await screen.findByText("Result 10");
+  const nav = screen.getByRole("navigation", { name: i18n.t("common:pagination.label") });
+  const next = within(nav).getByRole("button", { name: i18n.t("common:pagination.next") });
+  expect(next.querySelector(`.${nextIcon}`)).toBeTruthy();
+  fireEvent.click(next);
+  await screen.findByText("Result 12");
+  expect(screen.queryByText("Result 10")).toBeNull();
+  expect(within(nav).getByRole("button", { current: "page" }).textContent).toBe("2");
+  expect(getAttendance).toHaveBeenLastCalledWith(endpoint, "page=2&program_id=19", expect.any(AbortSignal));
+
+  const search = screen.getByRole("searchbox", { name: i18n.t("attendance:search") });
+  fireEvent.change(search, { target: { value: "filtered" } });
+  await screen.findByText("Result 1");
+  expect(getAttendance).toHaveBeenLastCalledWith(endpoint, "search=filtered&program_id=19", expect.any(AbortSignal));
+  expect(screen.queryByRole("navigation", { name: i18n.t("common:pagination.label") })).toBeNull();
+
+  fireEvent.change(search, { target: { value: "" } });
+  fireEvent.click(await screen.findByRole("button", { name: i18n.t("common:pagination.next") }));
+  await screen.findByText("Result 12");
+  fireEvent.click(screen.getByRole("button", { name: i18n.t("common:searchFilter.removeFilter", {
+    label: `${i18n.t("attendance:filter.program_id")} · Test program`,
+  }) }));
+  await screen.findByText("Result 1");
+  expect(getAttendance).toHaveBeenLastCalledWith(endpoint, "", expect.any(AbortSignal));
 });

@@ -301,18 +301,19 @@ class AttendanceHardeningTest extends TestCase
         $supervisor = $trainee->trainer->user;
         $this->actingAs($supervisor, 'api');
         foreach ([
-            '/api/v1/absence/findAll' => $absenceIds[0],
-            '/api/v1/vacation_request/listForTrainer' => end($leaveIds),
-        ] as $url => $firstId) {
+            ['/api/v1/absence/findAll', $absenceIds[0], 25],
+            ['/api/v1/attendance/absences', $absenceIds[0], 10],
+            ['/api/v1/vacation_request/listForTrainer', end($leaveIds), 10],
+        ] as [$url, $firstId, $perPage]) {
             DB::enableQueryLog();
-            $first = $this->getJson($url)->assertOk()->assertJsonCount(25, 'data')
-                ->assertJsonPath('meta.total', 28)->assertJsonPath('meta.last_page', 2)
+            $first = $this->getJson($url)->assertOk()->assertJsonCount($perPage, 'data')
+                ->assertJsonPath('meta.total', 28)->assertJsonPath('meta.last_page', (int) ceil(28 / $perPage))
                 ->assertJsonPath('data.0.id', $firstId);
             $queries = count(DB::getQueryLog());
             DB::disableQueryLog();
             DB::flushQueryLog();
             $this->assertLessThan(15, $queries);
-            $second = $this->getJson($url.'?page=2')->assertOk()->assertJsonCount(3, 'data')->assertJsonPath('meta.current_page', 2);
+            $second = $this->getJson($url.'?page=2')->assertOk()->assertJsonCount(min($perPage, 28 - $perPage), 'data')->assertJsonPath('meta.current_page', 2);
             $this->assertEmpty(array_intersect(array_column($first->json('data'), 'id'), array_column($second->json('data'), 'id')));
         }
 

@@ -10,7 +10,6 @@ import PaginatedTable from "../../../components/ui/PaginatedTable";
 import evaluationStyles from "../../../features/evaluation/Evaluation.module.css";
 import layout from "../../../components/layout/PageLayout.module.css";
 import useAssigned from "../../../hooks/SupervisorHooks/useassigned";
-import EvaluationHistory from "../../../features/evaluation/EvaluationHistory";
 import { getSupervisorEvaluationRosterApi } from "../../../Api/SupervisorApi/supervisorApi";
 import EvaluationDetailsModal from "../../hr/components/EvaluationDetailsModal";
 import Revaluation from "./Revaluation";
@@ -88,8 +87,6 @@ function EvaluationList() {
   return (
     <>
       <PaginatedTable columns={columns} rows={roster.filter((trainee) => !trainee.historical)} emptyText={t("hr:trainees.empty")} />
-      <EvaluationHistory columns={columns} rows={roster.filter((trainee) => trainee.historical && trainee.evaluation)}
-        emptyText={t("hr:trainees.empty")} />
       {selected && <EvaluationDetailsModal evaluation={selected} onClose={() => setSelected(null)} />}
     </>
   );

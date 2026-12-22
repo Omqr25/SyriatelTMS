@@ -15,6 +15,8 @@ use Illuminate\Validation\Rule;
 
 class AttendanceLists
 {
+    public const SUPERVISOR_PAGE_SIZE = 10;
+
     public static function filters(Request $request, array $sorts, array $fields = [], bool $current = false): array
     {
         return $request->validate([
@@ -91,7 +93,9 @@ class AttendanceLists
             default => null,
         };
 
-        return self::sort(self::withCounts($query), $filters, 'name', 'asc')->paginate(25)->withQueryString();
+        $pageSize = AttendanceAccess::supervisorId($user) !== null ? self::SUPERVISOR_PAGE_SIZE : 25;
+
+        return self::sort(self::withCounts($query), $filters, 'name', 'asc')->paginate($pageSize)->withQueryString();
     }
 
     public function summary(Request $request, bool $current = false)
