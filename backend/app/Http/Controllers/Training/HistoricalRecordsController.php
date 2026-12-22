@@ -78,6 +78,7 @@ final class HistoricalRecordsController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
             'date' => ['nullable', 'date_format:Y-m-d'],
             'gpa_eligibility' => ['nullable', 'in:eligible,not_eligible'],
+            'employability' => ['nullable', 'in:all,yes,no,unspecified'],
             'english_eligibility' => ['nullable', 'in:eligible,not_eligible,pending'],
             'city' => ['nullable', 'string', 'max:100'],
             'field_of_study' => ['nullable', 'string', 'max:100'],
@@ -93,6 +94,9 @@ final class HistoricalRecordsController extends Controller
             $this->filterStatus($query, $kind, $filter['status']);
         }
 
+        if ($kind === 'evaluations') {
+            $query->employability($filter['employability'] ?? null);
+        }
         if ($kind === 'applicants') {
             $query->filter(collect($filter)->only(['gpa_eligibility', 'english_eligibility', 'city', 'field_of_study', 'year_of_study'])->all());
         }
@@ -308,7 +312,8 @@ final class HistoricalRecordsController extends Controller
             ],
             'absences' => (new AbsenceResource($row))->resolve($request),
             'leave' => (new VacationRequestResource($row))->resolve($request),
-            'evaluations' => ['name' => $row->trainee?->user?->name, 'score' => $row->score, 'overall_rating' => $row->overall_rating],
+            'evaluations' => ['name' => $row->trainee?->user?->name, 'score' => $row->score, 'overall_rating' => $row->overall_rating,
+                'potential_for_hiring' => $row->potential_for_hiring],
             'announcements' => [
                 'name' => $row->title, 'audience_count' => $row->audiences_count,
                 'publisher' => $row->publisher?->name, 'department' => $row->department?->name,

@@ -307,6 +307,51 @@ class CurrentHrProgramRecordsTest extends TestCase
         $this->getJson("$url?status=unknown")->assertUnprocessable();
     }
 
+    public function test_hr_evaluation_employability_preserves_false_null_and_program_scope(): void
+    {
+        $this->travelTo(Carbon::parse('2030-07-12', 'UTC'));
+        $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api');
+        $trainer = $this->attendanceTrainee()->trainer;
+        $current = $this->program();
+        $archive = $this->program(['archived_at' => now()]);
+        $create = function (TrainingProgram $program, ?bool $answer, string $name) use ($trainer) {
+            $trainee = Trainee::factory()->for(User::factory()->state(['name' => $name]))
+                ->for($trainer)->for($trainer->department)->for(Application::factory()->forProgram($program))->create();
+
+            return Evaluation::factory()->for($trainer)->for($trainee)->create(['potential_for_hiring' => $answer]);
+        };
+
+        $live = '/api/v1/hr/current/evaluations';
+        $history = "/api/v1/hr/historical-records/{$archive->id}/evaluations";
+        $answers = ['yes' => true, 'no' => false, 'unspecified' => null];
+        foreach ([$live => $current, $history => $archive] as $path => $program) {
+            foreach ($answers as $key => $answer) {
+                $ids[$path][$key] = $create($program, $answer, "Sample $key")->id;
+            }
+        }
+
+        foreach ([$live, $history] as $path) {
+            $this->getJson($path)->assertOk()->assertJsonCount(3, 'data');
+            $this->getJson("$path?employability=all")->assertOk()->assertJsonCount(3, 'data');
+            foreach ($answers as $key => $answer) {
+                $this->getJson("$path?employability=$key")->assertOk()->assertJsonCount(1, 'data')
+                    ->assertJsonPath('data.0.id', $ids[$path][$key])
+                    ->assertJsonStructure(['data' => [['potential_for_hiring']]])
+                    ->assertJsonPath('data.0.potential_for_hiring', $answer);
+            }
+            $this->getJson("$path?employability=invalid")->assertUnprocessable();
+        }
+
+        foreach (range(1, 21) as $index) {
+            $last = $create($archive, false, "Matching $index");
+        }
+        $create($archive, true, 'Matching other');
+        $this->getJson("$history?search=Matching&employability=no&direction=asc&page=2")
+            ->assertOk()->assertJsonPath('total', 21)->assertJsonPath('current_page', 2)
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $last->id)
+            ->assertJsonPath('data.0.potential_for_hiring', false);
+    }
+
     private function program(array $overrides = []): TrainingProgram
     {
         return TrainingProgram::factory()->create($overrides + [

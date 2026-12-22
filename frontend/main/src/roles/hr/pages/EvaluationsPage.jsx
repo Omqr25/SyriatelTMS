@@ -2,6 +2,9 @@ import TableActionButton from "../../../components/ui/TableActionButton";
 import { useSearchParams } from "react-router-dom";
 import { Eye } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Field, Select } from "../../../components/ui/Field";
+import { employabilityColumn, employabilityOptions } from "../components/Employability";
+import layout from "../../../components/layout/PageLayout.module.css";
 import PaginatedTable from "../../../components/ui/PaginatedTable";
 
 import styles from "./Pages.module.css";
@@ -14,7 +17,8 @@ import EvaluationDetailsModal from "../components/EvaluationDetailsModal";
 export default function EvaluationsPage() {
   const { t } = useTranslation("hr");
 
-  const [loading, setLoading] = useState(false);
+  const [employability, setEmployability] = useState("");
+  const [loading, setLoading] = useState(true);
   const [trainees, setTrainees] = useState([]);
   const [query, setQuery] = useSearchParams();
   const recordId = query.get("record");
@@ -27,21 +31,24 @@ export default function EvaluationsPage() {
     setQuery(next, { replace: id == null });
   }
 
-  const getAllEvaluations = async () => {
-    setLoading(true);
-    try {
-      const data = await getAllEvaluationApi();
-      setTrainees(data.data);
-    } catch (error) {
-      const message = error.response?.data?.message || error.message || "";
-      toast.error(message);
-    } finally {
-      setLoading(false);
-    }
-  };
   useEffect(() => {
-    getAllEvaluations();
-  }, []);
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    getAllEvaluationApi(employability ? { employability } : {}, signal)
+      .then(({ data }) => {
+        if (!signal.aborted) setTrainees(data);
+      })
+      .catch(error => {
+        if (signal.aborted) return;
+        setTrainees([]);
+        toast.error(error.response?.data?.message || error.message || t("common:toast.error"));
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [employability, t]);
 
   const columns = [
     {
@@ -67,6 +74,7 @@ export default function EvaluationsPage() {
       header: t("evaluation:overall"),
       render: ({ overall_rating }) => <bdi>{overall_rating == null ? "—" : `${overall_rating} / 5`}</bdi>,
     },
+    employabilityColumn(t),
     {
       key: "action",
       align: "center",
@@ -79,15 +87,18 @@ export default function EvaluationsPage() {
     },
   ];
 
-  return loading ? (
-    <Loading />
-  ) : (
-    <>
+  return (
+    <div className={layout.stack}>
+      <Field label={t("evaluation:employability")}>
+        <Select value={employability} onChange={event => setEmployability(event.target.value)}>
+          <option value="">{t("common:label.all")}</option>
+          {employabilityOptions(t).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </Select>
+      </Field>
+      {loading ? <Loading /> : (
         <PaginatedTable targetId={recordId} columns={columns} rows={trainees} emptyText={t("trainees.empty")} />
-    {
-      evaluation && <EvaluationDetailsModal onClose={() => selectRecord(null)} evaluation={evaluation} />
-    }
-    </>
-    
+      )}
+      {!loading && evaluation && <EvaluationDetailsModal onClose={() => selectRecord(null)} evaluation={evaluation} />}
+    </div>
   );
 }
