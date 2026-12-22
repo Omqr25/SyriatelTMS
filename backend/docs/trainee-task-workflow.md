@@ -6,7 +6,9 @@ In **frontend/main**, sign in as a trainee and open **Training Program**. Active
 
 The task workspace shows instructions, resources, deadline, priority, assignee, progress, and optional subtasks. The **Next step** panel offers the action permitted by the backend. **Submissions & feedback** keeps each of the trainee's submissions and the corresponding supervisor feedback, newest first. Teammates cannot open task details, download evidence, read feedback or act on another trainee’s task.
 
-Supervisors may stage up to 50 tasks per phase during plan creation and add further tasks after saving. Each task can include a trainee once. The same trainee may receive multiple tasks within or across phases. The plan deadline must precede the selected cycle’s end date. Edits use the plan’s owning cycle.
+Supervisors may stage up to 50 tasks per phase during plan creation and add further tasks after saving. Each task can include a trainee once. The same trainee may receive multiple tasks within or across phases. Each supervisor can manually create one plan during training. The plan uses the current HR program’s dates. Task deadlines must fall before the start of the final training day. HR date changes leave deadlines intact. Each affected plan shows the previous and new dates until its supervisor acknowledges that revision.
+
+Before deployment, check for duplicate plans with `SELECT training_program_id, trainer_id, COUNT(*) FROM programs WHERE trainer_id IS NOT NULL GROUP BY training_program_id, trainer_id HAVING COUNT(*) > 1`. The uniqueness migration stops if duplicates exist. Review those records with their owners before retrying. The migration preserves legacy deadline values and existing IDs.
 
 Supervisors can define optional subtasks in the existing create/edit task dialog. Subtasks are a supervisor-maintained checklist, read-only for trainees; their checkmarks do not approve the overall task.
 

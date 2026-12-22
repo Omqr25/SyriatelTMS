@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Jobs\DeliverInboxPush;
 use App\Models\{Application, Department, Program, Role, Task, Trainee, Trainer, TrainingProgram, User};
-use Illuminate\Database\Events\TransactionBeginning;
-use Illuminate\Support\Facades\Event;
+use App\Services\Training\TrainingProgramService;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Bus;
 use Tests\TestCase;
@@ -38,7 +38,7 @@ class TrainingPlanValidationTest extends TestCase
         $this->actingAs($supervisor, 'api')->withHeader('X-Training-Program', (string) $this->cycle->id);
         $this->task = ['name' => 'Exercise', 'deadline' => now()->addDay()->toIso8601String(), 'priority' => 2, 'trainee_ids' => [$trainee->id]];
         $this->plan = [
-            'title' => 'Plan', 'description' => 'Training', 'deadline' => today()->addDays(7)->toDateString(),
+            'title' => 'Plan', 'description' => 'Training',
             'phases' => [['name' => 'First', 'description' => 'Practice', 'tasks' => [$this->task]]],
         ];
     }
@@ -64,49 +64,87 @@ class TrainingPlanValidationTest extends TestCase
         $this->assertDatabaseCount('tasks', 4);
     }
 
-    public function test_cycle_end_is_rechecked_inside_create_and_edit_transactions(): void
+    public function test_current_plan_is_manual_unique_and_uses_only_hr_dates(): void
     {
-        $shorten = true;
-        Event::listen(TransactionBeginning::class, function () use (&$shorten) {
-            if ($shorten) {
-                $shorten = false;
-                TrainingProgram::whereKey($this->cycle->id)->update(['end_date' => today()->addDays(6)]);
-            }
-        });
-
-        $this->postJson('/api/v1/program', $this->plan)->assertUnprocessable()->assertJsonValidationErrors('deadline');
+        $url = '/api/v1/program/ownedPrograms';
+        $this->getJson($url)->assertOk()->assertJsonPath('can_create', true)
+            ->assertJsonPath('training.id', $this->cycle->id)->assertJsonPath('data', []);
         $this->assertDatabaseCount('programs', 0);
+        $this->postJson('/api/v1/program', $this->plan + ['deadline' => today()->toDateString(),
+            'training_program_id' => 1])->assertJsonValidationErrors(['deadline', 'training_program_id']);
         $this->postJson('/api/v1/program', $this->plan)->assertOk();
         $plan = Program::sole();
-        $shorten = true;
-        $this->putJson('/api/v1/program/'.$plan->id, [
-            'title' => 'Changed', 'description' => 'Updated', 'deadline' => today()->addDays(8)->toDateString(),
-        ])->assertUnprocessable()->assertJsonValidationErrors('deadline');
-        $this->assertSame('Plan', $plan->refresh()->title);
+        $plan->update(['deadline' => today()->addDay()->toDateString()]);
+        $this->postJson('/api/v1/program', $this->plan)->assertConflict();
+        $this->getJson($url)->assertOk()->assertJsonPath('can_create', false)
+            ->assertJsonPath('data.0.id', $plan->id)
+            ->assertJsonPath('data.0.start_date', $this->cycle->start_date->toDateString())
+            ->assertJsonPath('data.0.end_date', $this->cycle->end_date->toDateString());
+        $task = Task::sole();
+        $this->putJson('/api/v1/task/tasks/'.$task->id, ['deadline' => $this->cycle->end_date->copy()->subSecond()->toIso8601String()])->assertOk();
+        $this->putJson('/api/v1/task/tasks/'.$task->id, ['deadline' => $this->cycle->end_date->toIso8601String()])->assertJsonValidationErrors('deadline');
+        $this->putJson('/api/v1/program/'.$plan->id, ['deadline' => today()->toDateString()])->assertJsonValidationErrors('deadline');
+        $this->assertSame(today()->addDay()->toDateString(), $plan->fresh()->deadline);
+        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
+        $plan->replicate()->save();
     }
 
-    public function test_create_and_edit_follow_the_owning_cycle_instead_of_open_registration(): void
+    public function test_only_training_allows_plan_access_and_draft_writes(): void
     {
-        $other = TrainingProgram::factory()->create([
-            'status' => 'Open', 'application_start_date' => today()->subDays(3), 'application_end_date' => today()->addDay(),
-            'start_date' => today()->addDays(2), 'end_date' => today()->addDays(5),
-        ]);
-        $late = ['deadline' => today()->addDays(12)->toDateString()] + $this->plan;
-        $other->update(['end_date' => today()->addDays(30)]);
-        $this->postJson('/api/v1/program', $late)->assertUnprocessable()
-            ->assertJsonPath('errors.deadline.0', __('plan_validation.cycle_end', ['date' => $late['deadline']]));
-        $other->update(['end_date' => today()->addDays(5)]);
         $this->postJson('/api/v1/program', $this->plan)->assertOk();
         $plan = Program::sole();
-        $this->assertEquals($this->cycle->id, $plan->training_program_id);
-        $url = '/api/v1/program/'.$plan->id;
-        $this->withoutHeader('X-Training-Program');
-        $fields = ['title' => 'Revised', 'description' => 'Updated'];
-        $this->putJson($url, $fields + ['deadline' => today()->addDays(8)->toDateString()])->assertOk();
-        $other->update(['end_date' => today()->addDays(30)]);
-        $this->withHeader('Accept-Language', 'ar')->putJson($url, $fields + ['deadline' => today()->addDays(13)->toDateString()])
-            ->assertUnprocessable()->assertJsonPath('errors.deadline.0', __('plan_validation.cycle_end', ['date' => $late['deadline']], 'ar'));
-        $this->assertSame(today()->addDays(8)->toDateString(), $plan->fresh()->deadline);
+        $phase = $plan->milestones()->sole();
+        foreach ([
+            ['start_date' => today()->addDays(3), 'application_end_date' => today()->addDay()],
+            ['application_start_date' => today()->addDay()],
+            ['start_date' => today(), 'archived_at' => now()],
+            ['archived_at' => null, 'drafted_at' => now()],
+            ['drafted_at' => null, 'completed_on' => today()],
+        ] as $dates) {
+            $this->cycle->forceFill($dates)->save();
+            $this->getJson('/api/v1/program/ownedPrograms')->assertOk()->assertJsonPath('training', null)
+                ->assertJsonPath('data', [])->assertJsonPath('can_create', false);
+            $this->getJson('/api/v1/program/'.$plan->id)->assertConflict();
+            $this->postJson('/api/v1/program', $this->plan)->assertConflict();
+            $this->postJson("/api/v1/task/{$phase->id}/tasks", ['trainee_ids' => []] + $this->task)->assertConflict();
+        }
+        $this->assertSame($phase->id, Task::sole()->milestone_id);
+    }
+
+    public function test_reviews_are_per_owner_and_revision_and_do_not_reschedule_tasks(): void
+    {
+        $this->postJson('/api/v1/program', $this->plan)->assertOk();
+        $plan = Program::sole();
+        $task = Task::sole();
+        $deadline = $task->deadline;
+        $owner = auth('api')->user();
+        $other = User::factory()->create();
+        $other->roles()->attach(Role::where('role', 'SUPERVISOR')->firstOrFail());
+        $trainer = Trainer::factory()->for($other)->for(Department::factory())->create();
+        $second = Program::factory()->for($trainer)->for($trainer->department)->for($this->cycle)->create();
+        $hr = User::factory()->create();
+        $change = fn ($data) => app(TrainingProgramService::class)->update($this->cycle->id,
+            $data + ['confirm_date_change' => true, 'expected_revision' => $this->cycle->refresh()->revision], $hr);
+        $old = $this->cycle->end_date->toDateString();
+        $change(['end_date' => today()->toDateString()]);
+        $url = '/api/v1/program/ownedPrograms';
+        $this->getJson($url)->assertOk()->assertJsonPath('reviews.0.previous_end', $old)
+            ->assertJsonPath('reviews.0.new_end', today()->toDateString())->assertJsonPath('reviews.0.revision', 2);
+        $this->assertTrue($task->fresh()->deadline->equalTo($deadline));
+        $change(['name' => 'New name']);
+        $change(['end_date' => $old]);
+        $this->getJson($url)->assertJsonCount(2, 'reviews');
+        $ack = "/api/v1/program/{$plan->id}/date-reviews/";
+        $this->actingAs($other, 'api')->putJson($ack.'2')->assertForbidden();
+        $this->actingAs($owner, 'api')->putJson($ack.'2')->assertOk();
+        $this->putJson($ack.'2')->assertOk();
+        $this->getJson($url)->assertJsonCount(1, 'reviews')->assertJsonPath('reviews.0.revision', 4);
+        $this->putJson($ack.'4')->assertOk();
+        $this->getJson($url)->assertJsonPath('reviews', []);
+        $this->actingAs($other, 'api')->getJson($url)->assertJsonPath('data.0.id', $second->id)->assertJsonCount(2, 'reviews');
+        $change(['start_date' => today()->toDateString()]);
+        $this->actingAs($owner, 'api')->getJson($url)->assertJsonPath('reviews.0.revision', 5);
+        $this->assertSame($task->id, Task::sole()->id);
     }
 
     public function test_required_fields_and_multibyte_capacity_on_create_and_update(): void
@@ -114,7 +152,6 @@ class TrainingPlanValidationTest extends TestCase
         $name = str_repeat('س', 100);
         $text = str_repeat('م', 1000);
         $body = ['title' => $name, 'description' => $text, 'phases' => [['name' => $name, 'description' => $text]]];
-        $body['deadline'] = $this->plan['deadline'];
         $fields = ['title', 'description', 'phases.0.name', 'phases.0.description'];
         $url = '/api/v1/program';
         foreach (['postJson', 'putJson'] as $method) {
@@ -130,7 +167,6 @@ class TrainingPlanValidationTest extends TestCase
             $phase = $plan->milestones()->sole();
             $this->assertSame([$name, $text, $name, $text], [$plan->title, $plan->description, $phase->name, $phase->description]);
             $url .= '/'.$plan->id;
-            unset($body['deadline']);
             $body['phases'][0]['id'] = $phase->id;
         }
     }
@@ -160,7 +196,7 @@ class TrainingPlanValidationTest extends TestCase
             $this->assertStringContainsString('255', $message);
             $this->assertStringNotContainsString('phases.', $message);
         }
-        $plan['phases'][0]['tasks'][1] = ['deadline' => now()->addDays(8)->toIso8601String()] + $this->task;
+        $plan['phases'][0]['tasks'][1] = ['deadline' => $this->cycle->end_date->toIso8601String()] + $this->task;
         $r = $this->postJson('/api/v1/program', $plan)->assertUnprocessable();
         $this->assertStringContainsString('Phase 1, task 2', $r->json('errors')['phases.0.tasks.1.deadline'][0]);
         $this->assertDatabaseCount('tasks', 0);

@@ -24,11 +24,27 @@ class ProgramController extends Controller
 
     public function ownedPrograms(Request $request)
     {
+        [$cycle, $plan, $reviews] = $this->programService->workspace($request->user('api'));
+
         return response()->json([
             'message' => 'Success',
-            'data' => ProgramResource::collection($this->programService->ownedPrograms($request)),
-            'can_create' => $this->programService->canCreate($request->user('api')),
-        ]);
+            'training' => $cycle ? [
+                'id' => $cycle->id,
+                'name' => $cycle->name,
+                'start_date' => $cycle->start_date->toDateString(),
+                'end_date' => $cycle->end_date->toDateString(),
+            ] : null,
+            'data' => $plan ? [ProgramResource::make($plan)] : [],
+            'can_create' => $cycle && ! $plan,
+            'reviews' => $reviews,
+        ])->header('Cache-Control', 'private, no-store');
+    }
+
+    public function reviewDates(Request $request, int $programId, int $revision)
+    {
+        $this->programService->reviewDates($request->user('api'), $programId, $revision);
+
+        return $this->success();
     }
 
     public function myProgram(Request $request)
@@ -49,13 +65,6 @@ class ProgramController extends Controller
         $program=$this->programService->update($program_id,$request->validated());
         return $this->success( ProgramResource::make($program));
 
-    }
-
-    public function delete(int $program_id)
-    {
-
-        $this->programService->delete($program_id);
-        return $this->success();
     }
 
     public function find(int $program_id)

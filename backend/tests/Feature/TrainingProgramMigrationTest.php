@@ -3,7 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Application;
+use App\Models\Department;
+use App\Models\Program;
 use App\Models\Role;
+use App\Models\Trainer;
 use App\Models\TrainingProgram;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabaseState;
@@ -33,6 +36,25 @@ class TrainingProgramMigrationTest extends TestCase
     {
         RefreshDatabaseState::$migrated = false;
         parent::tearDown();
+    }
+
+    public function test_duplicate_plan_audit_stops_without_modifying_existing_records(): void
+    {
+        $migration = require database_path('migrations/2026_12_23_000001_enforce_supervisor_plan_ownership.php');
+        $migration->down();
+        $trainer = Trainer::factory()->for(User::factory())->for(Department::factory())->create();
+        $plan = Program::factory()->for($trainer)->for($trainer->department)->for(TrainingProgram::factory())->create();
+        $copy = $plan->replicate();
+        $copy->save();
+        $before = DB::table('programs')->orderBy('id')->get();
+
+        try {
+            $migration->up();
+            $this->fail('Duplicate owners must block migration.');
+        } catch (\LogicException $e) {
+            $this->assertStringContainsString("trainer {$trainer->id}", $e->getMessage());
+        }
+        $this->assertEquals($before, DB::table('programs')->orderBy('id')->get());
     }
 
     public function test_migration_classifies_existing_evidence_and_leaves_uncertain_future_programs_protected(): void
