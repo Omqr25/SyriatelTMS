@@ -32,7 +32,7 @@ class AbsenceLeaveManagementTest extends TestCase
     public function test_supervisor_absence_and_leave_filters_apply_before_pagination(): void
     {
         $trainee = $this->attendanceTrainee();
-        foreach (range(0, 25) as $offset) {
+        foreach (range(0, 11) as $offset) {
             Absence::factory()->for($trainee)->for($trainee->trainer)->create([
                 'date' => today()->subDays($offset)->toDateString(),
             ]);
@@ -47,11 +47,11 @@ class AbsenceLeaveManagementTest extends TestCase
             '/api/v1/attendance/absences?classification=unexcused',
             '/api/v1/vacation_request/listForTrainer?status=pending',
         ] as $url) {
-            $first = $this->getJson($url)->assertOk()->assertJsonCount(25, 'data')
-                ->assertJsonPath('meta.total_pages', 2)->assertJsonPath('meta.total', 26);
-            $second = $this->getJson("$url&page=2")->assertOk()->assertJsonCount(1, 'data')
-                ->assertJsonPath('meta.current_page', 2)->assertJsonPath('meta.total', 26);
-            $this->assertNotContains($second->json('data.0.id'), array_column($first->json('data'), 'id'));
+            $first = $this->getJson($url)->assertOk()->assertJsonCount(10, 'data')
+                ->assertJsonPath('meta.total_pages', 2)->assertJsonPath('meta.total', 12);
+            $second = $this->getJson("$url&page=2")->assertOk()->assertJsonCount(2, 'data')
+                ->assertJsonPath('meta.current_page', 2)->assertJsonPath('meta.total', 12);
+            $this->assertEmpty(array_intersect(array_column($first->json('data'), 'id'), array_column($second->json('data'), 'id')));
         }
     }
 

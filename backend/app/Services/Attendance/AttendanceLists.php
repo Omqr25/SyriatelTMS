@@ -15,6 +15,8 @@ use Illuminate\Validation\Rule;
 
 class AttendanceLists
 {
+    public const SUPERVISOR_PAGE_SIZE = 10;
+
     public static function filters(Request $request, array $sorts, array $fields = [], bool $current = false): array
     {
         return $request->validate([

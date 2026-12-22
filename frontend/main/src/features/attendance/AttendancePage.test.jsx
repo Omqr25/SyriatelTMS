@@ -338,25 +338,42 @@ test.each([
     if (path !== endpoint) return existing(path, query);
     const params = new URLSearchParams(query);
     const page = Number(params.get("page") ?? 1);
-    const name = `Result page ${page}`;
-    const row = tab === "absence" ? { ...absence, trainee_name: name }
-      : { ...leave, trainee: { ...leave.trainee, name } };
-    return { data: [row], meta: { current_page: page, total_pages: params.has("search") ? 1 : 2 } };
+    const filtered = params.has("search") || !params.has("program_id");
+    const rows = Array.from({ length: filtered || page === 2 ? 2 : 10 }, (_, index) => {
+      const id = (page - 1) * 10 + index + 1;
+      const name = `Result ${id}`;
+      return tab === "absence" ? { ...absence, id, trainee_name: name }
+        : { ...leave, id, trainee: { ...leave.trainee, name } };
+    });
+    return { data: rows, meta: {
+      current_page: page, per_page: 10, total: filtered ? 2 : 12,
+      last_page: filtered ? 1 : 2, total_pages: filtered ? 1 : 2,
+    } };
   });
 
   mount("SUPERVISOR", `/attendance?tab=${tab}&program_id=19`);
-  await screen.findByText("Result page 1");
+  await screen.findByText("Result 10");
   const nav = screen.getByRole("navigation", { name: i18n.t("common:pagination.label") });
   const next = within(nav).getByRole("button", { name: i18n.t("common:pagination.next") });
   expect(next.querySelector(`.${nextIcon}`)).toBeTruthy();
   fireEvent.click(next);
-  await screen.findByText("Result page 2");
+  await screen.findByText("Result 12");
+  expect(screen.queryByText("Result 10")).toBeNull();
   expect(within(nav).getByRole("button", { current: "page" }).textContent).toBe("2");
-  expect(getAttendance).toHaveBeenLastCalledWith(endpoint, expect.stringContaining("page=2&program_id=19"), expect.any(AbortSignal));
+  expect(getAttendance).toHaveBeenLastCalledWith(endpoint, "page=2&program_id=19", expect.any(AbortSignal));
 
   const search = screen.getByRole("searchbox", { name: i18n.t("attendance:search") });
   fireEvent.change(search, { target: { value: "filtered" } });
-  await screen.findByText("Result page 1");
+  await screen.findByText("Result 1");
   expect(getAttendance).toHaveBeenLastCalledWith(endpoint, "search=filtered&program_id=19", expect.any(AbortSignal));
   expect(screen.queryByRole("navigation", { name: i18n.t("common:pagination.label") })).toBeNull();
+
+  fireEvent.change(search, { target: { value: "" } });
+  fireEvent.click(await screen.findByRole("button", { name: i18n.t("common:pagination.next") }));
+  await screen.findByText("Result 12");
+  fireEvent.click(screen.getByRole("button", { name: i18n.t("common:searchFilter.removeFilter", {
+    label: `${i18n.t("attendance:filter.program_id")} · Test program`,
+  }) }));
+  await screen.findByText("Result 1");
+  expect(getAttendance).toHaveBeenLastCalledWith(endpoint, "", expect.any(AbortSignal));
 });
