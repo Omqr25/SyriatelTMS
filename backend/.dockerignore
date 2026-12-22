@@ -8,10 +8,6 @@ env/
 vendor
 node_modules
 
-tests/
-database/factories/
-phpunit.xml
-
 storage/logs/*
 storage/app/private/*
 storage/framework/cache/*

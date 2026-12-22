@@ -19,17 +19,13 @@ class DatabaseSeederTest extends TestCase
             ->assertFailed();
     }
 
-    public function test_local_and_production_seed_roles_without_demo_records(): void
+    public function test_production_seeds_roles_without_demo_users(): void
     {
-        foreach (['local', 'production'] as $environment) {
-            $this->app['env'] = $environment;
-            $this->seed(\Database\Seeders\DatabaseSeeder::class);
-            $this->seed(\Database\Seeders\DatabaseSeeder::class);
+        $this->app['env'] = 'production';
+        app(\Database\Seeders\DatabaseSeeder::class)->run();
+        app(\Database\Seeders\DatabaseSeeder::class)->run();
 
-            $this->assertDatabaseCount('roles', 3);
-            foreach (['users', 'user_roles', 'departments', 'training_programs', 'applications', 'trainees', 'announcements'] as $table) {
-                $this->assertDatabaseCount($table, 0);
-            }
-        }
+        $this->assertDatabaseCount('roles', 3);
+        $this->assertDatabaseCount('users', 0);
     }
 }

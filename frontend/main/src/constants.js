@@ -29,6 +29,25 @@ export const CITY_KEYS = [
 
 export const ACADEMIC_YEAR_KEYS = ["final year", "graduated"];
 
+export const APPLICANT_STATUS = {
+  NEW: "new",
+  ASSIGNED: "assigned",
+  INTERVIEW_SCHEDULED: "interviewScheduled",
+  ACCEPTED: "accepted",
+  REJECTED: "rejected",
+};
+
+export const INTERVIEW_STATUS = {
+  SCHEDULED: "scheduled",
+  COMPLETED: "completed",
+  ACCEPTED: "accepted",
+};
+
+export const AUDIENCE = {
+  SUPERVISORS: "allSupervisors",
+  TRAINEES: "allTrainees",
+};
+
 export const APPLICANT_STATUS_Arr = [
   "assigned",
   "accepted",
