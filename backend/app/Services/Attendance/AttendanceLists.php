@@ -93,7 +93,9 @@ class AttendanceLists
             default => null,
         };
 
-        return self::sort(self::withCounts($query), $filters, 'name', 'asc')->paginate(25)->withQueryString();
+        $pageSize = AttendanceAccess::supervisorId($user) !== null ? self::SUPERVISOR_PAGE_SIZE : 25;
+
+        return self::sort(self::withCounts($query), $filters, 'name', 'asc')->paginate($pageSize)->withQueryString();
     }
 
     public function summary(Request $request, bool $current = false)

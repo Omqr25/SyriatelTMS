@@ -331,6 +331,8 @@ test.each([
   ["ar", "absence", "attendance/absences", "lucide-chevron-left"],
   ["en", "leave", "vacation_request/listForTrainer", "lucide-chevron-right"],
   ["ar", "leave", "vacation_request/listForTrainer", "lucide-chevron-left"],
+  ["en", "records", "attendance/trainees", "lucide-chevron-right"],
+  ["ar", "records", "attendance/trainees", "lucide-chevron-left"],
 ])("paginates filtered supervisor results in %s for %s", async (locale, tab, endpoint, nextIcon) => {
   await i18n.changeLanguage(locale);
   const existing = getAttendance.getMockImplementation();
@@ -342,8 +344,9 @@ test.each([
     const rows = Array.from({ length: filtered || page === 2 ? 2 : 10 }, (_, index) => {
       const id = (page - 1) * 10 + index + 1;
       const name = `Result ${id}`;
-      return tab === "absence" ? { ...absence, id, trainee_name: name }
-        : { ...leave, id, trainee: { ...leave.trainee, name } };
+      if (tab === "records") return { ...zero, id, name };
+      if (tab === "absence") return { ...absence, id, trainee_name: name };
+      return { ...leave, id, trainee: { ...leave.trainee, name } };
     });
     return { data: rows, meta: {
       current_page: page, per_page: 10, total: filtered ? 2 : 12,
