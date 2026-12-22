@@ -107,7 +107,8 @@ function AttendanceList({ kind, role, query, configure, options, data, params, o
   const bounds = data.result?.extraData;
 
   useEffect(() => {
-    const { current_page: current, last_page: last } = data.result?.meta ?? {};
+    const { current_page: current, total_pages, last_page } = data.result?.meta ?? {};
+    const last = total_pages ?? last_page;
     if (!data.pending && !data.error && current > last && current === Number(query.get("page"))) {
       configure({ page: last }, true);
     }
@@ -139,9 +140,10 @@ export function TraineeRecord({ id, role, back, act, busy, revision, programId, 
   const leave = useAttendanceData(person ? prefix + attendanceLists[role] : null, `${traineeQuery}&page=${leavePage}${entryType === "leave" && entry ? `&entry=${entry}` : ""}`, revision);
 
   useEffect(() => {
-    const page = absence.result?.meta;
-    if (page?.current_page > page?.last_page && page.current_page === absencePage) {
-      setAbsencePage(page.last_page);
+    const meta = absence.result?.meta;
+    const last = meta?.total_pages ?? meta?.last_page;
+    if (meta?.current_page > last && meta.current_page === absencePage) {
+      setAbsencePage(last);
     }
   }, [absence.result, absencePage]);
 

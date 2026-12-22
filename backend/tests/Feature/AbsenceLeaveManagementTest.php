@@ -7,7 +7,10 @@ use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
 use App\Enums\VacationRequestStatus;
 use App\Models\Absence;
+use App\Models\Application;
 use App\Models\Notification;
+use App\Models\Trainee;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Queue;
@@ -27,6 +30,32 @@ class AbsenceLeaveManagementTest extends TestCase
         config(['jwt.secret' => str_repeat('test-secret-', 8)]);
         $this->travelTo(Carbon::parse('2026-11-25 10:00:00', 'Asia/Damascus'));
         Queue::fake();
+    }
+
+    public function test_supervisor_absence_and_leave_filters_apply_before_pagination(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        foreach (range(0, 11) as $offset) {
+            Absence::factory()->for($trainee)->for($trainee->trainer)->create([
+                'date' => today()->subDays($offset)->toDateString(),
+            ]);
+            $this->attendanceLeave($trainee, ['status' => VacationRequestStatus::PENDING]);
+        }
+        $other = $this->attendanceTrainee();
+        Absence::factory()->for($other)->for($other->trainer)->create(['date' => today()->toDateString()]);
+        $this->attendanceLeave($other, ['status' => VacationRequestStatus::PENDING]);
+
+        $this->actingAs($trainee->trainer->user, 'api');
+        foreach ([
+            '/api/v1/attendance/absences?classification=unexcused',
+            '/api/v1/vacation_request/listForTrainer?status=pending',
+        ] as $url) {
+            $first = $this->getJson($url)->assertOk()->assertJsonCount(10, 'data')
+                ->assertJsonPath('meta.total_pages', 2)->assertJsonPath('meta.total', 12);
+            $second = $this->getJson("$url&page=2")->assertOk()->assertJsonCount(2, 'data')
+                ->assertJsonPath('meta.current_page', 2)->assertJsonPath('meta.total', 12);
+            $this->assertEmpty(array_intersect(array_column($first->json('data'), 'id'), array_column($second->json('data'), 'id')));
+        }
     }
 
     public function test_absence_requires_a_reason_and_only_the_current_supervisor_can_edit_or_delete_historical_records(): void
@@ -217,6 +246,35 @@ class AbsenceLeaveManagementTest extends TestCase
         $this->getJson('/api/v1/attendance/trainees?program_id='.$zero->application->training_program_id.'&search='.$zero->id)
             ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $zero->id);
         $this->getJson('/api/v1/attendance/trainees?sort=not_allowed')->assertJsonValidationErrors('sort');
+    }
+
+    public function test_supervisor_trainee_records_apply_filters_before_ten_row_pagination(): void
+    {
+        $trainee = $this->attendanceTrainee();
+        $program = $trainee->application->trainingProgram;
+        $traineeIds = [];
+        foreach (range(1, 12) as $number) {
+            $traineeIds[] = Trainee::factory()
+                ->for($trainee->trainer)->for($trainee->department)
+                ->for(Application::factory()->forProgram($program))
+                ->for(User::factory()->state(['name' => sprintf('Roster %02d', $number)]))
+                ->create()->id;
+        }
+
+        $url = "/api/v1/attendance/trainees?program_id={$program->id}&recorded=without&search=Roster";
+        $this->actingAs($trainee->trainer->user, 'api');
+        $first = $this->getJson($url)->assertOk()->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.total', 12)->assertJsonPath('meta.total_pages', 2)
+            ->assertJsonPath('meta.current_page', 1)->assertJsonCount(10, 'data');
+        $second = $this->getJson("$url&page=2")->assertOk()->assertJsonPath('meta.current_page', 2)
+            ->assertJsonPath('meta.total', 12)->assertJsonCount(2, 'data');
+
+        $this->assertSame($traineeIds, array_merge(
+            array_column($first->json('data'), 'id'), array_column($second->json('data'), 'id'),
+        ));
+
+        $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api')
+            ->getJson($url)->assertOk()->assertJsonPath('meta.per_page', 25)->assertJsonCount(12, 'data');
     }
 
     public function test_reassignment_transfers_historical_absence_and_leave_access(): void

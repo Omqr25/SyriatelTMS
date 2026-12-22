@@ -130,7 +130,7 @@ export default function Revaluation({ requests, refresh }) {
   return (
     <>
       <PaginatedTable targetId={requestId} columns={columns} rows={requests.filter((request) => !request.historical)} emptyText={t("trainees.empty")} />
-      <EvaluationHistory targetId={requestId} requests columns={columns} rows={requests.filter((request) => request.historical)}
+      <EvaluationHistory targetId={requestId} columns={columns} rows={requests.filter((request) => request.historical)}
         emptyText={t("trainees.empty")} />
       {selected && (
         <GuardedFormModal

@@ -35,10 +35,10 @@ class VacationRequestService
     {
         AccessDenial::unless(AttendanceAccess::supervisorId($request->user('api')), 403);
 
-        return $this->list($request);
+        return $this->list($request, pageSize: AttendanceLists::SUPERVISOR_PAGE_SIZE);
     }
 
-    public function list(Request $request, bool $current = false)
+    public function list(Request $request, bool $current = false, int $pageSize = 25)
     {
         $user = $request->user('api');
         $statuses = AttendanceAccess::isHr($user)
@@ -56,7 +56,7 @@ class VacationRequestService
             ->when($filters['status'] ?? null, fn (Builder $q, $status) => $q->where('status', $status))
             ->when($filters['date'] ?? null, fn (Builder $q, $date) => $q->overlapping($date, $date));
 
-        return AttendanceLists::sort($query, $filters, 'created_at')->paginate(25)->withQueryString();
+        return AttendanceLists::sort($query, $filters, 'created_at')->paginate($pageSize)->withQueryString();
     }
 
     private function visible(User $user): Builder

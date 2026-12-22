@@ -144,22 +144,20 @@ it("requires a reason to reject, refreshes the count, and reviews resolved reque
   }
 });
 
-it("shows eligibility reasons and keeps historical evaluations separate and collapsed", async () => {
+it("paginates current evaluations without showing the previous program accordion", async () => {
   await open("/supervisor/evaluations", {
     roster: [
       { ...trainees[0], id: 8, name: "Former Intern", historical: true, training_program_id: 713 },
+      ...Array.from({ length: 10 }, (_, index) => ({ ...trainees[0], id: 20 + index, name: `Current intern ${index}` })),
       { ...trainees[1], evaluation_eligibility: { allowed: false, reason: "The evaluation window has not opened yet." } },
     ],
   });
   const panel = screen.getByRole("tabpanel");
-  expect(await within(panel).findByText("The evaluation window has not opened yet.")).toBeTruthy();
+  fireEvent.click(await within(panel).findByRole("button", { name: "Next page" }));
+  expect(within(panel).getByText("The evaluation window has not opened yet.")).toBeTruthy();
   expect(within(panel).queryByRole("button", { name: "Evaluate" })).toBeNull();
-  const summary = screen.getByText("Previous Program Evaluations");
-  const history = summary.closest("details");
-  expect(history.open).toBe(false);
-  history.open = true;
-  expect(within(history).getByText("713")).toBeTruthy();
-  expect(within(history).getByRole("button", { name: "View details: Former Intern" })).toBeTruthy();
+  expect(within(panel).queryByText("Previous Program Evaluations")).toBeNull();
+  expect(within(panel).queryByText("Former Intern")).toBeNull();
 });
 
 it("shows historical expired and pending requests as read-only and excludes them from the pending count", async () => {

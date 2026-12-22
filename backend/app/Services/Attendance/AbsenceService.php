@@ -43,7 +43,10 @@ class AbsenceService
             ->when($filters['date'] ?? null, fn (Builder $q, $date) => $q->whereDate('date', $date))
             ->when($filters['classification'] ?? null, fn (Builder $q, $value) => $q->classification($value === 'excused'));
 
-        return AttendanceLists::sort($query, $filters, 'date')->paginate(25)->withQueryString();
+        $pageSize = ! $legacy && AttendanceAccess::supervisorId($user) !== null
+            ? AttendanceLists::SUPERVISOR_PAGE_SIZE : 25;
+
+        return AttendanceLists::sort($query, $filters, 'date')->paginate($pageSize)->withQueryString();
     }
 
     public function eligibleTrainees(User $user)

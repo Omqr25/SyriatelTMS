@@ -150,7 +150,8 @@ export default function AttendanceTable({
           <Table columns={columns[kind]()} rows={data.result.data} emptyText={t(`empty.${kind}`)} />
           <Pagination
             currentPage={data.result.meta.current_page}
-            totalPages={data.result.meta.last_page}
+            totalPages={data.result.meta.total_pages ?? data.result.meta.last_page}
+            disabled={data.pending}
             onPageChange={onPage}
           />
         </>

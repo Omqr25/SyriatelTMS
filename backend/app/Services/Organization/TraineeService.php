@@ -33,7 +33,9 @@ class TraineeService
             'search' => ['nullable', 'string', 'max:255'],
             'page' => ['sometimes', 'integer', 'min:1'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
-            'status' => ['sometimes', Rule::enum(TraineeStatus::class)->only([TraineeStatus::ACTIVE, TraineeStatus::COMPLETED])],
+            'status' => ['sometimes', $current
+                ? Rule::in(['all', ...array_column(TraineeStatus::cases(), 'value')])
+                : Rule::enum(TraineeStatus::class)->only([TraineeStatus::ACTIVE, TraineeStatus::COMPLETED])],
         ]);
 
         $program = $current ? null : ProgramWorkspace::selected();
@@ -44,7 +46,7 @@ class TraineeService
             ->when($current, fn ($query) => $query->whereHas('application', fn ($query) => $query
                 ->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id'))))
             ->when($program, fn ($query) => $query->whereHas('application', fn ($query) => $query->where('training_program_id', $program->id)))
-            ->when(! $historical || isset($filters['status']), fn ($query) => $query->where('status', $filters['status'] ?? TraineeStatus::ACTIVE))
+            ->when(($filters['status'] ?? null) !== 'all' && (! $historical || isset($filters['status'])), fn ($query) => $query->where('status', $filters['status'] ?? TraineeStatus::ACTIVE))
             ->with(['user', 'department', 'trainer.user'])
             ->orderByDesc('id')
             ->paginate($filters['limit'] ?? 10)

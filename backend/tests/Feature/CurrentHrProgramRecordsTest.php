@@ -268,6 +268,45 @@ class CurrentHrProgramRecordsTest extends TestCase
         $this->getJson('/api/v1/hr/current/trainees?trainer_id=invalid')->assertUnprocessable();
     }
 
+    public function test_current_trainee_statuses_and_search_are_applied_before_pagination(): void
+    {
+        $this->travelTo(Carbon::parse('2030-07-12'));
+        $hr = $this->attendanceUser(UserRole::TRAINING_TEAM);
+        $program = $this->program();
+        $archived = $this->program(['archived_at' => now()]);
+        $department = Department::factory()->create();
+        $trainer = Trainer::factory()->for($department)->for(User::factory())->create();
+        $create = fn ($program, $status, $name) => Trainee::factory()
+            ->for($department)->for($trainer)
+            ->for(User::factory()->state(['name' => $name]))
+            ->for(Application::factory()->forProgram($program))
+            ->create(['status' => $status]);
+
+        foreach (TraineeStatus::cases() as $status) {
+            $create($program, $status, 'Matching trainee');
+            $create($archived, $status, 'Matching archived trainee');
+        }
+        $create($program, TraineeStatus::ACTIVE, 'Other trainee');
+
+        $url = '/api/v1/hr/current/trainees';
+        $this->actingAs($hr, 'api')->getJson($url)
+            ->assertOk()->assertJsonPath('meta.total', 2)->assertJsonPath('data.0.status', 'active');
+        $statuses = [];
+        foreach ([1, 2] as $page) {
+            $response = $this->getJson("$url?status=all&search=Matching&limit=2&page=$page")
+                ->assertOk()->assertJsonPath('meta.total', 4)->assertJsonPath('meta.total_pages', 2)
+                ->assertJsonPath('meta.current_page', $page)->assertJsonCount(2, 'data');
+            array_push($statuses, ...array_column($response->json('data'), 'status'));
+        }
+        $this->assertEqualsCanonicalizing(array_column(TraineeStatus::cases(), 'value'), $statuses);
+
+        foreach ($statuses as $status) {
+            $this->getJson("$url?status=$status&search=Matching")
+                ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.status', $status);
+        }
+        $this->getJson("$url?status=unknown")->assertUnprocessable();
+    }
+
     private function program(array $overrides = []): TrainingProgram
     {
         return TrainingProgram::factory()->create($overrides + [
