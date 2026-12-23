@@ -74,9 +74,30 @@ class MatchingRecommendationTest extends TestCase
         $this->getJson("$this->url/positions/{$this->position->id}/applicants")->assertJsonCount(0, 'data.applicants')
             ->assertJsonPath('data.needs_review', 1);
         $this->applicant->update(['technical_skills' => 'Linux']);
-        $this->getJson($url)->assertJsonCount(0, 'data.applicants')->assertJsonPath('data.incomplete', 2);
+        $this->getJson($url)->assertJsonCount(0, 'data.applicants')->assertJsonPath('data.incomplete', 2)
+            ->assertJsonPath('data.issues.stale', 1);
         $this->actingAs($this->reviewer('SUPERVISOR'), 'api')->getJson($url)->assertForbidden();
         Http::assertSentCount(1);
+    }
+
+    public function test_ranking_only_reports_an_empty_result_for_current_complete_scores(): void
+    {
+        $position = $this->position([]);
+        $this->ready($position);
+        $url = "$this->url/positions/$position->id/applicants";
+        Http::fake([self::ENDPOINT => Http::response($this->response(0.44))]);
+        $this->runJob();
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data.applicants')
+            ->assertJsonPath('data.incomplete', 0)->assertJsonPath('data.needs_review', 0);
+        $other = DB::table('matching_recommendations')->where('position_id', $this->position->id);
+        foreach (['pending', 'failed', 'stale'] as $status) {
+            $other->update(['status' => $status]);
+            $this->getJson($url)->assertJsonPath("data.issues.$status", 1);
+        }
+        $other->update(['status' => 'completed', 'score_breakdown' => '{}']);
+        $this->getJson($url)->assertJsonPath('data.issues.incomplete', 1);
+        $other->delete();
+        $this->getJson($url)->assertJsonPath('data.issues.incomplete', 1);
     }
 
     public function test_one_applicant_all_enabled_positions_and_no_admission_or_seat_side_effects(): void

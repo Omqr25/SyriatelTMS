@@ -71,7 +71,9 @@ final class Recommendations
 
     private function due(Collection $rows, RecommendationSnapshot $snapshot): bool
     {
-        return ! $this->current($rows, $snapshot) || $rows->contains(fn ($row) => $row->status !== 'completed'
+        return ! $this->current($rows, $snapshot)
+            || ($rows->first()->status === 'completed' && ! $rows->every(ProgramRecommendations::valid(...)))
+            || $rows->contains(fn ($row) => $row->status !== 'completed'
             && $row->updated_at < now()->subMinutes(20)->toDateTimeString());
     }
 
@@ -98,7 +100,7 @@ final class Recommendations
         $program->applications()->eligibleForMatching()->withStoredCv()->where('extraction_status', 'completed')
             ->select('id')->eachById(function ($application) use ($programId) {
                 $rows = $this->rows($programId, $application->id)
-                    ->get(['position_id', 'input_fingerprint', 'generation', 'status', 'updated_at']);
+                    ->get();
                 if ($rows->isEmpty()) {
                     self::queue($programId, $application->id);
 
@@ -208,6 +210,10 @@ final class Recommendations
             return ['status' => $rows->first()->status];
         }
 
+        if (! $rows->every(ProgramRecommendations::valid(...))) {
+            return ['status' => 'failed'];
+        }
+
         $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
         $review = null;
         $items = [];
@@ -249,6 +255,9 @@ final class Recommendations
     public function applicants(TrainingProgram $program, int $position): array
     {
         $total = $program->applications()->eligibleForMatching()->count();
+        if (! $total) {
+            return ['applicants' => [], 'incomplete' => 0, 'needs_review' => 0];
+        }
         $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
         try {
             [$inputs, $pins] = ProgramRecommendations::inputs($program);
@@ -256,7 +265,7 @@ final class Recommendations
             return ['applicants' => [], 'incomplete' => $total, 'warning' => $problem->reason];
         }
 
-        $current = ProgramRecommendations::current($program, $inputs, $pins);
+        [$current, $issues] = ProgramRecommendations::current($program, $inputs, $pins);
         $review = null;
         $results = [];
         $pending = 0;
@@ -284,7 +293,7 @@ final class Recommendations
 
         return [
             'applicants' => collect($results)->sortBy([['score', 'desc'], ['application_id', 'asc']])->values(),
-            'incomplete' => $total - count($current), 'needs_review' => $pending, 'threshold' => $threshold,
+            'issues' => $issues, 'incomplete' => $total - count($current), 'needs_review' => $pending, 'threshold' => $threshold,
         ];
     }
 

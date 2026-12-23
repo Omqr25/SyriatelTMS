@@ -4,6 +4,7 @@ namespace App\Services\Matching;
 
 use App\Models\AllocationRun;
 use App\Models\TrainingProgram;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class ProgramRecommendations
@@ -14,20 +15,67 @@ final class ProgramRecommendations
         $rows = DB::table('matching_recommendations')->where('program_id', $program->id)
             ->whereIn('application_id', array_keys($inputs['candidates']))
             ->orderBy('application_id')->orderBy('position_id')->get()->groupBy('application_id');
-        $current = [];
+        $current = $issues = [];
         foreach (RecommendationSnapshot::fingerprints($program, $inputs, $pins) as $id => [$fingerprint]) {
-            $group = $rows->get($id);
-            if ($group && $group->count() === count($inputs['positions']) && $group->every(fn ($row) =>
-                isset($inputs['positions'][$row->position_id]) && $row->status === 'completed'
-                && $row->generation === $group->first()->generation && $row->input_fingerprint === $fingerprint
-                && $row->model_version === $inputs['model'] && $row->weights_version === AllocationRun::WEIGHTS_VERSION
-                && $row->policy_version === $pins['policy_version'] && $row->registry_version === $pins['registry_version']
-                && $row->score !== null && $row->score_breakdown !== null && $row->eligibility !== null)) {
+            $group = $rows->get($id, collect());
+            $issue = self::issue($group, $inputs, $pins, $fingerprint);
+            if ($issue) {
+                $issues[$issue] = ($issues[$issue] ?? 0) + 1;
+            } else {
                 $current[$id] = $group->keyBy('position_id');
             }
         }
 
-        return $current;
+        return [$current, $issues];
+    }
+
+    private static function issue(Collection $group, array $inputs, array $pins, string $fingerprint): ?string
+    {
+        if ($group->count() !== count($inputs['positions'])) {
+            return 'incomplete';
+        }
+        foreach ($group as $row) {
+            if (! isset($inputs['positions'][$row->position_id]) || $row->generation !== $group->first()->generation
+                || $row->input_fingerprint !== $fingerprint || $row->model_version !== $inputs['model']
+                || $row->weights_version !== AllocationRun::WEIGHTS_VERSION
+                || $row->policy_version !== $pins['policy_version'] || $row->registry_version !== $pins['registry_version']) {
+                return 'stale';
+            }
+        }
+        foreach (['failed', 'stale', 'pending'] as $status) {
+            if ($group->contains('status', $status)) {
+                return $status;
+            }
+        }
+
+        return $group->every(self::valid(...)) ? null : 'incomplete';
+    }
+
+    public static function valid(object $row): bool
+    {
+        if ($row->status !== 'completed' || ! $row->computed_at || ! is_numeric($row->score)
+            || ! self::unitScore((float) $row->score)
+            || ! in_array($row->eligibility, ['eligible', 'needs_review', 'ineligible'], true)
+            || ! is_array(json_decode($row->evidence ?? '')) || ! is_object(json_decode($row->explanation ?? ''))) {
+            return false;
+        }
+        $parts = json_decode($row->score_breakdown ?? '', true);
+        $weights = AllocationRun::SCORING_CONFIGURATION['weights'];
+        if (! is_array($parts) || count($parts) !== count($weights)) {
+            return false;
+        }
+        foreach ($weights as $key => $_) {
+            if (! self::unitScore($parts[$key] ?? null)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function unitScore(mixed $value): bool
+    {
+        return (is_float($value) || is_int($value)) && $value >= 0 && $value <= 1;
     }
 
     public static function inputs(TrainingProgram $program, ?AssessmentBatch $batch = null, ?array $inputs = null): array
@@ -52,7 +100,7 @@ final class ProgramRecommendations
             return [];
         }
         [$inputs, $pins] = self::inputs($program, $review?->batch, $inputs);
-        $current = self::current($program, $inputs, $pins);
+        [$current] = self::current($program, $inputs, $pins);
         if (count($current) !== count($inputs['candidates'])) {
             throw new AllocationProblem('recommendations_pending');
         }

@@ -197,7 +197,7 @@ class AllocationRuns
         $recommendation = null;
         if (ProgramRecommendations::indexed($program)) {
             $snapshot = new RecommendationSnapshot($program, $applicationId, $forUpdate);
-            $rows = ProgramRecommendations::current($program, $snapshot->batch->inputs, $snapshot->batch->pins);
+            [$rows] = ProgramRecommendations::current($program, $snapshot->batch->inputs, $snapshot->batch->pins);
             $row = $rows[$applicationId][$positionId] ?? null;
             if (! $row || $row->eligibility === 'needs_review'
                 || ($review && $review->evidence[$applicationId][$positionId]['state'] !== $row->eligibility)) {
