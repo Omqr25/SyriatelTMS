@@ -189,3 +189,9 @@
   .positionTable td:last-child .controls { flex-wrap: wrap; }
   .mobileLabel { display: inline; font-size: 13px; color: var(--ink-500); }
 }
+
+.positionTable tbody tr:has([data-disabled="true"]) td,
+.positionTable tbody tr:has([data-disabled="true"]) {
+  background: var(--ink-50, #f5f6f7);
+  color: var(--ink-500);
+}

@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\SyncPositionEmbeddingJob;
 use App\Models\AllocationLock;
+use App\Models\AllocationRun;
 use App\Models\Application;
 use App\Models\Department;
 use App\Models\Position;
@@ -266,12 +267,12 @@ class MatchingPositionTest extends TestCase
         $url = $this->url($legacy->trainingProgram);
         $row = $this->definition();
         $path = self::DEFINITIONS.'/'.$row['id'];
-        $import = ['position_definition_id' => $row['id'], 'expected_revision' => 1];
-        $id = $this->postJson("$url/import", $import)->assertCreated()->assertJsonPath('data.inherited_max_seats', 4)
-            ->assertJsonPath('data.constraints.min_gpa', 80)->json('data.id');
-        $this->postJson("$url/import", $import)->assertConflict();
+        $snapshot = $legacy->trainingProgram->positions()->where('position_definition_id', $row['id'])->sole();
+        $id = $snapshot->id;
+        $this->assertSame(4, $snapshot->inherited_max_seats);
+        $this->assertSame(80.0, $snapshot->matchingConstraints()['min_gpa']);
         $other = TrainingProgram::factory()->recruiting()->create();
-        $secondId = $this->postJson($this->url($other).'/import', $import)->assertCreated()->json('data.id');
+        $secondId = $other->positions()->sole()->id;
         $this->getJson($this->url($other)."/$id/sync")->assertNotFound();
         $other->forceFill(['completed_on' => today()])->save();
         $historical = Position::findOrFail($secondId)->getRawOriginal();
@@ -305,7 +306,7 @@ class MatchingPositionTest extends TestCase
         $url = $this->url($program);
         $row = $this->definition();
         $path = self::DEFINITIONS.'/'.$row['id'];
-        $id = $this->postJson("$url/import", ['position_definition_id' => $row['id'], 'expected_revision' => 1])->json('data.id');
+        $id = $program->positions()->sole()->id;
         $pos = Position::findOrFail($id);
         $pos->forceFill(['embedding_status' => 'completed', 'embeddings' => self::VECTORS])->save();
         $this->patchJson($path, ['expected_revision' => 1, 'max_seats' => 2])->assertOk();
@@ -326,6 +327,49 @@ class MatchingPositionTest extends TestCase
         $this->getJson($sync)->assertConflict();
         $this->patchJson("$url/$id", ['max_seats' => 4])->assertConflict();
         $this->assertSame(2, $pos->refresh()->max_seats);
+    }
+
+    public function test_population_only_fills_gaps_and_keeps_overrides_and_history(): void
+    {
+        $this->login('HR');
+        $done = TrainingProgram::factory()->recruiting()->create(['completed_on' => today()]);
+        $archived = TrainingProgram::factory()->recruiting()->create(['archived_at' => now()]);
+        $ended = TrainingProgram::factory()->recruiting()->create(['end_date' => today()->subDay()]);
+        $row = $this->definition();
+        $live = TrainingProgram::factory()->recruiting()->create(['start_date' => today()->subDay()]);
+        $first = $live->positions()->sole();
+        $this->patchJson($this->url($live)."/$first->id", [
+            'enabled' => false, 'max_seats' => 7, 'title' => 'Local',
+        ])->assertOk();
+        $second = $this->definition();
+        $this->artisan('matching:populate-positions')->assertSuccessful();
+        $this->assertSame(2, $live->positions()->count());
+        $this->assertTrue($live->positions()->where('position_definition_id', $second['id'])->sole()->enabled);
+        $this->assertFalse($first->refresh()->enabled);
+        $this->assertSame('Local', $first->title);
+        $this->assertSame(7, $first->max_seats);
+        foreach ([$done, $ended, $archived] as $program) {
+            $this->assertFalse($program->positions()->exists());
+        }
+        $this->postJson(self::DEFINITIONS.'/'.$row['id'].'/archive', ['expected_revision' => 1])->assertOk();
+        $new = TrainingProgram::factory()->recruiting()->create();
+        $this->assertSame($second['id'], $new->positions()->sole()->position_definition_id);
+    }
+
+    public function test_population_waits_for_current_allocation_and_recovers_on_reconciliation(): void
+    {
+        $actor = $this->login('HR');
+        $program = TrainingProgram::factory()->recruiting()->create();
+        $run = AllocationRun::create([
+            'program_id' => $program->id, 'status' => 'running', 'created_by' => $actor->id,
+            'weights_version' => AllocationRun::WEIGHTS_VERSION,
+            'scoring_configuration' => AllocationRun::SCORING_CONFIGURATION,
+        ]);
+        $row = $this->definition();
+        $this->assertFalse($program->positions()->exists());
+        $run->update(['status' => 'completed']);
+        $this->artisan('matching:populate-positions')->assertSuccessful();
+        $this->assertSame($row['id'], $program->positions()->sole()->position_definition_id);
     }
 
     private function position(): Position

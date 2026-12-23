@@ -1,10 +1,11 @@
+import { Field, Input, Select } from "../../../../components/ui/Field";
 import PositionCatalogDialog from "./PositionCatalogDialog";
 import Badge from "../../../../components/ui/Badge";
 import TableActionButton from "../../../../components/ui/TableActionButton";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { Eye, Pencil, Trash2, Plus, RefreshCw, GitCompare, Power, ListPlus } from "lucide-react";
+import { Eye, Pencil, Trash2, Plus, RefreshCw, GitCompare, Power, PowerOff } from "lucide-react";
 import { getDepartmentsApi } from "../../../../Api/HrApi/departmentsApi";
 import { deleteMatchingPosition, retryPositionEmbedding, saveMatchingPosition } from "../../../../Api/HrApi/matchingApi";
 import Button from "../../../../components/ui/Button";
@@ -20,6 +21,17 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
   const { t, i18n } = useTranslation("matching");
   const departmentQuery = useMatchingQuery(getDepartmentsApi);
   const departments = departmentQuery.data?.data ?? [];
+  const [search, setSearch] = useState("");
+  const [department, setDepartment] = useState("");
+  const [status, setStatus] = useState("");
+  const term = search.trim().toLowerCase();
+  const names = new Map(departments.map((entry) => [String(entry.id), entry.name]));
+  const rows = (query.data ?? []).filter((row) =>
+    (!department || String(row.department_id) === department) &&
+    (!status || (row.enabled === false ? "disabled" : "enabled") === status) &&
+    (!term || [row.title, row.department_name ?? names.get(String(row.department_id))]
+      .some((value) => value?.toLowerCase().includes(term)))
+  ).sort((a, b) => Number(a.enabled === false) - Number(b.enabled === false));
   const [editor, setEditor] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [removing, setRemoving] = useState(null);
@@ -83,9 +95,9 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
   const number = new Intl.NumberFormat(i18n.language);
   const columns = [
     { key: "title", header: t("positions.title"), render: (row) => (
-      <div className={styles.rowMeta}>
+      <div className={styles.rowMeta} data-disabled={row.enabled === false || undefined}>
         <bdi>{row.title}</bdi>
-        {row.enabled === false && <Badge>{t("catalog.disabled")}</Badge>}
+        {row.enabled === false && <Badge tone="red">{t("catalog.disabled")}</Badge>}
         {row.definition && <span className={styles.muted}>
           {t(row.definition.archived_at ? "catalog.retired" : row.definition.revision > row.definition_revision
             ? "catalog.newRevision" : "catalog.version")} · {row.definition_revision}
@@ -127,7 +139,8 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
             <>
               <TableActionButton icon={RefreshCw} label={t(row.embedding_status === "completed" ? "positions.reindex" : "positions.retryIndexing")}
                 disabled={!enabled || updating} loading={busy === `retry-${row.id}`} onClick={() => retry(row)} />
-              <TableActionButton icon={Power} label={t(row.enabled === false ? "catalog.enable" : "catalog.disable")}
+              <TableActionButton icon={row.enabled === false ? Power : PowerOff} variant={row.enabled === false ? "success" : "danger"}
+                label={t(row.enabled === false ? "catalog.enable" : "catalog.disable")}
                 disabled={updating} onClick={() => toggle(row)} />
               {row.position_definition_id && !row.definition?.archived_at &&
                 <TableActionButton icon={GitCompare} label={t("catalog.preview")} disabled={updating} onClick={() => setCatalog({ position: row })} />}
@@ -147,9 +160,26 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
       <div className={styles.sectionHeader}>
         <h2>{t("positions.heading")}</h2>
         {!readOnly && <div className={styles.controls}>
-          <Button icon={ListPlus} disabled={Boolean(updating || query.loading || query.error)} onClick={() => setCatalog({})}>{t("catalog.add")}</Button>
           <Button variant="secondary" icon={Plus} disabled={!departments.length || query.loading || query.error} onClick={() => setEditor({})}>{t("positions.add")}</Button>
         </div>}
+      </div>
+      <div className={styles.filters}>
+        <Field label={t("catalog.search")}>
+          <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+        </Field>
+        <Field label={t("positions.department")}>
+          <Select value={department} onChange={(event) => setDepartment(event.target.value)}>
+            <option value="">{t("catalog.all")}</option>
+            {departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </Select>
+        </Field>
+        <Field label={t("catalog.status")}>
+          <Select value={status} onChange={(event) => setStatus(event.target.value)}>
+            <option value="">{t("catalog.all")}</option>
+            <option value="enabled">{t("catalog.enabled")}</option>
+            <option value="disabled">{t("catalog.disabled")}</option>
+          </Select>
+        </Field>
       </div>
       {query.error && <MatchingLoadError retry={query.refresh} />}
       {departmentQuery.error && <MatchingLoadError retry={departmentQuery.refresh} />}
@@ -157,9 +187,8 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
         <p className={styles.muted}>{t("positions.noDepartments")}</p>
       )}
       {error && <p role="alert" className={styles.error}>{error}</p>}
-      {(!query.error || query.data) && <PositionTable key={program} columns={columns} rows={query.data ?? []} emptyText={t(query.loading ? "loading" : "positions.empty")} />}
-      {catalog && <PositionCatalogDialog program={program} position={catalog.position} departments={departments}
-        rows={query.data ?? []} onClose={() => setCatalog(null)} onChange={onChange} />}
+      {(!query.error || query.data) && <PositionTable key={JSON.stringify([program, term, department, status])} columns={columns} rows={rows} emptyText={t(query.loading ? "loading" : term || status || department ? "catalog.noResults" : "positions.empty")} />}
+      {catalog && <PositionCatalogDialog program={program} position={catalog.position} onClose={() => setCatalog(null)} onChange={onChange} />}
       {editor && (
         <MatchingPositionEditor position={editor.position} departments={departments} readOnly={readOnly} onSave={save} onClose={() => setEditor(null)} />
       )}

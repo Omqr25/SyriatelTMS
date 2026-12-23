@@ -31,6 +31,15 @@ class Position extends PositionProfile
         return $this->belongsTo(TrainingProgram::class);
     }
 
+    public function copyDefinition(PositionDefinition $definition): void
+    {
+        $this->fill($definition->snapshot());
+        $this->position_definition_id = $definition->id;
+        $this->definition_revision = $definition->revision;
+        $this->inherited_min_seats = $definition->min_seats;
+        $this->inherited_max_seats = $definition->max_seats;
+    }
+
     public function requirementsChanged(): bool
     {
         $original = (new self)->setRawAttributes($this->getRawOriginal());

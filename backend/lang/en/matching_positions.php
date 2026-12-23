@@ -5,7 +5,6 @@ return [
     'stale' => 'The position changed. Refresh and try again.',
     'retired' => 'This definition is archived.',
     'department_fixed' => 'The linked department cannot be changed.',
-    'duplicate' => 'This position is already included in the program.',
     'locked_edit' => 'Remove existing placement locks before changing requirements or disabling this position.',
     'running' => 'An allocation is running. Wait for it to finish.',
     'linked' => 'Disable a linked position instead of deleting it.',

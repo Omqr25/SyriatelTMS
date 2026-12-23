@@ -268,7 +268,6 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                     Route::controller(MatchingPositionController::class)->group(function () {
                         Route::get('positions', 'index');
                         Route::post('positions', 'store');
-                        Route::post('positions/import', 'import');
                         Route::get('positions/{position}/sync', 'preview');
                         Route::post('positions/{position}/sync', 'sync');
                         Route::patch('positions/{position}', 'update');

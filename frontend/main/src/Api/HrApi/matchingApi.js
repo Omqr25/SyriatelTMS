@@ -109,12 +109,6 @@ export async function archiveDefinition(row, language) {
   await api.post(`${definitions}/${row.id}/archive`, { expected_revision: row.revision }, languageHeader(language));
 }
 
-export async function importPosition(program, row, language) {
-  await api.post(`${positionsPath(program)}/import`, {
-    position_definition_id: row.id, expected_revision: row.revision,
-  }, languageHeader(language));
-}
-
 export async function previewPosition(program, position, language) {
   return (await api.get(`${positionsPath(program)}/${position}/sync`, languageHeader(language))).data.data;
 }

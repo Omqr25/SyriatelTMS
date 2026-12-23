@@ -28,7 +28,7 @@ class MatchingPositionController extends Controller
     public function index(TrainingProgram $program): JsonResponse
     {
         return $this->success(MatchingPositionResource::collection(
-            $program->positions()->with('definition:id,revision,archived_at')->orderBy('title')->orderBy('id')->get()
+            $program->positions()->with('definition:id,revision,archived_at')->orderByDesc('enabled')->orderBy('title')->orderBy('id')->get()
         ));
     }
 
@@ -111,26 +111,6 @@ class MatchingPositionController extends Controller
         return $this->programForWrite($program)->positions()->lockForUpdate()->findOrFail($position->id);
     }
 
-    public function import(Request $request, TrainingProgram $program): JsonResponse
-    {
-        $data = $request->validate([
-            'position_definition_id' => ['required', 'integer', 'min:1'],
-            'expected_revision' => ['required', 'integer', 'min:1'],
-        ]);
-        $position = DB::transaction(function () use ($program, $data) {
-            $program = $this->programForWrite($program);
-            $definition = PositionDefinition::forWrite($data['position_definition_id'], $data['expected_revision']);
-            abort_if($program->positions()->where('position_definition_id', $definition->id)->exists(),
-                409, __('matching_positions.duplicate'));
-            $position = $program->positions()->make();
-            $this->copyDefinition($position, $definition);
-
-            return $position;
-        }, 3);
-
-        return $this->success(MatchingPositionResource::make($position), __('matching_positions.saved'), 201);
-    }
-
     public function preview(TrainingProgram $program, Position $position): JsonResponse
     {
         return DB::transaction(function () use ($program, $position) {
@@ -149,7 +129,8 @@ class MatchingPositionController extends Controller
             $definition = $this->source($position);
             $comparison = $this->comparison($position, $definition);
             abort_unless(hash_equals($comparison['confirmation'], $data['confirmation']), 409, __('matching_positions.stale'));
-            $this->copyDefinition($position, $definition);
+            $position->copyDefinition($definition);
+            $this->persist($position);
 
             return $position;
         }, 3);
@@ -187,16 +168,6 @@ class MatchingPositionController extends Controller
             'revision' => $definition->revision,
             'confirmation' => hash_hmac('sha256', json_encode($scope, JSON_THROW_ON_ERROR), config('app.key')),
         ];
-    }
-
-    private function copyDefinition(Position $position, PositionDefinition $definition): void
-    {
-        $position->fill($definition->snapshot());
-        $position->position_definition_id = $definition->id;
-        $position->definition_revision = $definition->revision;
-        $position->inherited_min_seats = $definition->min_seats;
-        $position->inherited_max_seats = $definition->max_seats;
-        $this->persist($position);
     }
 
     private function persist(Position $position): void

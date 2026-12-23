@@ -553,21 +553,32 @@ it("adds only the selected domain and keeps exact custom position labels local",
   expect(matching.changeMatchingTerminology).not.toHaveBeenCalled();
 });
 
-it.each(["en", "ar"])("shows exactly two matching tabs and imports an independent position in %s", async (language) => {
+it.each(["en", "ar"])("filters and pages automatic positions in %s", async (language) => {
   await i18n.changeLanguage(language);
   const title = (key) => i18n.t("matching:catalog." + key);
-  const definition = { id: 8, revision: 3, title: "Planning", department_id: 3, min_seats: 2, max_seats: 5 };
-  matching.getPositionDefinitions.mockResolvedValue([definition]);
+  getDepartmentsApi.mockResolvedValue({ data: [{ id: 3, name: "Technology" }, { id: 4, name: "Operations" }] });
+  matching.getMatchingPositions.mockResolvedValue(Array.from({ length: 55 }, (_, id) => ({
+    ...positions[0], id, title: "Role " + id, enabled: id !== 0, department_id: id === 1 ? 4 : 3,
+  })));
   showPage();
   fireEvent.click(await screen.findByRole("tab", { name: title("program") }));
   expect(screen.getAllByRole("tab")).toHaveLength(2);
   expect(screen.getByRole("tab", { name: title("allocation") })).toBeTruthy();
-  fireEvent.click(await screen.findByRole("button", { name: title("add") }));
-  const dialog = within(screen.getByRole("dialog"));
-  fireEvent.change(await dialog.findByRole("combobox"), { target: { value: "8" } });
-  expect(dialog.getByText(title("independent"))).toBeTruthy();
-  fireEvent.click(dialog.getByRole("button", { name: title("import") }));
-  await waitFor(() => expect(matching.importPosition).toHaveBeenCalledWith(5, definition, language));
+  await screen.findByText("Role 1");
+  expect(screen.queryByText("Role 0")).toBeNull();
+  fireEvent.click(screen.getByText("2", { selector: "button" }));
+  expect(screen.getByText("Role 11")).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "role 1" } });
+  expect(screen.getByText("Role 1")).toBeTruthy();
+  const department = screen.getByLabelText(i18n.t("matching:positions.department"));
+  fireEvent.change(department, { target: { value: "4" } });
+  expect(screen.queryByText("Role 11")).toBeNull();
+  fireEvent.change(screen.getByLabelText(title("status")), { target: { value: "disabled" } });
+  expect(screen.getByText(title("noResults"))).toBeTruthy();
+  fireEvent.change(department, { target: { value: "" } });
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "" } });
+  expect(screen.getByText("Role 0")).toBeTruthy();
+  expect(screen.getByRole("button", { name: title("enable") })).toBeTruthy();
 });
 
 it("previews local overrides before explicit sync and disables without deleting the snapshot", async () => {
