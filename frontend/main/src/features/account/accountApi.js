@@ -17,6 +17,8 @@ export async function changePassword(body, token) {
   return response.data;
 }
 
+export const PROFILE_PHOTO_CHANGED = 'syriatel:profile-photo-changed';
+
 const profilePhotoPath = 'profile/photo';
 
 export async function getProfilePhoto(token, signal, variant) {
@@ -36,9 +38,11 @@ export async function uploadProfilePhoto(file, token) {
     headers: { Authorization: `Bearer ${token}` },
     responseType: 'blob',
   });
+  window.dispatchEvent(new Event(PROFILE_PHOTO_CHANGED));
   return data;
 }
 
 export async function removeProfilePhoto(token) {
   await api.delete(profilePhotoPath, { headers: { Authorization: `Bearer ${token}` } });
+  window.dispatchEvent(new Event(PROFILE_PHOTO_CHANGED));
 }
