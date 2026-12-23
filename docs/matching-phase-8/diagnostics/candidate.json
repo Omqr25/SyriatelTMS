@@ -1,0 +1,62 @@
+{
+  "source_sha256": "be32f6f9d8a7f93494c77e7ab6b8c3b7a1e613e144a6e613ab66cffbb5399f45",
+  "labels": "synthetic-v2, no independent HR labels",
+  "groups": {
+    "development": [
+      "billing",
+      "inventory",
+      "routing",
+      "training",
+      "energy",
+      "traffic"
+    ]
+  },
+  "dependencies": {
+    "PyMuPDF": "2.3",
+    "PyMuPDF4LLM": "2.3",
+    "python-docx": "1.2.0",
+    "numpy": "2.5.5",
+    "ortools": "9.15.6755",
+    "sentence-transformers": "6.3.0"
+  },
+  "control": {
+    "weights": {
+      "skills_semantic": 0.35,
+      "academic_semantic": 0.15,
+      "practical_semantic": 0.2,
+      "required_skills_lexical": 0.2,
+      "preferred_skills_lexical": 0.1
+    },
+    "threshold": 0.45
+  },
+  "cohort_sha256": "8346cb80422924012612c8d5452c71e0554ea39dfa2e5986309dc27737e49a09",
+  "scoring": "experiment",
+  "weights": {
+    "skills_semantic": 0.25,
+    "academic_semantic": 0.15,
+    "practical_semantic": 0.3,
+    "required_skills_lexical": 0.2,
+    "preferred_skills_lexical": 0.1
+  },
+  "threshold": 0.425,
+  "policy": "shadow-v2",
+  "registry": "test-v1",
+  "registry_sha256": "5c1cd4d9ea055c928593b8120471a99d7b480e037f6beb8dc61fae2448a0045c",
+  "model": "BAAI/bge-m3",
+  "revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "suggestion_preprocessing": "qualification-v1",
+  "extractor": "fallback_heuristic",
+  "minimum_characters": 80,
+  "max_markdown_characters": 100000,
+  "purpose": "Independent evaluation only. No runtime authorization.",
+  "development_variant": "aligned",
+  "role_descriptions": "Use the same bilingual titles as the paired probes. Rebuild position practical vectors with the existing composer.",
+  "weights_sha256": "b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38",
+  "diagnostics_sha256": {
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "comparison.py": "bf4587733937174cace657697ce0a8f75d113a5d707333db327426099531bf38",
+    "evidence.py": "58cbc18a77e32a7f257082a24988faf084996bf23af240635ffb7a5a1c2451c0",
+    "inputs.py": "c6b436bfc20b0afe032d6d160a3fa68e9605a1312da0916013beccb006ef524e",
+    "run.py": "15d9f2d1400fa61ccbf467d9f5a7fe40763b47c6c6328a8916f1a92a5f99d1f0"
+  }
+}

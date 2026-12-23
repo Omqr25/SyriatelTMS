@@ -5,7 +5,9 @@ import inspect
 import io
 import logging
 import re
+import unicodedata
 import zipfile
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -268,6 +270,102 @@ def _supported_pymupdf4llm_kwargs(to_markdown_fn: object) -> dict[str, object]:
     return {key: value for key, value in desired.items() if key in parameters}
 
 
+def _arabic_glyphs(page, name: str, glyphs: set[int]) -> dict[int, str]:
+    """Use only explicit Arabic Unicode names for unmapped contextual glyphs."""
+    import pymupdf
+
+    def key(font):
+        return re.sub(r"[ -]", "", font.split("+")[-1]).casefold()
+
+    data = None
+    for xref, _, _, base, *_ in page.get_fonts():
+        if key(base) == key(name):
+            embedded = page.parent.extract_font(xref)[-1]
+            if not embedded or (data is not None and data != embedded):
+                return {}
+            data = embedded
+    if not data:
+        return {}
+    font = pymupdf.Font(fontbuffer=data)
+    result = {}
+    for gid in glyphs:
+        label = font.this.fz_get_glyph_name2(gid)
+        match = re.fullmatch(r"uni([0-9A-Fa-f]{4})\.(?:init|medi|fina|isol|rlig)", label or "")
+        if match:
+            letter = unicodedata.normalize("NFKC", chr(int(match[1], 16)))
+            if len(letter) == 1 and "\u0600" <= letter <= "\u06ff" and letter.isalpha():
+                result[gid] = letter
+    return result
+
+
+def _labelled_pdf_text(page, markdown: str) -> str | None:
+    """Recover plain label/value lines when the layout model merges or promotes them."""
+    import pymupdf
+
+    from app.services.extractor import _extract_plain_heading_section
+
+    layer = page.get_text("rawdict", flags=pymupdf.TEXT_MEDIABOX_CLIP)
+    # Do not recover text absent from the layout model's output.
+    lines = [line for block in layer["blocks"] for line in block["lines"]]
+    source = " ".join(
+        "".join(char["c"] for span in line["spans"] for char in span["chars"])
+        for line in lines
+    )
+    visible = re.sub(r"(?m)^#+ |^\|-+\|$|\||<br>", " ", markdown.replace("**", ""))
+    # Layout can split a single Arabic word around a missing ligature.
+    tokens = re.compile(r"[\u0600-\u06ff�]|[^\s\u0600-\u06ff�]+")
+    if Counter(tokens.findall(source)) != Counter(tokens.findall(visible)):
+        return None
+
+    missing = {}
+    origins = {}
+    for span in page.get_texttrace():
+        if span["type"] not in (0, 1) or not span["opacity"]:
+            return None
+        for code, gid, origin, _ in span["chars"]:
+            if code == 0xFFFD and gid > 0:
+                name = span["font"]
+                origins.setdefault((name, origin), []).append(gid)
+                missing.setdefault(name, set()).add(gid)
+    maps = {name: _arabic_glyphs(page, name, ids) for name, ids in missing.items()}
+
+    rows = []
+    previous = None
+    for line in lines:
+        chars = []
+        for span in line["spans"]:
+            name = span["font"]
+            for char in span["chars"]:
+                letter = char["c"]
+                if letter == "�":
+                    ids = origins.pop((name, char["origin"]), [])
+                    letter = "".join(maps.get(name, {}).get(gid, "�") for gid in ids)
+                    # Lam-alef can be two glyphs at one origin but one replacement in the text layer.
+                    if len(letter) != 1 and letter not in {"لا", "لأ", "لإ", "لآ"}:
+                        return None
+                chars.append(letter)
+        text = "".join(chars)
+        _, y0, x1, _ = line["bbox"]
+        if line["dir"] != (1, 0) or "�" in text:
+            return None
+        if previous and y0 < previous[3]:
+            # Adjacent RTL and Latin spans may be separate lines on the same baseline.
+            if abs(y0 - previous[1]) > 1 or abs(x1 - previous[0]) > 1 or not text.startswith(" "):
+                return None
+            rows[-1] += text
+        else:
+            rows.append(text)
+        previous = line["bbox"]
+    if len(rows) < 4 or len(rows) % 2:
+        return None
+    headings = [_extract_plain_heading_section(row) for row in rows[::2]]
+    if any(h is None or h[1] for h in headings) or len(set(headings)) != len(headings):
+        return None
+    if any(_extract_plain_heading_section(row) or not row.strip() for row in rows[1::2]):
+        return None
+    return "\n".join(rows)
+
+
 def _pdf_to_markdown(content: bytes) -> str:
     """Use PyMuPDF4LLM's layout-aware Markdown conversion."""
 
@@ -288,6 +386,17 @@ def _pdf_to_markdown(content: bytes) -> str:
             )
         kwargs = _supported_pymupdf4llm_kwargs(pymupdf4llm.to_markdown)
         markdown = pymupdf4llm.to_markdown(document, **kwargs)
+        if (
+            document.page_count == 1
+            and markdown
+            and len(markdown) <= settings.EXTRACTION_MAX_MARKDOWN_CHARS
+            and ("�" in markdown or re.search(r"(?m)^#+ ", markdown))
+        ):
+            try:
+                return _labelled_pdf_text(document[0], markdown) or markdown
+            except (AttributeError, RuntimeError, ValueError, TypeError):
+                # Unsupported glyph APIs or inconsistent text layers cannot be trusted.
+                pass
     return str(markdown or "")
 
 

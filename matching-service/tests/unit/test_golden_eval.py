@@ -1,4 +1,4 @@
-"""Phase 7 Golden Evaluation Runner & Top-1 / Top-3 Placement Accuracy Suite.
+"""Golden Evaluation Runner & Top-1 / Top-3 Placement Accuracy Suite.
 
 Provides a reusable offline and model-backed evaluation harness over the 24-CV /
 6-position Golden Evaluation Set (`tests/fixtures/golden_dataset.json`) so the
@@ -9,6 +9,8 @@ CLI usage:
     python -m tests.unit.test_golden_eval
     python -m tests.unit.test_golden_eval --weights lexical --threshold 0.45
     python -m tests.unit.test_golden_eval --model BAAI/bge-m3
+    python -m tests.unit.test_golden_eval --phase8 development --archive /path/to/evaluation
+    python -m tests.unit.test_golden_eval --phase8 holdout --archive /path/to/evaluation
     python -m tests.unit.test_golden_eval --model intfloat/multilingual-e5-base --weights 0.35,0.15,0.20,0.20,0.10
 """
 
@@ -497,6 +499,10 @@ def _resolve_cli_embed_model(model_name: str | None) -> tuple[str, EmbeddingMode
             "fake-sentence-transformer",
             _model=FakeSentenceTransformer(dimension=8),
         )
+    if cleaned == "BAAI/bge-m3":
+        from tests.phase8.runner import BGE_REVISION, pinned_model
+
+        return f"{cleaned}@{BGE_REVISION}", pinned_model()
     return cleaned, EmbeddingModel(cleaned)
 
 
@@ -629,6 +635,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=0.45,
         help="Minimum match threshold in [0.0, 1.0] (default: 0.45).",
     )
+    parser.add_argument("--phase8", choices=["development", "holdout"],
+                        help="Evaluate a frozen synthetic split through ingestion and review.")
+    parser.add_argument("--archive", type=Path, help="Phase 8 configuration and aggregate results directory.")
+    parser.add_argument("--observations", type=Path, help="Anonymous Phase 8 review timings and suggestion responses.")
     return parser
 
 
@@ -640,6 +650,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         weights_label, weights = _parse_weights_arg(args.weights)
     except ValueError as exc:
         parser.error(str(exc))
+
+    if bool(args.phase8) != bool(args.archive) or (args.observations and not args.phase8):
+        parser.error("--phase8 and --archive must be supplied together")
+    if args.phase8:
+        from tests.phase8.runner import run
+
+        try:
+            run(args.phase8, args.archive, args.model, weights, threshold, args.observations)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+        return 0
 
     model_label, embed_model = _resolve_cli_embed_model(args.model)
     report = run_golden_evaluation(

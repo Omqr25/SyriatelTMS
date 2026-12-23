@@ -1785,7 +1785,7 @@ def _approved_pairs():
 
 
 @pytest.mark.parametrize("concept,domain,declared,required", list(_approved_pairs()))
-def test_every_approved_direction_and_lock(preview, concept, domain, declared, required):
+def test_every_approved_direction_and_lock(client, preview, concept, domain, declared, required):
     candidate = _sample_candidate()
     position = _sample_position()
     if domain == "major":
@@ -1801,6 +1801,10 @@ def test_every_approved_direction_and_lock(preview, concept, domain, declared, r
     assert check["pair"]["state"] == "eligible"
     rule, = check["pair"]["rules"]
     assert (rule["match_method"], rule["concept_id"]) == ("registry", concept)
+    batch = _reviewed(client, [candidate], [position])
+    assignment, = _allocation(client, "solve", **batch)["assignments"]
+    assert assignment["position_id"] == position["position_id"]
+    assert assignment["score"] == pytest.approx(check["score"])
 
 
 @pytest.mark.parametrize("term", [
