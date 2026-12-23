@@ -12,6 +12,7 @@ Training recruitment and administration platform with HR, Supervisor and Trainee
 - [System architecture](backend/docs/system-architecture.md)
 - [Operational security and recovery](backend/docs/operational-security.md)
 - [Matching](backend/docs/matching.md)
+- [Business workflow reference](docs/BUSINESS_WORKFLOWS.md)
 - [Training lifecycle](docs/training-program-lifecycle.md)
 - [Applicant exports](backend/docs/applicant-exports.md)
 - [Public registration](backend/docs/guest-turnstile.md)

@@ -22,3 +22,9 @@ Copy the component templates for local use. Production values must be supplied b
 | Frontends | VITE_API_URL ends in /api/v1; use HTTPS or same-origin path for production builds. Rebuild after changes. |
 
 The Laravel config directory is authoritative for additional driver-specific settings. After configuration changes clear/rebuild Laravel config cache and restart all workers and scheduler. Never expose configuration dumps containing secrets. See [operational security](../backend/docs/operational-security.md) and [account lifecycle](../backend/docs/account-lifecycle.md).
+
+## Additional operational settings
+
+Both frontend applications have npm lockfiles. Use npm ci. For exports, the configured defaults are APPLICANT_EXPORT_PART_BYTES=524288000, APPLICANT_EXPORT_STORAGE_BYTES=21474836480, APPLICANT_EXPORT_MIN_FREE_BYTES=1073741824, APPLICANT_EXPORT_MAX_APPLICANTS=5000 and APPLICANT_EXPORT_EXCEL_STORAGE_BYTES=268435456. APPLICANT_EXPORT_MEMORY_LIMIT defaults to 512M in the worker script. Keep queue retry_after above the worker timeout. The Compose export service additionally requires EXPORT_APP_KEY and EXPORT_DB_PASSWORD, with EXPORT_DB_USERNAME defaulting to tms_export. These are deployment-specific credentials, not local application defaults.
+
+This reference covers the primary supported configuration; framework alternative-driver settings remain in backend/config. Verify integration credentials and deployment-specific values before acceptance.
