@@ -1,4 +1,18 @@
 {
+  "enrollment": {
+    "manage": "Position and seat reservation",
+    "hint": "Both choices are optional. Linking a position uses no capacity. Only the reservation selection holds a seat.",
+    "position": "Associated position",
+    "none": "No association",
+    "seat": "Reserve a seat",
+    "noSeat": "No reservation",
+    "remaining": "{{total}} available",
+    "activateReserve": "Activate and reserve",
+    "release": "Saving will release the current seat.",
+    "saved": "Position and reservation updated.",
+    "unavailable": "Position options are unavailable.",
+    "failed": "Could not save your choices."
+  },
   "navigation": {
     "applicants": "Applicant Management",
     "admissions": "Admissions",

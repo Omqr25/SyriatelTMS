@@ -9,7 +9,6 @@ import {
   admitRecognized,
 } from "../../Api/HrApi/applicantsApi";
 
-import { activeTraineeAccountApi } from "../../Api/HrApi/traineesApi";
 
 const EMPTY_FILTERS = {
   search: "",
@@ -189,7 +188,6 @@ export default function useApplicants() {
     changeView,
     reuse: (id, programId) => mutate(() => reuseApplicant(id, programId)),
     admit: (id, supervisorId) => mutate(() => admitRecognized(id, supervisorId)),
-    activate: (id, language) => mutate(() => activeTraineeAccountApi(id, language)),
     applicants,
     applicant,
     loading,

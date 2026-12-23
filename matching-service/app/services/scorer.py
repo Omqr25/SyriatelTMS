@@ -248,6 +248,7 @@ def _compute_lexical_matrices(
     candidates: Sequence[CandidateForAllocation],
     positions: Sequence[PositionForAllocation],
     registry: Registry | None,
+    missing_required: list[list[int]] | None,
 ) -> tuple[
     np.ndarray,
     np.ndarray,
@@ -298,6 +299,15 @@ def _compute_lexical_matrices(
             matches[i] = any(pattern.search(segment) for pattern in patterns for segment in segments)
         skill_matches[key] = matches
 
+    if missing_required is not None:
+        if len(candidates) != 1:
+            raise ValueError("Skill evidence requires an individual request.")
+        for position in positions:
+            missing_required.append([
+                index for index, label in enumerate(position.required_skills)
+                if any(not skill_matches[key][0] for key in skill_keys([label]))
+            ])
+
     n_candidates = len(candidates)
     return (
         _compute_coverage_matrix(n_candidates, req_lists, skill_matches),
@@ -316,6 +326,7 @@ def score_pairs(
     weights: ScoringWeights | None = None,
     *,
     registry: Registry | None = None,
+    missing_required: list[list[int]] | None = None,
 ) -> ScoringResult:
     """Compute the Stage 2 N x M vectorized hybrid scoring matrix."""
     if not candidates:
@@ -354,7 +365,7 @@ def score_pairs(
         semantic_matrices[facet] = np.clip(cand_matrix @ pos_matrix.T, 0.0, 1.0)
 
     req_lexical, pref_lexical, req_lists, pref_lists = _compute_lexical_matrices(
-        candidates, positions, registry
+        candidates, positions, registry, missing_required
     )
 
     skills_sim = semantic_matrices["skills"]

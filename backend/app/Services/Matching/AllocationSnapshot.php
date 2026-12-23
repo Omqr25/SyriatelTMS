@@ -8,6 +8,7 @@ use App\Models\AllocationRun;
 use App\Models\TrainingProgram;
 use App\Services\MatchingServiceClient;
 use App\Services\Training\ProgramLifecycleGuard;
+use App\Services\Training\EnrollmentPlacements;
 use Illuminate\Support\Facades\DB;
 
 class AllocationSnapshot
@@ -19,7 +20,10 @@ class AllocationSnapshot
 
     public function build(AllocationRun $run): array
     {
-        [$candidates, $positions, $names, $locked, $modelVersion, $review] = $this->captureInputs($run);
+        $snapshot = $this->captureInputs($run);
+        ['candidates' => $candidates, 'positions' => $positions, 'names' => $names, 'locks' => $locks,
+            'model' => $modelVersion, 'review' => $review, 'scores' => $scores, 'reserved' => $reserved] = $snapshot;
+        $locked = array_column($locks, 'position_id', 'candidate_id');
 
         try {
             $solved = $this->client->solve([
@@ -29,11 +33,10 @@ class AllocationSnapshot
                     ...$review->batch->contract, 'reviewed_pairs' => array_values($review->pairs),
                     'snapshot_version' => $review->snapshot['snapshot_version'],
                 ] : []),
-                'locked_overrides' => $review->locks ?? array_map(
-                    fn ($candidateId, $positionId) => ['candidate_id' => (string) $candidateId, 'position_id' => $positionId],
-                    array_keys($locked), array_values($locked),
-                ),
-                ...$run->scoring_configuration,
+                'locked_overrides' => $locks,
+                ...($scores ? ['recommendations' => array_values($scores)] : []),
+                ...($reserved ? ['reservations' => $reserved] : []),
+                ...array_intersect_key($run->scoring_configuration, AllocationRun::SCORING_CONFIGURATION),
             ]);
         } catch (MatchingServiceException $error) {
             if ($review && in_array($error->httpStatus, [404, 422, 503], true)) {
@@ -61,14 +64,19 @@ class AllocationSnapshot
             $this->requireResponse(($solved['snapshot_version'] ?? null) === $review->snapshot['snapshot_version']);
             $this->checkReviewedRows($rows, $review);
         }
-        $unfilled = $this->unfilledPositions($solved, $positions, $rows);
+        $unfilled = $this->unfilledPositions($solved, $snapshot['available'], $rows);
         $rows = $review ? $this->applyExplanations($rows, array_keys($rows), $solved)
             : $this->addExplanations($rows, $candidates, $positions);
+        if ($scores) {
+            $this->compareRecommendations($rows, $scores, $snapshot['available']);
+        }
         $assigned = count($solved['assignments']);
 
         return [
             'rows' => $rows,
             'run' => [
+                'scoring_configuration' => [...$run->scoring_configuration,
+                    'input_fingerprint' => $snapshot['fingerprint'], 'persisted_scores' => (bool) $scores],
                 'model_version' => $modelVersion,
                 'solver_status' => $status,
                 'unfilled_positions' => $unfilled,
@@ -83,35 +91,103 @@ class AllocationSnapshot
         ];
     }
 
+    public function stale(AllocationRun $run, array $configuration): bool
+    {
+        try {
+            return ! isset($configuration['input_fingerprint'])
+                || $configuration['input_fingerprint'] !== $this->captureInputs($run)['fingerprint'];
+        } catch (AllocationProblem) {
+            return true;
+        }
+    }
+
     private function captureInputs(AllocationRun $run): array
     {
         return DB::transaction(function () use ($run) {
-            $program = TrainingProgram::query()->lockForUpdate()->findOrFail($run->program_id);
+            $write = $run->status !== 'completed';
+            $program = TrainingProgram::when($write, fn ($q) => $q->lockForUpdate())->findOrFail($run->program_id);
             if ($denial = app(ProgramLifecycleGuard::class)->denial($program, TrainingProgramOperation::Recruit)) {
                 throw new AllocationProblem(strtolower($denial));
             }
-            $review = GenerationReview::forRun($program, $run);
-            $inputs = $review->batch->inputs ?? MatchingInputs::capture($program);
+            $review = GenerationReview::forRun($program, $run, $write);
+            $inputs = $review->batch->inputs ?? MatchingInputs::capture($program, $write);
             $candidates = $inputs['candidates'];
-            $positions = $inputs['positions'];
+            $positions = $available = $inputs['positions'];
+            $model = $inputs['model'];
             $names = $inputs['applications']->pluck('full_name', 'id')->all();
-
-            if ($review) {
-                return [$candidates, $positions, $names, array_column($review->locks, 'position_id', 'candidate_id'), $inputs['model'], $review];
+            $scores = ProgramRecommendations::scores($program, $review, $inputs);
+            $expected = $run->scoring_configuration['recommendation_fingerprint'] ?? null;
+            if ($expected && $expected !== AssessmentBatch::digest($scores)) {
+                throw new AllocationProblem('run_stale');
             }
-            $locked = $seatCounts = [];
-            $locks = AllocationLock::where('program_id', $program->id)->orderBy('application_id')->get();
-            foreach ($locks as $lock) {
-                $position = $positions[$lock->position_id] ?? null;
-                $seatCounts[$lock->position_id] = ($seatCounts[$lock->position_id] ?? 0) + 1;
-                if (! isset($candidates[$lock->application_id]) || ! $position || $seatCounts[$lock->position_id] > $position['max_seats']) {
+            $reserved = EnrollmentPlacements::reserved($program->id);
+            ksort($reserved);
+            foreach ($reserved as $id => $count) {
+                if (! isset($available[$id]) || $count > $available[$id]['max_seats']) {
                     throw new AllocationProblem('invalid_locks');
                 }
-                $locked[$lock->application_id] = (string) $lock->position_id;
+                $available[$id]['min_seats'] = max(0, $available[$id]['min_seats'] - $count);
+                $available[$id]['max_seats'] -= $count;
+            }
+            $locks = $review->locks ?? AllocationLock::where('program_id', $program->id)->orderBy('application_id')
+                ->get()->map(fn ($lock) => [
+                    'candidate_id' => (string) $lock->application_id, 'position_id' => (string) $lock->position_id,
+                    ...($scores ? ['confirmed_exception' => filled($lock->override_reason)] : []),
+                ])->all();
+            $counts = [];
+            foreach ($locks as $lock) {
+                $id = $lock['candidate_id'];
+                $p = $lock['position_id'];
+                $counts[$p] = ($counts[$p] ?? 0) + 1;
+                if (! isset($candidates[$id], $available[$p]) || $counts[$p] > $available[$p]['max_seats']
+                    || ($scores && $scores["$id:$p"]['eligibility'] === 'needs_review')) {
+                    throw new AllocationProblem('invalid_locks');
+                }
             }
 
-            return [$candidates, $positions, $names, $locked, $inputs['model'], null];
+            $snapshot = compact('candidates', 'positions', 'names', 'locks', 'model', 'scores', 'reserved');
+            $fingerprint = AssessmentBatch::digest([$snapshot, $review?->snapshot]);
+
+            return [...$snapshot, ...compact('review', 'available', 'fingerprint')];
         });
+    }
+
+    private function compareRecommendations(array &$rows, array $scores, array $available): void
+    {
+        $best = [];
+        $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
+        $counts = array_count_values(array_filter(array_column($rows, 'position_id')));
+        foreach ($scores as $pair) {
+            $id = $pair['candidate_id'];
+            if ($pair['eligibility'] === 'eligible' && $pair['score'] >= $threshold
+                && $pair['score'] > ($best[$id]['score'] ?? -1)) {
+                $best[$id] = $pair;
+            }
+        }
+        foreach ($rows as $id => &$row) {
+            foreach ([$row, ...$row['alternatives']] as $choice) {
+                $p = $choice['position_id'];
+                if ($p === null) {
+                    continue;
+                }
+                $item = $scores["$id:$p"];
+                $this->requireResponse(abs($choice['score'] - $item['score']) < 1e-9
+                    && $choice['score_breakdown'] == $item['score_breakdown']
+                    && (($choice['is_locked'] ?? false)
+                        || ($item['eligibility'] === 'eligible' && $item['score'] >= $threshold)));
+            }
+            if (isset($best[$id]) && (int) $best[$id]['position_id'] !== $row['position_id']) {
+                $top = (int) $best[$id]['position_id'];
+                $row['explanation']['individual_best'] = [
+                    'position_id' => $top, 'title' => $available[$top]['title'], 'score' => $best[$id]['score'],
+                    'reason' => match (true) {
+                        $row['is_locked'] => 'locked',
+                        ($counts[$top] ?? 0) >= $available[$top]['max_seats'] => 'capacity',
+                        default => 'global',
+                    },
+                ];
+            }
+        }
     }
 
     private function checkReviewedRows(array &$rows, GenerationReview $review): void

@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import { Check, CalendarClock, Notebook, UserPlus, X } from 'lucide-react';
 import { cancelInterviewApi, getAllInterviewApi } from '../../../Api/HrApi/interviewApi';
 import { acceptApplicant } from '../../../Api/HrApi/applicantsApi';
-import { activeTraineeAccountApi } from '../../../Api/HrApi/traineesApi';
+import EnrollmentDialog from '../components/EnrollmentDialog';
 import Button from '../../../components/ui/Button';
 import Loading from '../../../components/ui/Loading';
 import Modal from '../../../components/ui/Modal';
@@ -26,6 +26,7 @@ export default function InterviewsPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [pendingId, setPendingId] = useState(null);
+  const [activation, setActivation] = useState(null);
   const [appointment, setAppointment] = useState(null);
   const [cancellation, setCancellation] = useState(null);
   const [cancelling, setCancelling] = useState(false);
@@ -134,7 +135,7 @@ export default function InterviewsPage() {
           {row.status === 'accepted' && (
             <TableActionButton variant="success" icon={UserPlus} loading={pendingId === row.id} disabled={pendingId != null}
               label={t('interviews.activateAccount')}
-              onClick={() => perform(row.id, (id) => activeTraineeAccountApi(id, i18n.language), t("interviews.toast.activated"))} />
+              onClick={() => setActivation(row)} />
           )}
         </div>
       ),
@@ -152,6 +153,8 @@ export default function InterviewsPage() {
       {/^[1-9]\d*$/.test(feedback) && (
         <InterviewFeedbackModal key={feedback} interviewId={feedback} onClose={() => showFeedback(null)} />
       )}
+      {activation && <EnrollmentDialog applicant={activation} onClose={() => setActivation(null)}
+        onSaved={() => { setActivation(null); getAllInterviews(); }} />}
       {appointment && (
         <ScheduleInterviewModal key={appointment.interview_id}
           applicant={{ id: appointment.id, name: appointment.name, supervisors: appointment.supervisor }}

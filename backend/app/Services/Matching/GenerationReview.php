@@ -60,11 +60,11 @@ final class GenerationReview
         return $review;
     }
 
-    public static function forRun(TrainingProgram $program, AllocationRun $run): ?self
+    public static function forRun(TrainingProgram $program, AllocationRun $run, bool $write = true): ?self
     {
-        $review = self::capture($program, $run->created_by, true);
+        $review = self::capture($program, $run->created_by, $write);
         if ($review?->snapshot != $run->review_snapshot
-            || ($review && ($run->scoring_configuration != AllocationRun::SCORING_CONFIGURATION
+            || ($review && (array_diff_key($run->scoring_configuration, array_flip(['input_fingerprint', 'persisted_scores', 'recommendation_fingerprint'])) != AllocationRun::SCORING_CONFIGURATION
                 || $run->weights_version !== AllocationRun::WEIGHTS_VERSION))) {
             throw new AllocationProblem('run_stale');
         }
@@ -83,28 +83,13 @@ final class GenerationReview
         }
     }
 
-    public static function readiness(TrainingProgram $program): ?array
+    public function readiness(): array
     {
-        try {
-            $review = self::capture($program);
-            if (! $review) {
-                return null;
-            }
-            $summary = $review->snapshot;
-            unset($summary['locks']);
+        $summary = $this->snapshot;
+        unset($summary['locks']);
 
-            return [...$summary, 'status' => 'completed',
-                'block' => $summary['unresolved'] ? 'reviews_pending' : $review->lockError];
-        } catch (AllocationProblem $error) {
-            return [
-                'status' => match ($error->reason) {
-                    'assessment_required' => 'missing', 'assessment_pending' => 'queued',
-                    'review_stale' => 'stale', 'generation_paused' => 'paused', default => 'failed',
-                },
-                'block' => $error->reason, 'snapshot_version' => null, 'unresolved' => null,
-                'open_rules' => null, 'affected_applicants' => null,
-            ];
-        }
+        return [...$summary, 'status' => 'completed',
+            'block' => $summary['unresolved'] ? 'reviews_pending' : $this->lockError];
     }
 
     private function readPairs(object $latest, bool $write): void
@@ -187,7 +172,7 @@ final class GenerationReview
 
     private function readLocks(TrainingProgram $program, bool $write): void
     {
-        $seats = [];
+        $seats = \App\Services\Training\EnrollmentPlacements::reserved($program->id);
         $locks = AllocationLock::where('program_id', $program->id)->orderBy('application_id')
             ->when($write, fn ($q) => $q->lockForUpdate())->get();
         $authorized = [];

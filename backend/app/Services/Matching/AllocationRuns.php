@@ -11,6 +11,7 @@ use App\Models\TrainingProgram;
 use App\Services\Audit\SecurityAudit;
 use App\Services\MatchingServiceClient;
 use App\Services\Training\ProgramLifecycleGuard;
+use App\Services\Training\EnrollmentPlacements;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 
@@ -18,9 +19,33 @@ class AllocationRuns
 {
     public function readiness(TrainingProgram $program): array
     {
-        return DB::transaction(fn () => [
-            ...$this->inputCounts($program), 'assessment' => GenerationReview::readiness($program),
-        ]);
+        return DB::transaction(function () use ($program) {
+            $counts = $this->inputCounts($program);
+            try {
+                $review = GenerationReview::capture($program);
+                $assessment = $review?->readiness();
+            } catch (AllocationProblem $error) {
+                return [...$counts, 'assessment' => [
+                    'status' => match ($error->reason) {
+                        'assessment_required' => 'missing', 'assessment_pending' => 'queued',
+                        'review_stale' => 'stale', 'generation_paused' => 'paused', default => 'failed',
+                    },
+                    'block' => $error->reason, 'snapshot_version' => null, 'unresolved' => null,
+                    'open_rules' => null, 'affected_applicants' => null,
+                ]];
+            }
+
+            $block = null;
+            if (empty($assessment['block'])) {
+                try {
+                    ProgramRecommendations::scores($program, $review);
+                } catch (AllocationProblem $error) {
+                    $block = $error->reason;
+                }
+            }
+
+            return [...$counts, 'assessment' => $assessment, 'recommendation_block' => $block];
+        });
     }
 
     private function inputCounts(TrainingProgram $program): array
@@ -79,13 +104,15 @@ class AllocationRuns
 
             $review = GenerationReview::capture($program, $userId, true);
             $review?->requireReady();
+            $scores = ProgramRecommendations::scores($program, $review);
             $run = AllocationRun::create([
                 'review_snapshot' => $review?->snapshot,
                 'program_id' => $program->id,
                 'created_by' => $userId,
                 'status' => 'queued',
                 'weights_version' => AllocationRun::WEIGHTS_VERSION,
-                'scoring_configuration' => AllocationRun::SCORING_CONFIGURATION,
+                'scoring_configuration' => [...AllocationRun::SCORING_CONFIGURATION,
+                    ...($scores ? ['recommendation_fingerprint' => AssessmentBatch::digest($scores)] : [])],
             ]);
 
             if ($review) {
@@ -128,10 +155,16 @@ class AllocationRuns
             throw new AllocationProblem('invalid_response');
         }
 
+        if ($pair = $inputs['recommendation']) {
+            $score = $pair['score'];
+            if ($pair['eligibility'] !== 'eligible' && ! $rules) {
+                $rules = ['ineligible'];
+            }
+        }
         $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
         $override = $rules !== [] || $score < $threshold;
         if ($override) {
-            $token = hash_hmac('sha256', json_encode([$userId, $payload, $rules, $score, $threshold, $version, $inputs['prior']], JSON_THROW_ON_ERROR), config('app.key'));
+            $token = hash_hmac('sha256', json_encode([$userId, $payload, $rules, $score, $threshold, $version, $inputs['recommendation'], $inputs['prior']], JSON_THROW_ON_ERROR), config('app.key'));
             if (blank($reason) || ! hash_equals($token, $confirmation ?? '')) {
                 throw new AllocationProblem('override_required', 409, [
                     'failed_rules' => $rules, 'score' => $score, 'threshold' => $threshold, 'confirmation' => $token,
@@ -143,7 +176,8 @@ class AllocationRuns
             $program = TrainingProgram::query()->lockForUpdate()->findOrFail($program->id);
             app(ProgramLifecycleGuard::class)->ensureAllowed($program, TrainingProgramOperation::Recruit);
             $current = $this->lockInputs($program, $applicationId, $positionId, $userId, true);
-            if ($current['payload'] !== $inputs['payload'] || $current['version'] !== $version || $current['prior'] !== $inputs['prior']) {
+            if ($current['payload'] !== $inputs['payload'] || $current['version'] !== $version || $current['prior'] !== $inputs['prior']
+                || $current['recommendation'] !== $inputs['recommendation']) {
                 throw new AllocationProblem('lock_inputs_changed');
             }
 
@@ -181,12 +215,22 @@ class AllocationRuns
             throw new AllocationProblem('embedding_version_mismatch');
         }
 
-        $otherLocks = AllocationLock::query()->where('position_id', $positionId)
-            ->where('application_id', '<>', $applicationId)->count();
-        if ($otherLocks >= $position->max_seats) {
+        $otherLocks = EnrollmentPlacements::locked($program->id, $applicationId)[$positionId] ?? 0;
+        if ($otherLocks + (EnrollmentPlacements::reserved($program->id)[$positionId] ?? 0) >= $position->max_seats) {
             throw new AllocationProblem('lock_capacity');
         }
 
+        $recommendation = null;
+        if (ProgramRecommendations::indexed($program)) {
+            $snapshot = new RecommendationSnapshot($program, $applicationId, $forUpdate);
+            [$rows] = ProgramRecommendations::current($program, $snapshot->batch->inputs, $snapshot->batch->pins);
+            $row = $rows[$applicationId][$positionId] ?? null;
+            if (! $row || $row->eligibility === 'needs_review'
+                || ($review && $review->evidence[$applicationId][$positionId]['state'] !== $row->eligibility)) {
+                throw new AllocationProblem('recommendations_pending');
+            }
+            $recommendation = ['score' => (float) $row->score, 'eligibility' => $row->eligibility, 'generation' => $row->generation];
+        }
         $version = $review?->lockVersion($applicationId, $positionId);
 
         $payload = [
@@ -199,6 +243,7 @@ class AllocationRuns
         return [
             'payload' => $payload, 'application' => $application, 'position' => $position,
             'version' => $version, 'prior' => $review ? $program->matching_lock_revision : null, 'failed' => $review->failures[$applicationId][$positionId] ?? [],
+            'recommendation' => $recommendation,
             'model' => $application->embedding_model_version,
         ];
     }

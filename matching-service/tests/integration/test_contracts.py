@@ -2267,7 +2267,7 @@ def test_individual_recommendations_match_existing_gate_and_scores(client, monke
     candidate["metadata"].update(gpa=65, technical_skills=["JavaScript"])
     positions = [_sample_position(str(i)) for i in range(3)]
     positions[0]["constraints"] = {}
-    positions[0]["required_skills"] = ["JS"]
+    positions[0]["required_skills"] = ["JS", "Kubernetes"]
     positions[1]["constraints"] = {"min_gpa": 75}
     positions[2]["constraints"] = {"requires_full_time_commitment": True}
     payload = {"policy_version": "shadow-v1", "candidates": [candidate], "positions": positions, "weights": {}}
@@ -2283,6 +2283,7 @@ def test_individual_recommendations_match_existing_gate_and_scores(client, monke
     data = response.json()
     assert data["model_version"] == "fake-test-model"
     assert [p["state"] for p in data["pairs"]] == ["eligible", "ineligible", "needs_review"]
+    assert data["pairs"][0]["missing_required_indices"] == ([1] if registry else [0, 1])
     inputs = (IndividualTerminologyRequest if registry else IndividualRequest)(**payload)
     expected = score_pairs(inputs.candidates, inputs.positions, registry=load_registry("test-v1") if registry else None)
     for i, pair in enumerate(data["pairs"]):

@@ -140,7 +140,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
     else if (!readiness.applications.completed) generationBlock = "no_completed_applications";
     else if (!readiness.positions.total) generationBlock = "no_positions";
     else if (readiness.positions.ready < readiness.positions.total) generationBlock = "positions_not_ready";
-    else generationBlock = assessmentBlock;
+    else generationBlock = assessmentBlock || readiness.recommendation_block;
   }
 
   const participating = (positions.data ?? []).filter((row) => row.enabled !== false);
@@ -189,6 +189,10 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
       </div>
       <div className={styles.page} role="tabpanel" id="matching-panel"
         aria-labelledby={section === "positions" ? "matching-tab-positions" : "matching-tab-runs"}>
+      {canRecruit && participating.some((row) => row.definition && !row.definition.archived_at
+        && row.definition.revision > row.definition_revision) && <p className={styles.banner}>{t("ranking.sync")}</p>}
+      {canRecruit && section === "positions" && participating.some((row) => row.embedding_status !== "completed")
+        && <p className={styles.banner}>{t("errors.positions_not_ready")}</p>}
       {section !== "positions" && readiness && !overview.error && <Readiness readiness={readiness} showAssessment={section !== "reviews"} />}
       {section === "reviews" && <div className={styles.controls}>
         <Button variant="secondary" onClick={() => onSelectSection("runs")}>{t("catalog.return")}</Button>
@@ -198,7 +202,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
         reviews ? <MatchingReviewQueue program={program} positions={{ ...positions, data: participating }} revision={revision} onLocks={() => onSelectSection("runs")} />
           : !overview.loading && !overview.error && <p role="alert" className={styles.banner}>{t("queue.disabled")}</p>
       ) : section === "positions" ? (
-        <MatchingPositions program={program.id} query={positions} enabled={enabled} readOnly={archived} onChange={refresh} />
+        <MatchingPositions program={program.id} query={positions} enabled={enabled} canRecruit={canRecruit} readOnly={archived} onChange={refresh} />
       ) : (
         <>
           <Card className={styles.section}>
@@ -208,6 +212,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
                 {t("generate")}
               </Button>
             </div>
+            <p className={styles.muted}>{t("ranking.globalHint")}</p>
             {reviews && <div className={styles.controls}>
               <Button variant="secondary" size="sm" onClick={() => onSelectSection("reviews")}>{t("gate.review")}</Button>
             </div>}
@@ -222,7 +227,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
             {Boolean(runs.length || run) && <RunPicker runs={runs} run={run} onSelect={onSelectRun} />}
             {run && (
               <MatchingRunDetails
-                key={run} program={program.id} id={run} locks={locks} positions={participating}
+                key={run + "-" + revision} program={program.id} id={run} locks={locks} positions={participating}
                 reviewed={Boolean(assessment)}
                 canLock={enabled && canRecruit && !active && !overview.error
                   && (!assessmentBlock || ["lock_stale", "invalid_locks"].includes(assessmentBlock))} onLockChange={overview.refresh}

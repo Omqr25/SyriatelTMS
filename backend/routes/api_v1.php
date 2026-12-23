@@ -19,6 +19,7 @@ use App\Http\Controllers\Survey\TraineeSurveyController;
 use App\Http\Controllers\Task\ProgramController;
 use App\Http\Controllers\Task\TaskController;
 use App\Http\Controllers\Training\ApplicationController;
+use App\Http\Controllers\Training\EnrollmentPlacementController;
 use App\Http\Controllers\Training\ApplicationFormController;
 use App\Http\Controllers\Training\EnglishScoreImportController;
 use App\Http\Controllers\Training\MatchingAllocationController;
@@ -249,6 +250,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                 ->group(function () {
                     Route::match(['get', 'post'], 'terminology', MatchingTerminologyController::class)
                         ->middleware('throttle:60,1,matching-terminology-');
+                    Route::get('positions/{position}/applicants', [MatchingRecommendationController::class, 'applicants']);
                     Route::get('recommendations/{application}', MatchingRecommendationController::class);
                     Route::controller(MatchingReviewController::class)->group(function () {
                         Route::post('assessments', 'store')->middleware('throttle:10,1,matching-assess-');
@@ -342,6 +344,11 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                 Route::get('interviewApplications', [ApplicationController::class, 'interviewApplications']);
                 Route::get('interviews/{interview}/feedback', [ApplicationController::class, 'interviewFeedback'])
                     ->whereNumber('interview')->middleware(UseRequestLocale::class);
+                Route::controller(EnrollmentPlacementController::class)->where(['application_id' => '[1-9][0-9]*'])->group(function () {
+                    Route::post('{application_id}/activate', 'activate');
+                    Route::get('{application_id}/placement', 'show');
+                    Route::put('{application_id}/placement', 'update');
+                });
                 Route::get('activateTrainee/{application_id}', [ApplicationController::class, 'activateTrainee'])->name('applications.activate')
                     ->middleware(UseRequestLocale::class);
                 Route::get('{application_id}/assign/{trainer_id}', [ApplicationController::class, 'assignApplication'])->name('applications.assign');

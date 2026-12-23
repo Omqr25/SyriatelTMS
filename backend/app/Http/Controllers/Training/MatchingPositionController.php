@@ -15,6 +15,7 @@ use App\Models\PositionDefinition;
 use App\Models\TrainingProgram;
 use App\Services\Audit\SecurityAudit;
 use App\Services\MatchingServiceClient;
+use App\Services\Training\EnrollmentPlacements;
 use App\Services\Training\ProgramLifecycleGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,8 +28,13 @@ class MatchingPositionController extends Controller
 
     public function index(TrainingProgram $program): JsonResponse
     {
+        $reserved = EnrollmentPlacements::reserved($program->id);
+        $locked = EnrollmentPlacements::locked($program->id);
+
         return $this->success(MatchingPositionResource::collection(
             $program->positions()->with('definition:id,revision,archived_at')->orderByDesc('enabled')->orderBy('title')->orderBy('id')->get()
+                ->each(fn ($position) => $position->setAttribute('reserved_seats', $reserved[$position->id] ?? 0)
+                    ->setAttribute('locked_seats', $locked[$position->id] ?? 0))
         ));
     }
 
@@ -72,6 +78,7 @@ class MatchingPositionController extends Controller
             $position = $this->positionForWrite($program, $position);
             abort_if(AllocationLock::query()->where('position_id', $position->id)->exists(), 409, __('matching_positions.locked'));
             abort_if($position->position_definition_id, 409, __('matching_positions.linked'));
+            abort_if(EnrollmentPlacements::inUse($program->id, $position->id), 409, __('matching_positions.in_use'));
             $position->delete();
             app(SecurityAudit::class)->mutation(UserRole::TRAINING_TEAM, 'delete', 'program_position', $position->id, $program->id);
         });
@@ -188,8 +195,11 @@ class MatchingPositionController extends Controller
         if (! $position->exists) {
             return;
         }
-        $locks = AllocationLock::where('position_id', $position->id)->count();
-        if ($locks > $position->max_seats) {
+        $reserved = EnrollmentPlacements::reserved($position->training_program_id)[$position->id] ?? 0;
+        abort_if($reserved > $position->max_seats || (! $position->enabled
+            && EnrollmentPlacements::inUse($position->training_program_id, $position->id)), 409, __('matching_positions.in_use'));
+        $locks = EnrollmentPlacements::locked($position->training_program_id)[$position->id] ?? 0;
+        if ($locks + $reserved > $position->max_seats) {
             throw ValidationException::withMessages(['max_seats' => __('matching_positions.locked_capacity')]);
         }
         abort_if($locks && (! $position->enabled || $position->requirementsChanged()), 409, __('matching_positions.locked_edit'));

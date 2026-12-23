@@ -37,7 +37,7 @@ function EvidenceList({ heading, entries }) {
   );
 }
 
-function ScoreBreakdown({ values }) {
+export function ScoreBreakdown({ values }) {
   const { t, i18n } = useTranslation("matching");
   return (
     <dl className={styles.breakdown}>
@@ -53,6 +53,7 @@ function ScoreBreakdown({ values }) {
 
 function ResultDetails({ result, run, program, positions, locks, reviewed, canLock, onLockChange, onClose }) {
   const { t, i18n } = useTranslation("matching");
+  const best = result.explanation?.individual_best;
   const applicant = result.application_name ?? t("applicationById", { id: result.application_id });
   const positionName = (id, title) => title ?? run.position_titles?.[id] ?? t("positionById", { id });
   const locked = locks.find((lock) => lock.application_id === result.application_id);
@@ -112,6 +113,10 @@ function ResultDetails({ result, run, program, positions, locks, reviewed, canLo
             </strong>
             {result.score != null && <Badge tone="blue">{formatScore(result.score, i18n.language)}</Badge>}
           </div>
+          {best && <div className={styles.banner}>
+            <strong>{t("ranking.best")} · <bdi>{best.title}</bdi> · <bdi>{formatScore(best.score, i18n.language)}</bdi></strong>
+            <p>{t(`ranking.${best.reason}`)}</p>
+          </div>}
           {result.score_breakdown && (
             <section>
               <h4>{t("detail.scoreBreakdown")}</h4>
@@ -310,6 +315,8 @@ export function MatchingRunDetails({ program, id, positions, locks, reviewed, ca
           {run.status === "failed" && <p role="alert" className={styles.error}>{t([`errors.${run.error}`, "errors.run_failed"])}</p>}
           {run.status === "completed" && (
             <>
+              {run.stale && <p role="status" className={styles.banner}>{t("ranking.stale")}</p>}
+              {run.scoring_configuration?.persisted_scores === false && <p className={styles.banner}>{t("ranking.live")}</p>}
               <dl className={styles.runMeta}>
                 <div><dt>{t("finishedAt")}</dt><dd>{formatDate(run.finished_at, i18n.language)}</dd></div>
                 <div><dt>{t("solverStatus")}</dt><dd>{t([`solver.${run.solver_status}`, "statusUnknown"])}</dd></div>

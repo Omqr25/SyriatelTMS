@@ -10,6 +10,7 @@ use App\Models\AllocationRun;
 use App\Models\TrainingProgram;
 use App\Services\Matching\AllocationProblem;
 use App\Services\Matching\AllocationRuns;
+use App\Services\Matching\AllocationSnapshot;
 use App\Services\Matching\MatchingAssessments;
 use App\Services\MatchingServiceClient;
 use Illuminate\Http\JsonResponse;
@@ -58,6 +59,7 @@ class MatchingAllocationController extends Controller
 
         return $this->success([
             ...$this->summary($run),
+            'stale' => $run->status === 'completed' && app(AllocationSnapshot::class)->stale($run, $run->scoring_configuration),
             'review_snapshot' => $run->review_snapshot,
             'scoring_configuration' => $run->scoring_configuration,
             'position_titles' => (object) $run->position_titles,

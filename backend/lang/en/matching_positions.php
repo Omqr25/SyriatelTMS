@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'placement_stale' => 'The placement changed. Reload before saving.',
+    'full' => 'No seats remain in this position.',
+    'in_use' => 'This change conflicts with existing associations or reservations.',
     'department_used' => 'This department has positions.',
     'stale' => 'The position changed. Refresh and try again.',
     'retired' => 'This definition is archived.',
@@ -12,7 +15,7 @@ return [
     'archived' => 'Positions in an archived training cycle cannot be changed.',
     'deleted' => 'Position deleted.',
     'locked' => 'Remove the active placement locks before deleting this position.',
-    'locked_capacity' => 'The maximum seats cannot be fewer than the active placement locks.',
+    'locked_capacity' => 'Maximum seats must cover existing reservations and active placement locks.',
     'queued' => 'Position indexing queued.',
     'saved' => 'Position saved.',
     'seat_bounds' => 'The minimum seats cannot exceed the maximum seats.',

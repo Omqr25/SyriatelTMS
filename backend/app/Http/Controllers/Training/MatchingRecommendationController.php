@@ -19,6 +19,21 @@ final class MatchingRecommendationController extends Controller
 {
     use ApiResponse;
 
+    public function applicants(Request $request, int $program, int $position, Recommendations $recommendations): JsonResponse
+    {
+        abort_unless(MatchingAssessments::activeReviewer($request->user()->id, false), 403);
+        $data = DB::transaction(function () use ($program, $position, $recommendations) {
+            $cycle = TrainingProgram::findOrFail($program);
+            app(ProgramLifecycleGuard::class)->ensureAllowed($cycle, TrainingProgramOperation::Recruit);
+            $cycle->positions()->where('enabled', true)->findOrFail($position);
+
+            return $recommendations->applicants($cycle, $position);
+        });
+        app(SecurityAudit::class)->access('view', 'position_applicants', $position, $program);
+
+        return $this->success($data)->header('Cache-Control', 'private, no-store');
+    }
+
     public function __invoke(Request $request, int $program, int $application, Recommendations $recommendations): JsonResponse
     {
         abort_unless(MatchingAssessments::activeReviewer($request->user()->id, false), 403);

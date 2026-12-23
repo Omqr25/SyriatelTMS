@@ -65,14 +65,16 @@ final class Recommendations
     {
         return $rows->count() === count($snapshot->batch->inputs['positions'])
             && $rows->every(fn ($row) => isset($snapshot->batch->inputs['positions'][$row->position_id])
-                && $row->input_fingerprint === $snapshot->fingerprint
+                && ProgramRecommendations::matches($row, $snapshot->fingerprint, $snapshot->batch->inputs['model'], $snapshot->batch->pins)
                 && $row->generation === $rows->first()->generation && $row->status === $rows->first()->status);
     }
 
     private function due(Collection $rows, RecommendationSnapshot $snapshot): bool
     {
-        return ! $this->current($rows, $snapshot) || $rows->contains(fn ($row) => $row->status !== 'completed'
-            && $row->updated_at < now()->subMinutes(20)->toDateTimeString());
+        return ! $this->current($rows, $snapshot)
+            || ($rows->first()->status === 'completed' && ! $rows->every(ProgramRecommendations::valid(...)))
+            || $rows->contains(fn ($row) => $row->status !== 'completed'
+                && $row->updated_at < now()->subMinutes(20)->toDateTimeString());
     }
 
     public function reconcile(int $programId): void
@@ -98,7 +100,7 @@ final class Recommendations
         $program->applications()->eligibleForMatching()->withStoredCv()->where('extraction_status', 'completed')
             ->select('id')->eachById(function ($application) use ($programId) {
                 $rows = $this->rows($programId, $application->id)
-                    ->get(['position_id', 'input_fingerprint', 'generation', 'status', 'updated_at']);
+                    ->get();
                 if ($rows->isEmpty()) {
                     self::queue($programId, $application->id);
 
@@ -208,6 +210,10 @@ final class Recommendations
             return ['status' => $rows->first()->status];
         }
 
+        if (! $rows->every(ProgramRecommendations::valid(...))) {
+            return ['status' => 'failed'];
+        }
+
         $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
         $review = null;
         $items = [];
@@ -243,6 +249,51 @@ final class Recommendations
         return [
             'status' => 'completed', 'program_name' => $program->name, 'threshold' => $threshold,
             'review' => $review, 'positions' => $ranked->values()->all(),
+        ];
+    }
+
+    public function applicants(TrainingProgram $program, int $position): array
+    {
+        $total = $program->applications()->eligibleForMatching()->count();
+        if (! $total) {
+            return ['applicants' => [], 'incomplete' => 0, 'needs_review' => 0];
+        }
+        $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
+        try {
+            [$inputs, $pins] = ProgramRecommendations::inputs($program);
+        } catch (AllocationProblem $problem) {
+            return ['applicants' => [], 'incomplete' => $total, 'warning' => $problem->reason];
+        }
+
+        [$current, $issues] = ProgramRecommendations::current($program, $inputs, $pins);
+        $review = null;
+        $results = [];
+        $pending = 0;
+        foreach ($inputs['applications'] as $application) {
+            $row = $current[$application->id][$position] ?? null;
+            if (! $row || $row->eligibility === 'ineligible') {
+                continue;
+            }
+            $rules = json_decode($row->evidence, true, flags: JSON_THROW_ON_ERROR);
+            if ($row->eligibility === 'needs_review' || (collect($rules)->contains('state', 'needs_review')
+                && ($review ??= $this->reviewStatus($program)) !== 'current')) {
+                $pending++;
+
+                continue;
+            }
+            if ($row->score >= $threshold && $row->eligibility === 'eligible') {
+                $results[] = [
+                    'application_id' => $application->id, 'name' => $application->full_name,
+                    'eligibility' => $row->eligibility, 'score' => (float) $row->score,
+                    'score_breakdown' => json_decode($row->score_breakdown, true, flags: JSON_THROW_ON_ERROR),
+                    'explanation' => json_decode($row->explanation, true, flags: JSON_THROW_ON_ERROR),
+                ];
+            }
+        }
+
+        return [
+            'applicants' => collect($results)->sortBy([['score', 'desc'], ['application_id', 'asc']])->values(),
+            'issues' => $issues, 'incomplete' => $total - count($current), 'needs_review' => $pending, 'threshold' => $threshold,
         ];
     }
 

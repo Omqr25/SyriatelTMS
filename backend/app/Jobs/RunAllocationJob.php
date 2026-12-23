@@ -11,7 +11,6 @@ use App\Models\AllocationRun;
 use App\Models\User;
 use App\Services\Matching\AllocationProblem;
 use App\Services\Matching\AllocationSnapshot;
-use App\Services\Matching\GenerationReview;
 use App\Services\Matching\MatchingServiceException;
 use App\Services\Notification\InboxPublisher;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -87,7 +86,9 @@ class RunAllocationJob implements ShouldQueue
                 return;
             }
 
-            GenerationReview::forRun($program, $run);
+            if (app(AllocationSnapshot::class)->stale($run, $snapshot['run']['scoring_configuration'])) {
+                throw new AllocationProblem('run_stale');
+            }
             $run->results()->createMany($snapshot['rows']);
             $run->update([...$snapshot['run'], 'status' => 'completed', 'finished_at' => now()]);
 

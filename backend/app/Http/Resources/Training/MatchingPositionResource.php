@@ -29,6 +29,8 @@ class MatchingPositionResource extends JsonResource
             'academic_level' => $this->academic_level ?? '',
             'experience_level' => $this->experience_level ?? '',
             'constraints' => $this->resource->matchingConstraints(),
+            'locked_seats' => $this->whenHas('locked_seats'),
+            'reserved_seats' => $this->whenHas('reserved_seats'),
             'min_seats' => $this->min_seats,
             'max_seats' => $this->max_seats,
             'embedding_status' => $this->embedding_status,

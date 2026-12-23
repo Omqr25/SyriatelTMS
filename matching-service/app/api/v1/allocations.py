@@ -140,7 +140,10 @@ def recommend(
             raise HTTPException(status_code=503, detail="model_unavailable") from None
     try:
         pairs = assess(payload, registry).pairs
-        scores = score_pairs(payload.candidates, payload.positions, payload.weights, registry=registry)
+        missing: list[list[int]] = []
+        scores = score_pairs(
+            payload.candidates, payload.positions, payload.weights, registry=registry, missing_required=missing,
+        )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="invalid_recommendation_inputs") from exc
     return {
@@ -148,6 +151,7 @@ def recommend(
         "pairs": [
             {
                 **pair.model_dump(),
+                "missing_required_indices": missing[index],
                 "score": float(scores.total_scores[0, index]),
                 "score_breakdown": scores.breakdown(0, index).model_dump(),
             }

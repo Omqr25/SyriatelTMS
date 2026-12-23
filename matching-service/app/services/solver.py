@@ -28,7 +28,7 @@ from app.schemas.assessment import ReviewedSolveRequest, ReviewedSolveResponse
 from app.schemas.position import PositionForAllocation
 from app.services.assessment import reviewed_eligibility
 from app.services.explainer import explain_reviewed
-from app.services.constraints import EligibilityResult, evaluate_eligibility
+from app.services.constraints import DisqualificationReason, EligibilityResult, evaluate_eligibility
 from app.services.scorer import (
     SCORE_SCALE_FACTOR,
     PrunedGraph,
@@ -233,7 +233,7 @@ def _build_review_reasons(
     top_2_eligible = scoring.top_eligible_alternatives(
         cand_idx,
         eligibility.eligibility_matrix,
-        min_score=request.min_match_threshold if reviewed else 0.0,
+        min_score=request.min_match_threshold if reviewed or request.recommendations is not None else 0.0,
         exclude_position_idx=None,
         limit=2,
     )
@@ -275,7 +275,7 @@ def _extract_assignments(
         alternatives = scoring.top_eligible_alternatives(
             edge.candidate_idx,
             eligibility.eligibility_matrix,
-            min_score=request.min_match_threshold if isinstance(request, ReviewedSolveRequest) else 0.0,
+            min_score=request.min_match_threshold if isinstance(request, ReviewedSolveRequest) or request.recommendations is not None else 0.0,
             exclude_position_idx=edge.position_idx,
             limit=2,
         )
@@ -363,6 +363,58 @@ def _build_unassigned_candidates(
     return unassigned
 
 
+def _recommendation_scores(request: AllocationSolveRequest, gate: EligibilityResult) -> ScoringResult:
+    if request.recommendations is None:
+        raise ValueError("missing_recommendations")
+    pairs = {(r.candidate_id, r.position_id): r for r in request.recommendations}
+    if len(pairs) != len(request.recommendations) or len(pairs) != gate.eligibility_matrix.size:
+        raise ValueError("incomplete_recommendations")
+
+    total = np.empty(gate.eligibility_matrix.shape)
+    components = {key: np.empty_like(total) for key in request.weights.model_dump()}
+    for i, candidate in enumerate(gate.candidate_ids):
+        for j, position in enumerate(gate.position_ids):
+            item = pairs.get((candidate, position))
+            if item is None:
+                raise ValueError("unknown_recommendation")
+            if isinstance(request, ReviewedSolveRequest):
+                expected = "eligible" if gate.eligibility_matrix[i, j] else "ineligible"
+                if item.eligibility != expected:
+                    raise ValueError("review_snapshot_changed")
+            elif item.eligibility != "eligible" and gate.eligibility_matrix[i, j]:
+                # Stored scores may narrow the live gate but can never grant eligibility.
+                gate.eligibility_matrix[i, j] = False
+                gate.disqualifications[i, j] = [DisqualificationReason(item.eligibility, item.eligibility)]
+            total[i, j] = item.score
+            for key, matrix in components.items():
+                value = getattr(item.score_breakdown, key)
+                if not 0 <= value <= 1:
+                    raise ValueError("invalid_component")
+                matrix[i, j] = value
+
+    return ScoringResult(total_scores=total, candidate_ids=gate.candidate_ids,
+                         position_ids=gate.position_ids, **components)
+
+
+def _available_positions(request: AllocationSolveRequest) -> list[PositionForAllocation]:
+    if not request.reservations:
+        return request.positions
+    remaining = request.reservations.copy()
+    positions = []
+    for position in request.positions:
+        taken = remaining.pop(position.position_id, 0)
+        if not 0 <= taken <= position.max_seats:
+            raise ValueError("invalid_reservation_count")
+        # A valid catalog position can have zero remaining seats.
+        positions.append(position.model_copy(update={
+            "max_seats": position.max_seats - taken,
+            "min_seats": max(0, position.min_seats - taken),
+        }))
+    if remaining:
+        raise ValueError("unknown_reserved_position")
+    return positions
+
+
 def solve_allocations(
     request: AllocationSolveRequest,
     *,
@@ -396,7 +448,14 @@ def solve_allocations(
         if registry is None:
             raise ValueError("review_registry_required")
         eligibility = reviewed_eligibility(request, request.reviewed_pairs, registry)
-        scoring = score_pairs(request.candidates, request.positions, weights=request.weights, registry=registry)
+    else:
+        eligibility = evaluate_eligibility(request.candidates, request.positions)
+    available = _available_positions(request)
+    scoring = (
+        _recommendation_scores(request, eligibility) if request.recommendations is not None
+        else score_pairs(request.candidates, request.positions, weights=request.weights, registry=registry)
+    )
+    if reviewed or request.recommendations is not None:
         seen = set()
         seats = [0] * len(request.positions)
         for lock in request.locked_overrides:
@@ -406,15 +465,12 @@ def solve_allocations(
             exception = not eligibility.eligibility_matrix[i, j] or score < request.min_match_threshold
             seats[j] += 1
             if (
-                i in seen or seats[j] > request.positions[j].max_seats
+                i in seen or seats[j] > available[j].max_seats
                 or exception != lock.confirmed_exception
-                or not math.isclose(score, lock.checked_score, abs_tol=1e-12)
+                or (reviewed and not math.isclose(score, lock.checked_score, abs_tol=1e-12))
             ):
                 raise ValueError("invalid_lock_confirmation")
             seen.add(i)
-    else:
-        eligibility = evaluate_eligibility(request.candidates, request.positions)
-        scoring = score_pairs(request.candidates, request.positions, weights=request.weights)
     graph = prune_sparse_graph(
         scoring,
         eligibility.eligibility_matrix,
@@ -425,7 +481,7 @@ def solve_allocations(
     )
 
     model, decision_vars = _build_cp_sat_model(
-        graph, request.positions, resolved_penalty
+        graph, available, resolved_penalty
     )
     solver = cp_model.CpSolver()
     solver.parameters.num_workers = 1
@@ -449,13 +505,13 @@ def solve_allocations(
             near_tie_gap=resolved_tie_gap,
         )
 
-    unfilled_positions = _build_unfilled_positions(request.positions, assigned_counts)
+    unfilled_positions = _build_unfilled_positions(available, assigned_counts)
     unassigned_candidates = _build_unassigned_candidates(
         assigned_candidates,
         graph,
         scoring,
         eligibility,
-        min_score=request.min_match_threshold if reviewed else 0.0,
+        min_score=request.min_match_threshold if reviewed or request.recommendations is not None else 0.0,
     )
 
     if reviewed:

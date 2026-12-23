@@ -31,13 +31,13 @@ final class AssessmentBatch
 
     public readonly array $inputs;
 
-    public function __construct(TrainingProgram $program, bool $lock = false, ?int $applicationId = null)
+    public function __construct(TrainingProgram $program, bool $lock = false, ?int $applicationId = null, bool $allowPending = false)
     {
         $useRegistry = $applicationId === null || MatchingAssessments::enabled($program->id);
         $registry = $useRegistry ? MatchingTerminology::active($lock) : [];
         $this->contract = ['policy_version' => $useRegistry ? 'shadow-v2' : 'shadow-v1', ...$registry];
         $this->pins = ['policy_version' => $this->contract['policy_version'], 'registry_version' => $registry['registry_version'] ?? null];
-        $inputs = MatchingInputs::capture($program, $lock, $applicationId);
+        $inputs = MatchingInputs::capture($program, $lock, $applicationId, $allowPending);
         if ($useRegistry) {
             foreach (MatchingTerminology::exceptions($program->id, $inputs['livePositions']) as $exception) {
                 $inputs['positions'][$exception->position_id]['accepted_majors'][] = $exception->major;

@@ -54,6 +54,66 @@ class MatchingRecommendationTest extends TestCase
         app()->call([$job ?? $this->job(), 'handle']);
     }
 
+    public function test_position_ranking_is_current_scoped_and_hr_only(): void
+    {
+        $position = $this->position([]);
+        $position->update(['required_skills' => ['JavaScript', 'Linux']]);
+        $this->ready($position);
+        $response = $this->response();
+        $response['pairs'][1]['missing_required_indices'] = [1];
+        Http::fake([self::ENDPOINT => Http::response($response)]);
+        $this->runJob();
+        $url = "$this->url/positions/$position->id/applicants";
+        $other = TrainingProgram::factory()->recruiting()->create();
+        Application::factory()->forProgram($this->program)->create(['extraction_status' => 'pending', 'status' => 'pending']);
+        $this->getJson("/api/v1/training-programs/$other->id/matching/positions/$position->id/applicants")->assertNotFound();
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'data.applicants')->assertJsonPath('data.incomplete', 1)
+            ->assertJsonPath('data.applicants.0.application_id', $this->applicant->id)
+            ->assertJsonPath('data.applicants.0.explanation.missing_required', ['Linux'])
+            ->assertJsonMissing(['private-extraction']);
+        $this->getJson("$this->url/positions/{$this->position->id}/applicants")->assertJsonCount(0, 'data.applicants')
+            ->assertJsonPath('data.needs_review', 1);
+        $this->applicant->update(['technical_skills' => 'Linux']);
+        $this->getJson($url)->assertJsonCount(0, 'data.applicants')->assertJsonPath('data.incomplete', 2)
+            ->assertJsonPath('data.issues.stale', 1);
+        $this->actingAs($this->reviewer('SUPERVISOR'), 'api')->getJson($url)->assertForbidden();
+        Http::assertSentCount(1);
+    }
+
+    public function test_ranking_only_reports_an_empty_result_for_current_complete_scores(): void
+    {
+        $position = $this->position([]);
+        $this->ready($position);
+        $url = "$this->url/positions/$position->id/applicants";
+        Http::fake([self::ENDPOINT => Http::response($this->response(0.44))]);
+        $this->runJob();
+        $this->getJson($url)->assertOk()->assertJsonCount(0, 'data.applicants')
+            ->assertJsonPath('data.incomplete', 0)->assertJsonPath('data.needs_review', 0);
+        $other = DB::table('matching_recommendations')->where('position_id', $this->position->id);
+        foreach (['pending', 'failed', 'stale'] as $status) {
+            $other->update(['status' => $status]);
+            $this->getJson($url)->assertJsonPath("data.issues.$status", 1);
+        }
+        $other->update(['status' => 'completed', 'score_breakdown' => '{}']);
+        $this->getJson($url)->assertJsonPath('data.issues.incomplete', 1);
+        $other->delete();
+        $this->getJson($url)->assertJsonPath('data.issues.incomplete', 1);
+    }
+
+    public function test_reconciliation_replaces_completed_scores_with_outdated_versions(): void
+    {
+        Http::fake([self::ENDPOINT => Http::response($this->response())]);
+        $this->runJob();
+        DB::table('matching_recommendations')->where('application_id', $this->applicant->id)
+            ->update(['weights_version' => 'obsolete']);
+        $this->getJson($this->details)->assertJsonPath('data.status', 'stale');
+        Queue::fake();
+        app(Recommendations::class)->reconcile($this->program->id);
+        Queue::assertPushed(MatchApplicationJob::class, 1);
+        $this->runJob();
+        $this->getJson($this->details)->assertJsonPath('data.status', 'completed');
+    }
+
     public function test_one_applicant_all_enabled_positions_and_no_admission_or_seat_side_effects(): void
     {
         $eligible = $this->position([]);
