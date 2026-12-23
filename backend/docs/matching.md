@@ -2,6 +2,8 @@
 
 Laravel owns CV storage, queueing, and allocation history. The FastAPI service in `matching-service/` handles CV parsing, position embeddings, assignment optimization, and explanations over the `/api/v1` HTTP contract. It was imported from [fuzzy-tribble at `5c3d89a`](https://github.com/Omqr25/fuzzy-tribble/tree/5c3d89aa20e68020c7b87ff489b079591d72c53b).
 
+See the [Phase 10 pilot runbook](../../docs/matching-phase-10.md) for entry checks, per-cycle monitoring and recovery. The supervised pilot remains on hold.
+
 ## Docker Compose
 
 From `backend/`, configure the existing `.env` and `env/mysql.env` for the TMS stack. Add `MATCHING_SERVICE_API_KEY` to `.env` with a randomly generated secret, for example the output of `openssl rand -hex 32`. The overlay passes the same secret to Laravel and FastAPI and sets Laravel's service URL to `http://matching-service:8000`.
