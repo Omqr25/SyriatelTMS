@@ -1,9 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import api from "../../../Api/axios";
 import i18n from "../../../i18n";
 import DashboardPage from "./DashboardPage";
+import HistoricalRecordsPage from "../workspace/HistoricalRecordsPage";
 import ProgramHistory from "../workspace/ProgramHistory";
 
 vi.mock("../../../Api/axios", () => ({ default: { get: vi.fn() } }));
@@ -71,6 +72,7 @@ function mockAnalytics({ report = {}, overviewPrograms = programs } = {}) {
       { id: 8, name: "Engineering supervisor", enrolled: 1 },
       ...(!params.department ? [{ id: 9, name: "Support supervisor", enrolled: 1 }] : []),
     ]);
+    if (path === "hr/historical-records/11") return Promise.resolve({ data: { program: programs[0], applicants: 4, trainees: 1, english_recorded: 1, english_missing: 0 } });
     if (path.includes("/history/")) return Promise.resolve({ data: { data: [], current_page: 1, last_page: 1 } });
     if (path === analytics) return wrap({
       program, statistics: program ? { ...statistics, applicants: program.applicants } : statistics,
@@ -190,7 +192,7 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
   fireEvent.click(screen.getByRole("link", { name: "2025 cohort", exact: true }));
   expect(await screen.findByRole("heading", { name: "2025 cohort", level: 1 })).toBeTruthy();
   expect(screen.queryByText("Historical · read-only")).toBeNull();
-  expect(screen.queryByRole("button", { name: "Historical records" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Historical Records" }).hasAttribute("data-floating-action")).toBe(true);
   for (const name of ["Reports", "Issue certificates", "View certificates"]) {
     expect(screen.queryByRole("link", { name })).toBeNull();
   }
@@ -211,6 +213,7 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
   fireEvent.click(screen.getByRole("option", { name: /2026 cohort/ }));
   expect(await screen.findByRole("heading", { name: "Application decisions" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "2026 cohort", level: 1 })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Historical Records" })).toBeNull();
   expect(screen.queryByRole("region", { name: "Historical records" })).toBeNull();
   expect(screen.queryByText("Historical · read-only")).toBeNull();
   expect(api.get).toHaveBeenLastCalledWith(analytics, expect.objectContaining({ params: { program_id: "12", timeline_page: 1 } }));
@@ -282,4 +285,22 @@ it("keeps historical records accessible through existing dashboard links", async
   const history = await screen.findByRole("region", { name: "Historical records" });
   expect(document.activeElement).toBe(history);
   expect(within(history).getByRole("combobox", { name: "Record type" })).toBeTruthy();
+});
+
+it("opens the selected program's records and returns to the same analytics section", async () => {
+  await i18n.changeLanguage("en");
+  mockAnalytics();
+  const url = "/hr/dashboard?tab=analytics&training_program_id=11&section=recruitment";
+  render(<MemoryRouter initialEntries={[url]}>
+    <Routes>
+      <Route path="/hr/dashboard" element={<DashboardPage />} />
+      <Route path="/hr/historical-records/:programId" element={<HistoricalRecordsPage />} />
+    </Routes>
+  </MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Historical Records" }));
+  expect(await screen.findByRole("tablist", { name: "Historical Records" })).toBeTruthy();
+  const back = await screen.findByRole("link", { name: "Administrative Analytics" });
+  expect(back.getAttribute("href")).toBe(url);
+  fireEvent.click(back);
+  expect(await screen.findByRole("heading", { name: "Application decisions" })).toBeTruthy();
 });

@@ -256,8 +256,9 @@ export default function HistoricalRecordsPage() {
     }, { replace: true, state });
   }
 
-  const back = <BackLink to={{ pathname: "/hr/training-programs", search: state?.programsSearch ?? "" }}
-    state={{ programsScroll: state?.programsScroll }} replace>{label("back")}</BackLink>;
+  const back = state?.analyticsSearch
+    ? <BackLink to={{ pathname: "/hr/dashboard", search: state.analyticsSearch }} replace>{t("analytics:administrative")}</BackLink>
+    : <BackLink to="/hr/training-programs" replace>{label("back")}</BackLink>;
   if (!validId(programId) || overview.error) return <div className={layout.stack}>{back}<Card>
     <ReadFailure result={overview.error ? overview : { error: 404 }} />
   </Card></div>;

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { History } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import useHrReport from "../../../hooks/HrHooks/useHrReport";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
 import { Select } from "../../../components/ui/Field";
+import FloatingActionButton from "../../../components/ui/FloatingActionButton";
 import Loading from "../../../components/ui/Loading";
 import Modal from "../../../components/ui/Modal";
 import Pagination from "../../../components/ui/Pagination";
@@ -14,7 +16,7 @@ import PrimaryTabs from "../../../components/layout/PrimaryTabs";
 import HrTabBar, { useHrTabs } from "../components/HrTabs";
 import ProgramHistory from "../workspace/ProgramHistory";
 import ProgramSelector from "../workspace/ProgramSelector";
-import { formatProgramDate, programPhase } from "../workspace/programPresentation";
+import { formatProgramDate, isHistoricalProgram, programPhase } from "../workspace/programPresentation";
 import PortfolioTimeline from "../analytics/PortfolioTimeline";
 import PortfolioYearPicker, { MIN_PORTFOLIO_YEAR } from "../analytics/PortfolioYearPicker";
 import styles from "../analytics/AnalyticsDashboard.module.css";
@@ -318,6 +320,7 @@ function revealHistory(section) {
 function AdministrativeAnalytics() {
   const { i18n } = useTranslation("analytics");
   const { t, phase } = useLabels();
+  const navigate = useNavigate();
   const historyRef = useRef(null);
   const [params, setParams] = useSearchParams();
   const scope = params.get("training_program_id") || "";
@@ -346,7 +349,7 @@ function AdministrativeAnalytics() {
   const program = data?.program;
   const currentProgram = program ?? selected;
   const lifecycle = currentProgram && programPhase(currentProgram);
-  const historical = program && (program.lifecycle_phase === "completed" || program.administratively_archived_at);
+  const historical = program && !program.is_draft && isHistoricalProgram(program);
   const records = params.get("records");
   const historyOpen = Boolean(historical && records);
 
@@ -390,6 +393,9 @@ function AdministrativeAnalytics() {
           {section === "feedback" && <FeedbackSection stats={data.statistics} certificates={data.certificates} />}
         </>}
     </div>
+    {historical && <FloatingActionButton icon={History} onClick={() =>
+      navigate(`/hr/historical-records/${program.id}`, { state: { analyticsSearch: params.toString() } })
+    }>{t("hr:historicalRecords.title")}</FloatingActionButton>}
     {historyOpen && <div id="analytics-historical-records" role="region" aria-label={t("hr:workspace.archive")}
       className={styles.historicalRecords} tabIndex={-1} ref={historyRef}>
       <ProgramHistory key={program.id} program={program} initial={records} />
