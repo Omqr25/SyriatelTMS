@@ -110,7 +110,7 @@ final class RecommendationSnapshot
             }
             $results[$pair['position_id']] = [
                 'eligibility' => $state,
-                'explanation' => $this->explanation($pair['position_id'], $breakdown),
+                'explanation' => $this->explanation($pair['position_id'], $breakdown, $entry['missing_required_indices'] ?? null),
                 'evidence' => json_encode($rules, JSON_THROW_ON_ERROR),
                 'score' => self::score($entry['score'] ?? null),
                 'score_breakdown' => json_encode($breakdown, JSON_THROW_ON_ERROR),
@@ -121,13 +121,26 @@ final class RecommendationSnapshot
     }
 
     // Use only position labels and validated component scores, never arbitrary service text.
-    private function explanation(int $id, array $breakdown): string
+    private function explanation(int $id, array $breakdown, mixed $indices): string
     {
         $position = $this->batch->inputs['positions'][$id];
+        $missing = [];
+        if ($indices !== null) {
+            if (! is_array($indices) || ! array_is_list($indices)) {
+                throw new AllocationProblem('invalid_response');
+            }
+            foreach ($indices as $index) {
+                if (! is_int($index) || ! isset($position['required_skills'][$index]) || isset($missing[$index])) {
+                    throw new AllocationProblem('invalid_response');
+                }
+                $missing[$index] = $position['required_skills'][$index];
+            }
+        }
         $similarities = Arr::only($breakdown, ['skills_semantic', 'academic_semantic', 'practical_semantic']);
         arsort($similarities, SORT_NUMERIC);
 
         return json_encode([
+            'missing_required' => $indices === null ? null : array_values($missing),
             'strongest_similarity' => max($similarities) > 0 ? array_key_first($similarities) : null,
             'required_skills' => $position['required_skills'],
             'preferred_skills' => $position['preferred_skills'],
