@@ -197,7 +197,7 @@ class MatchingPositionController extends Controller
         abort_if($reserved > $position->max_seats || (! $position->enabled
             && EnrollmentPlacements::inUse($position->training_program_id, $position->id)), 409, __('matching_positions.in_use'));
         $locks = AllocationLock::where('position_id', $position->id)->count();
-        if ($locks > $position->max_seats) {
+        if ($locks + $reserved > $position->max_seats) {
             throw ValidationException::withMessages(['max_seats' => __('matching_positions.locked_capacity')]);
         }
         abort_if($locks && (! $position->enabled || $position->requirementsChanged()), 409, __('matching_positions.locked_edit'));

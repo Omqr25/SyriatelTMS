@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AllocationLock;
 use App\Models\Application;
 use App\Models\Role;
 use App\Models\Trainer;
@@ -48,6 +49,22 @@ final class EnrollmentPlacementTest extends TestCase
         $this->getJson("$associated/placement")->assertJsonPath('data.position_id', $this->position->id)
             ->assertJsonPath('data.reserved_position_id', null);
         $this->assertDatabaseCount('enrollment_placements', 2);
+    }
+
+    public function test_capacity_edits_keep_room_for_locks_after_reservations(): void
+    {
+        $this->position->update(['description' => 'Networking', 'max_seats' => 3]);
+        $this->postJson($this->accepted().'/activate', ['reserved_position_id' => $this->position->id])->assertOk();
+        AllocationLock::create([
+            'program_id' => $this->program->id, 'application_id' => $this->applicant->id,
+            'position_id' => $this->position->id, 'locked_by' => $this->hr->id,
+        ]);
+        $path = "$this->url/positions/{$this->position->id}";
+        $this->patchJson($path, ['max_seats' => 1])->assertUnprocessable();
+        $this->assertSame(3, $this->position->refresh()->max_seats);
+        $this->patchJson($path, ['max_seats' => 2])->assertOk();
+        $this->assertDatabaseHas('allocation_locks', ['position_id' => $this->position->id]);
+        $this->assertDatabaseHas('enrollment_placements', ['reserved_position_id' => $this->position->id]);
     }
 
     public function test_replay_release_conflicts_authorization_and_history(): void
