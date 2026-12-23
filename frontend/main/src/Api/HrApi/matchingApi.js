@@ -20,6 +20,10 @@ export async function getMatchingPositions(program, signal) {
   return (await api.get(positionsPath(program), { signal })).data.data;
 }
 
+export async function getPositionApplicants(program, position, signal) {
+  return (await api.get(`${positionsPath(program)}/${position}/applicants`, { signal })).data.data;
+}
+
 export async function saveMatchingPosition(program, position, fields, language) {
   const request = position
     ? api.patch(`${positionsPath(program)}/${position}`, fields, languageHeader(language))

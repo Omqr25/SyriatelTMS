@@ -1,4 +1,22 @@
 {
+  "ranking": {
+    "open": "Suitable applicants for {{title}}",
+    "hint": "Eligible applicants scoring at least {{threshold}}, ranked by individual fit. Open a name to review the application. This list ignores available seats.",
+    "incomplete": "Applications omitted because CVs or scores are missing or out of date ({{total}}). Check indexing and refresh.",
+    "review": "Awaiting mandatory eligibility review in applicant details ({{total}}).",
+    "none": "No eligible applicant currently meets the score threshold.",
+    "gaps": "Required skills without matching evidence",
+    "verify": "Check these requirements against the CV",
+    "seats": "Reserved {{reserved}} · Available {{remaining}}",
+    "sync": "Updated requirements are available. Preview changes in Program Positions before syncing. Matching uses the saved program requirements.",
+    "globalHint": "Allocation considers all eligible applicants together, available seats, minimum staffing and HR locks. Results are advisory. Only an explicit HR reservation uses a seat.",
+    "best": "Highest individual recommendation",
+    "locked": "An HR lock fixed this placement before the remaining seats were allocated.",
+    "capacity": "All seats in the top position were reserved or allocated to other applicants in this run.",
+    "global": "The solver balances total fit and minimum staffing across positions, subject to eligibility and HR locks.",
+    "stale": "This saved run may be out of date. Check current requirements, eligibility, seats and locks before relying on it.",
+    "live": "No saved recommendations were available. This run used live scoring."
+  },
   "recommendations": {
     "strongest": "Strongest similarity",
     "breakdown": "Score breakdown",
@@ -265,6 +283,7 @@
     "approved": "Approved by reviewer #{{actor}} on {{date}}"
   },
   "errors": {
+    "recommendations_pending": "Wait for current recommendations and check mandatory eligibility before trying again.",
     "alias_collision": "This alias conflicts with another label in the same domain.",
     "registry_invalid": "Check the labels, scope and registry format.",
     "publication_forbidden": "You need permission to publish terminology.",

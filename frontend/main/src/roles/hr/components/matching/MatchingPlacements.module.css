@@ -195,3 +195,13 @@
   background: var(--ink-50, #f5f6f7);
   color: var(--ink-500);
 }
+
+.rankedApplicant {
+  display: grid;
+  gap: 8px;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  border-block-start: 1px solid var(--ink-200);
+  padding-block-start: 14px;
+}
+.rankedApplicant a { color: var(--red-700); text-decoration: underline; }

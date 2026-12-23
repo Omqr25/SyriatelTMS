@@ -5,19 +5,20 @@ import TableActionButton from "../../../../components/ui/TableActionButton";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
-import { Eye, Pencil, Trash2, Plus, RefreshCw, GitCompare, Power, PowerOff } from "lucide-react";
+import { Users, Eye, Pencil, Trash2, Plus, RefreshCw, GitCompare, Power, PowerOff } from "lucide-react";
 import { getDepartmentsApi } from "../../../../Api/HrApi/departmentsApi";
 import { deleteMatchingPosition, retryPositionEmbedding, saveMatchingPosition } from "../../../../Api/HrApi/matchingApi";
 import Button from "../../../../components/ui/Button";
 import Card from "../../../../components/ui/Card";
 import Modal from "../../../../components/ui/Modal";
+import PositionApplicants from "./PositionApplicants";
 import PositionTable from "./PositionTable";
 import { MatchingLoadError, MatchingStatus, matchingError } from "./MatchingFeedback";
 import MatchingPositionEditor from "./MatchingPositionEditor";
 import useMatchingQuery from "./useMatchingQuery";
 import styles from "./MatchingPlacements.module.css";
 
-export default function MatchingPositions({ program, query, enabled, readOnly, onChange }) {
+export default function MatchingPositions({ program, query, enabled, canRecruit, readOnly, onChange }) {
   const { t, i18n } = useTranslation("matching");
   const departmentQuery = useMatchingQuery(getDepartmentsApi);
   const departments = departmentQuery.data?.data ?? [];
@@ -32,6 +33,7 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
     (!term || [row.title, row.department_name ?? names.get(String(row.department_id))]
       .some((value) => value?.toLowerCase().includes(term)))
   ).sort((a, b) => Number(a.enabled === false) - Number(b.enabled === false));
+  const [ranking, setRanking] = useState(null);
   const [editor, setEditor] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [removing, setRemoving] = useState(null);
@@ -115,6 +117,9 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
       key: "seats", compact: true, header: t("positions.seats"), render: (row) => (
         <div className={styles.rowMeta}>
           {t("positions.seatRange", { min: number.format(row.min_seats), max: number.format(row.max_seats) })}
+          {row.reserved_seats != null && <span className={styles.muted}>{t("ranking.seats", {
+            reserved: number.format(row.reserved_seats), remaining: number.format(row.max_seats - row.reserved_seats),
+          })}</span>}
           {row.position_definition_id && <span className={styles.muted}>
             {row.inherited_min_seats === row.min_seats && row.inherited_max_seats === row.max_seats
               ? t("catalog.inherited") : t("catalog.override", { min: row.inherited_min_seats, max: row.inherited_max_seats })}
@@ -133,6 +138,10 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
     {
       key: "actions", align: "center", compact: true, header: t("actions"), render: (row) => (
         <div className={styles.controls}>
+          {canRecruit && row.enabled !== false && (
+            <TableActionButton icon={Users} label={t("ranking.open", { title: row.title })}
+              disabled={!enabled || updating} onClick={() => setRanking(row)} />
+          )}
           <TableActionButton icon={readOnly ? Eye : Pencil} label={t(readOnly ? "positions.view" : "positions.edit")}
             disabled={updating} onClick={() => setEditor({ position: row })} />
           {!readOnly && (
@@ -188,6 +197,7 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
       )}
       {error && <p role="alert" className={styles.error}>{error}</p>}
       {(!query.error || query.data) && <PositionTable key={JSON.stringify([program, term, department, status])} columns={columns} rows={rows} emptyText={t(query.loading ? "loading" : term || status || department ? "catalog.noResults" : "positions.empty")} />}
+      {ranking && canRecruit && <PositionApplicants program={program} position={ranking} onClose={() => setRanking(null)} />}
       {catalog && <PositionCatalogDialog program={program} position={catalog.position} onClose={() => setCatalog(null)} onChange={onChange} />}
       {editor && (
         <MatchingPositionEditor position={editor.position} departments={departments} readOnly={readOnly} onSave={save} onClose={() => setEditor(null)} />

@@ -607,3 +607,41 @@ it("keeps historical positions read only and hides the catalog importer", async 
   expect(screen.queryByRole("button", { name: "Disable position" })).toBeNull();
   expect(screen.getAllByRole("button", { name: "View position" })).toHaveLength(2);
 });
+
+it("ranks suitable applicants within the two tabs and links directly to HR details", async () => {
+  matching.getMatchingPositions.mockResolvedValue([
+    { ...positions[0], definition: { revision: 3 }, definition_revision: 2, reserved_seats: 1 },
+    { ...positions[1], enabled: false },
+  ]);
+  matching.getPositionApplicants.mockResolvedValue({
+    incomplete: 1, needs_review: 2, threshold: 0.45,
+    applicants: [{ application_id: 106, name: "Sara", eligibility: "eligible", score: 0.75,
+      score_breakdown: { required_skills_lexical: 0.5, skills_semantic: 0.85 },
+      explanation: { strongest_similarity: "skills_semantic", required_skills: ["Linux", "SQL"], missing_required: ["Linux"] } }],
+  });
+  showPage("/hr/applicants?tab=matching&program=5&section=positions");
+  fireEvent.click(await screen.findByRole("button", { name: "Suitable applicants for Network Operations" }));
+  expect(screen.getAllByRole("tab")).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: /Suitable applicants for Data/ })).toBeNull();
+  expect(screen.getByText("Reserved 1 · Available 1")).toBeTruthy();
+  expect(screen.getByText(/Updated requirements/)).toBeTruthy();
+  const dialog = within(screen.getByRole("dialog"));
+  expect((await dialog.findByRole("link", { name: "Sara" })).getAttribute("href")).toBe("/hr/applicants?tab=list&record=106");
+  expect(matching.getPositionApplicants).toHaveBeenCalledWith(5, 81, expect.any(AbortSignal));
+  expect(dialog.getByText(/Applications omitted/)).toBeTruthy();
+  expect(dialog.getByText("75%")).toBeTruthy();
+  expect(dialog.getByText("Eligible")).toBeTruthy();
+  expect(dialog.getByText("Linux")).toBeTruthy();
+});
+
+it("explains a different individual best and warns about stale allocation history", async () => {
+  matching.getMatchingRuns.mockResolvedValue({ ...overview, runs: [completed] });
+  matching.getMatchingRun.mockResolvedValue({ ...completed, stale: true, results: [{ ...completed.results[0],
+    explanation: { individual_best: { title: "Data Operations", score: 0.92, reason: "capacity" } },
+  }] });
+  showPage();
+  fireEvent.click(await screen.findByRole("button", { name: "View placement details for Sara" }));
+  expect(screen.getByText(/saved run may be out of date/)).toBeTruthy();
+  expect(screen.getByText("92%")).toBeTruthy();
+  expect(screen.getByText(/All seats in the top position/)).toBeTruthy();
+});
