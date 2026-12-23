@@ -158,13 +158,6 @@
   gap: 12px;
   min-width: 0;
 }
-/* Keep the toolbar geometry stable when the title and feedback share space. */
-@media (max-width: 1200px) {
-  .topbar:has(:global(.Toastify__toast)) .titleGroup > :is(h2, span) {
-    opacity: 0;
-  }
-}
-
 .titleGroup h2 {
   font-size: 20px;
   font-weight: 800;

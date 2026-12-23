@@ -17,7 +17,7 @@ import {
   formatNotificationTime,
   getNotificationMeta,
 } from "./notificationMeta";
-import { BellAnchor } from "../../feedback/BellFeedback";
+import { DialogFeedbackSlot } from "../../feedback/BellFeedback";
 import styles from "./NotificationBellMenu.module.css";
 
 const POPOVER_LIMIT = 5;
@@ -254,8 +254,6 @@ export default function NotificationBellMenu({
         )}
       </button>
 
-      <BellAnchor />
-
       {open && (
         <>
           <div
@@ -304,6 +302,7 @@ export default function NotificationBellMenu({
                 </button>
               </div>
             </header>
+            <DialogFeedbackSlot layer={55} />
 
             <div className={styles.tabsBar}>
               <TabBar

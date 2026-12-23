@@ -1,22 +1,15 @@
-/* Grow into the free side of the toolbar, leaving Settings and the menu accessible. */
+/* Keep feedback below the header so controls stay visible at every width. */
 .anchor {
   position: absolute;
-  inset-inline-end: calc(100% + 8px);
-  top: 50%;
-  /* Keep the same top edge as a compact toast when the message wraps. */
-  transform: translateY(-31px);
-  width: min(370px, 100vw - 178px);
+  inset-inline-end: 12px;
+  inset-block-start: calc(100% + 8px);
+  width: min(370px, 100% - 24px);
   pointer-events: none;
 }
 
-.anchor .panel {
-  --origin: translateX(8px);
-  --closed: inset(11px 0 11px 100% round 12px);
-}
-
+.anchor .panel,
 .anchor .panel:dir(rtl) {
-  --origin: translateX(-8px);
-  --closed: inset(11px 100% 11px 0 round 12px);
+  --closed: inset(0 0 100% round 12px);
 }
 
 .anchor .toast:global(.Toastify__toast) { padding-inline-start: 12px; }

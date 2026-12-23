@@ -9,7 +9,8 @@ import NotificationBellMenu from '../notification/NotificationBellMenu';
 import Badge from '../ui/Badge';
 import { PASSWORD_SETTINGS_PATH } from '../../features/auth/auth.utils';
 import Logo from './Logo';
-import DashboardProfilePhoto from './DashboardProfilePhoto';
+import HeaderProfilePhoto from './HeaderProfilePhoto';
+import { BellAnchor } from '../../feedback/BellFeedback';
 import styles from './AppShell.module.css';
 
 const MOBILE_SIDEBAR = '(max-width: 960px)';
@@ -222,9 +223,6 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
           </div>
 
           {!passwordChangeRequired && !surveyOnly && <div className={styles.tools}>
-            {module.role === 'TRAINEE' && matchPath(`${module.basePath}/dashboard`, pathname) && (
-              <DashboardProfilePhoto />
-            )}
             <NotificationBellMenu
               basePath={module.basePath}
               role={module.role}
@@ -240,7 +238,9 @@ function ShellContent({ module, passwordChangeRequired = false, surveyOnly = fal
             >
               <Settings size={21} aria-hidden="true" />
             </NavLink>
+            {module.role === 'TRAINEE' && <HeaderProfilePhoto />}
           </div>}
+          {!passwordChangeRequired && !surveyOnly && <BellAnchor />}
         </header>
 
         <main className={styles.content}>
