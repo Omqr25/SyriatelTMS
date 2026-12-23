@@ -33,11 +33,11 @@ final class ProgramRecommendations
     public static function inputs(TrainingProgram $program, ?AssessmentBatch $batch = null, ?array $inputs = null): array
     {
         if (! $batch && MatchingAssessments::enabled($program->id)) {
-            $batch = new AssessmentBatch($program);
+            $batch = new AssessmentBatch($program, allowPending: true);
         }
 
         return $batch ? [$batch->inputs, $batch->pins]
-            : [$inputs ?? MatchingInputs::capture($program), ['policy_version' => 'shadow-v1', 'registry_version' => null]];
+            : [$inputs ?? MatchingInputs::capture($program, allowPending: true), ['policy_version' => 'shadow-v1', 'registry_version' => null]];
     }
 
     public static function indexed(TrainingProgram $program): bool

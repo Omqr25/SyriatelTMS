@@ -28,8 +28,11 @@ class MatchingPositionController extends Controller
 
     public function index(TrainingProgram $program): JsonResponse
     {
+        $reserved = EnrollmentPlacements::reserved($program->id);
+
         return $this->success(MatchingPositionResource::collection(
             $program->positions()->with('definition:id,revision,archived_at')->orderByDesc('enabled')->orderBy('title')->orderBy('id')->get()
+                ->each(fn ($position) => $position->setAttribute('reserved_seats', $reserved[$position->id] ?? 0))
         ));
     }
 

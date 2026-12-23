@@ -7,12 +7,12 @@ use App\Services\MatchingServiceClient;
 
 final class MatchingInputs
 {
-    public static function capture(TrainingProgram $program, bool $lock = false, ?int $applicationId = null): array
+    public static function capture(TrainingProgram $program, bool $lock = false, ?int $applicationId = null, bool $allowPending = false): array
     {
         $pool = $program->applications()->eligibleForMatching()->withStoredCv()
             ->when($applicationId !== null, fn ($query) => $query->whereKey($applicationId))
             ->when($lock, fn ($query) => $query->lockForUpdate());
-        if ((clone $pool)->where('extraction_status', 'pending')->exists()) {
+        if (! $allowPending && (clone $pool)->where('extraction_status', 'pending')->exists()) {
             throw new AllocationProblem('applications_pending');
         }
         $applications = $pool->where('extraction_status', 'completed')->orderBy('id')->get();

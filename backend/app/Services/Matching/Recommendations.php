@@ -246,6 +246,48 @@ final class Recommendations
         ];
     }
 
+    public function applicants(TrainingProgram $program, int $position): array
+    {
+        $total = $program->applications()->eligibleForMatching()->count();
+        $threshold = AllocationRun::SCORING_CONFIGURATION['min_match_threshold'];
+        try {
+            [$inputs, $pins] = ProgramRecommendations::inputs($program);
+        } catch (AllocationProblem $problem) {
+            return ['applicants' => [], 'incomplete' => $total, 'warning' => $problem->reason];
+        }
+
+        $current = ProgramRecommendations::current($program, $inputs, $pins);
+        $review = null;
+        $results = [];
+        $pending = 0;
+        foreach ($inputs['applications'] as $application) {
+            $row = $current[$application->id][$position] ?? null;
+            if (! $row || $row->eligibility === 'ineligible') {
+                continue;
+            }
+            $rules = json_decode($row->evidence, true, flags: JSON_THROW_ON_ERROR);
+            if ($row->eligibility === 'needs_review' || (collect($rules)->contains('state', 'needs_review')
+                && ($review ??= $this->reviewStatus($program)) !== 'current')) {
+                $pending++;
+
+                continue;
+            }
+            if ($row->score >= $threshold && $row->eligibility === 'eligible') {
+                $results[] = [
+                    'application_id' => $application->id, 'name' => $application->full_name,
+                    'eligibility' => $row->eligibility, 'score' => (float) $row->score,
+                    'score_breakdown' => json_decode($row->score_breakdown, true, flags: JSON_THROW_ON_ERROR),
+                    'explanation' => json_decode($row->explanation, true, flags: JSON_THROW_ON_ERROR),
+                ];
+            }
+        }
+
+        return [
+            'applicants' => collect($results)->sortBy([['score', 'desc'], ['application_id', 'asc']])->values(),
+            'incomplete' => $total - count($current), 'needs_review' => $pending, 'threshold' => $threshold,
+        ];
+    }
+
     private function reviewStatus(TrainingProgram $program): string
     {
         if (! MatchingAssessments::queueVisible($program->id)) {

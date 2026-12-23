@@ -250,6 +250,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                 ->group(function () {
                     Route::match(['get', 'post'], 'terminology', MatchingTerminologyController::class)
                         ->middleware('throttle:60,1,matching-terminology-');
+                    Route::get('positions/{position}/applicants', [MatchingRecommendationController::class, 'applicants']);
                     Route::get('recommendations/{application}', MatchingRecommendationController::class);
                     Route::controller(MatchingReviewController::class)->group(function () {
                         Route::post('assessments', 'store')->middleware('throttle:10,1,matching-assess-');
