@@ -93,12 +93,13 @@ final class ProgramRecommendations
         return DB::table('matching_recommendations')->where('program_id', $program->id)->exists();
     }
 
-    public static function scores(TrainingProgram $program, array $inputs, ?GenerationReview $review): array
+    public static function scores(TrainingProgram $program, ?GenerationReview $review, ?array $inputs = null): array
     {
         // Preserve the original live solver only for programs that have never been indexed.
         if (! self::indexed($program)) {
             return [];
         }
+        $inputs ??= $review->batch->inputs ?? MatchingInputs::capture($program);
         [$inputs, $pins] = self::inputs($program, $review?->batch, $inputs);
         [$current] = self::current($program, $inputs, $pins);
         if (count($current) !== count($inputs['candidates'])) {

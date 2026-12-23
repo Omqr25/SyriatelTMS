@@ -19,9 +19,33 @@ class AllocationRuns
 {
     public function readiness(TrainingProgram $program): array
     {
-        return DB::transaction(fn () => [
-            ...$this->inputCounts($program), 'assessment' => GenerationReview::readiness($program),
-        ]);
+        return DB::transaction(function () use ($program) {
+            $counts = $this->inputCounts($program);
+            try {
+                $review = GenerationReview::capture($program);
+                $assessment = $review?->readiness();
+            } catch (AllocationProblem $error) {
+                return [...$counts, 'assessment' => [
+                    'status' => match ($error->reason) {
+                        'assessment_required' => 'missing', 'assessment_pending' => 'queued',
+                        'review_stale' => 'stale', 'generation_paused' => 'paused', default => 'failed',
+                    },
+                    'block' => $error->reason, 'snapshot_version' => null, 'unresolved' => null,
+                    'open_rules' => null, 'affected_applicants' => null,
+                ]];
+            }
+
+            $block = null;
+            if (empty($assessment['block'])) {
+                try {
+                    ProgramRecommendations::scores($program, $review);
+                } catch (AllocationProblem $error) {
+                    $block = $error->reason;
+                }
+            }
+
+            return [...$counts, 'assessment' => $assessment, 'recommendation_block' => $block];
+        });
     }
 
     private function inputCounts(TrainingProgram $program): array
@@ -80,13 +104,15 @@ class AllocationRuns
 
             $review = GenerationReview::capture($program, $userId, true);
             $review?->requireReady();
+            $scores = ProgramRecommendations::scores($program, $review);
             $run = AllocationRun::create([
                 'review_snapshot' => $review?->snapshot,
                 'program_id' => $program->id,
                 'created_by' => $userId,
                 'status' => 'queued',
                 'weights_version' => AllocationRun::WEIGHTS_VERSION,
-                'scoring_configuration' => AllocationRun::SCORING_CONFIGURATION,
+                'scoring_configuration' => [...AllocationRun::SCORING_CONFIGURATION,
+                    ...($scores ? ['recommendation_fingerprint' => AssessmentBatch::digest($scores)] : [])],
             ]);
 
             if ($review) {

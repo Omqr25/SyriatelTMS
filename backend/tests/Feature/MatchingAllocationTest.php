@@ -227,8 +227,8 @@ class MatchingAllocationTest extends TestCase
             ->assertJsonPath('data.readiness.applications.completed', 1)->assertJsonPath('data.readiness.positions.ready', 1);
         $this->postJson($url)->assertConflict()->assertJsonPath('data.reason', 'run_in_progress');
         $this->assertDatabaseCount('allocation_runs', 1);
-        $this->assertDatabaseCount('jobs', 1);
-        $this->assertDatabaseHas('jobs', ['queue' => 'matching']);
+        $this->assertSame(1, DB::table('jobs')->where('queue', 'matching')->pluck('payload')
+            ->filter(fn ($payload) => json_decode($payload, true)['displayName'] === RunAllocationJob::class)->count());
         Http::assertNothingSent();
     }
 
@@ -278,10 +278,27 @@ class MatchingAllocationTest extends TestCase
         $top->update(['max_seats' => 2]);
         $this->getJson("$url/runs/$id")->assertJsonPath('data.stale', true)
             ->assertJsonPath('data.results.0.explanation.individual_best.score', 0.9);
-        DB::table('matching_recommendations')->where('position_id', $top->id)->update(['status' => 'stale']);
         $next = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
+        $row = DB::table('matching_recommendations')->where('position_id', $top->id);
+        $row->update(['status' => 'stale']);
         $this->handle($next);
         $this->assertSame('recommendations_pending', AllocationRun::find($next)->error);
+        foreach ([
+            ['status' => 'failed'], ['status' => 'pending'], ['status' => 'completed', 'score' => 1.01],
+            ['score' => 0.9, 'eligibility' => 'unknown'],
+            ['eligibility' => 'eligible', 'score_breakdown' => '{"skills_semantic":1}'],
+        ] as $invalid) {
+            $row->update($invalid);
+            $this->getJson("$url/runs")->assertJsonPath('data.readiness.recommendation_block', 'recommendations_pending');
+            $this->postJson("$url/runs")->assertConflict()->assertJsonPath('data.reason', 'recommendations_pending');
+        }
+        $row->update(['score_breakdown' => json_encode(self::BREAKDOWN)]);
+        $next = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
+        $row->delete();
+        $this->getJson("$url/runs")->assertJsonPath('data.readiness.recommendation_block', 'recommendations_pending');
+        DB::table('matching_recommendations')->where('program_id', $program->id)->delete();
+        $this->handle($next);
+        $this->assertSame('run_stale', AllocationRun::find($next)->error);
         Http::assertSentCount(2);
         $this->assertDatabaseCount('enrollment_placements', 1);
     }

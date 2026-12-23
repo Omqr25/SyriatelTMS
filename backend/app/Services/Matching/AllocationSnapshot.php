@@ -36,7 +36,7 @@ class AllocationSnapshot
                 'locked_overrides' => $locks,
                 ...($scores ? ['recommendations' => array_values($scores)] : []),
                 ...($reserved ? ['reservations' => $reserved] : []),
-                ...$run->scoring_configuration,
+                ...array_intersect_key($run->scoring_configuration, AllocationRun::SCORING_CONFIGURATION),
             ]);
         } catch (MatchingServiceException $error) {
             if ($review && in_array($error->httpStatus, [404, 422, 503], true)) {
@@ -115,7 +115,11 @@ class AllocationSnapshot
             $positions = $available = $inputs['positions'];
             $model = $inputs['model'];
             $names = $inputs['applications']->pluck('full_name', 'id')->all();
-            $scores = ProgramRecommendations::scores($program, $inputs, $review);
+            $scores = ProgramRecommendations::scores($program, $review, $inputs);
+            $expected = $run->scoring_configuration['recommendation_fingerprint'] ?? null;
+            if ($expected && $expected !== AssessmentBatch::digest($scores)) {
+                throw new AllocationProblem('run_stale');
+            }
             $reserved = EnrollmentPlacements::reserved($program->id);
             ksort($reserved);
             foreach ($reserved as $id => $count) {

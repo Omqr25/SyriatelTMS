@@ -192,6 +192,21 @@ it("blocks generation while a CV is pending, even with other completed CVs", asy
   expect(matching.generatePlacements).not.toHaveBeenCalled();
 });
 
+it.each(["en", "ar"])("blocks allocation until persisted recommendations are ready in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  matching.getMatchingRuns.mockResolvedValueOnce({
+    ...overview, readiness: { ...overview.readiness, recommendation_block: "recommendations_pending" },
+  });
+  showPage();
+  await screen.findByText(i18n.t("matching:errors.recommendations_pending"));
+  const generate = screen.getByRole("button", { name: i18n.t("matching:generate") });
+  expect(generate.disabled).toBe(true);
+  fireEvent.click(generate);
+  expect(matching.generatePlacements).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: i18n.t("matching:refresh") }));
+  await waitFor(() => expect(generate.disabled).toBe(false));
+});
+
 it("requires a reason for the checked position and clears the warning on selection changes", async () => {
   matching.getMatchingRuns.mockResolvedValue({ ...overview, runs: [completed] });
   matching.getMatchingRun.mockResolvedValue(completed);

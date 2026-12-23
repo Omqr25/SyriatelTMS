@@ -140,7 +140,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
     else if (!readiness.applications.completed) generationBlock = "no_completed_applications";
     else if (!readiness.positions.total) generationBlock = "no_positions";
     else if (readiness.positions.ready < readiness.positions.total) generationBlock = "positions_not_ready";
-    else generationBlock = assessmentBlock;
+    else generationBlock = assessmentBlock || readiness.recommendation_block;
   }
 
   const participating = (positions.data ?? []).filter((row) => row.enabled !== false);
