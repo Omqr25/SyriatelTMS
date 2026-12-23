@@ -54,7 +54,7 @@ def check(browser, language, mode, token):
         inspect.press("Enter")
         dialog = page.get_by_role("dialog")
         dialog.get_by_text(queue["reasons"]["unresolved_major"], exact=True).wait_for()
-        dialog.locator("form textarea").fill("Synthetic evidence check found a distinct degree.")
+        dialog.get_by_role("textbox", name=queue["reason"]).fill("Synthetic evidence check found a distinct degree.")
         dialog.get_by_role("button", name=queue["decline"], exact=True).press("Enter")
         dialog.get_by_role("button", name=queue["confirm"]["decline"], exact=True).press("Enter")
         page.get_by_text(queue["saved"], exact=True).first.wait_for()
