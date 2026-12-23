@@ -1,9 +1,10 @@
 # Phase 9 · Capacity and recovery
 
-**HOLD for Phase 10.** The configured 256 MiB PHP budget failed during
-generation. At a diagnostic 1,024 MiB, both all-qualified controls filled
-500 seats and the representative warm p95 was 12.445 seconds. No change
-to a deployment limit is approved by this benchmark.
+**HOLD for Phase 10.** In the recorded run, the image's prior 256 MiB PHP budget
+failed during generation. At a diagnostic 1,024 MiB, both all-qualified controls
+filled 500 seats and the representative warm p95 was 12.445 seconds. A follow-up
+commit raised `backend/php.ini` to `512M` (see [Follow-up limit change](#follow-up-512-mib-php-limit));
+that change has not yet been re-verified in a live connected replay.
 
 ## Scope and prerequisites
 
@@ -24,11 +25,12 @@ acceptable placements. Release remains on hold. Main keeps the production
 control. Its ranking quality, the fixture registry and the hardware are
 unapproved for pilot use.
 
-Only test and documentation files changed. The PHP fixture and worker are
+Only test and documentation files changed during the benchmark. The follow-up
+commit also updated `backend/php.ini` from `256M` to `512M`. The PHP fixture and worker are
 in [backend/tests/Support](../backend/tests/Support/phase9.php), the driver
 and probes in [tests/phase9](../matching-service/tests/phase9), and audit
 tests in [test_phase9.py](../matching-service/tests/unit/test_phase9.py).
-No application code, API contract, database schema, deployment flags,
+No application logic, API contract, database schema, deployment flags,
 admission decisions or UI strings changed. Existing English and Arabic
 translations were exercised. No production rollout or Phase 10 work.
 
@@ -223,15 +225,45 @@ are intentional faults.
 | Clean npm install, Matching and build | Bilingual UI and production build succeed | 31 tests passed. Build passed with a chunk-size warning above 500 kB | Pass |
 | Ruff, PHP lint, Pint and Git whitespace | No errors in added code or diff | Clean | Pass |
 
+### Follow-up: 512 MiB PHP limit
+
+`backend/php.ini` was updated from `memory_limit = 256M` to `memory_limit = 512M`
+after the benchmark run. Both `backend/Dockerfile` and `backend/Dockerfile.railway`
+copy this file to `/usr/local/etc/php/conf.d/uploads.ini`, so it covers the
+matching queue worker as well as the matching web endpoints (`AllocationRuns::queue()`
+and `MatchingAssessments::queue()`) that call `MatchingInputs::capture()`.
+Explicitly capped child/worker paths (`UploadValidator`, `EnglishScoreWorkbook`,
+`CertificatePackageBuild` and `WorkCertificates`) keep their own `256M` limit in
+PHP code.
+
+The archived measurements in [`results.json`](matching-phase-9/results.json)
+were left unchanged as historical evidence from the `256M`/`1024M` runs. Against
+`512M`, the recorded PHP allocator peaks drop to `222.5 / 512 = 43.5%`
+(assessment) and `350.5 / 512 = 68.5%` (generation), both below the 80% margin
+(`409.6 MiB`), though matching worker process RSS peaked at `427.1 MiB` (`83.4%`
+of `512 MiB`). No fresh connected `512M` replay was executed when updating
+`backend/php.ini` because PHP and a running Docker daemon were unavailable in
+that environment.
+
+Operational caveats remaining for `512M`:
+- Non-Docker hosts running `sh start-worker.sh matching` directly do not load
+  `backend/php.ini` automatically and must configure `memory_limit=512M`.
+- `backend/Dockerfile.railway` leaves backgrounded workers unsupervised; if
+  Laravel's default `--memory=128` between-job recycle threshold exits the
+  matching worker after a heavy job, the container will not restart it.
+- Container/cgroup limits must stay comfortably above `512 MiB` to cover the
+  `427.1 MiB` worker RSS plus concurrent processes.
+
 ## Decision
 
-Keep rollout paused. Engineering should profile the overlapping PHP copies
-of assessment evidence, embeddings and serialized requests. Operations must
-set the execution window, review memory and tie headroom, and confirm the
-real worker and service limits. Repeat the full series with the approved
-model, policy, scoring settings, database and deployment hardware. Collect
-observed HR time on approved cases. Preserve the full graph and every
-mandatory review. No live configuration was changed or rolled back.
+Keep rollout paused. Engineering should verify the `512M` setting with a fresh
+connected replay and profile the overlapping PHP copies of assessment evidence,
+embeddings and serialized requests. Operations must set the execution window,
+review memory and tie headroom, and confirm the real worker and service limits.
+Repeat the full series with the approved model, policy, scoring settings,
+database and deployment hardware. Collect observed HR time on approved cases.
+Preserve the full graph and every mandatory review.
 
-**HOLD.** Continue Phase 9 capacity work only. Phase 10 is unsafe while
-the image-limit job fails and Phase 8 release approval remains outstanding.
+**HOLD.** Continue Phase 9 capacity work only. Phase 10 is unsafe until the
+`512M` replay passes on target hardware, Phase 8 release approval is granted,
+and the remaining operations gates are closed.
