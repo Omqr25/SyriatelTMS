@@ -36,9 +36,7 @@ final class ProgramRecommendations
         }
         foreach ($group as $row) {
             if (! isset($inputs['positions'][$row->position_id]) || $row->generation !== $group->first()->generation
-                || $row->input_fingerprint !== $fingerprint || $row->model_version !== $inputs['model']
-                || $row->weights_version !== AllocationRun::WEIGHTS_VERSION
-                || $row->policy_version !== $pins['policy_version'] || $row->registry_version !== $pins['registry_version']) {
+                || ! self::matches($row, $fingerprint, $inputs['model'], $pins)) {
                 return 'stale';
             }
         }
@@ -49,6 +47,13 @@ final class ProgramRecommendations
         }
 
         return $group->every(self::valid(...)) ? null : 'incomplete';
+    }
+
+    public static function matches(object $row, string $fingerprint, string $model, array $pins): bool
+    {
+        return $row->input_fingerprint === $fingerprint && $row->model_version === $model
+            && $row->weights_version === AllocationRun::WEIGHTS_VERSION
+            && $row->policy_version === $pins['policy_version'] && $row->registry_version === $pins['registry_version'];
     }
 
     public static function valid(object $row): bool
@@ -90,7 +95,11 @@ final class ProgramRecommendations
 
     public static function indexed(TrainingProgram $program): bool
     {
-        return DB::table('matching_recommendations')->where('program_id', $program->id)->exists();
+        // Reconciliation can temporarily remove every row when positions change.
+        return DB::table('matching_recommendations')->where('program_id', $program->id)->exists()
+            || AllocationRun::forProgram($program->id)->where(fn ($query) => $query
+                ->where('scoring_configuration->persisted_scores', true)
+                ->orWhereNotNull('scoring_configuration->recommendation_fingerprint'))->exists();
     }
 
     public static function scores(TrainingProgram $program, ?GenerationReview $review, ?array $inputs = null): array

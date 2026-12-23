@@ -100,6 +100,20 @@ class MatchingRecommendationTest extends TestCase
         $this->getJson($url)->assertJsonPath('data.issues.incomplete', 1);
     }
 
+    public function test_reconciliation_replaces_completed_scores_with_outdated_versions(): void
+    {
+        Http::fake([self::ENDPOINT => Http::response($this->response())]);
+        $this->runJob();
+        DB::table('matching_recommendations')->where('application_id', $this->applicant->id)
+            ->update(['weights_version' => 'obsolete']);
+        $this->getJson($this->details)->assertJsonPath('data.status', 'stale');
+        Queue::fake();
+        app(Recommendations::class)->reconcile($this->program->id);
+        Queue::assertPushed(MatchApplicationJob::class, 1);
+        $this->runJob();
+        $this->getJson($this->details)->assertJsonPath('data.status', 'completed');
+    }
+
     public function test_one_applicant_all_enabled_positions_and_no_admission_or_seat_side_effects(): void
     {
         $eligible = $this->position([]);

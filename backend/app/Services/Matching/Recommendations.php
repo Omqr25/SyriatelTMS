@@ -65,7 +65,7 @@ final class Recommendations
     {
         return $rows->count() === count($snapshot->batch->inputs['positions'])
             && $rows->every(fn ($row) => isset($snapshot->batch->inputs['positions'][$row->position_id])
-                && $row->input_fingerprint === $snapshot->fingerprint
+                && ProgramRecommendations::matches($row, $snapshot->fingerprint, $snapshot->batch->inputs['model'], $snapshot->batch->pins)
                 && $row->generation === $rows->first()->generation && $row->status === $rows->first()->status);
     }
 
@@ -74,7 +74,7 @@ final class Recommendations
         return ! $this->current($rows, $snapshot)
             || ($rows->first()->status === 'completed' && ! $rows->every(ProgramRecommendations::valid(...)))
             || $rows->contains(fn ($row) => $row->status !== 'completed'
-            && $row->updated_at < now()->subMinutes(20)->toDateTimeString());
+                && $row->updated_at < now()->subMinutes(20)->toDateTimeString());
     }
 
     public function reconcile(int $programId): void

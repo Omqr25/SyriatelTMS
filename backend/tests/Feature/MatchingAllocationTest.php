@@ -294,11 +294,16 @@ class MatchingAllocationTest extends TestCase
         }
         $row->update(['score_breakdown' => json_encode(self::BREAKDOWN)]);
         $next = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
+        $row->update(['score' => 0.8]);
+        $this->handle($next);
+        $this->assertSame('run_stale', AllocationRun::find($next)->error);
+        $next = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
         $row->delete();
         $this->getJson("$url/runs")->assertJsonPath('data.readiness.recommendation_block', 'recommendations_pending');
         DB::table('matching_recommendations')->where('program_id', $program->id)->delete();
         $this->handle($next);
-        $this->assertSame('run_stale', AllocationRun::find($next)->error);
+        $this->assertSame('recommendations_pending', AllocationRun::find($next)->error);
+        $this->postJson("$url/runs")->assertConflict()->assertJsonPath('data.reason', 'recommendations_pending');
         Http::assertSentCount(2);
         $this->assertDatabaseCount('enrollment_placements', 1);
     }
