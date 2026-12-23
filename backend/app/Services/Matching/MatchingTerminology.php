@@ -89,7 +89,7 @@ final class MatchingTerminology
             unset($proposal->snapshot);
             $proposal->can_publish = self::publisher($actor) && $actor !== $proposal->proposed_by;
         }
-        $exceptions = self::exceptions($program->id, $program->positions()->get())->map(fn ($row) => [
+        $exceptions = self::exceptions($program->id, $program->positions()->where('enabled', true)->get())->map(fn ($row) => [
             'id' => $row->id, 'position_id' => $row->position_id, 'major' => $row->major, 'reason' => $row->reason,
         ])->values();
         $this->audit->access('view', 'matching_terminology', $program->id, $program->id);
@@ -214,7 +214,7 @@ final class MatchingTerminology
                     || ! is_string($term) || blank($term) || mb_strlen($term) > 255) {
                     throw new AllocationProblem('registry_invalid');
                 }
-                $position = $cycle->positions()->lockForUpdate()->findOrFail($case->position_id);
+                $position = $cycle->positions()->where('enabled', true)->lockForUpdate()->findOrFail($case->position_id);
                 $id = DB::table('matching_major_exceptions')->insertGetId([
                     'program_id' => $program, 'position_id' => $position->id, 'case_id' => $case->id,
                     'requirements' => self::requirements($position), 'major' => $term,

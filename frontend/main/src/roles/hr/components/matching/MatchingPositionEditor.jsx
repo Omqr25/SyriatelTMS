@@ -64,9 +64,9 @@ function positionPayload(fields) {
   };
 }
 
-export default function MatchingPositionEditor({ position, departments, readOnly, onSave, onClose }) {
+export default function MatchingPositionEditor({ position, departments, catalog = false, readOnly, onSave, onClose }) {
   const { t } = useTranslation("matching");
-  const initialValues = useMemo(() => initialFields(position), [position]);
+  const initialValues = useMemo(() => initialFields(position ?? (catalog ? { department_id: departments[0].id } : null)), [position, catalog, departments]);
   const [fields, setFields] = useState(initialValues);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,16 +122,17 @@ export default function MatchingPositionEditor({ position, departments, readOnly
     >
       {({ requestClose, markSubmitted }) => (
         <form className={styles.editor} onSubmit={(event) => submit(event, markSubmitted)}>
+          {catalog && <p className={styles.muted}>{t("catalog.independent")}</p>}
           <fieldset className={styles.formGrid} disabled={readOnly || busy}>
             <Field label={t("positions.title")}><Input {...control("title")} required maxLength={255} /></Field>
             <Field label={t("positions.department")}>
-              <Select {...control("department_id")} required>
+              <Select {...control("department_id")} disabled={catalog || Boolean(position?.position_definition_id)} required>
                 <option value="">{t("positions.chooseDepartment")}</option>
                 {options.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
               </Select>
             </Field>
-            <Field label={t("positions.min_seats")}><Input {...control("min_seats")} type="number" min="0" step="1" required /></Field>
-            <Field label={t("positions.max_seats")}><Input {...control("max_seats")} type="number" min="1" step="1" required /></Field>
+            <Field label={t(catalog ? "catalog.defaultMin" : "positions.min_seats")}><Input {...control("min_seats")} type="number" min="0" step="1" required /></Field>
+            <Field label={t(catalog ? "catalog.defaultMax" : "positions.max_seats")}><Input {...control("max_seats")} type="number" min="1" step="1" required /></Field>
             <Field label={t("positions.description")}><Textarea {...control("description")} maxLength={16000} /></Field>
             <Field label={t("positions.responsibilities")}><Textarea {...control("responsibilities")} maxLength={16000} /></Field>
           </fieldset>

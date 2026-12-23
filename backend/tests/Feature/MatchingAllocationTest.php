@@ -15,6 +15,7 @@ use App\Models\Role;
 use App\Models\TrainingProgram;
 use App\Models\User;
 use App\Services\Matching\CandidateMetadata;
+use App\Services\Matching\MatchingInputs;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -53,6 +54,24 @@ class MatchingAllocationTest extends TestCase
 
         Queue::fake([SyncPositionEmbeddingJob::class, DeliverInboxPush::class]);
         Http::preventStrayRequests();
+    }
+
+    public function test_disabled_positions_do_not_block_or_enter_matching_and_can_be_reenabled(): void
+    {
+        $this->login();
+        $program = $this->recruitingProgram();
+        $this->candidate($program);
+        $ready = $this->position($program, 'Active', ['description' => 'Networking']);
+        $disabled = $this->position($program, 'Inactive', ['description' => 'Support']);
+        $url = "/api/v1/training-programs/{$program->id}/matching/positions/{$disabled->id}";
+        $this->patchJson($url, ['enabled' => false])->assertOk();
+        $this->assertSame([$ready->id], array_keys(MatchingInputs::capture($program)['positions']));
+        $this->patchJson($url, ['enabled' => true])->assertOk();
+        $this->assertSame([$ready->id, $disabled->id], array_keys(MatchingInputs::capture($program)['positions']));
+        $this->patchJson($url, ['enabled' => false])->assertOk();
+        $disabled->refresh()->resetEmbedding();
+        $disabled->save();
+        $this->assertSame([$ready->id], array_keys(MatchingInputs::capture($program)['positions']));
     }
 
     public function test_matching_major_baseline_preserves_stored_input_and_separates_embedding_fields(): void

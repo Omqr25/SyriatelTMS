@@ -13,6 +13,7 @@ class Department extends Model
     protected $fillable = [
         'name',
         'location',
+        'description',
     ];
 
     public function trainers()
@@ -28,6 +29,11 @@ class Department extends Model
     public function programs()
     {
         return $this->hasMany(Program::class);
+    }
+
+    public function positionDefinitions(): HasMany
+    {
+        return $this->hasMany(PositionDefinition::class);
     }
 
     public function positions(): HasMany

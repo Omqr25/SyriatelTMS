@@ -1,6 +1,14 @@
 <?php
 
 return [
+    'department_used' => 'This department has positions.',
+    'stale' => 'The position changed. Refresh and try again.',
+    'retired' => 'This definition is archived.',
+    'department_fixed' => 'The linked department cannot be changed.',
+    'duplicate' => 'This position is already included in the program.',
+    'locked_edit' => 'Remove existing placement locks before changing requirements or disabling this position.',
+    'running' => 'An allocation is running. Wait for it to finish.',
+    'linked' => 'Disable a linked position instead of deleting it.',
     'details_required' => 'Add a description, responsibilities, skills, target majors, academic level or experience level for matching.',
     'archived' => 'Positions in an archived training cycle cannot be changed.',
     'deleted' => 'Position deleted.',

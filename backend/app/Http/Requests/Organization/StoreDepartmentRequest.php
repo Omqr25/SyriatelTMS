@@ -26,6 +26,7 @@ class StoreDepartmentRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:30'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:4000'],
             'location' => ['required', 'string'],
 
         ];

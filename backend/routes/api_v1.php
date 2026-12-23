@@ -25,6 +25,7 @@ use App\Http\Controllers\Training\MatchingAllocationController;
 use App\Http\Controllers\Training\MatchingPositionController;
 use App\Http\Controllers\Training\MatchingReviewController;
 use App\Http\Controllers\Training\MatchingTerminologyController;
+use App\Http\Controllers\Training\PositionDefinitionController;
 use App\Http\Controllers\Training\TrainingProgramController;
 use App\Http\Middleware\EnsureApiSessionIsCurrent;
 use App\Http\Middleware\UseRequestLocale;
@@ -234,6 +235,13 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                     Route::get('{kind}/{record}', 'show');
                 });
 
+            Route::prefix('position-definitions')->middleware(UseRequestLocale::class)
+                ->where(['definition' => '[1-9][0-9]*'])->controller(PositionDefinitionController::class)->group(function () {
+                    Route::get('/', 'index');
+                    Route::post('/', 'save');
+                    Route::patch('{definition}', 'save');
+                    Route::post('{definition}/archive', 'archive');
+                });
             Route::prefix('training-programs/{program}/matching')
                 ->where(['program' => '[0-9]+', 'run' => '[0-9]+', 'position' => '[0-9]+', 'application' => '[0-9]+'])
                 ->middleware(UseRequestLocale::class)
@@ -260,6 +268,9 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                     Route::controller(MatchingPositionController::class)->group(function () {
                         Route::get('positions', 'index');
                         Route::post('positions', 'store');
+                        Route::post('positions/import', 'import');
+                        Route::get('positions/{position}/sync', 'preview');
+                        Route::post('positions/{position}/sync', 'sync');
                         Route::patch('positions/{position}', 'update');
                         Route::delete('positions/{position}', 'destroy');
                         Route::post('positions/{position}/retry', 'retry')->middleware('throttle:10,1,matching-retry-');

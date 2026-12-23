@@ -12,6 +12,13 @@ class MatchingPositionResource extends JsonResource
         return [
             'id' => $this->id,
             'training_program_id' => $this->training_program_id,
+            'enabled' => $this->enabled,
+            'revision' => $this->revision,
+            'position_definition_id' => $this->position_definition_id,
+            'definition_revision' => $this->definition_revision,
+            'inherited_min_seats' => $this->inherited_min_seats,
+            'inherited_max_seats' => $this->inherited_max_seats,
+            'definition' => $this->whenLoaded('definition', fn () => $this->definition->only(['revision', 'archived_at'])),
             'department_id' => $this->department_id,
             'title' => $this->title,
             'description' => $this->description ?? '',

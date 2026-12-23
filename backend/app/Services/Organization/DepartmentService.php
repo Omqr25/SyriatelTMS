@@ -53,6 +53,9 @@ class DepartmentService
         if ($department->trainees()->exists()) {
             throw new ErrorException(__('department.has_trainees'), ApiCode::BAD_REQUEST);
         }
+        if ($department->positions()->exists() || $department->positionDefinitions()->exists()) {
+            throw new ErrorException(__('matching_positions.department_used'), 409);
+        }
         $department->delete();
     }
 

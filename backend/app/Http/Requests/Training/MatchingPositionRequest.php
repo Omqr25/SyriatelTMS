@@ -20,6 +20,8 @@ class MatchingPositionRequest extends FormRequest
         $item = ['required', 'string', 'max:255'];
 
         return [
+            'expected_revision' => [$this->route('definition') ? 'required' : 'sometimes', 'integer', 'min:1'],
+            'enabled' => ['sometimes', 'boolean'],
             'department_id' => [...$required, 'integer', Rule::exists('departments', 'id')],
             'title' => [...$required, 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string', 'max:16000'],

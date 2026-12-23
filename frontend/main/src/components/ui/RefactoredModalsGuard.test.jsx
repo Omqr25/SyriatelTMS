@@ -70,7 +70,7 @@ describe("Refactored modal forms close guard integration", () => {
       refreshing: false,
     });
 
-    render(<DepartmentsPage />);
+    render(<MemoryRouter><DepartmentsPage /></MemoryRouter>);
     fireEvent.click(screen.getByRole("button", { name: "Add department" }));
 
     // Untouched closes immediately

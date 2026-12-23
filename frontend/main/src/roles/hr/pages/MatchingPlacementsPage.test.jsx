@@ -552,3 +552,47 @@ it("adds only the selected domain and keeps exact custom position labels local",
   expect(pick.textContent).toContain("Python");
   expect(matching.changeMatchingTerminology).not.toHaveBeenCalled();
 });
+
+it.each(["en", "ar"])("shows exactly two matching tabs and imports an independent position in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  const title = (key) => i18n.t("matching:catalog." + key);
+  const definition = { id: 8, revision: 3, title: "Planning", department_id: 3, min_seats: 2, max_seats: 5 };
+  matching.getPositionDefinitions.mockResolvedValue([definition]);
+  showPage();
+  fireEvent.click(await screen.findByRole("tab", { name: title("program") }));
+  expect(screen.getAllByRole("tab")).toHaveLength(2);
+  expect(screen.getByRole("tab", { name: title("allocation") })).toBeTruthy();
+  fireEvent.click(await screen.findByRole("button", { name: title("add") }));
+  const dialog = within(screen.getByRole("dialog"));
+  fireEvent.change(await dialog.findByRole("combobox"), { target: { value: "8" } });
+  expect(dialog.getByText(title("independent"))).toBeTruthy();
+  fireEvent.click(dialog.getByRole("button", { name: title("import") }));
+  await waitFor(() => expect(matching.importPosition).toHaveBeenCalledWith(5, definition, language));
+});
+
+it("previews local overrides before explicit sync and disables without deleting the snapshot", async () => {
+  matching.getMatchingPositions.mockResolvedValue([{ ...positions[0], position_definition_id: 1,
+    revision: 7, definition_revision: 3, definition: { revision: 4 }, inherited_min_seats: 1, inherited_max_seats: 5 }]);
+  matching.previewPosition.mockResolvedValue({ revision: 4, confirmation: "preview",
+    changes: { max_seats: { before: 2, after: 5 }, required_majors: { before: [], after: ["Networks"] } } });
+  showPage("/hr/applicants?tab=matching&program=5&section=positions");
+  fireEvent.click(await screen.findByRole("button", { name: "Compare with department position" }));
+  const dialog = within(screen.getByRole("dialog"));
+  await dialog.findByText("Networks");
+  expect(dialog.getByText("Maximum seats")).toBeTruthy();
+  expect(matching.syncPosition).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole("button", { name: "Confirm synchronization" }));
+  await waitFor(() => expect(matching.syncPosition).toHaveBeenCalledWith(5, 81, "preview", "en"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Disable position" }).disabled).toBe(false));
+  fireEvent.click(screen.getByRole("button", { name: "Disable position" }));
+  expect(matching.saveMatchingPosition).toHaveBeenCalledWith(5, 81, { enabled: false, expected_revision: 7 }, "en");
+  expect(screen.queryByRole("button", { name: "Remove position" })).toBeNull();
+});
+
+it("keeps historical positions read only and hides the catalog importer", async () => {
+  showPage("/hr/applicants?tab=matching&program=6&section=positions");
+  await screen.findByText("Network Operations");
+  expect(screen.queryByRole("button", { name: "Add from departments" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Disable position" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: "View position" })).toHaveLength(2);
+});

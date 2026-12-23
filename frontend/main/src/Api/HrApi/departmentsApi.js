@@ -15,3 +15,5 @@ export const createDepartmentsApi = async (formData) => {
 
 
 
+export const updateDepartmentApi = async (id, fields) =>
+  (await api.put(`/department/${id}`, fields)).data;
