@@ -27,8 +27,11 @@ export default function PositionApplicants({ program, position, onClose }) {
           <p className={styles.muted}>{t("ranking.hint", { threshold: percent.format(data.threshold ?? 0.45) })}</p>
           {data.warning && <p className={styles.banner}>{t([`errors.${data.warning}`, "recommendations.failed"])}</p>}
           {data.incomplete > 0 && <p className={styles.banner}>{t("ranking.incomplete", { total: number.format(data.incomplete) })}</p>}
+          {["failed", "stale", "pending"].map((status) => data.issues?.[status] > 0 && (
+            <p key={status} role="status">{t(`recommendations.${status}`)} ({number.format(data.issues[status])})</p>
+          ))}
           {data.needs_review > 0 && <p className={styles.banner}>{t("ranking.review", { total: number.format(data.needs_review) })}</p>}
-          {!data.applicants.length && !data.warning && <p>{t("ranking.none")}</p>}
+          {!data.applicants.length && !data.warning && !data.incomplete && !data.needs_review && <p>{t("ranking.none")}</p>}
           {data.applicants.map(({ application_id, name, eligibility, score, score_breakdown, explanation }, index) => {
             const strongest = explanation.strongest_similarity;
             const coverage = score_breakdown.required_skills_lexical;

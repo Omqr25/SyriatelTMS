@@ -623,9 +623,12 @@ it("keeps historical positions read only and hides the catalog importer", async 
   expect(screen.getAllByRole("button", { name: "View position" })).toHaveLength(2);
 });
 
-it("ranks suitable applicants within the two tabs and links directly to HR details", async () => {
+it.each(["en", "ar"])("ranks suitable applicants and links directly to HR details in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  const number = new Intl.NumberFormat(language);
+  const label = (title) => i18n.t("matching:ranking.open", { title });
   matching.getMatchingPositions.mockResolvedValue([
-    { ...positions[0], definition: { revision: 3 }, definition_revision: 2, reserved_seats: 1 },
+    { ...positions[0], definition: { revision: 3 }, definition_revision: 2, reserved_seats: 1, locked_seats: 1 },
     { ...positions[1], enabled: false },
   ]);
   matching.getPositionApplicants.mockResolvedValue({
@@ -635,28 +638,63 @@ it("ranks suitable applicants within the two tabs and links directly to HR detai
       explanation: { strongest_similarity: "skills_semantic", required_skills: ["Linux", "SQL"], missing_required: ["Linux"] } }],
   });
   showPage("/hr/applicants?tab=matching&program=5&section=positions");
-  fireEvent.click(await screen.findByRole("button", { name: "Suitable applicants for Network Operations" }));
+  fireEvent.click(await screen.findByRole("button", { name: label(positions[0].title) }));
   expect(screen.getAllByRole("tab")).toHaveLength(2);
-  expect(screen.queryByRole("button", { name: /Suitable applicants for Data/ })).toBeNull();
-  expect(screen.getByText("Reserved 1 · Available 1")).toBeTruthy();
-  expect(screen.getByText(/Updated requirements/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: label(positions[1].title) })).toBeNull();
+  expect(screen.getByText(i18n.t("matching:ranking.seats", { reserved: number.format(1), remaining: number.format(0) }))).toBeTruthy();
+  expect(screen.getByText(i18n.t("matching:ranking.sync"))).toBeTruthy();
   const dialog = within(screen.getByRole("dialog"));
   expect((await dialog.findByRole("link", { name: "Sara" })).getAttribute("href")).toBe("/hr/applicants?tab=list&record=106");
   expect(matching.getPositionApplicants).toHaveBeenCalledWith(5, 81, expect.any(AbortSignal));
-  expect(dialog.getByText(/Applications omitted/)).toBeTruthy();
-  expect(dialog.getByText("75%")).toBeTruthy();
-  expect(dialog.getByText("Eligible")).toBeTruthy();
+  expect(dialog.getByText(i18n.t("matching:ranking.incomplete", { total: number.format(1) }))).toBeTruthy();
+  expect(dialog.getByText(new Intl.NumberFormat(language, { style: "percent" }).format(0.75))).toBeTruthy();
+  expect(dialog.getByText(i18n.t("matching:gate.eligible"))).toBeTruthy();
   expect(dialog.getByText("Linux")).toBeTruthy();
+  const summary = dialog.getByText(i18n.t("matching:recommendations.breakdown"));
+  fireEvent.click(summary);
+  expect(summary.closest("details").open).toBe(true);
+  fireEvent.keyDown(summary, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
-it("explains a different individual best and warns about stale allocation history", async () => {
-  matching.getMatchingRuns.mockResolvedValue({ ...overview, runs: [completed] });
-  matching.getMatchingRun.mockResolvedValue({ ...completed, stale: true, results: [{ ...completed.results[0],
-    explanation: { individual_best: { title: "Data Operations", score: 0.92, reason: "capacity" } },
-  }] });
-  showPage();
-  fireEvent.click(await screen.findByRole("button", { name: "View placement details for Sara" }));
-  expect(screen.getByText(/saved run may be out of date/)).toBeTruthy();
-  expect(screen.getByText("92%")).toBeTruthy();
-  expect(screen.getByText(/All seats in the top position/)).toBeTruthy();
+it.each(["en", "ar"])("reserves the empty ranking for complete results in %s", async (language) => {
+  await i18n.changeLanguage(language);
+  const empty = { applicants: [], incomplete: 0, needs_review: 0 };
+  matching.getPositionApplicants
+    .mockResolvedValueOnce({ ...empty, incomplete: 3, issues: { failed: 1, pending: 1, stale: 1 } })
+    .mockResolvedValueOnce({ ...empty, needs_review: 1 })
+    .mockResolvedValueOnce(empty);
+  showPage("/hr/applicants?tab=matching&program=5&section=positions");
+  fireEvent.click(await screen.findByRole("button", {
+    name: i18n.t("matching:ranking.open", { title: positions[0].title }),
+  }));
+  const dialog = within(screen.getByRole("dialog"));
+  const none = i18n.t("matching:ranking.none");
+  const refresh = dialog.getByRole("button", { name: i18n.t("matching:refresh") });
+  expect(document.documentElement.dir).toBe(language === "ar" ? "rtl" : "ltr");
+  const count = new Intl.NumberFormat(language).format(1);
+  for (const status of ["failed", "pending", "stale"]) {
+    await dialog.findByText(`${i18n.t("matching:recommendations." + status)} (${count})`);
+  }
+  expect(dialog.queryByText(none)).toBeNull();
+  fireEvent.click(refresh);
+  await dialog.findByText(i18n.t("matching:ranking.review", { total: new Intl.NumberFormat(language).format(1) }));
+  expect(dialog.queryByText(none)).toBeNull();
+  fireEvent.click(refresh);
+  await dialog.findByText(none);
 });
+
+it.each([["en", "capacity"], ["ar", "capacity"], ["en", "locked"], ["ar", "global"]])(
+  "explains a different individual best and stale history in %s for %s", async (language, reason) => {
+    await i18n.changeLanguage(language);
+    matching.getMatchingRuns.mockResolvedValue({ ...overview, runs: [completed] });
+    matching.getMatchingRun.mockResolvedValue({ ...completed, stale: true, results: [{ ...completed.results[0],
+      explanation: { individual_best: { title: "Data Operations", score: 0.92, reason } },
+    }] });
+    showPage();
+    fireEvent.click(await screen.findByRole("button", { name: i18n.t("matching:detail.openFor", { applicant: "Sara" }) }));
+    expect(screen.getByText(i18n.t("matching:ranking.stale"))).toBeTruthy();
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(new Intl.NumberFormat(language, { style: "percent" }).format(0.92))).toBeTruthy();
+    expect(dialog.getByText(i18n.t("matching:ranking." + reason))).toBeTruthy();
+  });
