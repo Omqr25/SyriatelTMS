@@ -1,0 +1,34 @@
+{
+  "intake": {
+    "eligible_applications": 66, "completed": 60, "pending": 0,
+    "without_cv": 1, "needs_ocr": 2, "failed": 3
+  },
+  "assessment": {
+    "positions": 3, "pairs": 180, "eligible": 120, "ineligible": 40,
+    "review_pairs": 20, "approved": 14, "declined": 6, "unresolved": 0,
+    "expected_cases": 24, "cases": 24, "open_rules": 0, "inactive_open_rules": 0,
+    "affected_applicants": 0, "oldest_open_minutes": null,
+    "unknown_major_applicants": 10, "unverified_skill_applicants": 2,
+    "decided_cases": 24, "decided_applicants": 15, "reversed_applicants": 1,
+    "position_exceptions": 1
+  },
+  "results": {
+    "distinct_applications": 60, "assigned": 45, "all_ineligible": 5,
+    "below_threshold": 6, "capacity_full": 4, "unexpected_unassigned": 2,
+    "confirmed_overrides": 3, "applied_overrides": 3,
+    "en": {"completed": 20, "assigned": 15, "acceptable": 10, "ordinary": 14, "sampled": 5},
+    "ar": {"completed": 20, "assigned": 15, "acceptable": 9, "ordinary": 14, "sampled": 6},
+    "bilingual": {"completed": 20, "assigned": 15, "acceptable": 8, "ordinary": 14, "sampled": 5},
+    "elapsed_ms": 8500, "php_peak_mib": 122, "python_peak_mib": 2300
+  },
+  "inspection": {
+    "independent_hr_comparisons": 60, "automatic_rejections": 40,
+    "review_cases": 24, "exceptions": 4, "unexpected_unassigned": 2,
+    "reviewer_minutes": 180
+  },
+  "incidents": {
+    "unexplained_exclusion": false, "unauthorized_placement": false,
+    "data_exposure": false, "missing_case": false,
+    "stale_decision": false, "unreconciled_result": false
+  }
+}
