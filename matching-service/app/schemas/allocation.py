@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
 
 from app.schemas.candidate import CandidateForAllocation
 from app.schemas.position import PositionForAllocation
@@ -9,6 +9,7 @@ UnassignedReason = Literal["all_ineligible", "below_threshold", "capacity_full"]
 
 
 class LockedOverride(BaseModel):
+    confirmed_exception: StrictBool = False
     model_config = ConfigDict(extra="forbid")
 
     candidate_id: str = Field(..., min_length=1)
@@ -51,11 +52,31 @@ class LockCheckResponse(BaseModel):
     score: float = Field(ge=0, le=1)
 
 
+class ScoreBreakdown(BaseModel):
+    skills_semantic: float
+    academic_semantic: float
+    practical_semantic: float
+    required_skills_lexical: float
+    preferred_skills_lexical: float
+
+
+class RecommendationScore(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    candidate_id: str
+    position_id: str
+    eligibility: Literal["eligible", "needs_review", "ineligible"]
+    score: float = Field(ge=0, le=1)
+    score_breakdown: ScoreBreakdown
+
+
 class AllocationSolveRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     candidates: list[CandidateForAllocation] = Field(..., min_length=1)
     positions: list[PositionForAllocation] = Field(..., min_length=1)
+    recommendations: list[RecommendationScore] | None = None
+    reservations: dict[str, StrictInt] = Field(default_factory=dict)
     locked_overrides: list[LockedOverride] = Field(default_factory=list)
     weights: ScoringWeights = Field(default_factory=ScoringWeights)
     min_match_threshold: float = Field(default=0.45, ge=0.0, le=1.0)
@@ -63,14 +84,6 @@ class AllocationSolveRequest(BaseModel):
         default=12, ge=1, le=50, json_schema_extra={"deprecated": True},
         description="Ignored during allocation. All qualifying positions are considered."
     )
-
-
-class ScoreBreakdown(BaseModel):
-    skills_semantic: float
-    academic_semantic: float
-    practical_semantic: float
-    required_skills_lexical: float
-    preferred_skills_lexical: float
 
 
 class AlternativePlacement(BaseModel):

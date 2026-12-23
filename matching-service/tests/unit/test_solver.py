@@ -836,3 +836,40 @@ def test_competing_candidates_can_fill_seats_beyond_the_old_cutoff(options):
     assert len({a.position_id for a in result.assignments}) == 13
     assert not result.unassigned_candidates
     assert not result.unfilled_positions
+
+
+def test_persisted_scores_reservations_gates_and_confirmed_locks(monkeypatch):
+    from app.services import solver
+
+    monkeypatch.setattr(solver, "score_pairs", lambda *a, **k: pytest.fail("unexpected rescoring"))
+    people = [_candidate(name, skills_vec=[1.0]) for name in ("a", "b")]
+    positions = [
+        _position("full", skills_vec=[1.0], min_seats=1),
+        _position("restricted", skills_vec=[1.0], min_gpa=90),
+        _position("open", skills_vec=[1.0], max_seats=2),
+    ]
+    rows = [
+        dict(candidate_id=c.candidate_id, position_id=p.position_id, eligibility="eligible",
+             score=score, score_breakdown=dict.fromkeys(ScoringWeights.model_fields, score))
+        for c in people for p, score in zip(positions, [1.0, 0.99, 0.8 if c is people[0] else 0.7])
+    ]
+
+    def solve(locks=None):
+        return solve_allocations(AllocationSolveRequest(
+            candidates=people, positions=positions, recommendations=rows,
+            reservations={"full": 1, "open": 1}, locked_overrides=locks or [],
+        ))
+
+    result = solve()
+    assert [(a.candidate_id, a.position_id, a.score) for a in result.assignments] == [("a", "open", 0.8)]
+    assert not result.unfilled_positions
+    assert solve([LockedOverride(candidate_id="b", position_id="open")]).assignments[0].candidate_id == "b"
+    rows[2]["eligibility"] = "needs_review"
+    assert solve().assignments[0].candidate_id == "b"
+    with pytest.raises(ValueError, match="invalid_lock_confirmation"):
+        solve([LockedOverride(candidate_id="a", position_id="restricted")])
+    result = solve([LockedOverride(candidate_id="a", position_id="restricted", confirmed_exception=True)])
+    assert any(a.position_id == "restricted" and a.is_locked for a in result.assignments)
+    rows.pop()
+    with pytest.raises(ValueError, match="incomplete_recommendations"):
+        solve()
