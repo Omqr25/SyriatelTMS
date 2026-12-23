@@ -39,8 +39,8 @@ export default function InterviewEvaluationModal({ interview, initialRecommendat
   const [rating, setRating] = useState('');
   const [ratingInvalid, setRatingInvalid] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const initialPosition = interview.evaluation_context?.interviewer_position ?? '';
-  const [interviewerPosition, setInterviewerPosition] = useState(initialPosition);
+  const needsPosition = !interview.evaluation_context?.interviewer_position?.trim();
+  const [interviewerPosition, setInterviewerPosition] = useState('');
   const [strengths, setStrengths] = useState('');
   const [weaknesses, setWeaknesses] = useState('');
   const [recommendation, setRecommendation] = useState(initialRecommendation);
@@ -56,9 +56,9 @@ export default function InterviewEvaluationModal({ interview, initialRecommendat
   const recommend = recommendation === 'accepted';
   const initialValues = useMemo(() => ({
     ...INITIAL_VALUES,
-    interviewer_position: initialPosition,
+    interviewer_position: '',
     recommendation: initialRecommendation,
-  }), [initialRecommendation, initialPosition]);
+  }), [initialRecommendation]);
 
   const currentValues = useMemo(() => ({
     rating,
@@ -80,8 +80,9 @@ export default function InterviewEvaluationModal({ interview, initialRecommendat
   });
 
   useEffect(() => {
-    form.current.elements.namedItem(showForm ? 'interviewer_position' : 'evaluation').focus();
-  }, [showForm]);
+    const firstField = needsPosition ? 'interviewer_position' : 'strengths';
+    form.current.elements.namedItem(showForm ? firstField : 'evaluation').focus();
+  }, [showForm, needsPosition]);
 
   async function submit(event) {
     event.preventDefault();
@@ -100,7 +101,7 @@ export default function InterviewEvaluationModal({ interview, initialRecommendat
     if (!recommendation) return;
 
     const feedback = {
-      interviewer_position: interviewerPosition.trim(),
+      ...(needsPosition && { interviewer_position: interviewerPosition.trim() }),
       strengths: strengths.trim(),
       weaknesses: weaknesses.trim(),
       recommendation,
@@ -145,7 +146,7 @@ export default function InterviewEvaluationModal({ interview, initialRecommendat
           </div>
           <fieldset aria-label={t('title')} className={styles.fields} hidden={!showForm} disabled={!showForm || saving}>
             <InterviewParticipants details={interview.evaluation_context ?? { applicant_name: interview.application.full_name }}
-              positionField={<Field label={t('position')}><Input name="interviewer_position" value={interviewerPosition} maxLength={150} required onChange={(event) => setInterviewerPosition(event.target.value)} /></Field>} />
+              positionField={needsPosition && <Field label={t('position')} help={t('savePosition')}><Input name="interviewer_position" value={interviewerPosition} maxLength={150} required onChange={(event) => setInterviewerPosition(event.target.value)} /></Field>} />
             <section className={styles.section}>
               <h4>{t('feedback')}</h4>
               <Field label={t('strengths')}><Textarea name="strengths" value={strengths} maxLength={2000} required onChange={(event) => setStrengths(event.target.value)} /></Field>

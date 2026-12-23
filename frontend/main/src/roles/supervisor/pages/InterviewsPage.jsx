@@ -97,7 +97,12 @@ export default function InterviewsPage() {
       ) : selection && <InterviewEvaluationModal key={selection.interview.id} interview={selection.interview}
         initialRecommendation={selection.recommendation}
         onClose={() => setSelection(null)} onSaved={(saved) => {
-          setInterviews((rows) => rows.map((row) => row.id === saved.id ? saved : row));
+          const position = saved.feedback?.interviewer_position;
+          setInterviews((rows) => rows.map((row) => {
+            if (row.id === saved.id) return saved;
+            if (row.evaluation != null || !position) return row;
+            return { ...row, evaluation_context: { ...row.evaluation_context, interviewer_position: position } };
+          }));
           setSelection(null);
           toast.success(t('interviewEvaluation:saved'));
         }} />}
