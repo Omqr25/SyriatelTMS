@@ -14,6 +14,7 @@
   "interviewer": "Interviewer information",
   "applicant": "Intern information",
   "name": "Name",
+  "savePosition": "Saving this evaluation will also save your job title in My Account.",
   "position": "Interviewer position",
   "department": "Department",
   "university": "University",

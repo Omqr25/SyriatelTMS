@@ -29,7 +29,7 @@ class InterviewResultRequest extends FormRequest
         return [
             'evaluation' => ['required', 'numeric', 'between:0,100', 'decimal:0,2'],
             'feedback' => ['required', 'array:interviewer_position,strengths,weaknesses,recommendation,reason,hosting_entities,tour_all_units'],
-            'feedback.interviewer_position' => ['required', 'string', 'max:150'],
+            'feedback.interviewer_position' => ['sometimes', 'required', 'string', 'max:150'],
             'feedback.strengths' => ['required', 'string', 'max:2000'],
             'feedback.weaknesses' => ['required', 'string', 'max:2000'],
             'feedback.recommendation' => ['required', Rule::in(['accepted', 'not_accepted'])],

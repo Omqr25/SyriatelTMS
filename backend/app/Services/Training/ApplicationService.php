@@ -713,8 +713,21 @@ class ApplicationService
                 );
             }
 
-            $interview->setRelation('application', $application)->load(['trainer.user.roles', 'trainer.department']);
+            $trainer = $interview->trainer()->lockForUpdate()->firstOrFail();
             $feedback = $data['feedback'];
+            if (blank($trainer->job_title)) {
+                if (blank($feedback['interviewer_position'] ?? null)) {
+                    throw ValidationException::withMessages([
+                        'feedback.interviewer_position' => __('validation.required', [
+                            'attribute' => __('interview.attributes')['feedback.interviewer_position'],
+                        ]),
+                    ]);
+                }
+                $trainer->job_title = $feedback['interviewer_position'];
+                $trainer->save();
+            }
+            $interview->setRelation('application', $application)->setRelation('trainer', $trainer->load(['user.roles', 'department']));
+            $feedback['interviewer_position'] = $trainer->job_title;
             $feedback['tour_all_units'] = $feedback['recommendation'] === 'accepted' && ($feedback['tour_all_units'] ?? false);
             $feedback['hosting_entities'] = $feedback['recommendation'] === 'accepted' && ! $feedback['tour_all_units']
                 ? ($feedback['hosting_entities'] ?? []) : [];

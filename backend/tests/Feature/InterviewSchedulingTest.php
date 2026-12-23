@@ -449,8 +449,9 @@ class InterviewSchedulingTest extends TestCase
         $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
             'evaluation' => 90,
             'feedback' => $this->feedback(),
-        ])->assertOk()->assertJsonPath('data.feedback.interviewer_position', $this->feedback()['interviewer_position'])
+        ])->assertOk()->assertJsonPath('data.feedback.interviewer_position', 'Team lead')
             ->assertJsonPath('data.application', array_replace($summary, ['status' => 'interviewed']));
+        $this->assertSame('Team lead', $trainer->fresh()->job_title);
     }
 
     public function test_supervisor_cannot_submit_either_recommendation_before_the_scheduled_start(): void
@@ -515,6 +516,10 @@ class InterviewSchedulingTest extends TestCase
 
         $this->actingAs($trainer->user, 'api');
         $this->travelTo($time->copy()->addMinute());
+        $missingTitle = $input;
+        unset($missingTitle['feedback']['interviewer_position']);
+        $this->patchJson($write, $missingTitle)->assertUnprocessable()->assertJsonValidationErrors('feedback.interviewer_position');
+        $this->assertNull($trainer->fresh()->job_title);
         $incomplete = $feedback;
         unset($incomplete['reason']);
         $this->patchJson($write, ['evaluation' => 0, 'feedback' => $incomplete])
@@ -524,6 +529,7 @@ class InterviewSchedulingTest extends TestCase
 
         $this->patchJson($write, $input)->assertOk()->assertJsonPath('data.application.status', 'interviewed')
             ->assertJsonPath('data.feedback.reason', $feedback['reason']);
+        $this->assertSame($feedback['interviewer_position'], $trainer->fresh()->job_title);
         $this->getJson('/api/v1/application/trainer/interview')->assertOk()
             ->assertJsonPath('data.0.evaluation', '0.00')
             ->assertJsonPath('data.0.feedback.recommendation', 'not_accepted')
@@ -541,6 +547,8 @@ class InterviewSchedulingTest extends TestCase
         ], $notification->metadata);
 
         // HR reads the saved details even if an applicant's profile is later corrected.
+        $trainer->job_title = 'New title';
+        $trainer->save();
         $originalName = $application->full_name;
         $application->update(['full_name' => 'Corrected name']);
         $this->actingAs($hr, 'api');
@@ -610,8 +618,12 @@ class InterviewSchedulingTest extends TestCase
         $this->assertDatabaseMissing('notifications', ['type' => 'interview_evaluated']);
 
         $this->travelTo($interview->time);
+        $trainer->job_title = 'Engineer';
+        $trainer->save();
+        unset($feedback['interviewer_position']);
         $this->patchJson($write, ['evaluation' => 80.25, 'feedback' => $feedback + ['tour_all_units' => true]])->assertOk();
         $this->assertSame('80.25', $interview->fresh()->evaluation);
+        $this->assertSame('Engineer', $interview->fresh()->evaluation_feedback['interviewer_position']);
         $this->assertTrue($interview->fresh()->evaluation_feedback['tour_all_units']);
         $this->assertSame([], $interview->fresh()->evaluation_feedback['hosting_entities']);
     }

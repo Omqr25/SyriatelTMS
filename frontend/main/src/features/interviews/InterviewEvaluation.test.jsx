@@ -21,7 +21,7 @@ const interview = {
   evaluation_context: context, time: '26-12-01 10:00', starts_at: '2026-12-01T10:00:00+03:00', location: 'HQ',
 };
 const feedback = {
-  interviewer_position: 'Team lead', strengths: 'Clear explanation', weaknesses: 'Limited practice',
+  strengths: 'Clear explanation', weaknesses: 'Limited practice',
   recommendation: 'accepted', reason: 'Strong fundamentals', hosting_entities: ['Network Operations'],
 };
 const acceptAction = { name: 'Recommend accepting Sample Applicant' };
@@ -67,7 +67,7 @@ it('opens the form with a valid typed rating and keeps it available after a save
     { ...interview, evaluation_context: { ...context, interviewer_position: 'Network engineer' } },
   ] });
   SetInterviewResult.mockRejectedValueOnce({ response: { data: { errors: { 'feedback.reason': ['Please review the reason.'] } } } });
-  SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, evaluation: '88.50', feedback: { ...context, ...feedback }, application: { ...interview.application, status: 'interviewed' } } });
+  SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, evaluation: '88.50', feedback: { ...context, interviewer_position: 'Network engineer', ...feedback }, application: { ...interview.application, status: 'interviewed' } } });
   render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
 
   fireEvent.click(await screen.findByRole('button', acceptAction));
@@ -83,15 +83,16 @@ it('opens the form with a valid typed rating and keeps it available after a save
   fireEvent.change(rating, { target: { value: '٨٨٫٥' } });
   expect(dialog.queryByRole('textbox', { name: 'Strengths' })).toBeNull();
   fireEvent.click(next);
-  expect(document.activeElement).toBe(dialog.getByRole('textbox', { name: 'Interviewer position' }));
-  expect(document.activeElement.value).toBe('Network engineer');
+  expect(document.activeElement).toBe(dialog.getByRole('textbox', { name: 'Strengths' }));
+  expect(dialog.queryByRole('textbox', { name: 'Interviewer position' })).toBeNull();
+  expect(dialog.getByText('Interviewer position').nextElementSibling.textContent).toBe('Network engineer');
   expect(SetInterviewResult).not.toHaveBeenCalled();
   expect(dialog.getByText('Sample University')).toBeTruthy();
   expect(dialog.getByText('2026-12-01')).toBeTruthy();
   expect(dialog.queryByRole('textbox', { name: /notes/i })).toBeNull();
 
   for (const [label, value] of [
-    ['Interviewer position', 'Team lead'], ['Strengths', 'Clear explanation'],
+    ['Strengths', 'Clear explanation'],
     ['Weaknesses', 'Limited practice'], ['Reason for the recommendation', 'Strong fundamentals'],
   ]) {
     fireEvent.change(dialog.getByRole('textbox', { name: label }), { target: { value } });
@@ -119,8 +120,9 @@ it('opens the form with a valid typed rating and keeps it available after a save
 
 it('opens rejection as a draft and only submits it with the completed evaluation', async () => {
   vi.setSystemTime(new Date('2026-12-01T07:01:00Z'));
-  getMyInterview.mockResolvedValue({ data: [interview] });
-  SetInterviewResult.mockResolvedValue({ data: { ...interview, application: { ...interview.application, status: 'interviewed' } } });
+  const next = { ...interview, id: 22, application: { ...interview.application, full_name: 'Next Applicant' } };
+  getMyInterview.mockResolvedValue({ data: [interview, next] });
+  SetInterviewResult.mockResolvedValue({ data: { ...interview, evaluation: 40, feedback: { interviewer_position: 'Team lead' }, application: { ...interview.application, status: 'interviewed' } } });
   render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
 
   const reject = await screen.findByRole('button', rejectAction);
@@ -156,12 +158,18 @@ it('opens rejection as a draft and only submits it with the completed evaluation
       recommendation: 'not_accepted', reason: 'Needs more practice',
     },
   }, 'en');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Recommend accepting Next Applicant' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Rating (%)' }), { target: { value: '81' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Open evaluation form' }));
+  expect(screen.getByText('Team lead')).toBeTruthy();
+  expect(screen.queryByRole('textbox', { name: 'Interviewer position' })).toBeNull();
 });
 
 it('opens the read-only evaluation from the HR link and keeps the final acceptance action', async () => {
   const row = { id: 4, interview_id: 21, name: context.applicant_name, evaluation: '88.50', status: 'interviewed' };
   getAllInterviewApi.mockResolvedValue({ data: [row] });
-  getInterviewFeedback.mockResolvedValue({ evaluation: '88.50', feedback: { ...context, ...feedback, tour_all_units: false } });
+  getInterviewFeedback.mockResolvedValue({ evaluation: '88.50', feedback: { ...context, interviewer_position: 'Network engineer', ...feedback, tour_all_units: false } });
   acceptApplicant.mockResolvedValue({ message: 'Accepted' });
   render(<MemoryRouter initialEntries={['/hr/interviews?feedback=21']}>
     <HrInterviews />
@@ -237,7 +245,7 @@ it.each(['en', 'ar'])('reviews a saved zero score and feedback without editing o
   await i18n.changeLanguage(language);
   getMyInterview.mockResolvedValue({ data: [{
     ...interview, application: { ...interview.application, status: 'accepted' },
-    evaluation: 0, feedback: { ...context, ...feedback },
+    evaluation: 0, feedback: { ...context, interviewer_position: 'Network engineer', ...feedback },
   }] });
   render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('button', { name: i18n.t('interviewEvaluation:view') }));
