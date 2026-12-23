@@ -17,7 +17,7 @@ Copy the component templates for local use. Production values must be supplied b
 | Uploads | QPDF_BINARY, PDF_CV_PAGES=10, PDF_ID_PAGES=2, PDF_QUALIFICATION_PAGES=5, PDF_EVIDENCE_PAGES=30, PDF_PHOTO_PAGES=1. |
 | Certificates | CERTIFICATE_PHP_CLI, CERTIFICATE_JOB_TIMEOUT=120; separate sequential worker. |
 | Exports | APPLICANT_EXPORT_ROOT, APPLICANT_EXPORT_TIMEOUT=900, APPLICANT_EXPORT_RETENTION_HOURS=24, APPLICANT_EXPORT_WEB_ORIGINS, APPLICANT_EXPORT_ACCEL_PREFIX; review storage limits in config/applicant_exports.php. |
-| Matching | MATCHING_SERVICE_URL, MATCHING_SERVICE_API_KEY, MATCHING_RUN_TIMEOUT=1800, MATCHING_SUGGESTIONS_ENABLED, ELIGIBILITY_SHADOW_ENABLED, MATCHING_REVIEW_PROGRAMS, MATCHING_TERMINOLOGY_PUBLISHERS. Preserve feature and program gates. |
+| Matching | MATCHING_SERVICE_URL, MATCHING_SERVICE_API_KEY, MATCHING_RUN_TIMEOUT=1800, MATCHING_SUGGESTIONS_ENABLED, ELIGIBILITY_SHADOW_ENABLED, MATCHING_REVIEW_PROGRAMS, MATCHING_TERMINOLOGY_PUBLISHERS, MATCHING_REVIEW_ONLY, optional MATCHING_SERVICE_BEARER_TOKEN. Preserve feature and program gates. |
 | Python | INTERNAL_API_KEY must equal Laravel matching key; EMBEDDING_MODEL defaults to BAAI/bge-m3. See matching-service/app/core/config.py for extraction and solver options. |
 | Frontends | VITE_API_URL ends in /api/v1; use HTTPS or same-origin path for production builds. Rebuild after changes. |
 

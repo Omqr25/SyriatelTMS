@@ -5,6 +5,7 @@ Training recruitment and administration platform with HR, Supervisor and Trainee
 ## Start here
 
 - [Installation and local development](docs/INSTALLATION.md)
+- [Database and migration guide](docs/DATABASE.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [Deployment and release checks](docs/DEPLOYMENT.md)
 - [Operations and handover](docs/HANDOVER.md)

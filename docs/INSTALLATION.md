@@ -16,15 +16,14 @@ php artisan key:generate
 php artisan jwt:secret
 php artisan config:clear
 php artisan migrate --seed
-php artisan db:seed --class=EvaluationCriteriaSeeder
 php artisan serve --host=127.0.0.1 --port=8000
 ```
 
-On Linux use `cp .env.example .env`. Do not overwrite existing environment files or regenerate keys on an existing installation. Run the initial DatabaseSeeder only on a fresh local database; it creates a fixed-email account and is not safe to rerun blindly. The criteria seeder uses insert-or-ignore. Never run migrate:fresh against retained data.
+On Linux use `cp .env.example .env`. Do not overwrite existing environment files or regenerate keys on an existing installation. Run the initial DatabaseSeeder only on a fresh local database; it creates a fixed-email account and is not safe to rerun blindly. The evaluation catalog migration automatically seeds the seven default criteria; no separate seeding command is needed. Never run migrate:fresh against retained data.
 
 ## Initial local HR account
 
-DatabaseSeeder creates the Training Team user in local/development/testing environments with email `training_team@syriatel.test`. Its factory supplies the initial password; set your own before login. From backend:
+DatabaseSeeder creates the Training Team user in local/development/testing environments with email `training_team@syriatel.test`. Its factory generates a random 40-character password outside testing; set your own before login. From backend:
 
 ```php
 php artisan tinker

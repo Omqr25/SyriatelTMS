@@ -31,11 +31,11 @@ flowchart TB
 
 | Component | Repository implementation |
 | --- | --- |
-| Browser clients | Separate React/Vite builds for [guest applications](../../frontend/guest/package.json) and the [authenticated portal](../../frontend/main/package.json). Both use the [shared API URL policy](../../frontend/apiBaseUrl.mjs). |
+| Browser clients | Separate React/Vite builds for [guest applications](../../frontend/guest/package.json) and the [authenticated portal](../../frontend/main/package.json). Both use the API URL policies in [Main](../../frontend/main/apiBaseUrl.mjs) and [Guest](../../frontend/guest/apiBaseUrl.mjs). |
 | Web tier | [Nginx Alpine](../dockerfiles/nginx.dockerfile) forwards Laravel requests to [PHP 8.5 FPM](../Dockerfile). [Laravel 13](../composer.json) owns authorization, validation and persistence. Local QPDF and PHP CLI processing are described in [upload validation](upload-validation.md). |
-| Background work | [Worker commands](../start-worker.sh) separate default, export and Matching work. The [scheduler](../routes/console.php) runs lifecycle, delivery, reconciliation and cleanup tasks. The sequential [certificate worker](../app/Console/Commands/WorkCertificates.php) runs separately via `php artisan certificates:work`. |
+| Background work | [Worker commands](../start-worker.sh) separate default, export and Matching work. The [scheduler](../routes/console.php) runs lifecycle, delivery, reconciliation and cleanup tasks. The base Compose does not define a certificate service. The sequential [certificate worker](../app/Console/Commands/WorkCertificates.php) runs separately via `php artisan certificates:work`. |
 | Matching | [Python 3.12 container](../../matching-service/Dockerfile) running FastAPI/Uvicorn with a preloaded embedding model. Laravel owns the source CVs and allocation history. |
-| Alternative deployments | The [Railway image](../Dockerfile.railway) runs Laravel's HTTP server, scheduler and default worker together. It does not start every specialized worker. Windows/Laragon supports direct local HTTP with local CLI dependencies. Neither option establishes the production platform. |
+| Alternative deployments | The [Railway image](../Dockerfile.railway) runs Laravel's HTTP server, scheduler and default worker together. It also starts Matching, export and certificate workers; this combined QA process layout is not a production supervision design. Windows/Laragon supports direct local HTTP with local CLI dependencies. Neither option establishes the production platform. |
 
 ## Storage and sensitive data
 
