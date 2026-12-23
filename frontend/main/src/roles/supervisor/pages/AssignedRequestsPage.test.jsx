@@ -47,7 +47,7 @@ it("keeps details and files available while limiting screening to eligible rows"
   expect(views).toHaveLength(3);
   expect(screen.getAllByRole("button", { name: "assigned.accept" })).toHaveLength(1);
   expect(screen.getAllByRole("button", { name: "assigned.reject" })).toHaveLength(1);
-  fireEvent.click(views[2]);
+  fireEvent.click(within(screen.getByText("Reviewed").closest("tr")).getByRole("button", { name: "action.viewDetails" }));
   const details = within(await screen.findByRole("dialog"));
   expect(details.getByRole("button", { name: "label.cv" })).toBeTruthy();
   expect(details.queryByText("applicants.scheduleInterview")).toBeNull();

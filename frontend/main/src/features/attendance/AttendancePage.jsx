@@ -1,3 +1,4 @@
+import { usePageSort } from "../../components/ui/useTableSort";
 import { useCallback, useEffect, useState } from "react";
 import BackLink from "../../components/ui/BackLink";
 import { Plus } from "lucide-react";
@@ -134,10 +135,12 @@ export function TraineeRecord({ id, role, back, act, busy, revision, programId, 
   const info = useAttendanceData(`${prefix}attendance/trainees/${id}`, context, revision);
   const [absencePage, setAbsencePage] = useState(1);
   const [leavePage, setLeavePage] = useState(1);
+  const absenceSort = usePageSort(setAbsencePage, "date");
+  const leaveSort = usePageSort(setLeavePage, "created_at");
   const person = info.result?.data;
   const traineeQuery = `trainee_id=${id}${context ? `&${context}` : ""}`;
-  const absence = useAttendanceData(person ? prefix + attendanceLists.absence : null, `${traineeQuery}&page=${absencePage}${entryType === "absence" && entry ? `&entry=${entry}` : ""}`, revision);
-  const leave = useAttendanceData(person ? prefix + attendanceLists[role] : null, `${traineeQuery}&page=${leavePage}${entryType === "leave" && entry ? `&entry=${entry}` : ""}`, revision);
+  const absence = useAttendanceData(person ? prefix + attendanceLists.absence : null, `${traineeQuery}&${new URLSearchParams({ page: absencePage, ...absenceSort.params })}${entryType === "absence" && entry ? `&entry=${entry}` : ""}`, revision);
+  const leave = useAttendanceData(person ? prefix + attendanceLists[role] : null, `${traineeQuery}&${new URLSearchParams({ page: leavePage, ...leaveSort.params })}${entryType === "leave" && entry ? `&entry=${entry}` : ""}`, revision);
 
   useEffect(() => {
     const meta = absence.result?.meta;
@@ -166,9 +169,9 @@ export function TraineeRecord({ id, role, back, act, busy, revision, programId, 
             <AbsenceCounts counts={person} />
           </Card>
           <h3 className={styles.heading}>{t("tabs.absence")}</h3>
-          <AttendanceTable kind="absence" role={role} data={absence} act={act} busy={busy} onPage={setAbsencePage} inRecord />
+          <AttendanceTable kind="absence" role={role} data={absence} sort={absenceSort.sort} onSort={absenceSort.onSort} act={act} busy={busy} onPage={setAbsencePage} inRecord />
           <h3 className={styles.heading}>{t(role === "HR" ? "tabs.approved" : "tabs.leave")}</h3>
-          <AttendanceTable kind="leave" role={role} data={leave} act={act} busy={busy} onPage={setLeavePage} inRecord />
+          <AttendanceTable kind="leave" role={role} data={leave} sort={leaveSort.sort} onSort={leaveSort.onSort} act={act} busy={busy} onPage={setLeavePage} inRecord />
         </>
       )}
     </>

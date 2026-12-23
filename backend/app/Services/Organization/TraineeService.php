@@ -2,6 +2,7 @@
 
 namespace App\Services\Organization;
 
+use App\Services\TableSort;
 use App\Services\Training\ProgramWorkspace;
 use App\Services\Attendance\AttendanceEnrollment;
 use App\Enums\ApplicationStatus;
@@ -41,14 +42,15 @@ class TraineeService
         $program = $current ? null : ProgramWorkspace::selected();
         $historical = $program && ($program->hasEnded() || ! $program->isVisible());
 
-        return Trainee::filter($filters)
+        $query = Trainee::filter($filters)
             ->when($filters['trainer_id'] ?? null, fn ($query, $id) => $query->where('trainer_id', $id))
             ->when($current, fn ($query) => $query->whereHas('application', fn ($query) => $query
                 ->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id'))))
             ->when($program, fn ($query) => $query->whereHas('application', fn ($query) => $query->where('training_program_id', $program->id)))
             ->when(($filters['status'] ?? null) !== 'all' && (! $historical || isset($filters['status'])), fn ($query) => $query->where('status', $filters['status'] ?? TraineeStatus::ACTIVE))
-            ->with(['user', 'department', 'trainer.user'])
-            ->orderByDesc('id')
+            ->with(['user', 'department', 'trainer.user']);
+
+        return TableSort::apply($request, $query, ['id' => 'id'] + TableSort::TRAINEES, 'created_at')
             ->paginate($filters['limit'] ?? 10)
             ->withQueryString();
     }

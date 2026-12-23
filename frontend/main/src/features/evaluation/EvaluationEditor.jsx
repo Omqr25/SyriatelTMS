@@ -15,6 +15,8 @@ import PageHeader from "../../components/ui/PageHeader";
 import CriterionInfo from "./CriterionInfo";
 import EvaluationProfile from "./EvaluationProfile";
 import useEvaluationDiscardGuard from "./useEvaluationDiscardGuard";
+import { TableHead } from "../../components/ui/Table";
+import { useTableSort } from "../../components/ui/useTableSort";
 import tableStyles from "../../components/ui/Table.module.css";
 import styles from "./Evaluation.module.css";
 
@@ -147,7 +149,13 @@ export default function EvaluationEditor({ isReevaluation = false }) {
     }
   }
 
-  const labels = ["criterion", "rating", "notes"];
+  const criterionName = row => locale === "ar" ? row.name_ar : row.name_en;
+  const columns = [
+    { key: "criterion", header: t("criterion"), sortValue: criterionName },
+    { key: "rating", header: t("rating"), sortValue: row => entries[row.id]?.rating },
+    { key: "notes", header: t("notes"), sortValue: row => entries[row.id]?.note },
+  ];
+  const { rows, sort, onSort } = useTableSort(criteria, columns);
   const score = (
     <dl className={styles.results} aria-live="polite">
       <div><dt>{t("overall")}</dt><dd><bdi>{summary.rating === null ? "—" : summary.rating + " / 5"}</bdi></dd></div>
@@ -182,18 +190,19 @@ export default function EvaluationEditor({ isReevaluation = false }) {
               </Card>
               <div className={tableStyles.wrap}>
                 <table className={`${tableStyles.table} ${styles.editorTable}`}>
-                  <colgroup><col /><col /><col /></colgroup>
-                  <thead><tr>{labels.map((label) => <th scope="col" key={label}>{t(label)}</th>)}</tr></thead>
+                  <colgroup><col /><col /><col /><col /></colgroup>
+                  <TableHead columns={columns} sort={sort} onSort={onSort} />
                   <tbody>
-                    {criteria.map((criterion) => {
+                    {rows.map((criterion, index) => {
                       const entry = entries[criterion.id] ?? {};
-                      const name = locale === "ar" ? criterion.name_ar : criterion.name_en;
+                      const name = criterionName(criterion);
                       const description = locale === "ar" ? criterion.description_ar : criterion.description_en;
                       const requiresNote = ["1", "2"].includes(entry.rating);
                       const ratingError = validation && !entry.rating;
                       const noteError = validation && noteMissing(entry);
                       return (
                         <tr key={criterion.id}>
+                          <td className={tableStyles.number}>{index + 1}</td>
                           <td><strong>{name}</strong> <CriterionInfo name={name} description={description} /></td>
                           <td>
                             <span className={styles.mobileLabel}>{t("rating")}</span>

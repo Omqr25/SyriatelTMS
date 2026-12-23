@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Dashboard;
 
+use App\Services\TableSort;
 use App\Enums\VacationRequestStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Absence;
@@ -23,7 +24,6 @@ final class ProgramHistoryController extends Controller
     {
         $filter = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
-            'direction' => ['nullable', 'in:asc,desc'],
         ]);
 
         $ids = $program->applications()->select('id');
@@ -81,7 +81,20 @@ final class ProgramHistoryController extends Controller
             }
         }
 
-        return response()->json($query->orderBy('id', $filter['direction'] ?? 'desc')->paginate(20)
+        [$nameField, $dateField, $statusField] = match ($kind) {
+            'applicants' => ['full_name', 'created_at', 'status'],
+            'interviews' => ['applicant', 'time', 'interview_status'],
+            'trainees' => ['user_name', 'created_at', 'status'],
+            'evaluations' => ['trainee_name', 'created_at', 'score'],
+            'attendance' => ['trainee_name', 'date', 'date'],
+            'leave' => ['trainee_name', 'start_date', 'status'],
+            'announcements' => ['title', 'created_at', 'created_at'],
+            'surveys' => ['title', 'published_at', 'status'],
+            'certificates' => ['trainee_name', 'published_at', 'state'],
+        };
+        $fields = ['name' => $nameField, 'status' => $statusField, 'date' => $dateField];
+
+        return response()->json(TableSort::apply($request, $query, $fields, $dateField)->paginate(20)
             ->through(fn ($row) => [
                 'id' => $row->id,
                 'name' => $name($row),

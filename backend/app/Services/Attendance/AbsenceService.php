@@ -25,7 +25,7 @@ class AbsenceService
     public function allAbsences(Request $request, bool $legacy = false, bool $current = false)
     {
         $user = $request->user('api')->load('roles');
-        $filters = AttendanceLists::filters($request, ['date', 'name', 'is_excused'], [
+        $filters = AttendanceLists::filters($request, ['date', 'name', 'is_excused', 'reason'], [
             'date' => ['nullable', 'date_format:Y-m-d'],
             'classification' => ['nullable', Rule::in(['excused', 'unexcused'])],
             'name' => ['nullable', 'string', 'max:255'],

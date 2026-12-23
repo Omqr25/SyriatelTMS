@@ -173,10 +173,9 @@ it("uses separate admission radio groups and marks only the active sortable head
   const header = screen.getByRole("columnheader", { name: "label.gpa" });
   expect(header.getAttribute("aria-sort")).toBe("ascending");
   fireEvent.click(within(header).getByRole("button"));
-  expect(toggleSort).toHaveBeenCalledWith("gpa");
-  for (const label of ["label.email", "label.actions"]) {
-    expect(within(screen.getByRole("columnheader", { name: label })).queryByRole("button")).toBeNull();
-  }
+  expect(toggleSort).toHaveBeenCalledWith("gpa", "desc");
+  expect(screen.getByRole("button", { name: "label.email" })).toBeTruthy();
+  expect(within(screen.getByRole("columnheader", { name: "label.actions" })).queryByRole("button")).toBeNull();
   fireEvent.click(admission);
   fireEvent.click(screen.getByRole("button", { name: "action.reset" }));
   expect(resetFilters).toHaveBeenCalledTimes(1);

@@ -49,13 +49,13 @@ function EvaluationList() {
     },
     { key: "email", header: t("common:label.email") },
     {
-      key: "status",
+      key: "status", sortValue: row => t(row.evaluation ? "evaluated" : "notEvaluated"),
       compact: true,
       header: t("common:label.status"),
       render: (trainee) => t(trainee.evaluation ? "evaluated" : "notEvaluated"),
     },
     {
-      key: "rating",
+      key: "rating", sortValue: row => row.evaluation?.overall_rating,
       compact: true,
       header: t("overall"),
       render: ({ evaluation }) => <bdi>{evaluation?.overall_rating == null ? "—" : `${evaluation.overall_rating} / 5`}</bdi>,

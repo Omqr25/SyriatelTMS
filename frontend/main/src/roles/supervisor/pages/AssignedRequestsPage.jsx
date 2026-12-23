@@ -92,7 +92,7 @@ export default function AssignedRequestsPage() {
 
   const columns = [
     {
-      key: "name",
+      key: "full_name",
       header: t("assigned.applicant"),
       render: (a) => <strong className={styles.strong}>{a.full_name}</strong>,
     },
@@ -131,7 +131,7 @@ export default function AssignedRequestsPage() {
   return (
     <div className={layout.stack} data-page-scroll="">
       {loading ? <Loading /> : <>
-        <PaginatedTable targetId={requested} columns={columns} rows={rows} emptyText={t("assigned.empty")} />
+        <PaginatedTable defaultSortKey="submission_date" targetId={requested} columns={columns} rows={rows} emptyText={t("assigned.empty")} />
 
         {modal?.type === "details" && applicant && (
           <ApplicantDetailsModal

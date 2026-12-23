@@ -32,7 +32,7 @@ it("loads only the selected supervisor's active trainees and resets pagination o
   expect(getAllTraineesApi).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "supervisors.currentTrainees Sam" }));
   await screen.findByText("Alex");
-  fireEvent.click(screen.getByText("2"));
+  fireEvent.click(screen.getByRole("button", { name: "2" }));
   await screen.findByText("Jo");
   expect(getAllTraineesApi).toHaveBeenLastCalledWith({ trainer_id: 7, status: "active", page: 2, limit: 10 });
 

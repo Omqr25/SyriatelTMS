@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import Card from "../../components/ui/Card";
 import EvaluationProfile from "./EvaluationProfile";
+import { TableHead } from "../../components/ui/Table";
+import { useTableSort } from "../../components/ui/useTableSort";
 import tableStyles from "../../components/ui/Table.module.css";
 import styles from "./Evaluation.module.css";
 
@@ -14,6 +16,17 @@ export default function EvaluationResult({ evaluation, showHiring = false }) {
   const { t, i18n } = useTranslation("evaluation");
   const isArabic = i18n?.resolvedLanguage === "ar";
   const isV1 = evaluation.overall_rating != null;
+  const criterionName = indicator => {
+    const legacyKey = !isV1 && legacyNames[indicator.name];
+    return isArabic && indicator.name_ar ? indicator.name_ar
+      : legacyKey ? t(`hr:evaluation.indicators.${legacyKey}`) : indicator.name;
+  };
+  const columns = [
+    { key: "criterion", header: t("criterion"), sortValue: criterionName },
+    { key: isV1 ? "rating" : "score", header: t("rating") },
+    { key: "notice", header: t("notes") },
+  ];
+  const { rows, sort, onSort } = useTableSort(evaluation.indicators ?? [], columns);
 
   return (
     <div className={styles.page}>
@@ -33,20 +46,16 @@ export default function EvaluationResult({ evaluation, showHiring = false }) {
       {evaluation.indicators?.length > 0 && (
         <div className={tableStyles.wrap}>
           <table className={`${tableStyles.table} ${styles.readTable}`}>
-            <thead><tr>{["criterion", "rating", "notes"].map((key) => <th key={key} scope="col">{t(key)}</th>)}</tr></thead>
+            <TableHead columns={columns} sort={sort} onSort={onSort} />
             <tbody>
-              {evaluation.indicators.map((indicator) => {
-                const legacyKey = !isV1 && legacyNames[indicator.name];
-                const name = isArabic && indicator.name_ar ? indicator.name_ar
-                  : legacyKey ? t(`hr:evaluation.indicators.${legacyKey}`) : indicator.name;
-                return (
-                  <tr key={indicator.id}>
-                    <th scope="row">{name}</th>
-                    <td><bdi>{isV1 ? `${indicator.rating} / 5` : `${indicator.score} / 100`}</bdi></td>
-                    <td className={styles.savedNote}>{indicator.notice || "—"}</td>
-                  </tr>
-                );
-              })}
+              {rows.map((indicator, index) => (
+                <tr key={indicator.id}>
+                  <td className={tableStyles.number}>{index + 1}</td>
+                  <th scope="row">{criterionName(indicator)}</th>
+                  <td><bdi>{isV1 ? `${indicator.rating} / 5` : `${indicator.score} / 100`}</bdi></td>
+                  <td className={styles.savedNote}>{indicator.notice || "—"}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>

@@ -1,3 +1,4 @@
+import { usePageSort } from "../../components/ui/useTableSort";
 import { cardPage, cardPageSizes } from "../../hooks/useCardPage";
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -88,6 +89,7 @@ function ArchiveProgram({ program }) {
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const { params: sorting, sort, onSort } = usePageSort(setPage, "issue_date");
   const [archive, setArchive] = useState(null);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
@@ -102,7 +104,7 @@ function ArchiveProgram({ program }) {
   useEffect(() => {
     if (search !== query) return;
     const controller = new AbortController();
-    getArchiveCertificates(program, { search: query, page }, controller.signal).then(result => {
+    getArchiveCertificates(program, { search: query, page, ...sorting }, controller.signal).then(result => {
       if (controller.signal.aborted) return;
       setArchive(result); setError('');
       if (page > result.results.last_page) setPage(result.results.last_page);
@@ -110,7 +112,7 @@ function ArchiveProgram({ program }) {
       if (!controller.signal.aborted) setError(errorMessage(error, t('failed')));
     });
     return () => controller.abort();
-  }, [program, search, query, page, t, reload]);
+  }, [sorting, program, search, query, page, t, reload]);
 
   return <CertificateFileProvider>
     <div className={styles.issuance}>
@@ -125,7 +127,7 @@ function ArchiveProgram({ program }) {
         <div className={styles.actions}>
           <span className={styles.selectionCount} aria-live="polite">{t('archive.selectedCount', { count: selection.selected })}</span>
         </div>
-        <Table rows={archive.results.data} emptyText={t('archive.noResults')} columns={[
+        <Table page={page} pageSize={archive.results.per_page ?? 12} sort={sort} onSort={onSort} rows={archive.results.data} emptyText={t('archive.noResults')} columns={[
           { key: 'select', align: 'center', compact: true, header: <input type="checkbox" aria-label={t('archive.selectAll')} checked={selection.allChecked}
             disabled={!archive.total} onChange={selection.toggleAll}
             ref={input => { if (input) input.indeterminate = selection.selected > 0 && !selection.allChecked; }} />,

@@ -95,7 +95,7 @@ class AttendanceLists
 
         $pageSize = AttendanceAccess::supervisorId($user) !== null ? self::SUPERVISOR_PAGE_SIZE : 25;
 
-        return self::sort(self::withCounts($query), $filters, 'name', 'asc')->paginate($pageSize)->withQueryString();
+        return self::sort(self::withCounts($query), $filters, 'created_at')->paginate($pageSize)->withQueryString();
     }
 
     public function summary(Request $request, bool $current = false)
@@ -140,7 +140,7 @@ class AttendanceLists
         };
 
         return self::sort(self::withCounts($query)->withCount(['vacationRequests as approved_leaves' => $approved]),
-            $filters, 'name', 'asc')->paginate(25)->withQueryString();
+            $filters, 'created_at')->paginate(25)->withQueryString();
     }
 
     public function record(User $user, int $id, bool $current = false): Trainee

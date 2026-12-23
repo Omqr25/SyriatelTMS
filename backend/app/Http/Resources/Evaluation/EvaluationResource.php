@@ -14,6 +14,7 @@ class EvaluationResource extends TraineeEvaluationResource
         $application = $this->relationLoaded('trainee') ? $this->trainee?->application : null;
 
         return parent::toArray($request) + [
+            'created_at' => $this->created_at,
             'trainee' => TraineeResource::make($this->whenLoaded('trainee')),
             'trainer' => TrainerResource::make($this->whenLoaded('trainer')),
             'training_program_id' => $this->when($application !== null, $application?->training_program_id),

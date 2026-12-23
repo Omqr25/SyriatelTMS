@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\TableSort;
 use App\Services\Audit\AccessDenial;
 use App\Services\Audit\SecurityAudit;
 use App\Enums\ApplicationAttachmentTypes;
@@ -74,7 +75,6 @@ final class HistoricalRecordsController extends Controller
         $filter = $request->validate([
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string', 'max:32'],
-            'direction' => ['nullable', 'in:asc,desc'],
             'page' => ['nullable', 'integer', 'min:1'],
             'date' => ['nullable', 'date_format:Y-m-d'],
             'gpa_eligibility' => ['nullable', 'in:eligible,not_eligible'],
@@ -83,7 +83,6 @@ final class HistoricalRecordsController extends Controller
             'city' => ['nullable', 'string', 'max:100'],
             'field_of_study' => ['nullable', 'string', 'max:100'],
             'year_of_study' => ['nullable', 'string', 'max:100'],
-            'sort' => ['nullable', 'in:date,name,gpa,english_test_score,status'],
         ]);
         $query = $this->records($program, $kind);
         if (($search = trim($filter['search'] ?? '')) !== '') {
@@ -108,7 +107,6 @@ final class HistoricalRecordsController extends Controller
             }
         }
 
-        $direction = $filter['direction'] ?? 'desc';
         $dateColumn = match ($kind) {
             'interviews' => 'time',
             'absences' => 'date',
@@ -117,16 +115,24 @@ final class HistoricalRecordsController extends Controller
             default => 'created_at',
         };
 
-        $sort = $kind === 'applicants' ? match ($filter['sort'] ?? 'date') {
-            'name' => 'full_name',
-            'gpa', 'english_test_score', 'status' => $filter['sort'],
-            default => $dateColumn,
-        } : $dateColumn;
-        if (in_array($sort, ['gpa', 'english_test_score'], true)) {
-            $query->orderByRaw("CASE WHEN $sort IS NULL THEN 1 ELSE 0 END");
-        }
+        $fields = match ($kind) {
+            'applicants' => ['name' => 'full_name', 'email' => 'email', 'status' => 'status',
+                'gpa' => 'gpa', 'english_test_score' => 'english_test_score'],
+            'trainees' => TableSort::TRAINEES,
+            'attendance' => ['name' => 'user_name', 'status' => 'status', 'total_absences' => 'total_absences',
+                'excused_absences' => 'excused_absences', 'unexcused_absences' => 'unexcused_absences', 'approved_leaves' => 'approved_leaves'],
+            'interviews' => ['name' => 'applicant', 'status' => 'interview_status', 'evaluation' => 'evaluation', 'location' => 'location'],
+            'absences' => ['trainee_name' => 'trainee_name', 'classification' => 'is_excused', 'reason' => 'reason'],
+            'leave' => ['trainee' => 'trainee_name', 'status' => 'status', 'end_date' => 'end_date', 'reason' => 'reason'],
+            'evaluations' => ['name' => 'trainee_name', 'score' => 'score', 'overall_rating' => 'overall_rating',
+                'potential_for_hiring' => 'potential_for_hiring'],
+            'announcements' => ['name' => 'title', 'publisher' => 'publisher', 'audience_count' => 'audiences_count'],
+            'surveys' => ['name' => 'title', 'status' => 'status'],
+            'certificates' => ['name' => 'certificate_name', 'number' => 'number', 'status' => 'state'],
+            'certificate-events' => ['trainee_id' => 'trainee_id', 'certificate_id' => 'certificate_id', 'status' => 'action', 'reason' => 'reason'],
+        };
 
-        return $this->response($query->orderBy($sort, $direction)->orderBy('id', $direction)
+        return $this->response(TableSort::apply($request, $query, ['date' => $dateColumn] + $fields, $dateColumn)
             ->paginate(20)->through(fn (Model $row) => $this->summary($request, $kind, $row)));
     }
 
@@ -192,11 +198,11 @@ final class HistoricalRecordsController extends Controller
         return $action === 'download' ? $files->download($request, $certificate) : $files->preview($request, $certificate);
     }
 
-    public function englishScoreImports(TrainingProgram $program, EnglishScoreImportController $imports): JsonResponse
+    public function englishScoreImports(Request $request, TrainingProgram $program, EnglishScoreImportController $imports): JsonResponse
     {
         $this->ensureHistorical($program);
 
-        return $imports->index(historicalProgramId: $program->id);
+        return $imports->index($request, historicalProgramId: $program->id);
     }
 
     public function englishScoreRows(Request $request, TrainingProgram $program, int $record, EnglishScoreImportController $imports): JsonResponse

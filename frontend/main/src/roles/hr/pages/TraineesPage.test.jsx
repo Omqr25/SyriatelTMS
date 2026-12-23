@@ -65,3 +65,23 @@ it("pages through mixed statuses and resets to page one when searching or filter
     page: 1, search: "Trainee 10", status: "inactive",
   }));
 });
+
+it("numbers a server page and applies sorting to the filtered list from page one", async () => {
+  await i18n.changeLanguage("en");
+  getAllTraineesApi.mockImplementation(async ({ page }) => ({
+    data: [{ id: 100 + page, name: `Page ${page}`, status: "active" }],
+    meta: { total: 11, total_pages: 2 },
+  }));
+  render(<TraineesPage />);
+  fireEvent.click(await screen.findByRole("button", { name: "Next page" }));
+  const row = await screen.findByRole("row", { name: /Page 2/ });
+  expect(row.cells[0].textContent).toBe("11");
+  fireEvent.click(screen.getByRole("columnheader", { name: "Name" }).querySelector('[data-direction="desc"]'));
+  await screen.findByText("Page 1");
+  expect(getAllTraineesApi).toHaveBeenLastCalledWith({
+    page: 1, limit: 10, search: "", status: "active", sort: "name", direction: "desc",
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await screen.findByText("Page 2");
+  expect(getAllTraineesApi).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, sort: "name", direction: "desc" }));
+});

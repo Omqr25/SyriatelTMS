@@ -9,6 +9,7 @@ use App\Models\Trainee;
 use App\Models\TrainingProgram;
 use App\Services\Training\ProgramLifecycleGuard;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -28,7 +29,7 @@ final class CertificateIssuanceRoster
         $base = $this->query($program);
         $search = $filters['search'] ?? '';
         $counts = (clone $base)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
-        $rows = (clone $base)
+        $query = (clone $base)
             ->when($filters['status'] ?? null, fn (Builder $query, string $status) => $query->where('status', $status))
             ->when($search !== '', function (Builder $query) use ($search) {
                 if (ctype_digit($search) && (string) (int) $search === ltrim($search, '0')) {
@@ -40,22 +41,40 @@ final class CertificateIssuanceRoster
                 $query->where(fn (Builder $query) => $query
                     ->whereRaw("name LIKE ? ESCAPE '!'", [$like])->orWhereRaw("email LIKE ? ESCAPE '!'", [$like])
                     ->orWhereRaw("application_name LIKE ? ESCAPE '!'", [$like]));
-            })
-            ->orderBy('id')->paginate(12);
+            });
+        $field = $filters['sort'] ?? 'id';
+        $direction = $filters['direction'] ?? 'desc';
+        // Certificate names depend on the same validation and fallback rules used for issuance.
+        if ($field === 'certificate_name') {
+            $rows = $query->orderByDesc('id')->get();
+        } else {
+            $query->orderBy($field, $direction);
+            if ($field !== 'id') {
+                $query->orderByDesc('id');
+            }
+            $page = $query->paginate(12);
+            $rows = $page->getCollection();
+        }
+
         $trainees = Trainee::with(['user', 'application'])->whereIn('id', $rows->pluck('id'))->get()->keyBy('id');
         $frozen = Certificate::whereIn('id', $rows->pluck('certificate_id')->filter())->get()->keyBy('id');
         $names = $this->names->entriesFor($program, $trainees->modelKeys());
-        $rows->through(function ($row) use ($program, $trainees, $frozen, $names) {
+        $rows->each(function ($row) use ($program, $trainees, $frozen, $names) {
             $certificate = $frozen->get($row->certificate_id);
             $trainee = $trainees->get($row->id);
             $resolved = ! $certificate && $trainee ? $this->names->resolve($program, $trainee, $names[$row->id] ?? []) : null;
             $row->certificate_name = $certificate ? ($certificate->snapshot['trainee_name'] ?? $row->name) : ($resolved['name'] ?? null);
-
-            return $row;
         });
 
+        if ($field === 'certificate_name') {
+            $current = LengthAwarePaginator::resolveCurrentPage();
+            $sorted = $rows->sortBy('certificate_name', SORT_NATURAL | SORT_FLAG_CASE, $direction === 'desc');
+            $page = new LengthAwarePaginator($sorted->forPage($current, 12)->values(), $rows->count(), 12, $current,
+                ['path' => LengthAwarePaginator::resolveCurrentPath()]);
+        }
+
         return [
-            'roster' => $rows, 'counts' => $counts,
+            'roster' => $page, 'counts' => $counts,
             'ready_ids' => (clone $base)->where('status', 'ready')->pluck('id'),
             'name_window' => $this->names->window($program),
             'batches' => CertificateBatch::where('training_program_id', $program->id)->select('id', 'confirmed_at')

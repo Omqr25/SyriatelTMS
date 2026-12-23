@@ -53,7 +53,7 @@ it("opens a read-only applicant deep link without using the saved program or the
   expect(detail.queryByRole("button", { name: /assign|schedule/i })).toBeNull();
   expect(api.get.mock.calls.every(([url]) => url.startsWith(base))).toBe(true);
   fireEvent.keyDown(document, { key: "Escape" });
-  expect(screen.getByTestId("location").textContent).toBe("?tab=applicants");
+  await waitFor(() => expect(screen.getByTestId("location").textContent).toBe("?tab=applicants"));
 });
 
 it("renders Arabic attendance tabs and handles an unavailable record without changing the selected scope", async () => {

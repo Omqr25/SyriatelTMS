@@ -64,7 +64,10 @@ final class CertificateIssuanceTest extends TestCase
             ->assertUnprocessable()->assertJsonValidationErrors('trainee_ids');
         $this->getJson($path.'/roster?status=failed')->assertOk()->assertJsonPath('data.roster.total', 0);
 
-        $skipped = $lastPage[7]['id'];
+        $this->assertSame($first->id, $lastPage[7]['id']);
+        $this->getJson($path.'/roster?sort=certificate_name&direction=asc&page=7')
+            ->assertOk()->assertJsonCount(8, 'data.roster.data')->assertJsonPath('data.roster.total', 80);
+        $skipped = $lastPage[0]['id'];
         $ids = $this->postJson($path.'/plan', [
             'mode' => 'all', 'except_ids' => [$skipped], 'template_version_id' => $version->id,
         ])->assertOk()->assertJsonCount(79, 'data.trainee_ids')->json('data.trainee_ids');

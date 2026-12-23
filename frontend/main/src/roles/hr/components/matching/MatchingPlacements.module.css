@@ -161,13 +161,9 @@
 .positionTable { min-inline-size: 0; }
 .mobileLabel { display: none; }
 @media (max-width: 760px) {
-  .positionTable thead {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
+  .positionTable table, .positionTable thead, .positionTable tbody { display: block; }
+  .positionTable thead tr { display: flex; flex-wrap: wrap; }
+  .positionTable thead th { min-inline-size: 0; padding: 4px 8px; }
   .positionTable tbody tr {
     display: grid;
     height: auto;
@@ -185,7 +181,7 @@
     border: 0;
     min-inline-size: 0;
   }
-  .positionTable td:first-child { font-weight: 700; }
+  .positionTable td:nth-child(2) { font-weight: 700; }
   .positionTable td:last-child .controls { flex-wrap: wrap; }
   .mobileLabel { display: inline; font-size: 13px; color: var(--ink-500); }
 }

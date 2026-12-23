@@ -20,15 +20,11 @@ export default function TraineesPage() {
   const formId = useId();
   const c = (key, opts) => t(key, { ns: "common", ...opts });
   // const {  getDepartment } = useData();
-  const { trainees, loading, fireTrainee,page,pagination ,setPage,
+  const { trainees, loading, fireTrainee, page, pagination, setPage, sort, onSort,
     filters,
     appliedFilters,
     error,
     updateFilter,
-    isSearchMode,
-    searchPage,
-    searchPagination,
-    changeSearchPage
   } = useTrainees();
   const [trainee, setTrainee] = useState("");
   const [fireTraineeModel, setFireTraineeModel] = useState(false);
@@ -127,26 +123,13 @@ export default function TraineesPage() {
       <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
         <Table
           columns={columns}
-          rows={trainees}
+          rows={trainees} page={page} sort={sort} onSort={onSort}
           emptyText={error ? t("trainees.loadError") : t(appliedFilters.search.trim() ? "trainees.noMatches" : "trainees.empty")}
         />
 
       </div>
 
-      {isSearchMode ? (
-        <Pagination
-          currentPage={searchPage}
-          totalPages={searchPagination.totalPages}
-          onPageChange={changeSearchPage}
-        />
-      ) : (
-        <Pagination
-          currentPage={page}
-          totalPages={pagination.totalPages}
-          onPageChange={setPage}
-        />
-      )}
-
+      <Pagination currentPage={page} totalPages={pagination.totalPages} onPageChange={setPage} />
 
       {fireTraineeModel && (
         <GuardedFormModal

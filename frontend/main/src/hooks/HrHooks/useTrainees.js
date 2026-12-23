@@ -177,10 +177,17 @@ export default function useTrainees(initialFilters = EMPTY_FILTERS) {
     // state
     trainees,
     // pagination
-    page,
+    page: isSearchMode ? searchPage : page,
     limit,
-    pagination,
-    setPage: (newPage) => filters !== appliedFilters ? applyFilters() : setPage(newPage),
+    pagination: isSearchMode ? searchPagination : pagination,
+    setPage: isSearchMode ? changeSearchPage : (newPage) => filters !== appliedFilters ? applyFilters() : setPage(newPage),
+    sort: { key: appliedFilters.sort, direction: appliedFilters.direction },
+    onSort: (sort, direction) => {
+      cancel();
+      const next = { ...filters, sort, direction };
+      setFilters(next);
+      return applySnapshot(next);
+    },
     // search & filters
     error,
     filters,
@@ -188,9 +195,5 @@ export default function useTrainees(initialFilters = EMPTY_FILTERS) {
     updateFilter,
     applyFilters,
     resetFilters,
-    isSearchMode,
-    searchPage,
-    searchPagination,
-    changeSearchPage,
   };
 }

@@ -55,12 +55,12 @@ export default function InterviewsPage() {
 
   const columns = [
     {
-      key: 'applicant', header: t('interviews.applicant'),
+      key: 'applicant', sortValue: row => row.application.full_name, header: t('interviews.applicant'),
       render: (row) => String(row.id) === recordId
         ? <strong ref={record} tabIndex={-1} className={styles.strong}>{row.application.full_name}</strong>
         : <strong className={styles.strong}>{row.application.full_name}</strong>,
     },
-    { key: 'time', compact: true, header: t('interviews.dateTime') },
+    { key: 'time', sortValue: row => row.starts_at ?? row.time, compact: true, header: t('interviews.dateTime') },
     { key: 'location', header: t('interviews.location') },
     {
       key: 'actions', align: 'center', compact: true, header: t('common:label.actions'),
@@ -91,7 +91,7 @@ export default function InterviewsPage() {
 
   return (
     <div className={layout.stack} data-page-scroll="">
-      <PaginatedTable targetId={recordId} columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
+      <PaginatedTable defaultSortKey="time" targetId={recordId} columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
       {selection?.interview.evaluation != null ? (
         <InterviewFeedbackModal savedRecord={selection.interview} onClose={() => setSelection(null)} />
       ) : selection && <InterviewEvaluationModal key={selection.interview.id} interview={selection.interview}

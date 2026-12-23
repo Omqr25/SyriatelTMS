@@ -66,6 +66,20 @@ class HrTraineeSearchTest extends TestCase
             ->assertOk()->assertJsonPath('meta.total', 2);
     }
 
+    public function test_sorting_uses_display_fields_before_pagination_and_rejects_unknown_fields(): void
+    {
+        $first = $this->enroll('Alpha');
+        $second = $this->enroll('Zulu');
+        $url = '/api/v1/trainee?limit=1';
+        $this->getJson($url)->assertOk()->assertJsonPath('data.0.id', $second->id);
+        $this->getJson("$url&sort=name&direction=asc")->assertOk()->assertJsonPath('data.0.id', $first->id);
+        $this->getJson("$url&sort=name&direction=desc&page=2")->assertOk()->assertJsonPath('data.0.id', $first->id);
+        foreach (['email', 'department', 'supervisor', 'status', 'id'] as $field) {
+            $this->getJson("$url&sort=$field&direction=asc")->assertOk()->assertJsonCount(1, 'data');
+        }
+        $this->getJson("$url&sort=password&direction=invalid")->assertJsonValidationErrors(['sort', 'direction']);
+    }
+
     public function test_search_pagination_is_stable_and_validated(): void
     {
         foreach (range(1, 12) as $index) {

@@ -82,13 +82,13 @@ export default function Revaluation({ requests, refresh }) {
   const actionLabel = (request) => t(reviewable(request) ? "evaluation:reviewRequest" : "common:action.viewDetails");
   const columns = [
     {
-      key: "id",
+      key: "id", sortValue: row => row.trainee.id,
       compact: true,
       header: t("trainees.traineeId"),
       render: (tr) => <span className={styles.id}>#{tr.trainee.id}</span>,
     },
     {
-      key: "name",
+      key: "name", sortValue: row => row.trainee.name,
       header: t("label.name", { ns: "common" }),
       render: (tr) => <strong className={styles.strong}>{tr.trainee.name}</strong>,
     },
@@ -110,7 +110,7 @@ export default function Revaluation({ requests, refresh }) {
       render: requestDate,
     },
     {
-      key: "score",
+      key: "score", sortValue: row => row.evaluation?.overall_rating,
       compact: true,
       header: t("evaluation:overall"),
       render: ({ evaluation }) => <bdi>{evaluation?.overall_rating == null ? "—" : `${evaluation.overall_rating} / 5`}</bdi>,

@@ -1,6 +1,6 @@
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { useEffect, useRef, useState } from "react";
-import { History, UserPlus, TriangleAlert, Eye, X, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
+import { History, UserPlus, TriangleAlert, Eye, X } from "lucide-react";
 import { ENGLISH_SCORES_CHANGED } from "../../../Api/HrApi/englishScoreImportsApi";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -115,26 +115,11 @@ export default function ApplicantsPage() {
       setParams(next, { replace: true });
     }
   };
-  const sortableHeader = (key, label) => {
-    const direction = sort?.key === key ? sort.direction : null;
-    const Icon = direction === "asc" ? ChevronUp : direction === "desc" ? ChevronDown : ChevronsUpDown;
-
-    return {
-      ariaSort: direction === "asc" ? "ascending" : direction === "desc" ? "descending" : undefined,
-      header: (
-        <button type="button" className={styles.sortHeader} onClick={() => toggleSort(key)}>
-          {label}
-          <Icon size={14} className={direction ? styles.activeSort : undefined} aria-hidden="true" />
-        </button>
-      ),
-    };
-  };
-
   const recognized = applicant?.reuse?.recognized_interview;
   const columns = [
     {
       key: "name",
-      ...sortableHeader("name", c("label.name")),
+      header: c("label.name"),
       render: (a) => (
         <>
           <button type="button" className={styles.nameBtn} onClick={() => handleViewDetails(a.id)}
@@ -155,7 +140,7 @@ export default function ApplicantsPage() {
     {
       key: "gpa",
       compact: true,
-      ...sortableHeader("gpa", c("label.gpa")),
+      header: c("label.gpa"),
       render: (a) => (
         <ApplicantScore
           value={a.gpa}
@@ -169,7 +154,7 @@ export default function ApplicantsPage() {
     {
       key: "english_test_score",
       compact: true,
-      ...sortableHeader("english_test_score", t("englishScores:score")),
+      header: t("englishScores:score"),
       render: (a) => (
         <ApplicantScore
           value={a.english_test_score}
@@ -184,7 +169,7 @@ export default function ApplicantsPage() {
     {
       key: "status",
       compact: true,
-      ...sortableHeader("status", c("label.status")),
+      header: c("label.status"),
       render: (a) => <StatusBadge status={a.status} />,
     },
     {
@@ -279,7 +264,7 @@ export default function ApplicantsPage() {
         <div aria-busy={loading} style={{ opacity: loading ? 0.5 : 1 }}>
           <Table
             columns={columns}
-            rows={applicants}
+            rows={applicants} page={page} sort={sort} onSort={toggleSort}
             emptyText={t(previous && !loading && !destination ? "reuse.closed" : "applicants.empty")}
           />
         </div>

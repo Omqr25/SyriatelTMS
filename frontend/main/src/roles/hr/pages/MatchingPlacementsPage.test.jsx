@@ -144,7 +144,7 @@ it("opens an archived run deep link and requests the next results page", async (
   expect(screen.getByRole("combobox", { name: "Training cycle" }).value).toBe("6");
   expect(screen.getByRole("button", { name: "Generate placements" }).disabled).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "2" }));
-  await waitFor(() => expect(matching.getMatchingRun).toHaveBeenCalledWith(6, "91", 2, expect.anything()));
+  await waitFor(() => expect(matching.getMatchingRun).toHaveBeenCalledWith(6, "91", 2, expect.anything(), {}));
   fireEvent.click(screen.getByRole("button", { name: "View placement details for Sara" }));
   expect(screen.queryByRole("button", { name: "Lock placement" })).toBeNull();
 });
@@ -564,14 +564,15 @@ it.each(["en", "ar"])("filters and pages automatic positions in %s", async (lang
   fireEvent.click(await screen.findByRole("tab", { name: title("program") }));
   expect(screen.getAllByRole("tab")).toHaveLength(2);
   expect(screen.getByRole("tab", { name: title("allocation") })).toBeTruthy();
-  await screen.findByText("Role 1");
+  await screen.findByText("Role 54");
   expect(screen.queryByText("Role 0")).toBeNull();
   fireEvent.click(screen.getByText("2", { selector: "button" }));
-  expect(screen.getByText("Role 11")).toBeTruthy();
+  expect(screen.getByText("Role 44")).toBeTruthy();
   fireEvent.change(screen.getByRole("searchbox"), { target: { value: "role 1" } });
-  expect(screen.getByText("Role 1")).toBeTruthy();
+  expect(screen.getByText("Role 19")).toBeTruthy();
   const department = screen.getByLabelText(i18n.t("matching:positions.department"));
   fireEvent.change(department, { target: { value: "4" } });
+  expect(screen.getByText("Role 1")).toBeTruthy();
   expect(screen.queryByText("Role 11")).toBeNull();
   fireEvent.change(screen.getByLabelText(title("status")), { target: { value: "disabled" } });
   expect(screen.getByText(title("noResults"))).toBeTruthy();

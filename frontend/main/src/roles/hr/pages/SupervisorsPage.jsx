@@ -143,7 +143,7 @@ function AddSupervisorModal({ departments, loadingCreate, createSupervisors, onC
 
 function SupervisorTraineesModal({ supervisor, onClose }) {
   const { t } = useTranslation("hr");
-  const { trainees, loading, error, page, pagination, setPage, getTrainees } =
+  const { trainees, loading, error, page, pagination, setPage, getTrainees, sort, onSort } =
     useTrainees({ trainer_id: supervisor.id, status: "active" });
 
   const columns = [
@@ -174,7 +174,7 @@ function SupervisorTraineesModal({ supervisor, onClose }) {
         </>
       ) : (
         <>
-          <Table columns={columns} rows={trainees} emptyText={t("supervisors.noCurrentTrainees")} />
+          <Table page={page} sort={sort} onSort={onSort} columns={columns} rows={trainees} emptyText={t("supervisors.noCurrentTrainees")} />
           <Pagination currentPage={page} totalPages={pagination.totalPages} onPageChange={setPage} />
         </>
       )}
@@ -202,7 +202,7 @@ export default function SupervisorsPage() {
     },
     { key: "email", header: t("label.email", { ns: "common" }) },
     {
-      key: "department",
+      key: "department", sortValue: row => row.department.name,
       header: t("label.department", { ns: "common" }),
       render: (s) => <span className={styles.accent}>{s.department.name}</span>,
     },

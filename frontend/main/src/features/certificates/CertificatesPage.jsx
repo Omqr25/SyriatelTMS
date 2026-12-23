@@ -50,7 +50,7 @@ export default function CertificatesPage() {
     <p className={styles.description}>{t('description')}</p>
     <CertificateNameForm />
     {loading ? <Loading /> : error ? <div role="alert">{error} <Button onClick={load}>{t('retry')}</Button></div> :
-      <PaginatedTable columns={columns} rows={certificates} emptyText={t('empty')} />}
+      <PaginatedTable defaultSortKey="issue_date" columns={columns} rows={certificates} emptyText={t('empty')} />}
   </section></CertificateFileProvider>;
 }
 

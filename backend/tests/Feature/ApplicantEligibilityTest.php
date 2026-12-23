@@ -115,6 +115,14 @@ class ApplicantEligibilityTest extends TestCase
         ])->assertOk()->json('data.*.id'));
     }
 
+    public function test_email_sorting_precedes_pagination(): void
+    {
+        $this->signIn();
+        $first = $this->applicant(['email' => 'a@example.test']);
+        $this->applicant(['email' => 'z@example.test']);
+        $this->results(['sort_by' => 'email', 'limit' => 1])->assertOk()->assertJsonPath('data.0.id', $first->id);
+    }
+
     public function test_sort_and_filter_options_are_validated_on_the_hr_endpoint(): void
     {
         $this->signIn('SUPERVISOR');
@@ -122,7 +130,7 @@ class ApplicantEligibilityTest extends TestCase
 
         $this->signIn();
         $this->results([
-            'sort_by' => 'email', 'sort_direction' => 'other',
+            'sort_by' => 'unknown', 'sort_direction' => 'other',
             'gpa_eligibility' => 'pending', 'english_eligibility' => 'unknown',
         ])->assertUnprocessable()->assertJsonValidationErrors([
             'sort_by', 'sort_direction', 'gpa_eligibility', 'english_eligibility',
