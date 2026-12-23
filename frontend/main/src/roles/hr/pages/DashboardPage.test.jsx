@@ -188,23 +188,14 @@ it("preserves the portfolio and scopes the unified analytics sections to one pro
   expect(screen.queryByRole("table")).toBeNull();
 
   fireEvent.click(screen.getByRole("link", { name: "2025 cohort", exact: true }));
-  expect(await screen.findByText("Historical · read-only")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Issue certificates" }).getAttribute("href"))
-    .toBe("/hr/certificates?tab=issuance&program=11&training_program_id=11");
-  expect(screen.getByRole("link", { name: "View certificates" }).getAttribute("href"))
-    .toBe("/hr/certificates?tab=archive&archiveProgram=11&training_program_id=11");
-  expect(screen.getByRole("heading", { name: "2025 cohort", level: 1 })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "2025 cohort", level: 1 })).toBeTruthy();
+  expect(screen.queryByText("Historical · read-only")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Historical records" })).toBeNull();
+  for (const name of ["Reports", "Issue certificates", "View certificates"]) {
+    expect(screen.queryByRole("link", { name })).toBeNull();
+  }
   expect(screen.getByText("91 days total")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Program Timeline" })).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: "Historical records" }));
-  const history = screen.getByRole("region", { name: "Historical records" });
-  expect(document.activeElement).toBe(history);
-  expect(within(history).getByRole("combobox", { name: "Record type" })).toBeTruthy();
-  const scroll = vi.fn();
-  history.scrollIntoView = scroll;
-  fireEvent.click(screen.getByRole("button", { name: "Historical records" }));
-  expect(scroll).toHaveBeenCalledWith({ block: "start" });
 
   const tabs = within(screen.getByRole("tablist", { name: "Analytics sections" }));
   expect(tabs.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
@@ -280,4 +271,15 @@ it("refreshes the current scope when the dashboard regains focus", async () => {
   fireEvent.focus(window);
   await waitFor(() => expect(screen.getAllByText("37").length).toBeGreaterThan(0));
   expect(api.get).toHaveBeenLastCalledWith(analytics, expect.objectContaining({ params: { program_id: "12", timeline_page: 1 } }));
+});
+
+it("keeps historical records accessible through existing dashboard links", async () => {
+  await i18n.changeLanguage("en");
+  mockAnalytics();
+  render(<MemoryRouter initialEntries={["/hr/dashboard?tab=analytics&training_program_id=11&records=applicants"]}>
+    <DashboardPage />
+  </MemoryRouter>);
+  const history = await screen.findByRole("region", { name: "Historical records" });
+  expect(document.activeElement).toBe(history);
+  expect(within(history).getByRole("combobox", { name: "Record type" })).toBeTruthy();
 });

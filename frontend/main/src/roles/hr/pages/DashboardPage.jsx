@@ -310,22 +310,6 @@ function FeedbackSection({ stats, certificates }) {
   </>;
 }
 
-function HistoricalActions({ program, records, onOpen }) {
-  const { t } = useLabels();
-  const scope = `training_program_id=${program.id}`;
-  return <Card className={styles.panel}>
-    <div className={styles.controls}>
-      <Badge>{t("hr:workspace.readOnly")}</Badge>
-      <button type="button" className={styles.linkButton} aria-expanded={Boolean(records)}
-        aria-controls={records ? "analytics-historical-records" : undefined} onClick={onOpen}>{t("hr:workspace.archive")}</button>
-      <Link className={styles.link} to={`/hr/reports?${scope}`}>{t("hr:nav.reports")}</Link>
-      {program.lifecycle_phase === "completed" && <Link className={styles.link}
-        to={`/hr/certificates?tab=issuance&program=${program.id}&${scope}`}>{t("hr:workspace.issueCertificates")}</Link>}
-      <Link className={styles.link} to={`/hr/certificates?tab=archive&archiveProgram=${program.id}&${scope}`}>{t("certificates:archive.open")}</Link>
-    </div>
-  </Card>;
-}
-
 function revealHistory(section) {
   section.focus({ preventScroll: true });
   section.scrollIntoView?.({ block: "start" });
@@ -387,10 +371,6 @@ function AdministrativeAnalytics() {
         programs={options} selected={selected} date={date} emptyLabel={t("allPrograms")} wrapName showSelectedStatus={false} showOptionDates={false}
         onSelect={(id) => change({ training_program_id: id, department: null, timeline_page: null, records: null })} />}
     </div>
-    {historical && <HistoricalActions program={program} records={records} onOpen={() => {
-      if (historyRef.current) revealHistory(historyRef.current);
-      else change({ records: "applicants" });
-    }} />}
     <div className={styles.sectionNav}>
       <HrTabBar label={t("analyticsSections")} prefix="analytics" panelId="analytics-panel" selected={section}
         select={(id) => {

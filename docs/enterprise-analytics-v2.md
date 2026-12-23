@@ -2,7 +2,7 @@
 
 The HR dashboard defaults to Portfolio Overview, which contains filters, four KPI cards, the Training Register timeline, program comparison, and enrollment outcomes.
 
-Administrative Analytics at `/hr/dashboard?tab=analytics` combines the former program and executive views. One searchable program selector scopes program status and timeline, recruitment and admission, training performance, department and supervisor distribution, and surveys and certificates. Reports, historical records, and certificate links remain available from the historical program context. Legacy dashboard links resolve to the equivalent analytics scope.
+Administrative Analytics at `/hr/dashboard?tab=analytics` combines the former program and executive views. One searchable program selector scopes program status and timeline, recruitment and admission, training performance, department and supervisor distribution, and surveys and certificates. Legacy dashboard links resolve to the equivalent analytics scope.
 
 The read-only analytics endpoints use the existing HR route middleware. The view refreshes from the source records every minute while visible and when the browser regains focus.
 
