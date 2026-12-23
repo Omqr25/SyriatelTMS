@@ -50,3 +50,8 @@ def test_seat_audit_respects_failed_edges_and_locked_choices():
     args = (scores, allowed, ["x", "y", "z"], seats)
     assert best_objective(*args, []) == 16000
     assert best_objective(*args, [SimpleNamespace(candidate_id="x", position_id="b")]) == 15000
+
+
+def test_warm_runs_alone_cannot_substitute_for_controls_and_recovery():
+    with pytest.raises(ValueError, match="Missing probes"):
+        summary([{"case": "warm"}] * 20, [])

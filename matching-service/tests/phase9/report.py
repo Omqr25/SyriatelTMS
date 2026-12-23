@@ -24,6 +24,8 @@ def summary(rows, service):
         "pending", "pending-recovery", "registry", "registry-recovery", "assessment-256M", "generation-256M",
     }
     required.update(f"browser-{mode}-{lang}" for mode in ("pending", "results", "open") for lang in ("en", "ar"))
+    if singles.get("generation-256M", {}).get("memory_exhausted"):
+        required.add("memory-recovery")
     if missing := required - singles.keys():
         raise ValueError(f"Missing probes: {sorted(missing)}")
     if Counter(s["route"] for s in service if s["route"] in {"embed", "ingest"}) != {"embed": 30, "ingest": 500}:
@@ -49,6 +51,9 @@ def summary(rows, service):
         "summary_order": ["median", "p95", "worst"],
         "warm": metrics,
         "normal_attempts": len(normal),
+        "max_service_rss_kib": max(s["python_kib"] for s in service),
+        "assigned": sum(r["assigned"] for r in stages),
+        "unassigned": sum(sum(r["unassigned"].values()) for r in stages),
         "normal_status": Counter(r["service"]["status"] for r in normal),
         "normal_worker_retries": sum(r["worker"]["attempt"] - 1 for r in normal),
         "normal_throttles": sum(r["throttles"] for r in normal),
