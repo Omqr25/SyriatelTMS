@@ -11,7 +11,7 @@ docker compose -f docker-compose.yaml -f docker-compose.matching.yaml config --q
 docker compose -f docker-compose.yaml -f docker-compose.matching.yaml up -d --build
 ```
 
-**Not a complete production stack:** the current Compose lacks a certificate worker and frontend hosting, uses an unpinned MySQL image, and its base core worker can run startup migrations. The entrypoint waits on port 3306. Resolve or explicitly accommodate these issues before approval. Run one supervised certificates:work process with the same database and writable private storage. The matching overlay suppresses startup migrations for the core worker. Do not publish the matching API publicly.
+**Not a complete production stack:** the current Compose lacks frontend hosting, uses an unpinned MySQL image, and its base core worker can run startup migrations. The entrypoint waits on port 3306. Resolve or explicitly accommodate these issues before approval. Compose starts one dedicated certificate worker with the application database and writable private storage. Do not start a second manual worker against that database. Its default stop grace period is 3m; set CERTIFICATE_STOP_GRACE_PERIOD above CERTIFICATE_JOB_TIMEOUT if increasing the timeout. The matching overlay suppresses startup migrations for the core worker. Do not publish the matching API publicly.
 
 ## Release procedure
 

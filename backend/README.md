@@ -4,6 +4,10 @@ Laravel 13 / PHP 8.5. Start with the [installation guide](../docs/INSTALLATION.m
 
 ### Certificate issuance worker
 
+Docker Compose starts `syriatel_tms_certificates` automatically after the application is healthy. It shares the application database and writable private volume and skips startup migrations. Inspect it with `docker compose logs syriatel_tms_certificates`. Do not run a second manual worker against the same database. The default stop grace period is 3m; increase `CERTIFICATE_STOP_GRACE_PERIOD` if necessary to exceed the configured job timeout.
+
+For non-Compose local installations:
+
 From `backend`, run `php artisan migrate` once and start the worker in a dedicated terminal with `php artisan certificates:work`. Stop it with Ctrl+C. HR can confirm issuance while the worker is stopped. The queued certificates resume when the worker starts. Keep the existing Core and Export worker commands as-is.
 
 The certificate worker uses the dedicated database queue and private local storage. The web process and worker must share that storage and have permission to read the immutable backgrounds and write issued PDFs. Keep the same database and certificate configuration in both processes. On Windows/Laragon, run the command with the Laragon PHP CLI and retain the Phase 2 `CERTIFICATE_PHP_CLI` setting if PHP executable discovery requires it.
