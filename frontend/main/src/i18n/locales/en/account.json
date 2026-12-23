@@ -11,7 +11,7 @@
     "retry": "Try again",
     "jobTitle": "Job title",
     "jobTitleHint": "This title is filled in automatically on new interview evaluations.",
-    "jobTitleSaved": "Job title saved.",
+    "editJobTitle": "Edit job title",
     "jobTitleError": "Could not save your job title. Try again.",
     "workDetails": "Work details",
     "departmentLocation": "Department location"
