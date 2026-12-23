@@ -8,7 +8,7 @@ Program status keeps the existing distinction between registration and training.
 
 - Mutating services obtain the owning program from the record. A selected context can narrow a request, and the existing role and ownership policies still apply.
 - Applicant decisions, interviews, imports and matching recheck the owning program. The existing registration-closed recruitment gap remains operational.
-- Dismissal, tasks, evaluation, absence and leave writes honor the program cutoff. The evaluation grace period after training has been removed. The window before the end date remains.
+- Dismissal, tasks, evaluation, absence and leave writes honor the program cutoff. Evaluations retain their dedicated seven-day post-training grace period; see [evaluation lifecycle](../backend/docs/evaluation-lifecycle.md).
 - Announcements target eligible trainees in one program. The migration only links a legacy announcement when all existing recipients resolve to one cohort. Unverified announcements remain in publisher history as read-only.
 - Survey publication, responses and reminders stop at the training cutoff. The completion job closes published surveys, cancels scheduled ones and preserves participation rows. A named survey records the department at enrollment for historical summary filters. Anonymous surveys expose neither a department filter nor respondent identity.
 - Existing certificate authorization and retry behavior remain in place. The workspace links to the certificate archive and reporting pages.
