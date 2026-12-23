@@ -195,3 +195,15 @@ class ReviewedSolveResponse(AllocationSolveResponse):
 
 class ReviewedLockResponse(ShadowLockResponse):
     model_version: str
+
+
+class IndividualRequest(AssessmentRequest):
+    candidates: list[AssessmentCandidate] = Field(min_length=1, max_length=1)
+    weights: ScoringWeights
+    refresh_vectors: StrictBool = False
+
+
+class IndividualTerminologyRequest(TerminologyRequest):
+    candidates: list[AssessmentCandidate] = Field(min_length=1, max_length=1)
+    weights: ScoringWeights
+    refresh_vectors: StrictBool = False

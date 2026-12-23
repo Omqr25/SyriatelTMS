@@ -132,6 +132,9 @@ final class TerminologyPublication
             throw new AllocationProblem('review_stale');
         }
         $this->audit->mutation(UserRole::TRAINING_TEAM, 'decide', 'matching_terminology', $change->id, $program);
+        foreach ($cycles as $cycle) {
+            Recommendations::queue($cycle->id);
+        }
         foreach ($reassess as $cycle) {
             $this->assessments->enqueueLocked($cycle, $actor);
         }

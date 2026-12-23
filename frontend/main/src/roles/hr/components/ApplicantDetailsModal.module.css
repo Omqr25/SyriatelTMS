@@ -70,3 +70,38 @@
 @media (max-width: 520px) {
   .grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.recommendations {
+  display: grid;
+  gap: 12px;
+  margin-block-start: 20px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.recommendations h4, .recommendations p, .recommendations ol { margin: 0; }
+.recommendations h4 { font-size: 16px; }
+.recommendations ol { display: grid; gap: 10px; padding: 0; list-style: none; }
+.recommendations > button { justify-self: start; }
+.recommendation {
+  display: grid;
+  min-inline-size: 0;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--ink-200);
+  border-radius: var(--radius-md);
+}
+.recommendation details { color: var(--ink-700); font-size: 13px; }
+.recommendation summary { cursor: pointer; }
+.recommendation details span { display: inline-block; margin-inline-end: 14px; }
+.components { margin-block-start: 6px; }
+.requirements {
+  display: grid;
+  gap: 6px;
+  padding-block-start: 10px;
+  border-block-start: 1px solid var(--ink-200);
+  font-size: 13px;
+}
+@media (max-width: 520px) {
+  .recommendations, .recommendations ol, .recommendation, .requirements { grid-template-columns: minmax(0, 1fr); }
+  .recommendation details span { margin-block: 3px; }
+}

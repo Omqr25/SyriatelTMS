@@ -7,9 +7,10 @@ use App\Services\MatchingServiceClient;
 
 final class MatchingInputs
 {
-    public static function capture(TrainingProgram $program, bool $lock = false): array
+    public static function capture(TrainingProgram $program, bool $lock = false, ?int $applicationId = null): array
     {
         $pool = $program->applications()->eligibleForMatching()->withStoredCv()
+            ->when($applicationId !== null, fn ($query) => $query->whereKey($applicationId))
             ->when($lock, fn ($query) => $query->lockForUpdate());
         if ((clone $pool)->where('extraction_status', 'pending')->exists()) {
             throw new AllocationProblem('applications_pending');
@@ -36,7 +37,7 @@ final class MatchingInputs
 
         $candidates = [];
         foreach ($applications as $application) {
-            $candidate = CandidateMetadata::allocationPayload($application);
+            $candidate = CandidateMetadata::allocationPayload($application, $applicationId !== null);
             $vectors = $candidate['vectors'];
             $parsed = $candidate['parsed_cv'];
             if (! MatchingServiceClient::validVectors($vectors) || ! is_array($parsed) || array_is_list($parsed)) {

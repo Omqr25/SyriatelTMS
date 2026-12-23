@@ -31,14 +31,17 @@ final class AssessmentBatch
 
     public readonly array $inputs;
 
-    public function __construct(TrainingProgram $program, bool $lock = false)
+    public function __construct(TrainingProgram $program, bool $lock = false, ?int $applicationId = null)
     {
-        $registry = MatchingTerminology::active($lock);
-        $this->contract = ['policy_version' => 'shadow-v2', ...$registry];
-        $this->pins = ['policy_version' => 'shadow-v2', 'registry_version' => $registry['registry_version']];
-        $inputs = MatchingInputs::capture($program, $lock);
-        foreach (MatchingTerminology::exceptions($program->id, $inputs['livePositions']) as $exception) {
-            $inputs['positions'][$exception->position_id]['accepted_majors'][] = $exception->major;
+        $useRegistry = $applicationId === null || MatchingAssessments::enabled($program->id);
+        $registry = $useRegistry ? MatchingTerminology::active($lock) : [];
+        $this->contract = ['policy_version' => $useRegistry ? 'shadow-v2' : 'shadow-v1', ...$registry];
+        $this->pins = ['policy_version' => $this->contract['policy_version'], 'registry_version' => $registry['registry_version'] ?? null];
+        $inputs = MatchingInputs::capture($program, $lock, $applicationId);
+        if ($useRegistry) {
+            foreach (MatchingTerminology::exceptions($program->id, $inputs['livePositions']) as $exception) {
+                $inputs['positions'][$exception->position_id]['accepted_majors'][] = $exception->major;
+            }
         }
         $this->inputs = $inputs;
         $this->candidates = $inputs['candidates'];
@@ -134,6 +137,10 @@ final class AssessmentBatch
         $validated = [];
         foreach ($expected as $i => [$code, $index]) {
             [$sources, $method, $reason] = self::RULES[$code];
+            $termRule = $method === 'registry';
+            if ($termRule && $this->pins['registry_version'] === null) {
+                $method = 'exact_term';
+            }
             $rule = $rules[$i];
             $state = $rule['state'] ?? null;
             $concept = $rule['concept_id'] ?? null;
@@ -147,9 +154,9 @@ final class AssessmentBatch
                 && in_array($rule['evidence_source'] ?? null, array_map(fn ($s) => 'metadata.'.$s, $sources), true)
                 && match ($state) {
                     'eligible' => ($rule['reason'] ?? null) === 'matched',
-                    'ineligible' => $method !== 'registry' && ($rule['reason'] ?? null) === $reason,
+                    'ineligible' => ! $termRule && ($rule['reason'] ?? null) === $reason,
                     'needs_review' => in_array($rule['reason'] ?? null, [
-                        'missing_or_invalid', 'conflicting_evidence', ...($method === 'registry' ? [$reason] : []),
+                        'missing_or_invalid', 'conflicting_evidence', ...($termRule ? [$reason] : []),
                     ], true),
                     default => false,
                 });

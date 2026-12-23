@@ -23,6 +23,7 @@ use App\Http\Controllers\Training\ApplicationFormController;
 use App\Http\Controllers\Training\EnglishScoreImportController;
 use App\Http\Controllers\Training\MatchingAllocationController;
 use App\Http\Controllers\Training\MatchingPositionController;
+use App\Http\Controllers\Training\MatchingRecommendationController;
 use App\Http\Controllers\Training\MatchingReviewController;
 use App\Http\Controllers\Training\MatchingTerminologyController;
 use App\Http\Controllers\Training\PositionDefinitionController;
@@ -248,6 +249,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
                 ->group(function () {
                     Route::match(['get', 'post'], 'terminology', MatchingTerminologyController::class)
                         ->middleware('throttle:60,1,matching-terminology-');
+                    Route::get('recommendations/{application}', MatchingRecommendationController::class);
                     Route::controller(MatchingReviewController::class)->group(function () {
                         Route::post('assessments', 'store')->middleware('throttle:10,1,matching-assess-');
                         Route::get('reviews', 'index');

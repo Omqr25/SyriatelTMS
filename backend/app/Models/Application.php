@@ -9,6 +9,8 @@ use App\Enums\TraineeStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Enums\YearOfStudy;
+use App\Services\Matching\Recommendations;
+use App\Services\Training\ApplicationService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -26,8 +28,13 @@ class Application extends Model
 
     public const MIN_ADMISSION_ENGLISH_SCORE = 45;
 
+    private const MATCHING_METADATA = [
+        'academic_major', 'field_of_study', 'technical_skills', 'additional_info', 'university',
+        'city', 'gpa', 'year_of_study', 'commitment',
+    ];
+
     public const MATCHING_FIELDS = [
-        'matching_revision', 'cv_hash', 'extraction_status', 'extraction_error', 'cv_structured_data',
+        'matching_revision', 'cv_vector_fingerprint', 'cv_hash', 'extraction_status', 'extraction_error', 'cv_structured_data',
         'cv_embeddings', 'embedding_model_version',
     ];
 
@@ -45,12 +52,27 @@ class Application extends Model
     protected static function booted(): void
     {
         static::updating(function (Application $application) {
+            if ($application->isDirty('cv')) {
+                $application->forceFill([
+                    'extraction_status' => 'pending', 'extraction_error' => null, 'cv_hash' => null,
+                    'cv_structured_data' => null, 'cv_embeddings' => null, 'embedding_model_version' => null,
+                    'cv_vector_fingerprint' => null,
+                ]);
+            }
             if (! $application->isDirty('matching_revision') && $application->isDirty([
                 ...self::MATCHING_FIELDS, 'cv', 'status', 'training_program_id',
-                'academic_major', 'field_of_study', 'technical_skills', 'additional_info', 'university',
-                'city', 'gpa', 'year_of_study', 'commitment',
+                ...self::MATCHING_METADATA,
             ])) {
                 $application->matching_revision = (string) Str::uuid();
+            }
+        });
+
+        static::updated(function (Application $application) {
+            if ($application->wasChanged('cv') || ($application->extraction_status === 'pending'
+                && $application->wasChanged(self::MATCHING_METADATA))) {
+                ApplicationService::queueCv($application);
+            } elseif ($application->wasChanged('matching_revision') && $application->extraction_status === 'completed') {
+                Recommendations::queue($application->training_program_id, $application->id);
             }
         });
 

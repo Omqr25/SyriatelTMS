@@ -2252,3 +2252,62 @@ def test_related_major_exception_only_applies_to_the_exact_position(client, prev
     assert "concept_id" not in pairs[0]["rules"][0]
     candidate["conflicting_rules"] = ["required_majors"]
     assert preview(candidate, position)["review_rules"] == ["required_majors"]
+
+
+@pytest.mark.parametrize("registry", [False, True])
+def test_individual_recommendations_match_existing_gate_and_scores(client, monkeypatch, registry):
+    from app.services import solver
+    from app.services.scorer import score_pairs
+    from app.schemas.assessment import IndividualRequest, IndividualTerminologyRequest
+    from app.services.terminology import load_registry
+
+    monkeypatch.setattr(solver, "solve_allocations", lambda *a, **k: pytest.fail("unexpected solve"))
+    url = "/api/v1/allocations/recommend"
+    candidate = _sample_candidate()
+    candidate["metadata"].update(gpa=65, technical_skills=["JavaScript"])
+    positions = [_sample_position(str(i)) for i in range(3)]
+    positions[0]["constraints"] = {}
+    positions[0]["required_skills"] = ["JS"]
+    positions[1]["constraints"] = {"min_gpa": 75}
+    positions[2]["constraints"] = {"requires_full_time_commitment": True}
+    payload = {"policy_version": "shadow-v1", "candidates": [candidate], "positions": positions, "weights": {}}
+    if registry:
+        payload.update(policy_version="shadow-v2", registry_version="test-v1")
+    assert client.post(url, json=payload).status_code == 401
+    monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", False)
+    if registry:
+        assert client.post(url, headers=AUTH_HEADERS, json=payload).status_code == 404
+        monkeypatch.setattr(settings, "ELIGIBILITY_SHADOW_ENABLED", True)
+    response = client.post(url, headers=AUTH_HEADERS, json=payload)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["model_version"] == "fake-test-model"
+    assert [p["state"] for p in data["pairs"]] == ["eligible", "ineligible", "needs_review"]
+    inputs = (IndividualTerminologyRequest if registry else IndividualRequest)(**payload)
+    expected = score_pairs(inputs.candidates, inputs.positions, registry=load_registry("test-v1") if registry else None)
+    for i, pair in enumerate(data["pairs"]):
+        assert pair["score"] == expected.total_scores[0, i]
+        assert pair["score_breakdown"] == expected.breakdown(0, i).model_dump()
+    positions[0]["max_seats"] = 100
+    assert client.post(url, headers=AUTH_HEADERS, json=payload).json() == data
+    payload["candidates"].append(_sample_candidate("c2"))
+    assert client.post(url, headers=AUTH_HEADERS, json=payload).status_code == 422
+
+
+def test_individual_recommendations_refresh_metadata_vectors_and_reject_duplicate_positions(client, monkeypatch):
+    url = "/api/v1/allocations/recommend"
+    candidate = _sample_candidate()
+    candidate["metadata"]["technical_skills"] = ["Python"]
+    candidate["vectors"] = {key: [0.0] * 4 for key in candidate["vectors"]}
+    position = _sample_position()
+    position["constraints"] = {}
+    position["vectors"] = {key: [1.0] * 4 for key in position["vectors"]}
+    payload = {"policy_version": "shadow-v1", "candidates": [candidate], "positions": [position], "weights": {}}
+    assert client.post(url, headers=AUTH_HEADERS, json=payload).json()["pairs"][0]["score"] == 0
+    payload["refresh_vectors"] = True
+    assert client.post(url, headers=AUTH_HEADERS, json=payload).json()["pairs"][0]["score"] > 0
+    payload["positions"].append(position)
+    assert client.post(url, headers=AUTH_HEADERS, json=payload).status_code == 422
+    payload["positions"].pop()
+    monkeypatch.setattr(app.state, "embedding_model", None)
+    assert client.post(url, headers=AUTH_HEADERS, json=payload).status_code == 503

@@ -223,6 +223,8 @@ final class MatchingTerminology
             }
             $this->audit->mutation(UserRole::TRAINING_TEAM, $revoke ? 'delete' : 'create', 'matching_major_exception', $id, $program);
 
+            Recommendations::queue($program);
+
             return ['assessment_id' => $this->assessments->enqueueLocked($cycle, $actor)];
         }, 3);
     }

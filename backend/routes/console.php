@@ -102,3 +102,12 @@ Artisan::command('matching:populate-positions', function (\App\Services\Matching
     $positions->populateAll();
 });
 Schedule::command('matching:populate-positions')->everyFiveMinutes()->withoutOverlapping(10);
+
+Artisan::command('matching:reconcile-recommendations', function () {
+    if (\App\Services\MatchingServiceClient::configured()) {
+        \App\Models\TrainingProgram::operational()->select('id')->eachById(
+            fn ($program) => \App\Services\Matching\Recommendations::queue($program->id)
+        );
+    }
+})->purpose('Recover missed or interrupted individual recommendations');
+Schedule::command('matching:reconcile-recommendations')->everyFifteenMinutes()->withoutOverlapping();

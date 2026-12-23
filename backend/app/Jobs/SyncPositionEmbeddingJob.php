@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\TrainingProgram;
 use App\Models\Position;
+use App\Services\Matching\Recommendations;
 use App\Services\MatchingServiceClient;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
@@ -45,12 +46,15 @@ class SyncPositionEmbeddingJob implements ShouldQueue
         }
 
         // A response may arrive after HR edited, retried, or deleted the position.
-        $this->pendingPosition()->update([
+        $updated = $this->pendingPosition()->update([
             'embedding_status' => 'completed',
             'embedding_error' => null,
             'embedding_model_version' => $version,
             'embeddings' => json_encode($response['vectors'], JSON_THROW_ON_ERROR),
         ]);
+        if ($updated) {
+            Recommendations::queue($position->training_program_id);
+        }
     }
 
     public function failed(?Throwable $exception): void

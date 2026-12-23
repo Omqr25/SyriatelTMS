@@ -1,4 +1,28 @@
 {
+  "recommendations": {
+    "strongest": "Strongest similarity",
+    "breakdown": "Score breakdown",
+    "saved": "Decision saved. Updating recommendations…",
+    "title": "Matching Recommendations",
+    "hint": "These scores are advisory. Mandatory requirements apply separately. No seat is reserved.",
+    "pending": "Preparing recommendations…",
+    "stale": "Inputs changed. Waiting for updated recommendations…",
+    "failed": "Matching failed. Check CV and position indexing before the next retry.",
+    "unavailable": "Matching is unavailable for this application.",
+    "empty": "This program has no enabled positions.",
+    "none": "No eligible position currently meets the matching threshold.",
+    "refresh": "Check status",
+    "all": "View all positions ({{total}})",
+    "less": "Show fewer positions",
+    "requirements": "Mandatory eligibility",
+    "score": "Match score",
+    "below": "Below the {{threshold}} matching threshold.",
+    "assess": "Assess eligibility for this program to open formal reviews.",
+    "matched": "Requirement met",
+    "city_not_allowed": "City outside the allowed area",
+    "below_minimum": "Below the required minimum",
+    "commitment_declined": "Full-time commitment declined"
+  },
   "catalog": {
     "program": "Program Positions",
     "allocation": "Global Allocation",

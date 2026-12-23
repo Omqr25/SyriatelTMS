@@ -123,7 +123,11 @@ final class MatchingReviews
             }
             $batch = $this->assessments->currentInputs($latest, $program, $write);
             if ($write) {
+                $version = $case->version;
                 $this->record($case, $actor, $decision);
+                if ($case->version !== $version) {
+                    Recommendations::queue($programId, $case->application_id);
+                }
             }
 
             $siblings = DB::table('matching_cases')->where('pair_id', $case->pair_id)->get();

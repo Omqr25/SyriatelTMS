@@ -28,7 +28,7 @@ final class MatchingAssessments
         return in_array((string) $programId, array_map('trim', $ids), true);
     }
 
-    private static function enabled(int $programId): bool
+    public static function enabled(int $programId): bool
     {
         // An unset allowlist preserves the Phase 3 API without enabling the dashboard.
         $programs = config('services.matching.review_programs');
@@ -152,6 +152,7 @@ final class MatchingAssessments
                 }
             }
             DB::table('matching_assessments')->where('id', $id)->update(['status' => 'completed', 'updated_at' => now()]);
+            Recommendations::queue($program->id);
         }, 3);
     }
 }
