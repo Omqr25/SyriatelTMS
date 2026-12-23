@@ -1,6 +1,9 @@
 <?php
 
 return [
+    'placement_stale' => 'The placement changed. Reload before saving.',
+    'full' => 'No seats remain in this position.',
+    'in_use' => 'This change conflicts with existing associations or reservations.',
     'department_used' => 'This department has positions.',
     'stale' => 'The position changed. Refresh and try again.',
     'retired' => 'This definition is archived.',
