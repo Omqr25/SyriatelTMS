@@ -229,3 +229,11 @@
   .highlight { padding-block: 12px; }
   .highlightIcon { inset-block-start: 12px; }
 }
+
+.jobTitle {
+  display: grid;
+  gap: 12px;
+}
+
+.jobTitle button { justify-self: start; }
+.jobTitle [role='alert'] { color: var(--red-700); }

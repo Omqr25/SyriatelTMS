@@ -57,10 +57,21 @@ class TrainerController extends Controller
                 'phone_number' => $user->phone_number,
             ],
             'work_information' => [
+                'job_title' => $user->trainer?->job_title,
                 'department' => $department?->name,
                 'department_location' => $department?->location,
             ],
         ]);
+    }
+
+    public function updateJobTitle(Request $request)
+    {
+        $data = $request->validate(['job_title' => ['present', 'nullable', 'string', 'max:150']]);
+        $trainer = $request->user()->trainer()->firstOrFail();
+        $trainer->job_title = $data['job_title'];
+        $trainer->save();
+
+        return $this->success(['job_title' => $trainer->job_title]);
     }
 
     public function update(UpdateTrainerRequest $request, int $trainer_id) {

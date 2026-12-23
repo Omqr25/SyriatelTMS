@@ -29,7 +29,11 @@ class InterviewResource extends JsonResource
             'evaluation' => $this->evaluation,
             'feedback' => $this->when($this->evaluation !== null, fn () => $this->evaluation_feedback),
             'interview_note' => $this->interview_note,
-            'evaluation_context' => $this->evaluationContext(),
+            'evaluation_context' => $this->evaluationContext() + (
+                $this->evaluation === null && $this->trainer?->user_id === $request->user()?->id
+                    ? ['interviewer_position' => $this->trainer?->job_title]
+                    : []
+            ),
             'starts_at' => $this->time->toIso8601String(),
         ];
     }

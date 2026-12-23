@@ -9,6 +9,10 @@
     "loading": "Loading your account…",
     "unavailable": "Your account details could not be loaded.",
     "retry": "Try again",
+    "jobTitle": "Job title",
+    "jobTitleHint": "This title is filled in automatically on new interview evaluations.",
+    "jobTitleSaved": "Job title saved.",
+    "jobTitleError": "Could not save your job title. Try again.",
     "workDetails": "Work details",
     "departmentLocation": "Department location"
   },
