@@ -42,6 +42,24 @@ def check(browser, language, mode, token):
         expect(generate).to_be_disabled()
     elapsed = time.monotonic() - start
     expect(page.locator("html")).to_have_attribute("dir", "rtl" if language == "ar" else "ltr")
+    if mode == "open":
+        queue = messages["queue"]
+        start = time.monotonic()
+        page.get_by_role("button", name=messages["gate"]["review"], exact=True).press("Enter")
+        inspect = page.get_by_role("article").filter(
+            has=page.get_by_text(queue["open"], exact=True)
+        ).get_by_role("button", name=queue["inspect"], exact=True).first
+        inspect.wait_for()
+        opened = time.monotonic()
+        inspect.press("Enter")
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_text(queue["reasons"]["unresolved_major"], exact=True).wait_for()
+        dialog.locator("form textarea").fill("Synthetic evidence check found a distinct degree.")
+        dialog.get_by_role("button", name=queue["decline"], exact=True).press("Enter")
+        dialog.get_by_role("button", name=queue["confirm"]["decline"], exact=True).press("Enter")
+        page.get_by_text(queue["saved"], exact=True).first.wait_for()
+        record(root, f"scripted-review-{language}", queue_s=opened - start,
+               total_s=time.monotonic() - opened)
     record(root, f"browser-{mode}-{language}", total_s=elapsed)
     page.close()
 
@@ -50,8 +68,16 @@ if __name__ == "__main__":
     root = configure(Path(sys.argv[1]))
     with httpx.Client(base_url=API + "/", timeout=30, trust_env=False,
                       headers={"Accept": "application/json"}) as client, sync_playwright() as playwright:
-        Benchmark(root, client).login("HR")
+        stage = Benchmark(root, client)
+        stage.login("HR")
         browser = playwright.chromium.launch(executable_path="/usr/bin/chromium")
         for language in ("en", "ar"):
             check(browser, language, sys.argv[2], client.headers["Authorization"].split()[1])
         browser.close()
+        if sys.argv[2] == "open":
+            stage.program = 9
+            counts = stage.matching("reviews")["counts"]
+            if counts["open_rules"] != 14998 or counts["declined"] != 2:
+                raise RuntimeError("Review actions had unexpected scope")
+            stage.blocked("reviews_pending")
+            record(root, "after-reviews", counts=counts)

@@ -20,7 +20,7 @@ def summary(rows, service):
     required = {
         "startup", "allocation-startup", "ingestion", "representative-assessment", "cold",
         "small", "varied", "identical", "fewer", "near", "partial", "locks", "open",
-        "first-suggestions", "cached-suggestions", "duplicate", "kill", "timeout",
+        "scripted-review-en", "scripted-review-ar", "after-reviews", "first-suggestions", "cached-suggestions", "duplicate", "kill", "timeout",
         "pending", "pending-recovery", "registry", "registry-recovery", "assessment-256M", "generation-256M",
     }
     required.update(f"browser-{mode}-{lang}" for mode in ("pending", "results", "open") for lang in ("en", "ar"))
