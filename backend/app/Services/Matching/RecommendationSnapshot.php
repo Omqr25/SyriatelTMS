@@ -22,15 +22,21 @@ final class RecommendationSnapshot
         $application = $inputs['applications']->sole();
         $this->refreshVectors = $application->cv_vector_fingerprint !== CandidateMetadata::vectorFingerprint($application);
 
-        $latest = $this->batch->pins['registry_version'] === null ? null : DB::table('matching_assessments')
+        [$this->fingerprint, $this->cases] = self::fingerprints($program, $inputs, $this->batch->pins)[$applicationId];
+    }
+
+    // Use the same Phase 2 fingerprint for individual jobs and whole-program reads.
+    public static function fingerprints(TrainingProgram $program, array $inputs, array $pins): array
+    {
+        $latest = $pins['registry_version'] === null ? null : DB::table('matching_assessments')
             ->where('program_id', $program->id)->where('status', 'completed')->max('id');
-        $this->cases = ! $latest ? collect() : DB::table('matching_cases as c')
+        $cases = ! $latest ? collect() : DB::table('matching_cases as c')
             ->join('matching_pairs as p', 'p.id', '=', 'c.pair_id')
             ->leftJoin('matching_decisions as d', fn ($j) => $j->on('d.case_id', 'c.id')->on('d.version', 'c.version'))
-            ->where('p.assessment_id', $latest)->where('p.application_id', $applicationId)
+            ->where('p.assessment_id', $latest)->whereIn('p.application_id', array_keys($inputs['candidates']))
             ->whereIn('p.position_id', array_keys($inputs['positions']))->orderBy('c.id')
-            ->get(['c.id', 'c.fingerprint', 'c.status', 'c.version', 'd.action', 'p.position_id'])
-            ->keyBy('fingerprint');
+            ->get(['c.id', 'c.fingerprint', 'c.status', 'c.version', 'd.action', 'p.position_id', 'p.application_id'])
+            ->groupBy('application_id');
 
         // Formal assessment fingerprints still include capacity. Advisory scores never do.
         $requirements = [];
@@ -38,11 +44,22 @@ final class RecommendationSnapshot
             $requirements[] = [$position->embedding_revision,
                 Arr::except($inputs['positions'][$position->id], ['min_seats', 'max_seats'])];
         }
-        $this->fingerprint = AssessmentBatch::digest([
-            $program->id, $application->matching_revision, $application->cv, $application->cv_hash,
-            $inputs['candidates'], $inputs['model'], $this->refreshVectors, $requirements, $this->batch->pins,
-            AllocationRun::WEIGHTS_VERSION, AllocationRun::SCORING_CONFIGURATION, $this->cases,
-        ]);
+        $result = [];
+        foreach ($inputs['applications'] as $application) {
+            $id = $application->id;
+            $rules = $cases->get($id, collect())->keyBy('fingerprint');
+            foreach ($rules as $case) {
+                unset($case->application_id);
+            }
+            $refresh = $application->cv_vector_fingerprint !== CandidateMetadata::vectorFingerprint($application);
+            $result[$id] = [AssessmentBatch::digest([
+                $program->id, $application->matching_revision, $application->cv, $application->cv_hash,
+                [$id => CandidateMetadata::allocationPayload($application, true)], $inputs['model'], $refresh, $requirements, $pins,
+                AllocationRun::WEIGHTS_VERSION, AllocationRun::SCORING_CONFIGURATION, $rules,
+            ]), $rules];
+        }
+
+        return $result;
     }
 
     public function payload(): array

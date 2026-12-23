@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'recommendations_pending' => 'Check eligibility and wait for current recommendations before generating placements or locking a position.',
     'terminology' => 'Matching terminology',
     'alias_collision' => 'This label already belongs to a concept in this domain.',
     'registry_invalid' => 'Check the terminology, scope and revision.',

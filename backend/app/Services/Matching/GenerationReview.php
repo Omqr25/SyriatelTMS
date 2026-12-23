@@ -60,11 +60,11 @@ final class GenerationReview
         return $review;
     }
 
-    public static function forRun(TrainingProgram $program, AllocationRun $run): ?self
+    public static function forRun(TrainingProgram $program, AllocationRun $run, bool $write = true): ?self
     {
-        $review = self::capture($program, $run->created_by, true);
+        $review = self::capture($program, $run->created_by, $write);
         if ($review?->snapshot != $run->review_snapshot
-            || ($review && ($run->scoring_configuration != AllocationRun::SCORING_CONFIGURATION
+            || ($review && (array_diff_key($run->scoring_configuration, array_flip(['input_fingerprint', 'persisted_scores'])) != AllocationRun::SCORING_CONFIGURATION
                 || $run->weights_version !== AllocationRun::WEIGHTS_VERSION))) {
             throw new AllocationProblem('run_stale');
         }
@@ -187,7 +187,7 @@ final class GenerationReview
 
     private function readLocks(TrainingProgram $program, bool $write): void
     {
-        $seats = [];
+        $seats = \App\Services\Training\EnrollmentPlacements::reserved($program->id);
         $locks = AllocationLock::where('program_id', $program->id)->orderBy('application_id')
             ->when($write, fn ($q) => $q->lockForUpdate())->get();
         $authorized = [];

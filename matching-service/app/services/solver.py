@@ -233,7 +233,7 @@ def _build_review_reasons(
     top_2_eligible = scoring.top_eligible_alternatives(
         cand_idx,
         eligibility.eligibility_matrix,
-        min_score=request.min_match_threshold if reviewed else 0.0,
+        min_score=request.min_match_threshold if reviewed or request.recommendations is not None else 0.0,
         exclude_position_idx=None,
         limit=2,
     )
@@ -275,7 +275,7 @@ def _extract_assignments(
         alternatives = scoring.top_eligible_alternatives(
             edge.candidate_idx,
             eligibility.eligibility_matrix,
-            min_score=request.min_match_threshold if isinstance(request, ReviewedSolveRequest) else 0.0,
+            min_score=request.min_match_threshold if isinstance(request, ReviewedSolveRequest) or request.recommendations is not None else 0.0,
             exclude_position_idx=edge.position_idx,
             limit=2,
         )
@@ -511,7 +511,7 @@ def solve_allocations(
         graph,
         scoring,
         eligibility,
-        min_score=request.min_match_threshold if reviewed else 0.0,
+        min_score=request.min_match_threshold if reviewed or request.recommendations is not None else 0.0,
     )
 
     if reviewed:

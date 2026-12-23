@@ -864,6 +864,11 @@ def test_persisted_scores_reservations_gates_and_confirmed_locks(monkeypatch):
     assert [(a.candidate_id, a.position_id, a.score) for a in result.assignments] == [("a", "open", 0.8)]
     assert not result.unfilled_positions
     assert solve([LockedOverride(candidate_id="b", position_id="open")]).assignments[0].candidate_id == "b"
+    rows[2]["score"] = 0.44
+    assert all(
+        a.score >= 0.45 for a in solve().unassigned_candidates[0].alternatives
+    )
+    rows[2]["score"] = 0.8
     rows[2]["eligibility"] = "needs_review"
     assert solve().assignments[0].candidate_id == "b"
     with pytest.raises(ValueError, match="invalid_lock_confirmation"):

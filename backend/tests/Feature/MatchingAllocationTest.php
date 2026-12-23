@@ -4,6 +4,9 @@ namespace Tests\Feature;
 
 use App\Enums\ApplicationStatus;
 use App\Jobs\DeliverInboxPush;
+use App\Jobs\MatchApplicationJob;
+use App\Services\Matching\Recommendations;
+use Illuminate\Support\Facades\DB;
 use App\Jobs\RunAllocationJob;
 use App\Jobs\SyncPositionEmbeddingJob;
 use App\Models\AllocationRun;
@@ -227,6 +230,60 @@ class MatchingAllocationTest extends TestCase
         $this->assertDatabaseCount('jobs', 1);
         $this->assertDatabaseHas('jobs', ['queue' => 'matching']);
         Http::assertNothingSent();
+    }
+
+    public function test_persisted_recommendations_respect_reservations_and_freeze_the_reason_for_a_lower_choice(): void
+    {
+        $hr = $this->login();
+        $program = $this->recruitingProgram();
+        $url = $this->url($program);
+        $candidate = $this->candidate($program);
+        $active = $this->candidate($program, status: ApplicationStatus::ACTIVE);
+        $top = $this->position($program);
+        $other = $this->position($program, 'Systems');
+        DB::table('enrollment_placements')->insert([
+            'program_id' => $program->id, 'application_id' => $active->id, 'version' => 1,
+            'reserved_position_id' => $top->id, 'created_by' => $hr->id, 'created_at' => now(),
+        ]);
+        $job = new MatchApplicationJob($program->id, $candidate->id);
+        $service = app(Recommendations::class);
+        $snapshot = $service->claim($job);
+        $pair = ['eligibility' => 'eligible', 'score_breakdown' => json_encode(self::BREAKDOWN),
+            'explanation' => '{}', 'evidence' => '[]'];
+        $service->complete($job, $snapshot->fingerprint, [
+            $top->id => [...$pair, 'score' => 0.9], $other->id => [...$pair, 'score' => 0.6],
+        ]);
+        $this->putJson("$url/locks/$candidate->id", ['position_id' => $top->id])->assertConflict()
+            ->assertJsonPath('data.reason', 'lock_capacity');
+        Http::fake([
+            self::SOLVE => function (Request $request) use ($candidate, $top, $other) {
+                $this->assertSame([$top->id => 1], $request['reservations']);
+                $this->assertSame([0.9, 0.6], array_column($request['recommendations'], 'score'));
+
+                return Http::response([
+                    'solver_status' => 'OPTIMAL', 'model_version' => 'test-model',
+                    'assignments' => [[
+                        'candidate_id' => (string) $candidate->id, 'position_id' => (string) $other->id,
+                        'score' => 0.6, 'score_breakdown' => self::BREAKDOWN, 'alternatives' => [],
+                        'is_locked' => false, 'needs_review' => false, 'review_reasons' => [],
+                    ]], 'unfilled_positions' => [], 'unassigned_candidates' => [],
+                ]);
+            },
+            self::EXPLAIN => Http::response(['explanations' => [$this->explanation($candidate, $other, null)]]),
+        ]);
+        $id = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
+        $this->handle($id);
+        $this->getJson("$url/runs/$id")->assertOk()->assertJsonPath('data.stale', false)
+            ->assertJsonPath('data.results.0.explanation.individual_best.reason', 'capacity');
+        $top->update(['max_seats' => 2]);
+        $this->getJson("$url/runs/$id")->assertJsonPath('data.stale', true)
+            ->assertJsonPath('data.results.0.explanation.individual_best.score', 0.9);
+        DB::table('matching_recommendations')->where('position_id', $top->id)->update(['status' => 'stale']);
+        $next = $this->postJson("$url/runs")->assertAccepted()->json('data.id');
+        $this->handle($next);
+        $this->assertSame('recommendations_pending', AllocationRun::find($next)->error);
+        Http::assertSentCount(2);
+        $this->assertDatabaseCount('enrollment_placements', 1);
     }
 
     public function test_run_honors_locks_and_freezes_placements_alternatives_deficits_and_explanations(): void
