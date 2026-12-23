@@ -1,3 +1,4 @@
+import EnrollmentDialog from "../components/EnrollmentDialog";
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { useEffect, useRef, useState } from "react";
 import { History, UserPlus, TriangleAlert, Eye, X, ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
@@ -30,7 +31,7 @@ import Pagination from "../../../components/ui/Pagination";
 const ADMISSION_MINIMUMS = { gpa: 70, english: 45 };
 
 export default function ApplicantsPage() {
-  const { t, i18n } = useTranslation("hr");
+  const { t } = useTranslation("hr");
   const navigate = useNavigate();
   const c = (key, opts) => t(key, { ns: "common", ...opts });
 
@@ -41,7 +42,6 @@ export default function ApplicantsPage() {
     destination,
     reuse,
     admit,
-    activate,
     loading,
     loadApplicants,
     // Applicant
@@ -351,14 +351,12 @@ export default function ApplicantsPage() {
                   <Button onClick={() => openModal("admit")}>{t("reuse.admit")}</Button>
                 )}
                 {!previous && applicant.status === "accepted" && (
-                  <Button loading={actionLoading} onClick={async () => {
-                    if (await activate(applicant.id, i18n.language)) {
-                      toast.success(t("interviews.toast.activated"));
-                      closeModal();
-                    }
-                  }}>{t("interviews.activateAccount")}</Button>
+                  <Button onClick={() => openModal("placement")}>{t("interviews.activateAccount")}</Button>
                 )}
               </section>
+            )}
+            {!previous && applicant.status === "active" && (
+              <Button variant="secondary" onClick={() => openModal("placement")}>{t("enrollment.manage")}</Button>
             )}
             <ApplicantAnswers key={applicant.id} applicationId={applicant.id}
               onSaved={!previous && applicant.reuse ? loadApplicants : undefined} />
@@ -370,6 +368,10 @@ export default function ApplicantsPage() {
             navigate(`/hr/assigned-requests?${new URLSearchParams({ schedule: applicant.id })}`);
           }}
         />
+      )}
+      {modal?.type === "placement" && applicant && (
+        <EnrollmentDialog applicant={applicant} onClose={() => openModal("details")}
+          onSaved={() => { closeModal(); loadApplicants(); }} />
       )}
       {["admit", "assign"].includes(modal?.type) && applicant && (
         <AssignDepartmentModal
