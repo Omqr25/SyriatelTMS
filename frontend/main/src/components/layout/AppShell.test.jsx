@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LayoutDashboard } from "lucide-react";
 import AppShell from "./AppShell";
 import i18n from "../../i18n";
-import { getProfilePhoto } from "../../features/account/accountApi";
+import { getProfilePhoto, PROFILE_PHOTO_CHANGED } from "../../features/account/accountApi";
 
 vi.mock("../../features/account/accountApi");
 
@@ -112,7 +112,7 @@ it("isolates the drawer, wraps focus and restores the trigger on Escape and rese
   expect(document.activeElement).toBe(toggle());
 });
 
-it("shows the trainee photo beside the bell only on the dashboard and refreshes it on return", async () => {
+it("keeps the trainee header photo across routes and reloads it after edits", async () => {
   const avatar = new Blob(["photo"], { type: "image/webp" });
   getProfilePhoto.mockResolvedValue(avatar);
   const create = vi.fn().mockReturnValueOnce("blob:original").mockReturnValueOnce("blob:replacement");
@@ -121,19 +121,25 @@ it("shows the trainee photo beside the bell only on the dashboard and refreshes 
     static createObjectURL = create;
     static revokeObjectURL = revoke;
   });
-  const page = mount("TRAINEE");
+  const page = mount("TRAINEE", "other");
   const bell = screen.getByRole("button", { name: "Notifications" });
   const photo = await screen.findByRole("img", { name: i18n.t("account:photo.alt") });
   expect(bell.previousElementSibling.contains(photo)).toBe(true);
   expect(photo.getAttribute("src")).toBe("blob:original");
   expect(getProfilePhoto).toHaveBeenCalledWith("test-token", expect.any(AbortSignal), "thumbnail");
 
-  fireEvent.click(within(sidebar()).getByRole("link", { name: "Announcements" }));
-  expect(screen.queryByRole("img", { name: i18n.t("account:photo.alt") })).toBeNull();
-  expect(revoke).toHaveBeenCalledWith("blob:original");
   fireEvent.click(within(sidebar()).getByRole("link", { name: "Dashboard" }));
+  expect(screen.getByRole("img", { name: i18n.t("account:photo.alt") })).toBe(photo);
+  expect(getProfilePhoto).toHaveBeenCalledTimes(1);
+
+  act(() => window.dispatchEvent(new Event(PROFILE_PHOTO_CHANGED)));
   expect((await screen.findByRole("img", { name: i18n.t("account:photo.alt") })).getAttribute("src")).toBe("blob:replacement");
-  expect(getProfilePhoto).toHaveBeenCalledTimes(2);
+  expect(revoke).toHaveBeenCalledWith("blob:original");
+
+  getProfilePhoto.mockResolvedValue(null);
+  await act(async () => window.dispatchEvent(new Event(PROFILE_PHOTO_CHANGED)));
+  expect(screen.queryByRole("img", { name: i18n.t("account:photo.alt") })).toBeNull();
+  expect(revoke).toHaveBeenCalledWith("blob:replacement");
   page.unmount();
 
   getProfilePhoto.mockClear();
