@@ -69,6 +69,24 @@ services:
     volumes:
       - syriatel_app_attach:/var/www/html/storage/app/private
 
+  syriatel_tms_certificates:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    stop_grace_period: ${CERTIFICATE_STOP_GRACE_PERIOD:-3m}
+    command: runuser -u www-data -- php artisan certificates:work
+    depends_on:
+      syriatel_tms_app:
+        condition: service_healthy
+    env_file:
+      - ./.env
+    environment:
+      SKIP_STORAGE_INITIALIZATION: "1"
+      SKIP_STARTUP_MIGRATIONS: "1"
+    volumes:
+      - syriatel_app_attach:/var/www/html/storage/app/private
+
   syriatel_tms_sched:
     build:
       context: .
