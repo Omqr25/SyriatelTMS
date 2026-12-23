@@ -25,6 +25,25 @@ class HistoricalRecordsTest extends TestCase
         return "/api/v1/hr/historical-records/$programId";
     }
 
+    public function test_record_sorts_are_scoped_to_the_fields_in_each_view(): void
+    {
+        $program = $this->attendanceTrainee()->application->trainingProgram;
+        $this->travelTo($program->completionAt());
+        $this->actingAs($this->attendanceUser(UserRole::TRAINING_TEAM), 'api');
+        $path = $this->path($program->id);
+        foreach ([
+            'applicants' => ['email'], 'trainees' => ['name', 'supervisor', 'department'],
+            'attendance' => ['total_absences', 'approved_leaves'], 'absences' => ['classification', 'trainee_name'],
+            'leave' => ['trainee'], 'interviews' => ['status', 'name'], 'announcements' => ['publisher', 'audience_count'],
+            'evaluations' => ['potential_for_hiring', 'name'], 'certificates' => ['name'], 'certificate-events' => ['reason'],
+        ] as $kind => $fields) {
+            foreach ($fields as $field) {
+                $this->getJson("$path/$kind?sort=$field&direction=asc")->assertOk();
+            }
+        }
+        $this->getJson("$path/trainees?sort=gpa")->assertJsonValidationErrors('sort');
+    }
+
     public function test_history_requires_hr_and_a_completed_or_archived_program(): void
     {
         $trainee = $this->attendanceTrainee();

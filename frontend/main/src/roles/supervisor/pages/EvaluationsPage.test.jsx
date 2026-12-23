@@ -105,8 +105,8 @@ it("keeps the original trainee details without any evaluation content", async ()
   expect(await within(table).findByText("Engineering")).toBeTruthy();
   expect(within(table).getByText("saved@example.test")).toBeTruthy();
   expect(within(table).getByText("Test Supervisor")).toBeTruthy();
-  expect(within(table).getAllByRole("columnheader")).toHaveLength(5);
-  expect(within(table).queryByRole("button")).toBeNull();
+  expect(within(table).getAllByRole("columnheader")).toHaveLength(6);
+  expect(within(table.querySelector("tbody")).queryByRole("button")).toBeNull();
   expect(within(table).queryByText(/80|4\.00|evaluat/i)).toBeNull();
   expect(getReevaluationRequestsApi).not.toHaveBeenCalled();
 });
@@ -139,7 +139,7 @@ it("requires a reason to reject, refreshes the count, and reviews resolved reque
     const resolved = screen.getByRole("dialog", { name: "View details" });
     expect(within(resolved).getByText(notes)).toBeTruthy();
     expect(within(resolved).queryByRole("button", { name: /reject|approve/i })).toBeNull();
-    if (index === 2) expect(within(resolved).getByText("68.50%")).toBeTruthy();
+    if (index === 0) expect(within(resolved).getByText("68.50%")).toBeTruthy();
     fireEvent.click(within(resolved).getByRole("button", { name: "Close" }));
   }
 });

@@ -179,6 +179,7 @@ function RecordList({ path, kind, open, statusLabel, formatDate, selectAbsenceVi
           <Select value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}>
             <option value="date">{label("date")}</option>
             <option value="name">{common("name")}</option>
+            <option value="email">{common("email")}</option>
             <option value="gpa">{common("gpa")}</option>
             <option value="english_test_score">{t("englishScores:score")}</option>
             <option value="status">{common("status")}</option>
@@ -190,7 +191,8 @@ function RecordList({ path, kind, open, statusLabel, formatDate, selectAbsenceVi
       </div>}
     </SearchFilterBar>
     {loading ? <Loading /> : result.error ? <ReadFailure result={result} /> : <>
-      <Table columns={columns} rows={result.data.data} emptyText={t("workspace.noRecords")} />
+      <Table columns={columns} rows={result.data.data} page={page} pageSize={result.data.per_page ?? 20}
+        sort={{ key: sort, direction }} onSort={(key, order) => { setSort(key); setDirection(order); setPage(1); }} emptyText={t("workspace.noRecords")} />
       <Pagination currentPage={result.data.current_page} totalPages={result.data.last_page} onPageChange={setPage} />
     </>}
   </div>;

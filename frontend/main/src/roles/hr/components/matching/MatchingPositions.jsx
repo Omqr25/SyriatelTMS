@@ -93,6 +93,9 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
 
   const updating = Boolean(busy || query.refreshing);
   const number = new Intl.NumberFormat(i18n.language);
+  const departmentName = row => row.department_name
+    ?? departments.find((entry) => String(entry.id) === String(row.department_id))?.name
+    ?? t("positions.departmentById", { id: number.format(row.department_id) });
   const columns = [
     { key: "title", header: t("positions.title"), render: (row) => (
       <div className={styles.rowMeta} data-disabled={row.enabled === false || undefined}>
@@ -105,14 +108,12 @@ export default function MatchingPositions({ program, query, enabled, readOnly, o
       </div>
     ) },
     {
-      key: "department_id", header: t("positions.department"), render: (row) => (
-        <bdi>{row.department_name
-          ?? departments.find((entry) => String(entry.id) === String(row.department_id))?.name
-          ?? t("positions.departmentById", { id: number.format(row.department_id) })}</bdi>
+      key: "department_id", sortValue: departmentName, header: t("positions.department"), render: (row) => (
+        <bdi>{departmentName(row)}</bdi>
       ),
     },
     {
-      key: "seats", compact: true, header: t("positions.seats"), render: (row) => (
+      key: "seats", sortValue: row => `${row.min_seats}–${row.max_seats}`, compact: true, header: t("positions.seats"), render: (row) => (
         <div className={styles.rowMeta}>
           {t("positions.seatRange", { min: number.format(row.min_seats), max: number.format(row.max_seats) })}
           {row.position_definition_id && <span className={styles.muted}>

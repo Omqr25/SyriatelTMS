@@ -22,7 +22,7 @@ final class CertificateArchiveController extends Controller
     {
         $filters = $request->validate(['search' => 'nullable|string|max:200', 'page' => 'nullable|integer|min:1']);
 
-        return response()->json(['data' => $archive->certificates($program, $filters['search'] ?? null) + [
+        return response()->json(['data' => $archive->certificates($request, $program, $filters['search'] ?? null) + [
             'program' => ['id' => $program->id, 'name' => $program->name],
         ]]);
     }

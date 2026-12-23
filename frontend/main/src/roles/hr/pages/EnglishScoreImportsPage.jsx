@@ -1,3 +1,4 @@
+import { usePageSort } from "../../../components/ui/useTableSort";
 import { isRecruitingProgram } from "../workspace/programPresentation";
 import TableActionButton from "../../../components/ui/TableActionButton";
 import { useCallback, useEffect, useState } from "react";
@@ -39,7 +40,7 @@ function useImportPageData(fetchData, page, refreshKey) {
     setResult({ data: [], totalPages: 0, loading: true });
     fetchData(page, request.signal)
       .then(({ data, meta }) => {
-        if (!request.signal.aborted) setResult({ data, totalPages: meta.total_pages });
+        if (!request.signal.aborted) setResult({ data, totalPages: meta.total_pages, pageSize: meta.per_page });
       })
       .catch(() => {
         if (!request.signal.aborted) setResult({ data: [], totalPages: 0, error: true });
@@ -93,11 +94,12 @@ function BatchRows({ batch, programId }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const [page, setPage] = useState(1);
+  const { params, sort, onSort } = usePageSort(setPage, "row_number");
   const [exceptions, setExceptions] = useState(false);
   const [retry, setRetry] = useState(0);
   const loadRows = useCallback(
-    (rowPage, signal) => getEnglishScoreRows(batch.id, rowPage, exceptions, signal, programId),
-    [batch.id, exceptions, programId],
+    (rowPage, signal) => getEnglishScoreRows(batch.id, rowPage, exceptions, signal, programId, params),
+    [batch.id, exceptions, programId, params],
   );
   const result = useImportPageData(loadRows, page, retry);
 
@@ -146,7 +148,7 @@ function BatchRows({ batch, programId }) {
           <Button size="sm" variant="secondary" onClick={() => setRetry((value) => value + 1)}>{t("retry")}</Button>
         </div>
       ) : (
-        <Table columns={columns} rows={result.data} rowKey="row_number" emptyText={t(result.loading ? "loading" : "noRows")} />
+        <Table page={page} pageSize={result.pageSize ?? 25} sort={sort} onSort={onSort} columns={columns} rows={result.data} rowKey="row_number" emptyText={t(result.loading ? "loading" : "noRows")} />
       )}
       <Pagination currentPage={page} totalPages={result.totalPages} onPageChange={setPage} />
     </>
@@ -157,7 +159,8 @@ function ImportHistory({ onSelect, refreshKey, programId }) {
   const { t, i18n } = useTranslation("englishScores");
   const [page, setPage] = useState(1);
   const [retry, setRetry] = useState(0);
-  const loadHistory = useCallback((page, signal) => getEnglishScoreHistory(page, signal, programId), [programId]);
+  const { params, sort, onSort } = usePageSort(setPage, "confirmed_at");
+  const loadHistory = useCallback((page, signal) => getEnglishScoreHistory(page, signal, programId, params), [programId, params]);
   const history = useImportPageData(loadHistory, page, refreshKey + retry);
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short" });
   const columns = [
@@ -180,7 +183,7 @@ function ImportHistory({ onSelect, refreshKey, programId }) {
           <Button size="sm" variant="secondary" onClick={() => setRetry((value) => value + 1)}>{t("retry")}</Button>
         </div>
       ) : (
-        <Table columns={columns} rows={history.data} emptyText={t(history.loading ? "loading" : "noHistory")} />
+        <Table page={page} pageSize={history.pageSize} sort={sort} onSort={onSort} columns={columns} rows={history.data} emptyText={t(history.loading ? "loading" : "noHistory")} />
       )}
       <Pagination currentPage={page} totalPages={history.totalPages} onPageChange={setPage} />
     </Card>

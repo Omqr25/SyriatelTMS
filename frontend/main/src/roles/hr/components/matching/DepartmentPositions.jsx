@@ -43,10 +43,10 @@ export default function DepartmentPositions({ department, onBack, onEdit }) {
 
   const columns = [
     { key: "title", header: t("positions.title"), render: (row) => <bdi>{row.title}</bdi> },
-    { key: "seats", header: t("catalog.defaults"), render: (row) =>
+    { key: "seats", sortValue: row => `${row.min_seats}–${row.max_seats}`, header: t("catalog.defaults"), render: (row) =>
       t("positions.seatRange", { min: row.min_seats, max: row.max_seats }) },
     { key: "revision", header: t("catalog.version"), render: (row) => row.revision },
-    { key: "state", header: t("catalog.status"), render: (row) =>
+    { key: "state", sortValue: row => t(row.archived_at ? "catalog.archived" : "catalog.active"), header: t("catalog.status"), render: (row) =>
       <Badge tone={row.archived_at ? "neutral" : "green"}>{t(row.archived_at ? "catalog.archived" : "catalog.active")}</Badge> },
     { key: "actions", header: t("actions"), render: (row) => (
       <div className={styles.controls}>

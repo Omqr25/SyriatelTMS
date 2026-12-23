@@ -37,6 +37,8 @@ final class CertificateIssuanceController extends Controller
     {
         $filters = $request->validate([
             'status' => ['nullable', Rule::in(CertificateIssuanceRoster::STATUSES)],
+            'sort' => ['nullable', 'in:name,certificate_name,status'],
+            'direction' => ['nullable', 'in:asc,desc'],
             'search' => 'nullable|string|max:200', 'page' => 'nullable|integer|min:1',
         ]);
 

@@ -17,18 +17,19 @@ export default function ProgramHistory({ program, initial = "applicants" }) {
   const [kind, setKind] = useState(initial);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState("date");
   const [direction, setDirection] = useState("desc");
   const [result, setResult] = useState(null);
   const [failure, setFailure] = useState(false);
   const [retry, setRetry] = useState(0);
   const [detail, setDetail] = useState(null);
-  const key = `${program.id}:${kind}:${page}:${search}:${direction}`;
+  const key = `${program.id}:${kind}:${page}:${search}:${sort}:${direction}`;
 
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
       api.get(`dashboard/hr/programs/${program.id}/history/${kind}`, {
-        signal: controller.signal, params: { page, search, direction },
+        signal: controller.signal, params: { page, search, sort, direction },
       }).then(({ data }) => {
         if (!controller.signal.aborted) { setResult({ key, data }); setFailure(false); }
       }).catch(() => {
@@ -36,7 +37,7 @@ export default function ProgramHistory({ program, initial = "applicants" }) {
       });
     }, search ? 220 : 0);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [program.id, kind, page, search, direction, key, retry]);
+  }, [program.id, kind, page, search, sort, direction, key, retry]);
 
   const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeZone: "Asia/Damascus" });
   const rows = result?.key === key ? result.data : null;
@@ -54,22 +55,23 @@ export default function ProgramHistory({ program, initial = "applicants" }) {
       </div>
       <div className={styles.controls}>
         <Select aria-label={t("workspace.records")} value={kind} onChange={(event) => {
-          setKind(event.target.value); setPage(1); setDetail(null); setFailure(false);
+          setKind(event.target.value); setSort("date"); setDirection("desc"); setPage(1); setDetail(null); setFailure(false);
         }}>{sections.map((entry) => <option key={entry} value={entry}>{t(`workspace.record.${entry}`)}</option>)}</Select>
         <Input type="search" aria-label={t("workspace.search")} placeholder={t("workspace.search")} value={search}
           onChange={(event) => { setSearch(event.target.value); setPage(1); setFailure(false); }} />
         <Select aria-label={t("workspace.sort")} value={direction} onChange={(event) => {
           setDirection(event.target.value); setPage(1); setFailure(false);
         }}>
-          <option value="desc">{t("workspace.newest")}</option>
-          <option value="asc">{t("workspace.oldest")}</option>
+          <option value="desc">{sort === "date" ? t("workspace.newest") : t("historicalRecords.descending")}</option>
+          <option value="asc">{sort === "date" ? t("workspace.oldest") : t("historicalRecords.ascending")}</option>
         </Select>
       </div>
     </Card>
     {failure ? <Card role="alert">{t("workspace.loadError")} <Button onClick={() => {
       setFailure(false); setRetry((value) => value + 1);
     }}>{t("dashboard.retry")}</Button></Card> : !rows ? <Loading /> : <>
-      <Table rows={rows.data} emptyText={t("workspace.noRecords")} columns={[
+      <Table rows={rows.data} page={page} pageSize={rows.per_page ?? 20} sort={{ key: sort, direction }}
+        onSort={(key, order) => { setSort(key); setDirection(order); setPage(1); }} emptyText={t("workspace.noRecords")} columns={[
         { key: "name", header: t("common:label.name") },
         { key: "status", header: t("common:label.status"), render: (row) => row.status == null ? "—"
           : t(`workspace.status.${row.status}`, { defaultValue: row.status }) },

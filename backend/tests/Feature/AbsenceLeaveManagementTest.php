@@ -269,7 +269,7 @@ class AbsenceLeaveManagementTest extends TestCase
         $second = $this->getJson("$url&page=2")->assertOk()->assertJsonPath('meta.current_page', 2)
             ->assertJsonPath('meta.total', 12)->assertJsonCount(2, 'data');
 
-        $this->assertSame($traineeIds, array_merge(
+        $this->assertSame(array_reverse($traineeIds), array_merge(
             array_column($first->json('data'), 'id'), array_column($second->json('data'), 'id'),
         ));
 

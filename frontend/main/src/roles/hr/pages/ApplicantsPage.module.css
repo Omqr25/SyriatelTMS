@@ -38,25 +38,6 @@
   color: var(--ink-700);
 }
 
-.sortHeader {
-  text-align: inherit;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font-weight: inherit;
-}
-
-.sortHeader svg {
-  color: var(--ink-500);
-}
-
-.sortHeader .activeSort {
-  color: var(--red-600);
-}
-
 .nameBtn {
   padding: 0;
   background: none;

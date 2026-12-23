@@ -8,8 +8,8 @@ export async function getMatchingRuns(program, signal) {
   return (await api.get(`${matchingPath(program)}/runs`, { signal })).data.data;
 }
 
-export async function getMatchingRun(program, run, page, signal) {
-  return (await api.get(`${matchingPath(program)}/runs/${run}`, { signal, params: { page } })).data.data;
+export async function getMatchingRun(program, run, page, signal, sorting) {
+  return (await api.get(`${matchingPath(program)}/runs/${run}`, { signal, params: { page, ...sorting } })).data.data;
 }
 
 export async function generatePlacements(program, language) {

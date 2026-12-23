@@ -1,3 +1,4 @@
+import { usePageSort } from "../../components/ui/useTableSort";
 import TableActionButton from "../../components/ui/TableActionButton";
 import { FileBadge, CircleMinus, RotateCcw, FileWarning, RefreshCw, Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from 'react';
@@ -68,6 +69,7 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
+  const { params: sorting, sort, onSort } = usePageSort(setPage);
   const [roster, setRoster] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const [loadError, setLoadError] = useState('');
@@ -91,7 +93,7 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
     let timer;
     async function load(keepPolling = false) {
       try {
-        const result = await getIssuanceRoster(program, { search: query, status, page }, controller.signal);
+        const result = await getIssuanceRoster(program, { search: query, status, page, ...sorting }, controller.signal);
         if (controller.signal.aborted) return;
         setRoster(result); setLoadError('');
         if (page > result.roster.last_page) {
@@ -107,7 +109,7 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
     }
     load();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [program, search, query, status, page, refresh, t]);
+  }, [sorting, program, search, query, status, page, refresh, t]);
 
   const readyIds = roster?.ready_ids ?? [];
   const selection = useCertificateSelection(readyIds.length, readyIds);
@@ -264,7 +266,7 @@ function IssuanceWorkspace({ program, options, optionsError, retryOptions, versi
         </Select></Field>
       </SearchFilterBar>
       {!roster && !loadError && <Loading />}
-      {roster && <Table rows={rows} emptyText={t('issuance.noRows')} columns={[
+      {roster && <Table page={page} pageSize={roster.roster.per_page ?? 12} sort={sort} onSort={onSort} rows={rows} emptyText={t('issuance.noRows')} columns={[
         { key: 'select', align: 'center', compact: true, header: <input type="checkbox" checked={allChecked} disabled={!readyIds.length}
           aria-label={t('issuance.selectAll')} ref={input => { if (input) input.indeterminate = selected > 0 && !allChecked; }}
           onChange={selection.toggleAll} />,

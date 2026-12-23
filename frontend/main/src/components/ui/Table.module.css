@@ -31,7 +31,7 @@
 /* These rules apply to the shared Table, keeping specialized evaluation tables intact. */
 .sharedWrap { min-inline-size: 0; max-inline-size: 100%; }
 .dataRow { height: 64px; }
-.header th:where(:not(.compact)) { min-inline-size: 8rem; }
+.header th:where(:not(.compact, .number)) { min-inline-size: 8rem; }
 .header th.center,
 .body td.center { text-align: center; }
 .header th.compact,
@@ -44,3 +44,30 @@
 /* Existing action groups stay on one line and retain their own button styles. */
 .body td.center > div { justify-content: center; }
 .body td.compact > div { flex-wrap: nowrap; }
+
+.table .number {
+  width: 1%;
+  white-space: nowrap;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-500);
+}
+.sortHeader {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: inherit;
+  font: inherit;
+  color: inherit;
+}
+.sortHeader:focus-visible { outline: 2px solid var(--red-600); outline-offset: 3px; }
+.arrows { display: grid; flex: none; }
+.arrows svg { stroke-width: 2.5; }
+.arrows svg:hover,
+[aria-sort="ascending"] [data-direction="asc"],
+[aria-sort="descending"] [data-direction="desc"] { color: var(--red-600); stroke-width: 3.5; }

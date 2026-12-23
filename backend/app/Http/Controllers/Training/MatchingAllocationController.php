@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\TableSort;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\AllocationLock;
@@ -48,10 +49,12 @@ class MatchingAllocationController extends Controller
         return $this->success($this->summary($run), __('matching.queued'), 202);
     }
 
-    public function show(TrainingProgram $program, int $run): JsonResponse
+    public function show(Request $request, TrainingProgram $program, int $run): JsonResponse
     {
         $run = AllocationRun::forProgram($program->id)->findOrFail($run);
-        $results = $run->results()->orderBy('application_id')->paginate(50);
+        $results = TableSort::apply($request, $run->results()->getQuery(), [
+            'applicant' => 'application_name', 'position' => 'position_title', 'score' => 'score', 'flags' => 'uncertainty_flag',
+        ], 'id')->paginate(50);
 
         return $this->success([
             ...$this->summary($run),
@@ -117,6 +120,7 @@ class MatchingAllocationController extends Controller
     {
         return [
             'application_id' => $lock->application_id,
+            'created_at' => $lock->created_at,
             'application_name' => $lock->application->full_name,
             'position_id' => $lock->position_id,
             'position_title' => $lock->position->title,

@@ -320,7 +320,8 @@ class MatchingAllocationTest extends TestCase
         $position->update(['title' => 'Renamed networks']);
         $alternative->delete();
         $application->delete();
-        $this->getJson("$url/runs/$id")->assertOk()
+        $this->getJson("$url/runs/$id")->assertOk()->assertJsonPath('data.results.0.application_name', 'Another applicant');
+        $this->getJson("$url/runs/$id?sort=applicant&direction=desc")->assertOk()
             ->assertJsonPath('data.status', 'completed')
             ->assertJsonPath('data.weights_version', AllocationRun::WEIGHTS_VERSION)
             ->assertJsonPath('data.model_version', 'test-model')

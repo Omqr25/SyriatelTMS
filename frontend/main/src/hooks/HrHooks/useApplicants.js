@@ -129,13 +129,13 @@ export default function useApplicants() {
       timer.current = setTimeout(() => applySnapshot(next), 300);
     else applySnapshot(next);
   };
-  const toggleSort = (key) => {
+  const toggleSort = (key, direction) => {
     clearTimeout(timer.current);
     listController.current?.abort();
     setQuery((current) => ({
       filters,
       page: 1,
-      sort: { key, direction: current.sort?.key === key && current.sort.direction === "asc" ? "desc" : "asc" },
+      sort: { key, direction: direction ?? (current.sort?.key === key && current.sort.direction === "asc" ? "desc" : "asc") },
     }));
   };
   const resetFilters = () => {

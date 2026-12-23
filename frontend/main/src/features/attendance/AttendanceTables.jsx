@@ -1,5 +1,5 @@
 import TableActionButton from "../../components/ui/TableActionButton";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Eye, Pencil, Trash2, X } from "lucide-react";
+import { Check, Eye, Pencil, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Badge from "../../components/ui/Badge";
 import Button from "../../components/ui/Button";
@@ -48,33 +48,11 @@ export default function AttendanceTable({
   kind, role, data, onPage, sort, onSort, openRecord, act, busy, inRecord = false,
 }) {
   const { t, i18n } = useTranslation("attendance");
-  const defaultSort = { absence: ["date", "desc"], leave: ["created_at", "desc"], records: ["name", "asc"], summary: ["name", "asc"] }[kind];
-  const activeSort = sort?.key || defaultSort[0];
-  const direction = sort?.direction || defaultSort[1];
-
-  const column = (key, sortKey = key, render) => {
-    const layout = compactColumns.has(key) ? { align: key === "actions" ? "center" : "start", compact: true } : {};
-    const active = activeSort === sortKey;
-    const label = t(`field.${key}`);
-    if (!onSort || !sortKey) return { ...layout, key, header: label, render };
-
-    const Icon = active ? (direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
-
-    return {
-      ...layout,
-      key,
-      header: (
-        <button className={applicantStyles.sortHeader} type="button" onClick={() =>
-          onSort(sortKey, active && direction === "asc" ? "desc" : "asc")
-        }>
-          {label}
-          <Icon size={13} aria-hidden="true" className={active ? applicantStyles.activeSort : undefined} />
-        </button>
-      ),
-      ariaSort: active ? (direction === "asc" ? "ascending" : "descending") : undefined,
-      render,
-    };
-  };
+  const defaultKey = { absence: "date", leave: "created_at" }[kind];
+  const column = (key, sortKey = key, render) => ({
+    key, sortKey, header: t(`field.${key}`), render,
+    align: key === "actions" ? "center" : "start", compact: compactColumns.has(key),
+  });
 
   const status = (value) => <Badge tone={tones[value]}>{t(`status.${value}`)}</Badge>;
   const recordButton = (id) => (
@@ -116,15 +94,15 @@ export default function AttendanceTable({
       ...person((row) => row.trainee_name),
       column("date"),
       column("classification", "is_excused", (row) => status(row.classification)),
-      column("reason", null),
+      column("reason"),
       ...actionsColumn((row) => row.trainee_id),
     ],
     leave: () => [
       ...person((row) => row.trainee.name),
       column("start_date"),
       column("end_date"),
-      column("status", role === "HR" ? null : "status", (row) => status(row.status)),
-      column("reason", null),
+      column("status", "status", (row) => status(row.status)),
+      column("reason"),
       column("submitted_at", "created_at", (row) => row.submitted_at ? submitted.format(new Date(row.submitted_at)) : "—"),
       ...actionsColumn((row) => row.trainee.id),
     ],
@@ -147,7 +125,10 @@ export default function AttendanceTable({
       {!data.result && data.pending && <Loading />}
       {data.result && (
         <>
-          <Table columns={columns[kind]()} rows={data.result.data} emptyText={t(`empty.${kind}`)} />
+          <Table columns={columns[kind]()} rows={data.result.data}
+            page={data.result.meta.current_page} pageSize={data.result.meta.per_page}
+            sort={{ key: sort?.key || defaultKey, direction: sort?.direction || "desc" }} onSort={onSort}
+            emptyText={t(`empty.${kind}`)} />
           <Pagination
             currentPage={data.result.meta.current_page}
             totalPages={data.result.meta.total_pages ?? data.result.meta.last_page}

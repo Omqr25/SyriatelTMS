@@ -56,14 +56,14 @@ it("paginates filtered results and resets to page one when the answer changes", 
   render(<MemoryRouter><EvaluationsPage /></MemoryRouter>);
   const filter = screen.getByRole("combobox", { name: "Employability" });
   expect(Array.from(filter.options, option => option.text)).toEqual(["All", "Yes", "No", "Not specified"]);
-  const missing = await screen.findByRole("row", { name: /all result 1 / });
+  const missing = await screen.findByRole("row", { name: /all result 11 / });
   expect(within(missing).getByText("—")).toBeTruthy();
   for (const value of ["yes", "no", "unspecified", ""]) {
     fireEvent.change(filter, { target: { value } });
-    const first = await screen.findByText(`${value || "all"} result 1`);
+    const first = await screen.findByText(`${value || "all"} result 11`);
     expect(getAllEvaluationApi.mock.lastCall[0]).toEqual(value ? { employability: value } : {});
     if (value === "unspecified") expect(within(first.closest("tr")).getByText("—")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "2" }));
-    expect(screen.getByText(`${value || "all"} result 11`)).toBeTruthy();
+    expect(screen.getByText(`${value || "all"} result 1`)).toBeTruthy();
   }
 });

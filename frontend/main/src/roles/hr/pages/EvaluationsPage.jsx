@@ -52,24 +52,24 @@ export default function EvaluationsPage() {
 
   const columns = [
     {
-      key: "name",
+      key: "name", sortValue: tr => tr.profile?.trainee_name ?? tr.trainee?.name,
       header: t("label.name", { ns: "common" }),
       render: (tr) => (
         <strong className={styles.strong}>{tr.profile?.trainee_name ?? tr.trainee?.name ?? "—"}</strong>
       ),
     },
     {
-      key: "supervisor",
+      key: "supervisor", sortValue: tr => tr.profile?.supervisor_name ?? tr.trainer?.name,
       header: t("assigned.supervisor", { ns: "hr" }),
       render: (tr) => tr.profile?.supervisor_name ?? tr.trainer?.name ?? "—",
     },
     {
-      key: "department",
+      key: "department", sortValue: tr => tr.profile?.department ?? tr.trainer?.department?.name,
       header: t("label.department", { ns: "common" }),
       render: (tr) => tr.profile?.department ?? tr.trainer?.department?.name ?? "—",
     },
     {
-      key: "rating",
+      key: "overall_rating",
       compact: true,
       header: t("evaluation:overall"),
       render: ({ overall_rating }) => <bdi>{overall_rating == null ? "—" : `${overall_rating} / 5`}</bdi>,

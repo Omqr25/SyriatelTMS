@@ -57,7 +57,7 @@ export default function AssignedRequestsPage() {
       render: (a) => t(`status.applicant.${a.status}`, { ns: "common" }),
     },
     {
-      key: "supervisor",
+      key: "supervisor", sortValue: row => row.supervisors?.name,
       header: t("assigned.supervisor"),
       render: (a) => (
         <span className={styles.accent}>

@@ -265,7 +265,7 @@ class ApplicationService
         $options = $request->validate([
             'gpa_eligibility' => ['sometimes', 'required', 'string', Rule::in(['eligible', 'not_eligible'])],
             'english_eligibility' => ['sometimes', 'required', 'string', Rule::in(['eligible', 'not_eligible', 'pending'])],
-            'sort_by' => ['sometimes', 'required', 'string', Rule::in(['name', 'gpa', 'english_test_score', 'status'])],
+            'sort_by' => ['sometimes', 'required', 'string', Rule::in(['name', 'email', 'gpa', 'english_test_score', 'status'])],
             'sort_direction' => ['sometimes', 'required', 'string', Rule::in(['asc', 'desc'])],
         ]);
 
@@ -274,6 +274,9 @@ class ApplicationService
         switch ($options['sort_by'] ?? null) {
             case 'name':
                 $query->orderBy('full_name', $direction);
+                break;
+            case 'email':
+                $query->orderBy('email', $direction);
                 break;
             case 'gpa':
                 $query->orderByRaw('CASE WHEN gpa IS NULL THEN 1 ELSE 0 END')->orderBy('gpa', $direction);

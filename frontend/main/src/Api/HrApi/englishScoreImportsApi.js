@@ -18,12 +18,12 @@ export async function confirmEnglishScores(id, replaceExisting, locale) {
   })).data.data;
 }
 
-export async function getEnglishScoreHistory(page, signal, programId) {
-  return (await api.get(programId ? historyPath(programId) : "/hr/current/english-score-imports", { params: { page }, signal })).data;
+export async function getEnglishScoreHistory(page, signal, programId, sorting) {
+  return (await api.get(programId ? historyPath(programId) : "/hr/current/english-score-imports", { params: { page, ...sorting }, signal })).data;
 }
 
-export async function getEnglishScoreRows(id, page, exceptions, signal, programId) {
-  return (await api.get(`${programId ? historyPath(programId) : path}/${id}/rows`, { params: { page, exceptions: exceptions ? 1 : 0 }, signal })).data;
+export async function getEnglishScoreRows(id, page, exceptions, signal, programId, sorting) {
+  return (await api.get(`${programId ? historyPath(programId) : path}/${id}/rows`, { params: { page, ...sorting, exceptions: exceptions ? 1 : 0 }, signal })).data;
 }
 
 async function downloadWorkbook(endpoint, filename, locale) {

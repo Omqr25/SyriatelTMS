@@ -56,11 +56,12 @@ function createReportHtml(report, t, language) {
   const isArabic = language.startsWith("ar");
   const direction = isArabic ? "rtl" : "ltr";
 
-  const rows = REPORT_FIELDS.map(({ key }) => {
+  const rows = REPORT_FIELDS.map(({ key }, index) => {
     const value = Number(report[key] ?? 0);
 
     return `
       <tr>
+        <td class="number">${index + 1}</td>
         <td>${escapeHtml(t(`reports.fields.${key}`))}</td>
         <td class="number" dir="ltr">
           ${escapeHtml(
@@ -101,6 +102,7 @@ function createReportHtml(report, t, language) {
       <table>
         <thead>
           <tr>
+            <th>#</th>
             <th>${escapeHtml(t("reports.indicator"))}</th>
             <th>${escapeHtml(t("reports.count"))}</th>
           </tr>

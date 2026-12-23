@@ -54,7 +54,7 @@ it.each([
   await open(locale);
   const table = await screen.findByRole("table");
   expect(document.documentElement.dir).toBe(dir);
-  expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(headings);
+  expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["#", ...headings]);
   expect(within(table).getAllByRole("rowheader").map((cell) => cell.textContent)).toEqual(names);
   expect(within(table).getByText("5 / 5")).toBeTruthy();
   expect(within(table).getByText("4 / 5")).toBeTruthy();

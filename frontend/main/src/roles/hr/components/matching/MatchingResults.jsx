@@ -1,3 +1,4 @@
+import { usePageSort } from "../../../../components/ui/useTableSort";
 import TableActionButton from "../../../../components/ui/TableActionButton";
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -226,7 +227,7 @@ function ResultDetails({ result, run, program, positions, locks, reviewed, canLo
   );
 }
 
-function PlacementResults({ run, program, positions, locks, reviewed, canLock, onLockChange, onPage }) {
+function PlacementResults({ run, program, positions, locks, reviewed, canLock, onLockChange, onPage, sort, onSort }) {
   const { t, i18n } = useTranslation("matching");
   const [detail, setDetail] = useState(null);
   const number = new Intl.NumberFormat(i18n.language);
@@ -266,18 +267,19 @@ function PlacementResults({ run, program, positions, locks, reviewed, canLock, o
           </div>
         ))}
       </div>
-      <Table columns={columns} rows={run.results ?? []} rowKey="application_id" emptyText={t("noResults")} />
+      <Table page={run.results_pagination?.current_page} pageSize={run.results_pagination?.per_page ?? 50} sort={sort} onSort={onSort}
+        columns={columns} rows={run.results ?? []} rowKey="application_id" emptyText={t("noResults")} />
       <Pagination currentPage={run.results_pagination?.current_page ?? 1} totalPages={run.results_pagination?.last_page ?? 1} onPageChange={onPage} />
       {run.unfilled_positions?.length > 0 && (
         <section className={styles.subsection}>
           <h3>{t("unfilledSeats")}</h3>
           <PaginatedTable key={run.id}
             columns={[
-              { key: "position_title", header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
+              { key: "position_title", sortValue: row => row.position_title ?? row.position_id, header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
               ...["min_seats", "max_seats", "assigned_count", "deficit"].map((key) => ({ key, compact: true, header: t(`positions.${key}`), render: (row) => number.format(row[key]) })),
             ]}
             rows={run.unfilled_positions}
-            rowKey="position_id"
+            rowKey="position_id" defaultSortKey="position_id"
           />
         </section>
       )}
@@ -289,7 +291,8 @@ function PlacementResults({ run, program, positions, locks, reviewed, canLock, o
 export function MatchingRunDetails({ program, id, positions, locks, reviewed, canLock, onLockChange }) {
   const { t, i18n } = useTranslation("matching");
   const [page, setPage] = useState(1);
-  const loadRun = useCallback((signal) => getMatchingRun(program, id, page, signal), [program, id, page]);
+  const { params, sort, onSort } = usePageSort(setPage);
+  const loadRun = useCallback((signal) => getMatchingRun(program, id, page, signal, params), [program, id, page, params]);
   const query = useMatchingQuery(loadRun, activeRun);
   const run = query.data;
 
@@ -317,7 +320,7 @@ export function MatchingRunDetails({ program, id, positions, locks, reviewed, ca
                 </div>}
                 {run.weights_version && <div><dt>{t("weightsVersion")}</dt><dd><bdi>{run.weights_version}</bdi></dd></div>}
               </dl>
-              <PlacementResults run={run} program={program} positions={positions} locks={locks} reviewed={reviewed} canLock={canLock} onLockChange={onLockChange} onPage={setPage} />
+              <PlacementResults run={run} program={program} positions={positions} locks={locks} reviewed={reviewed} canLock={canLock} onLockChange={onLockChange} onPage={setPage} sort={sort} onSort={onSort} />
             </>
           )}
         </>
@@ -345,8 +348,8 @@ export function MatchingLocks({ program, locks, canEdit, onChange }) {
   }
 
   const columns = [
-    { key: "application_name", header: t("applicant"), render: (row) => <bdi>{row.application_name ?? t("applicationById", { id: row.application_id })}</bdi> },
-    { key: "position_title", header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
+    { key: "application_name", sortValue: row => row.application_name ?? row.application_id, header: t("applicant"), render: (row) => <bdi>{row.application_name ?? t("applicationById", { id: row.application_id })}</bdi> },
+    { key: "position_title", sortValue: row => row.position_title ?? row.position_id, header: t("positions.title"), render: (row) => <bdi>{row.position_title ?? t("positionById", { id: row.position_id })}</bdi> },
   ];
 
   if (locks.some((lock) => lock.override_reason)) columns.push({

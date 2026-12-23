@@ -44,7 +44,7 @@ class VacationRequestService
         $statuses = AttendanceAccess::isHr($user)
             ? [VacationRequestStatus::ACCEPTED->value]
             : array_column(VacationRequestStatus::cases(), 'value');
-        $filters = AttendanceLists::filters($request, ['name', 'start_date', 'end_date', 'created_at', 'status'], [
+        $filters = AttendanceLists::filters($request, ['name', 'start_date', 'end_date', 'created_at', 'status', 'reason'], [
             'status' => ['nullable', Rule::in($statuses)],
             'date' => ['nullable', 'date_format:Y-m-d'],
             ...($current ? ['entry' => ['nullable', 'integer', 'min:1']] : []),

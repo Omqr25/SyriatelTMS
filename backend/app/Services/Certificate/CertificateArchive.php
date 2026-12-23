@@ -2,7 +2,9 @@
 
 namespace App\Services\Certificate;
 
+use App\Services\TableSort;
 use App\Models\Certificate;
+use Illuminate\Http\Request;
 use App\Models\TrainingProgram;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -19,7 +21,7 @@ final class CertificateArchive
             ])->all();
     }
 
-    public function certificates(TrainingProgram $program, ?string $search): array
+    public function certificates(Request $request, TrainingProgram $program, ?string $search): array
     {
         $issued = $program->certificates()->issued();
         $total = (clone $issued)->count();
@@ -45,7 +47,9 @@ final class CertificateArchive
 
         return [
             'total' => $total,
-            'results' => $issued->with('trainee.user')->orderByDesc('issue_date')->orderByDesc('id')->paginate(12)
+            'results' => TableSort::apply($request, $issued->with('trainee.user')->getQuery(), [
+                'trainee_name' => 'certificate_name', 'trainee_id' => 'trainee_id', 'number' => 'number', 'issue_date' => 'issue_date',
+            ], 'issue_date')->paginate(12)
                 ->through(fn (Certificate $certificate) => [
                     'id' => $certificate->id, 'trainee_id' => $certificate->trainee_id,
                     'trainee_name' => $certificate->snapshot['trainee_name'] ?? $certificate->trainee->user->name,

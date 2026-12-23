@@ -89,16 +89,16 @@ export default function InterviewsPage() {
 
   const columns = [
     {
-      key: 'applicant', header: t('interviews.applicant'),
+      key: 'name', header: t('interviews.applicant'),
       render: (row) => <strong className={styles.strong}>{row.name}</strong>,
     },
-    { key: 'supervisor', header: t('interviews.supervisor'), render: (row) => row.supervisor?.name ?? '—' },
+    { key: 'supervisor', sortValue: row => row.supervisor?.name, header: t('interviews.supervisor'), render: (row) => row.supervisor?.name ?? '—' },
     {
-      key: 'date', compact: true, header: t('interviews.date'),
+      key: 'date', sortValue: row => row.starts_at ?? row.time, compact: true, header: t('interviews.date'),
       render: (row) => <bdi>{row.starts_at?.slice(0, 10) || row.time?.split(' ')[0] || '—'}</bdi>,
     },
     {
-      key: 'time', compact: true, header: t('interviews.time'),
+      key: 'time', sortValue: row => row.starts_at?.slice(11, 16) || row.time?.split(' ')[1], compact: true, header: t('interviews.time'),
       render: (row) => <bdi>{row.starts_at?.slice(11, 16) || row.time?.split(' ')[1] || '—'}</bdi>,
     },
     { key: 'location', header: t('interviews.location') },
@@ -107,7 +107,7 @@ export default function InterviewsPage() {
       render: (row) => <StatusBadge kind="applicant" status={row.status} />,
     },
     {
-      key: 'rating', compact: true, header: t('interviews.rating'),
+      key: 'evaluation', compact: true, header: t('interviews.rating'),
       render: (row) => row.evaluation != null ? <span className={styles.good}>{row.evaluation} %</span>
         : <span className={styles.muted}>{t('interviews.pendingRating')}</span>,
     },
@@ -146,7 +146,7 @@ export default function InterviewsPage() {
       {loading ? <Loading /> : (
         <>
           <HrPageActions update={refreshing} />
-          <PaginatedTable targetId={interviews.find(row => String(row.interview_id) === feedback)?.id} columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
+          <PaginatedTable defaultSortKey="date" targetId={interviews.find(row => String(row.interview_id) === feedback)?.id} columns={columns} rows={interviews} emptyText={t('interviews.empty')} />
         </>
       )}
       {/^[1-9]\d*$/.test(feedback) && (

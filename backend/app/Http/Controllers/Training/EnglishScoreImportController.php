@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Training;
 
+use App\Services\TableSort;
 use App\Services\Audit\AccessDenial;
 use App\Services\Audit\SecurityAudit;
 use App\Services\Training\ProgramWorkspace;
@@ -24,13 +25,16 @@ class EnglishScoreImportController extends Controller
 
     public function __construct(private EnglishScoreImportService $imports) {}
 
-    public function index(bool $current = false, ?int $historicalProgramId = null): JsonResponse
+    public function index(Request $request, bool $current = false, ?int $historicalProgramId = null): JsonResponse
     {
         $history = EnglishScoreImport::whereNotNull('confirmed_at')
             ->when($current, fn ($query) => $query->whereIn('training_program_id', CurrentProgramRecords::programs()->select('id')))
             ->when($historicalProgramId, fn ($query, $id) => $query->where('training_program_id', $id))
-            ->when($current || $historicalProgramId !== null ? null : ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id))
-            ->latest('confirmed_at')->orderByDesc('id')->paginate(10);
+            ->when($current || $historicalProgramId !== null ? null : ProgramWorkspace::selected(), fn ($query, $program) => $query->where('training_program_id', $program->id));
+        $history = TableSort::apply($request, $history, [
+            'program_name' => 'program_name', 'file_name' => 'file_name', 'uploader_name' => 'uploader_name',
+            'confirmed_at' => 'confirmed_at', 'applied' => 'applied',
+        ], 'confirmed_at')->paginate(10);
 
         return $this->successWithPagination(EnglishScoreImportResource::collection($history));
     }
@@ -63,8 +67,11 @@ class EnglishScoreImportController extends Controller
     {
         $batch = $this->visibleBatch($request, $id, $historicalProgramId);
         $rows = $batch->rows()
-            ->when($request->boolean('exceptions'), fn ($query) => $query->whereIn('status', EnglishScoreImportService::EXCEPTIONS))
-            ->orderBy('row_number')->paginate(25);
+            ->when($request->boolean('exceptions'), fn ($query) => $query->whereIn('status', EnglishScoreImportService::EXCEPTIONS));
+        $rows = TableSort::apply($request, $rows->getQuery(), [
+            'row_number' => 'row_number', 'email' => 'email', 'previous_score' => 'previous_score',
+            'score' => 'score', 'status' => 'row_status',
+        ], 'row_number')->paginate(25);
 
         app(SecurityAudit::class)->access('view', 'english_score_import', $batch->id, $batch->training_program_id);
 

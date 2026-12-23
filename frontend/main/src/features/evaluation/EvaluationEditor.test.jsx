@@ -51,10 +51,10 @@ function completeRatings(table, values) {
   fireEvent.change(screen.getByRole("combobox", { name: "Potential for Hiring" }), { target: { value: "no" } });
 }
 
-it("uses three columns, blank numeric dropdowns and confirms the weighted score without exposing weights", async () => {
+it("numbers each criterion, uses, blank numeric dropdowns and confirms the weighted score without exposing weights", async () => {
   const table = await open();
   expect(within(table).getAllByRole("columnheader").map((el) => el.textContent)).toEqual([
-    "Criterion", "Rating", "Notes",
+    "#", "Criterion", "Rating", "Notes",
   ]);
   const dropdowns = within(table).getAllByRole("combobox");
   expect(dropdowns).toHaveLength(7);
@@ -169,4 +169,15 @@ it("shares the saved result and only renders hiring for staff", async () => {
   expect(screen.queryByText("Potential for Hiring")).toBeNull();
   expect(screen.queryByText("What to Assess")).toBeNull();
   expect(screen.getByText("Saved criterion note")).toBeTruthy();
+});
+
+it("keeps answers attached to their criterion when sorting the editor", async () => {
+  const table = await open();
+  const rating = within(table).getAllByRole("combobox")[0];
+  fireEvent.change(rating, { target: { value: "4" } });
+  fireEvent.click(within(table).getByRole("button", { name: "Criterion" }));
+  expect(within(table).getAllByRole("combobox").at(-1)).toBe(rating);
+  expect(rating.value).toBe("4");
+  fireEvent.click(within(table).getByRole("button", { name: "Rating" }));
+  expect(within(table).getAllByRole("combobox")[0]).toBe(rating);
 });
