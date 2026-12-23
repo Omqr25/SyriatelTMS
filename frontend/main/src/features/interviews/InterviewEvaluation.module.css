@@ -29,8 +29,9 @@
   padding-block-start: 14px;
 }
 .section h4, .choice legend {
-  font-size: 0.94rem;
+  font-size: 1rem;
   font-weight: 700;
+  letter-spacing: 0.01em;
 }
 .choice legend { margin-block-end: 8px; }
 .details {
@@ -42,11 +43,14 @@
 .reviewDetails { grid-template-columns: 1fr; }
 .details dt {
   color: var(--ink-600);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
 }
 .details dd {
   margin: 2px 0 0;
+  font-size: 0.95rem;
+  font-weight: 500;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
