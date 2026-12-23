@@ -91,3 +91,28 @@ export async function downloadMatchingTerminology(program, revision) {
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
+
+const definitions = "/position-definitions";
+
+export async function getPositionDefinitions(department, signal) {
+  return (await api.get(definitions, { params: { department_id: department }, signal })).data.data;
+}
+
+export async function saveDefinition(row, fields, language) {
+  const request = row
+    ? api.patch(`${definitions}/${row.id}`, { ...fields, expected_revision: row.revision }, languageHeader(language))
+    : api.post(definitions, fields, languageHeader(language));
+  return (await request).data.data;
+}
+
+export async function archiveDefinition(row, language) {
+  await api.post(`${definitions}/${row.id}/archive`, { expected_revision: row.revision }, languageHeader(language));
+}
+
+export async function previewPosition(program, position, language) {
+  return (await api.get(`${positionsPath(program)}/${position}/sync`, languageHeader(language))).data.data;
+}
+
+export async function syncPosition(program, position, confirmation, language) {
+  await api.post(`${positionsPath(program)}/${position}/sync`, { confirmation }, languageHeader(language));
+}

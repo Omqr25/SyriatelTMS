@@ -160,7 +160,7 @@ final class ProgramDashboard
             'certificates' => $this->certificates->statusCounts($program),
             'readiness' => [
                 'application_form_published' => $published,
-                'positions' => $program->positions()->count(),
+                'positions' => $program->positions()->where('enabled', true)->count(),
             ],
             'as_of' => now(TrainingProgram::TIMEZONE)->toIso8601String(),
             'today' => today(TrainingProgram::TIMEZONE)->toDateString(),

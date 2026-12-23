@@ -15,7 +15,7 @@ final class MatchingInputs
             throw new AllocationProblem('applications_pending');
         }
         $applications = $pool->where('extraction_status', 'completed')->orderBy('id')->get();
-        $livePositions = $program->positions()->when($lock, fn ($query) => $query->lockForUpdate())->orderBy('id')->get();
+        $livePositions = $program->positions()->where('enabled', true)->when($lock, fn ($query) => $query->lockForUpdate())->orderBy('id')->get();
         if ($applications->isEmpty()) {
             throw new AllocationProblem('no_completed_applications');
         }

@@ -2,40 +2,28 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
-class Position extends Model
+class Position extends PositionProfile
 {
-    public const EMBEDDING_REQUIREMENTS = [
-        'department_id', 'title', 'description', 'responsibilities', 'required_skills',
-        'preferred_skills', 'target_majors', 'academic_level', 'experience_level', 'constraints',
-    ];
-
-    protected $fillable = [
-        ...self::EMBEDDING_REQUIREMENTS,
-        'min_seats',
-        'max_seats',
-    ];
-
-    protected $attributes = ['min_seats' => 0, 'embedding_status' => 'pending'];
+    protected $attributes = ['revision' => 1, 'enabled' => true, 'min_seats' => 0, 'embedding_status' => 'pending'];
 
     protected $hidden = ['embeddings', 'embedding_revision'];
 
     protected function casts(): array
     {
         return [
-            'department_id' => 'integer',
+            ...parent::casts(),
             'training_program_id' => 'integer',
-            'required_skills' => 'array',
-            'preferred_skills' => 'array',
-            'target_majors' => 'array',
-            'constraints' => 'array',
-            'min_seats' => 'integer',
-            'max_seats' => 'integer',
+            'enabled' => 'boolean',
             'embeddings' => 'array',
         ];
+    }
+
+    public function definition(): BelongsTo
+    {
+        return $this->belongsTo(PositionDefinition::class, 'position_definition_id');
     }
 
     public function trainingProgram(): BelongsTo
@@ -43,9 +31,21 @@ class Position extends Model
         return $this->belongsTo(TrainingProgram::class);
     }
 
-    public function department(): BelongsTo
+    public function copyDefinition(PositionDefinition $definition): void
     {
-        return $this->belongsTo(Department::class);
+        $this->fill($definition->snapshot());
+        $this->position_definition_id = $definition->id;
+        $this->definition_revision = $definition->revision;
+        $this->inherited_min_seats = $definition->min_seats;
+        $this->inherited_max_seats = $definition->max_seats;
+    }
+
+    public function requirementsChanged(): bool
+    {
+        $original = (new self)->setRawAttributes($this->getRawOriginal());
+        $fields = array_flip(self::EMBEDDING_REQUIREMENTS);
+
+        return array_intersect_key($this->snapshot(), $fields) !== array_intersect_key($original->snapshot(), $fields);
     }
 
     public function resetEmbedding(): void
@@ -87,20 +87,6 @@ class Position extends Model
             'max_seats' => $this->max_seats,
             'constraints' => $this->matchingConstraints(),
             'vectors' => $this->embeddings,
-        ];
-    }
-
-    public function matchingConstraints(): array
-    {
-        $constraints = $this->constraints ?? [];
-
-        return [
-            'allowed_cities' => $constraints['allowed_cities'] ?? [],
-            'min_gpa' => isset($constraints['min_gpa']) ? (float) $constraints['min_gpa'] : null,
-            'min_year_of_study' => isset($constraints['min_year_of_study']) ? (int) $constraints['min_year_of_study'] : null,
-            'requires_full_time_commitment' => (bool) ($constraints['requires_full_time_commitment'] ?? false),
-            'required_majors' => $constraints['required_majors'] ?? [],
-            'must_have_keywords' => $constraints['must_have_keywords'] ?? [],
         ];
     }
 }

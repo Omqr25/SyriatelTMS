@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\PositionDefinition;
+use App\Services\Matching\ProgramPositions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Tests\Support\IsolatedTestDatabase;
@@ -63,7 +65,28 @@ class MatchingReviewConcurrencyTest extends TestCase
         $this->assertSame($ids[0], DB::table('matching_terminology')->whereNotNull('published_from')->sole()->id);
     }
 
-    private function race(callable $first, callable $second): void
+    public function test_concurrent_population_creates_only_one_snapshot(): void
+    {
+        $definition = new PositionDefinition([
+            'department_id' => $this->position->department_id, 'title' => 'Networks',
+            'description' => 'Network planning', 'max_seats' => 3,
+        ]);
+        $definition->created_by = $definition->updated_by = $this->hr->id;
+        $definition->saveQuietly();
+        $populate = function () {
+            app(ProgramPositions::class)->populate($this->program->id);
+
+            return \Illuminate\Testing\TestResponse::fromBaseResponse(response()->json([]));
+        };
+        try {
+            $this->race($populate, $populate, bothSucceed: true);
+            $this->assertSame(1, $this->program->positions()->where('position_definition_id', $definition->id)->count());
+        } finally {
+            $definition->forceFill(['archived_at' => now()])->save();
+        }
+    }
+
+    private function race(callable $first, callable $second, bool $bothSucceed = false): void
     {
         DB::disconnect();
         [$parent, $child] = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, 0);
@@ -83,6 +106,9 @@ class MatchingReviewConcurrencyTest extends TestCase
                 }
             });
             $response = $second();
+            if ($bothSucceed) {
+                exit($response->isOk() ? 0 : 2);
+            }
             exit($response->status() === 409 && $response->json('data.reason') === 'review_stale' ? 0 : 2);
         }
         fclose($child);

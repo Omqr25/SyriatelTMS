@@ -96,3 +96,9 @@ Artisan::command('api:prune-credentials', function () {
     }
 })->purpose('Remove expired request nonces and applicant export credentials from the database cache');
 Schedule::command('api:prune-credentials')->everyTenMinutes()->withoutOverlapping();
+
+// Catch pre-existing programs and additions deferred while an allocation was running.
+Artisan::command('matching:populate-positions', function (\App\Services\Matching\ProgramPositions $positions) {
+    $positions->populateAll();
+});
+Schedule::command('matching:populate-positions')->everyFiveMinutes()->withoutOverlapping(10);

@@ -10,7 +10,9 @@ class PositionObserver
 {
     public function saving(Position $position): void
     {
-        if (! $position->exists || $position->isDirty(Position::EMBEDDING_REQUIREMENTS)) {
+        // The editor expands null lists and omitted constraint defaults on a seat-only edit.
+        if (! $position->exists || ($position->isDirty(Position::EMBEDDING_REQUIREMENTS)
+            && $position->requirementsChanged())) {
             $position->resetEmbedding();
         }
     }

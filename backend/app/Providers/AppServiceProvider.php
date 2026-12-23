@@ -7,6 +7,8 @@ use App\Mail\GmailApiTransport;
 use App\Models\Interview;
 use App\Models\Milestone;
 use App\Models\Position;
+use App\Models\PositionDefinition;
+use App\Models\TrainingProgram;
 use App\Models\ReevaluationRequest;
 use App\Observers\PositionObserver;
 use App\Policies\EvaluationPolicy;
@@ -14,6 +16,7 @@ use App\Policies\InterviewPolicy;
 use App\Policies\TaskPolicy;
 use App\Queue\SafeFailedJobProvider;
 use App\Services\Auth\PasswordLink;
+use App\Services\Matching\ProgramPositions;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
@@ -22,6 +25,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Queue\Failed\DatabaseUuidFailedJobProvider;
 use Illuminate\Support\ConfigurationUrlParser;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -120,6 +124,12 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(ReevaluationRequest::class, EvaluationPolicy::class);
         Gate::policy(Milestone::class, TaskPolicy::class);
         Position::observe(PositionObserver::class);
+        TrainingProgram::created(function (TrainingProgram $program) {
+            DB::afterCommit(fn () => app(ProgramPositions::class)->populate($program->id));
+        });
+        PositionDefinition::created(function () {
+            DB::afterCommit(fn () => app(ProgramPositions::class)->populateAll());
+        });
     }
 
 }

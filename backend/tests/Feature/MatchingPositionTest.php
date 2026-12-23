@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\SyncPositionEmbeddingJob;
 use App\Models\AllocationLock;
+use App\Models\AllocationRun;
 use App\Models\Application;
 use App\Models\Department;
 use App\Models\Position;
@@ -220,6 +221,155 @@ class MatchingPositionTest extends TestCase
         $this->assertSame('failed', $empty->refresh()->embedding_status);
         $this->assertSame('completed', $ready->refresh()->embedding_status);
         $this->assertSame('pending', $pending->refresh()->embedding_status);
+    }
+
+    private const DEFINITIONS = '/api/v1/position-definitions';
+
+    private function definition(): array
+    {
+        return $this->postJson(self::DEFINITIONS, [
+            'department_id' => Department::factory()->create()->id, 'title' => 'Networks',
+            'description' => 'Plan network upgrades.', 'constraints' => ['min_gpa' => 80],
+            'required_skills' => ['TCP/IP'], 'min_seats' => 1, 'max_seats' => 4,
+        ])->assertCreated()->json('data');
+    }
+
+    public function test_department_catalog_permissions_validation_revisions_and_archiving(): void
+    {
+        $this->login('SUPERVISOR');
+        $this->getJson(self::DEFINITIONS)->assertForbidden();
+        $this->postJson(self::DEFINITIONS)->assertForbidden();
+        $hr = $this->login('HR');
+        $this->postJson('/api/v1/department', ['name' => 'IT', 'location' => 'Damascus', 'description' => 'Engineering'])
+            ->assertOk()->assertJsonPath('data.description', 'Engineering');
+        $this->patchJson(self::DEFINITIONS.'/0', ['title' => 'Invalid'])->assertNotFound();
+        $row = $this->definition();
+        $this->assertSame($hr->id, $row['created_by']);
+        $path = self::DEFINITIONS.'/'.$row['id'];
+        $this->putJson('/api/v1/department/'.$row['department_id'], ['description' => 'Technical'])
+            ->assertOk()->assertJsonPath('data.description', 'Technical');
+        $this->getJson(self::DEFINITIONS.'?department_id='.Department::factory()->create()->id)->assertJsonCount(0, 'data');
+        $this->patchJson($path, ['expected_revision' => 1, 'max_seats' => 0])->assertUnprocessable();
+        $this->patchJson($path, ['expected_revision' => 1, 'min_seats' => 5])->assertUnprocessable();
+        $this->patchJson($path, ['expected_revision' => 1, 'title' => 'Planning'])->assertOk()->assertJsonPath('data.revision', 2);
+        $this->patchJson($path, ['expected_revision' => 1, 'title' => 'Old'])->assertConflict();
+        $this->postJson("$path/archive", ['expected_revision' => 2])->assertOk();
+        $this->getJson(self::DEFINITIONS)->assertJsonCount(0, 'data');
+        $this->getJson(self::DEFINITIONS.'?department_id='.$row['department_id'])->assertJsonPath('data.0.title', 'Planning');
+        $this->patchJson($path, ['expected_revision' => 3, 'title' => 'Again'])->assertConflict();
+        Queue::assertNothingPushed();
+    }
+
+    public function test_snapshots_sync_only_after_fresh_confirmation_and_preserve_legacy_positions(): void
+    {
+        $this->login('HR');
+        $legacy = $this->position();
+        $url = $this->url($legacy->trainingProgram);
+        $row = $this->definition();
+        $path = self::DEFINITIONS.'/'.$row['id'];
+        $snapshot = $legacy->trainingProgram->positions()->where('position_definition_id', $row['id'])->sole();
+        $id = $snapshot->id;
+        $this->assertSame(4, $snapshot->inherited_max_seats);
+        $this->assertSame(80.0, $snapshot->matchingConstraints()['min_gpa']);
+        $other = TrainingProgram::factory()->recruiting()->create();
+        $secondId = $other->positions()->sole()->id;
+        $this->getJson($this->url($other)."/$id/sync")->assertNotFound();
+        $other->forceFill(['completed_on' => today()])->save();
+        $historical = Position::findOrFail($secondId)->getRawOriginal();
+        $this->deleteJson("$url/$id")->assertConflict();
+        $this->patchJson("$url/$id", ['max_seats' => 6, 'constraints' => ['min_gpa' => 70]])->assertOk();
+        $this->patchJson($path, ['expected_revision' => 1, 'title' => 'New'])->assertOk();
+        $this->assertSame('Networks', Position::find($id)->title);
+        $sync = "$url/$id/sync";
+        $token = $this->getJson($sync)->assertOk()->assertJsonPath('data.changes.min_gpa.before', 70)
+            ->assertJsonPath('data.changes.max_seats.after', 4)->json('data.confirmation');
+        $this->patchJson($path, ['expected_revision' => 2, 'title' => 'Latest'])->assertOk();
+        $this->postJson($sync, ['confirmation' => $token])->assertConflict();
+        $token = $this->getJson($sync)->json('data.confirmation');
+        $this->patchJson("$url/$id", ['max_seats' => 7])->assertOk();
+        $this->postJson($sync, ['confirmation' => $token])->assertConflict();
+        $token = $this->getJson($sync)->json('data.confirmation');
+        $this->postJson($sync, ['confirmation' => $token])->assertOk()->assertJsonPath('data.title', 'Latest')
+            ->assertJsonPath('data.definition_revision', 3)->assertJsonPath('data.max_seats', 4);
+        $this->postJson("$path/archive", ['expected_revision' => 3])->assertOk();
+        $this->getJson($sync)->assertConflict();
+        $this->assertSame('Latest', Position::find($id)->title);
+        $this->assertSame($historical, Position::findOrFail($secondId)->getRawOriginal());
+        $this->assertNull($legacy->refresh()->position_definition_id);
+        $this->assertSame('Networks', $legacy->title);
+    }
+
+    public function test_capacity_sync_keeps_vectors_and_disabled_positions_are_excluded_from_allocation(): void
+    {
+        $actor = $this->login('HR');
+        $program = TrainingProgram::factory()->recruiting()->create();
+        $url = $this->url($program);
+        $row = $this->definition();
+        $path = self::DEFINITIONS.'/'.$row['id'];
+        $id = $program->positions()->sole()->id;
+        $pos = Position::findOrFail($id);
+        $pos->forceFill(['embedding_status' => 'completed', 'embeddings' => self::VECTORS])->save();
+        $this->patchJson($path, ['expected_revision' => 1, 'max_seats' => 2])->assertOk();
+        $sync = "$url/$id/sync";
+        $this->postJson($sync, ['confirmation' => $this->getJson($sync)->json('data.confirmation')])
+            ->assertOk()->assertJsonPath('data.embedding_status', 'completed');
+        $this->patchJson("$url/$id", ['enabled' => false])->assertOk();
+        $this->getJson(str_replace('/positions', '/runs', $url))->assertJsonPath('data.readiness.positions.total', 0);
+        $app = Application::factory()->forProgram($program)->create();
+        $this->putJson(str_replace('/positions', '/locks/'.$app->id, $url), ['position_id' => $id])->assertNotFound();
+        $this->patchJson("$url/$id", ['enabled' => true])->assertOk();
+        Queue::assertPushed(SyncPositionEmbeddingJob::class, 1);
+        AllocationLock::create(['program_id' => $program->id, 'application_id' => $app->id, 'position_id' => $id, 'locked_by' => $actor->id]);
+        $this->patchJson("$url/$id", ['enabled' => false])->assertConflict();
+        $this->patchJson($path, ['expected_revision' => 2, 'title' => 'New'])->assertOk();
+        $this->postJson($sync, ['confirmation' => $this->getJson($sync)->json('data.confirmation')])->assertConflict();
+        $program->forceFill(['completed_on' => today()])->save();
+        $this->getJson($sync)->assertConflict();
+        $this->patchJson("$url/$id", ['max_seats' => 4])->assertConflict();
+        $this->assertSame(2, $pos->refresh()->max_seats);
+    }
+
+    public function test_population_only_fills_gaps_and_keeps_overrides_and_history(): void
+    {
+        $this->login('HR');
+        $done = TrainingProgram::factory()->recruiting()->create(['completed_on' => today()]);
+        $archived = TrainingProgram::factory()->recruiting()->create(['archived_at' => now()]);
+        $ended = TrainingProgram::factory()->recruiting()->create(['end_date' => today()->subDay()]);
+        $row = $this->definition();
+        $live = TrainingProgram::factory()->recruiting()->create(['start_date' => today()->subDay()]);
+        $first = $live->positions()->sole();
+        $this->patchJson($this->url($live)."/$first->id", [
+            'enabled' => false, 'max_seats' => 7, 'title' => 'Local',
+        ])->assertOk();
+        $second = $this->definition();
+        $this->artisan('matching:populate-positions')->assertSuccessful();
+        $this->assertSame(2, $live->positions()->count());
+        $this->assertTrue($live->positions()->where('position_definition_id', $second['id'])->sole()->enabled);
+        $this->assertFalse($first->refresh()->enabled);
+        $this->assertSame('Local', $first->title);
+        $this->assertSame(7, $first->max_seats);
+        foreach ([$done, $ended, $archived] as $program) {
+            $this->assertFalse($program->positions()->exists());
+        }
+        $this->postJson(self::DEFINITIONS.'/'.$row['id'].'/archive', ['expected_revision' => 1])->assertOk();
+        $new = TrainingProgram::factory()->recruiting()->create();
+        $this->assertSame($second['id'], $new->positions()->sole()->position_definition_id);
+    }
+
+    public function test_population_waits_for_current_allocation_and_recovers_on_reconciliation(): void
+    {
+        $actor = $this->login('HR');
+        $program = TrainingProgram::factory()->recruiting()->create();
+        $run = AllocationRun::create([
+            'program_id' => $program->id, 'status' => 'running', 'created_by' => $actor->id,
+            'weights_version' => AllocationRun::WEIGHTS_VERSION,
+            'scoring_configuration' => AllocationRun::SCORING_CONFIGURATION,
+        ]);
+        $row = $this->definition();
+        $this->assertFalse($program->positions()->exists());
+        $run->update(['status' => 'completed']);
+        $this->artisan('matching:populate-positions')->assertSuccessful();
+        $this->assertSame($row['id'], $program->positions()->sole()->position_definition_id);
     }
 
     private function position(): Position

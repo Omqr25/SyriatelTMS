@@ -28,7 +28,7 @@ class AllocationRuns
         $applications = $program->applications()->eligibleForMatching()->withStoredCv()
             ->groupBy('extraction_status')->selectRaw('extraction_status, count(*) as total')
             ->pluck('total', 'extraction_status');
-        $positions = $program->positions()
+        $positions = $program->positions()->where('enabled', true)
             ->groupBy('embedding_status')->selectRaw('embedding_status, count(*) as total')
             ->pluck('total', 'embedding_status');
 
@@ -170,7 +170,7 @@ class AllocationRuns
         $review = GenerationReview::capture($program, $actor, $forUpdate);
         $review?->requireReady(savingLock: true);
         $application = $program->applications()->when($forUpdate, fn ($query) => $query->lockForUpdate())->findOrFail($applicationId);
-        $position = $program->positions()->when($forUpdate, fn ($query) => $query->lockForUpdate())->findOrFail($positionId);
+        $position = $program->positions()->where('enabled', true)->when($forUpdate, fn ($query) => $query->lockForUpdate())->findOrFail($positionId);
         if (! $application->isEligibleForMatching() || $application->extraction_status !== 'completed' || blank($application->cv)) {
             throw new AllocationProblem('application_not_ready');
         }

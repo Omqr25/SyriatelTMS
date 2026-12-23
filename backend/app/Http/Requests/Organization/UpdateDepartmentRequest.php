@@ -24,6 +24,7 @@ class UpdateDepartmentRequest extends FormRequest
     {
         return [
             'name' => ['sometimes', 'string', 'max:30'],
+            'description' => ['sometimes', 'nullable', 'string', 'max:4000'],
             'location' => ['sometimes', 'string'],
         ];
     }

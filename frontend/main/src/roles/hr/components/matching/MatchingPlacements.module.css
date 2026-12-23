@@ -148,3 +148,50 @@
 .terminology summary { font-weight: 600; cursor: pointer; padding-block: 8px; }
 .terminology pre { white-space: pre-wrap; max-height: 18rem; overflow: auto; }
 .terminology select { max-width: 100%; }
+
+.diff {
+  display: grid;
+  gap: 6px;
+  padding-block: 10px;
+  border-block-start: 1px solid var(--ink-200);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.positionTable { min-inline-size: 0; }
+.mobileLabel { display: none; }
+@media (max-width: 760px) {
+  .positionTable thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .positionTable tbody tr {
+    display: grid;
+    height: auto;
+    gap: 8px;
+    padding: 14px;
+    border-block-end: 1px solid var(--ink-200);
+  }
+  .positionTable tbody tr:last-child { border: 0; }
+  .positionTable table tbody tr td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0;
+    border: 0;
+    min-inline-size: 0;
+  }
+  .positionTable td:first-child { font-weight: 700; }
+  .positionTable td:last-child .controls { flex-wrap: wrap; }
+  .mobileLabel { display: inline; font-size: 13px; color: var(--ink-500); }
+}
+
+.positionTable tbody tr:has([data-disabled="true"]) td,
+.positionTable tbody tr:has([data-disabled="true"]) {
+  background: var(--ink-50, #f5f6f7);
+  color: var(--ink-500);
+}

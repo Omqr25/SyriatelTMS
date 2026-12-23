@@ -19,7 +19,7 @@ export default function useMatchingQuery(load, shouldPoll = noPolling) {
         setState({ data });
       } catch {
         if (request.signal.aborted) return;
-        setState((current) => ({ ...current, loading: false, error: true }));
+        setState((current) => ({ ...current, loading: false, refreshing: false, error: true }));
       }
 
       if (shouldPoll(lastResult.current)) {
@@ -34,5 +34,10 @@ export default function useMatchingQuery(load, shouldPoll = noPolling) {
     };
   }, [load, shouldPoll, revision]);
 
-  return { ...state, refresh: () => setRevision((value) => value + 1) };
+  function refresh() {
+    setState((current) => ({ ...current, refreshing: true }));
+    setRevision((value) => value + 1);
+  }
+
+  return { ...state, refresh };
 }

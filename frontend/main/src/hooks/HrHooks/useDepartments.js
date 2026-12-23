@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import {getDepartmentsApi,createDepartmentsApi} from "../../Api/HrApi/departmentsApi"
+import { getDepartmentsApi, createDepartmentsApi, updateDepartmentApi } from "../../Api/HrApi/departmentsApi";
 
 export default function useDepartments() {
   const [Departments, setDepartments] = useState([]);
@@ -26,20 +26,16 @@ export default function useDepartments() {
     }
   }, []);
 
-    const createDepartments = useCallback(async (formData) => {
-    setLoadingCreate(true)
+  const createDepartments = useCallback(async (formData, id) => {
+    setLoadingCreate(true);
     try {
-        const data= await  createDepartmentsApi(formData);
-        // setDepartments(data.data)
-        await   getDepartments(true)
-        return data
-     
+      const data = id ? await updateDepartmentApi(id, formData) : await createDepartmentsApi(formData);
+      await getDepartments(true);
+      return data;
     } finally {
-      setLoadingCreate(false)
+      setLoadingCreate(false);
     }
-  }, []);
-
- 
+  }, [getDepartments]);
 
   useEffect(() => {
     getDepartments();

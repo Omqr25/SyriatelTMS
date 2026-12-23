@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { generatePlacements, getMatchingPositions, getMatchingRuns } from "../../../Api/HrApi/matchingApi";
 import { getProgramsApi } from "../../../Api/HrApi/registrationApi";
+import TabBar from "../../../components/ui/TabBar";
 import Badge from "../../../components/ui/Badge";
 import Button from "../../../components/ui/Button";
 import Card from "../../../components/ui/Card";
@@ -142,6 +143,8 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
     else generationBlock = assessmentBlock;
   }
 
+  const participating = (positions.data ?? []).filter((row) => row.enabled !== false);
+
   function refresh() {
     overview.refresh();
     positions.refresh();
@@ -177,20 +180,22 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
       {overview.loading && <p role="status" className={styles.muted}>{t("loading")}</p>}
       {overview.data && !enabled && <p role="status" className={styles.banner}>{t("errors.matching_disabled")}</p>}
       {archived && <p className={styles.banner}>{t("archivedNotice")}</p>}
-      {readiness && !overview.error && <Readiness readiness={readiness} showAssessment={section !== "reviews"} />}
-      <div className={styles.controls}>
-        <Field label={t("sectionNavigation")}>
-          <Select value={section} onChange={(event) => onSelectSection(event.target.value)}>
-            <option value="runs">{t("runs")}</option>
-            {(reviews || section === "reviews") && <option value="reviews">{t("queue.heading")}</option>}
-            <option value="positions">{t("positions.heading")}</option>
-          </Select>
-        </Field>
+      <div className={styles.sectionHeader}>
+        <TabBar label={t("sectionNavigation")} prefix="matching" panelId="matching-panel"
+          tabs={[{ id: "positions", text: t("catalog.program") }, { id: "runs", text: t("catalog.allocation") }]}
+          selected={section === "positions" ? "positions" : "runs"}
+          select={(id) => { onSelectSection(id); return true; }} />
         <Button className={styles.refresh} variant="secondary" size="sm" icon={RefreshCw} onClick={refresh}>{t("refresh")}</Button>
       </div>
+      <div className={styles.page} role="tabpanel" id="matching-panel"
+        aria-labelledby={section === "positions" ? "matching-tab-positions" : "matching-tab-runs"}>
+      {section !== "positions" && readiness && !overview.error && <Readiness readiness={readiness} showAssessment={section !== "reviews"} />}
+      {section === "reviews" && <div className={styles.controls}>
+        <Button variant="secondary" onClick={() => onSelectSection("runs")}>{t("catalog.return")}</Button>
+      </div>}
       {reviews && section === "reviews" && <MatchingTerminology />}
       {section === "reviews" ? (
-        reviews ? <MatchingReviewQueue program={program} positions={positions} revision={revision} onLocks={() => onSelectSection("runs")} />
+        reviews ? <MatchingReviewQueue program={program} positions={{ ...positions, data: participating }} revision={revision} onLocks={() => onSelectSection("runs")} />
           : !overview.loading && !overview.error && <p role="alert" className={styles.banner}>{t("queue.disabled")}</p>
       ) : section === "positions" ? (
         <MatchingPositions program={program.id} query={positions} enabled={enabled} readOnly={archived} onChange={refresh} />
@@ -203,21 +208,21 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
                 {t("generate")}
               </Button>
             </div>
+            {reviews && <div className={styles.controls}>
+              <Button variant="secondary" size="sm" onClick={() => onSelectSection("reviews")}>{t("gate.review")}</Button>
+            </div>}
             {error && <p role="alert" className={styles.error}>{error}</p>}
             {enabled && !archived && generationBlock && !overview.error && (
               <div className={styles.controls}>
                 {(!assessment || currentAssessment(assessment) || assessmentBlock !== generationBlock)
                   && <p className={styles.muted}>{t([`errors.${generationBlock}`, "errors.assessment_failed"])}</p>}
-                {reviews && assessmentBlock && !["invalid_locks", "lock_stale"].includes(assessmentBlock) && <Button variant="secondary" size="sm" onClick={() => onSelectSection("reviews")}>
-                  {t("gate.review")}
-                </Button>}
               </div>
             )}
             {!run && !overview.loading && !overview.error && <p className={styles.muted}>{t("noRuns")}</p>}
             {Boolean(runs.length || run) && <RunPicker runs={runs} run={run} onSelect={onSelectRun} />}
             {run && (
               <MatchingRunDetails
-                key={run} program={program.id} id={run} locks={locks} positions={positions.data ?? []}
+                key={run} program={program.id} id={run} locks={locks} positions={participating}
                 reviewed={Boolean(assessment)}
                 canLock={enabled && canRecruit && !active && !overview.error
                   && (!assessmentBlock || ["lock_stale", "invalid_locks"].includes(assessmentBlock))} onLockChange={overview.refresh}
@@ -227,6 +232,7 @@ function MatchingProgram({ program, section, requestedRun, onSelectRun, onSelect
           {overview.data && <MatchingLocks program={program.id} locks={locks} canEdit={enabled && canRecruit && !active} onChange={overview.refresh} />}
         </>
       )}
+      </div>
     </TerminologyProvider>
   );
 }
