@@ -5,6 +5,7 @@ namespace App\Services\Training;
 use App\Enums\ApplicationStatus;
 use App\Enums\TrainingProgramOperation;
 use App\Enums\UserRole;
+use App\Models\AllocationLock;
 use App\Models\Application;
 use App\Models\TrainingProgram;
 use App\Services\Audit\SecurityAudit;
@@ -26,6 +27,14 @@ final class EnrollmentPlacements
             ->selectRaw('reserved_position_id, COUNT(*) AS seats')->pluck('seats', 'reserved_position_id')->all();
     }
 
+    public static function locked(int $program, ?int $exceptApplicant = null): array
+    {
+        return AllocationLock::where('program_id', $program)
+            ->when($exceptApplicant, fn ($query) => $query->where('application_id', '<>', $exceptApplicant))
+            ->whereHas('application', fn ($query) => $query->eligibleForMatching())
+            ->groupBy('position_id')->selectRaw('position_id, COUNT(*) AS seats')->pluck('seats', 'position_id')->all();
+    }
+
     public static function inUse(int $program, int $position): bool
     {
         return self::current($program)->where(fn ($q) => $q->where('position_id', $position)
@@ -39,6 +48,7 @@ final class EnrollmentPlacements
         $program = $application->trainingProgram;
         $current = self::current($program->id)->where('application_id', $application->id)->first();
         $reserved = self::reserved($program->id);
+        $locked = self::locked($program->id, $application->id);
 
         return [
             'version' => $current?->version ?? 0,
@@ -46,7 +56,7 @@ final class EnrollmentPlacements
             'reserved_position_id' => $current?->reserved_position_id,
             'positions' => $program->positions()->where('enabled', true)->orderBy('title')->orderBy('id')
                 ->get(['id', 'title', 'max_seats'])->map(fn ($p) => [
-                    'id' => $p->id, 'title' => $p->title, 'remaining' => $p->max_seats - ($reserved[$p->id] ?? 0),
+                    'id' => $p->id, 'title' => $p->title, 'remaining' => $p->max_seats - ($reserved[$p->id] ?? 0) - ($locked[$p->id] ?? 0),
                 ]),
         ];
     }
@@ -79,7 +89,8 @@ final class EnrollmentPlacements
             abort_if(count($ids) !== $titles->count(), 409, __('matching_positions.placement_stale'));
             if ($seat && $current?->reserved_position_id !== $seat) {
                 $capacity = $program->positions()->whereKey($seat)->value('max_seats');
-                abort_if(self::current($programId)->where('reserved_position_id', $seat)->count() >= $capacity,
+                $locked = self::locked($programId)[$seat] ?? 0;
+                abort_if($locked + self::current($programId)->where('reserved_position_id', $seat)->count() >= $capacity,
                     409, __('matching_positions.full'));
             }
             $event = DB::table('enrollment_placements')->insertGetId([

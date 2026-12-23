@@ -63,6 +63,11 @@ final class EnrollmentPlacementTest extends TestCase
         $this->patchJson($path, ['max_seats' => 1])->assertUnprocessable();
         $this->assertSame(3, $this->position->refresh()->max_seats);
         $this->patchJson($path, ['max_seats' => 2])->assertOk();
+        $next = $this->accepted();
+        $this->getJson("$next/placement")->assertJsonPath('data.positions.0.remaining', 0);
+        $this->postJson("$next/activate", ['reserved_position_id' => $this->position->id])->assertConflict();
+        $this->postJson("$next/activate", ['position_id' => $this->position->id])->assertOk();
+        $this->putJson("$next/placement", ['position_id' => null, 'reserved_position_id' => $this->position->id, 'version' => 1])->assertConflict();
         $this->assertDatabaseHas('allocation_locks', ['position_id' => $this->position->id]);
         $this->assertDatabaseHas('enrollment_placements', ['reserved_position_id' => $this->position->id]);
     }

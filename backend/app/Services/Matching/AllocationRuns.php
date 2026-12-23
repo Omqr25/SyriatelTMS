@@ -189,8 +189,7 @@ class AllocationRuns
             throw new AllocationProblem('embedding_version_mismatch');
         }
 
-        $otherLocks = AllocationLock::query()->where('position_id', $positionId)
-            ->where('application_id', '<>', $applicationId)->count();
+        $otherLocks = EnrollmentPlacements::locked($program->id, $applicationId)[$positionId] ?? 0;
         if ($otherLocks + (EnrollmentPlacements::reserved($program->id)[$positionId] ?? 0) >= $position->max_seats) {
             throw new AllocationProblem('lock_capacity');
         }

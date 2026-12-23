@@ -118,7 +118,7 @@ export default function MatchingPositions({ program, query, enabled, canRecruit,
         <div className={styles.rowMeta}>
           {t("positions.seatRange", { min: number.format(row.min_seats), max: number.format(row.max_seats) })}
           {row.reserved_seats != null && <span className={styles.muted}>{t("ranking.seats", {
-            reserved: number.format(row.reserved_seats), remaining: number.format(row.max_seats - row.reserved_seats),
+            reserved: number.format(row.reserved_seats), remaining: number.format(row.max_seats - row.reserved_seats - (row.locked_seats ?? 0)),
           })}</span>}
           {row.position_definition_id && <span className={styles.muted}>
             {row.inherited_min_seats === row.min_seats && row.inherited_max_seats === row.max_seats

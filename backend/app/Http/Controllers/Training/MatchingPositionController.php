@@ -29,10 +29,12 @@ class MatchingPositionController extends Controller
     public function index(TrainingProgram $program): JsonResponse
     {
         $reserved = EnrollmentPlacements::reserved($program->id);
+        $locked = EnrollmentPlacements::locked($program->id);
 
         return $this->success(MatchingPositionResource::collection(
             $program->positions()->with('definition:id,revision,archived_at')->orderByDesc('enabled')->orderBy('title')->orderBy('id')->get()
-                ->each(fn ($position) => $position->setAttribute('reserved_seats', $reserved[$position->id] ?? 0))
+                ->each(fn ($position) => $position->setAttribute('reserved_seats', $reserved[$position->id] ?? 0)
+                    ->setAttribute('locked_seats', $locked[$position->id] ?? 0))
         ));
     }
 
@@ -196,7 +198,7 @@ class MatchingPositionController extends Controller
         $reserved = EnrollmentPlacements::reserved($position->training_program_id)[$position->id] ?? 0;
         abort_if($reserved > $position->max_seats || (! $position->enabled
             && EnrollmentPlacements::inUse($position->training_program_id, $position->id)), 409, __('matching_positions.in_use'));
-        $locks = AllocationLock::where('position_id', $position->id)->count();
+        $locks = EnrollmentPlacements::locked($position->training_program_id)[$position->id] ?? 0;
         if ($locks + $reserved > $position->max_seats) {
             throw ValidationException::withMessages(['max_seats' => __('matching_positions.locked_capacity')]);
         }
