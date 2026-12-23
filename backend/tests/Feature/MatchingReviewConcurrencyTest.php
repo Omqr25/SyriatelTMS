@@ -76,7 +76,7 @@ class MatchingReviewConcurrencyTest extends TestCase
         $populate = function () {
             app(ProgramPositions::class)->populate($this->program->id);
 
-            return response()->json([]);
+            return \Illuminate\Testing\TestResponse::fromBaseResponse(response()->json([]));
         };
         try {
             $this->race($populate, $populate, bothSucceed: true);
