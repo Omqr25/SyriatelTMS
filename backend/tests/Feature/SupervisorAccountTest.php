@@ -40,9 +40,27 @@ class SupervisorAccountTest extends TestCase
                 'phone_number' => $supervisor->phone_number,
             ])
             ->assertJsonPath('data.work_information', [
+                'job_title' => null,
                 'department' => $department->name,
                 'department_location' => $department->location,
             ]);
+    }
+
+    public function test_supervisor_can_set_and_clear_only_their_own_job_title(): void
+    {
+        $user = $this->userWithRole('SUPERVISOR');
+        $department = Department::factory()->create();
+        Trainer::factory()->forUser($user)->forDepartment($department)->create();
+        $other = Trainer::factory()->forUser(User::factory()->create())->forDepartment($department)->create();
+        $this->withToken(JWTAuth::fromUser($user));
+        $this->patchJson(self::PROFILE, ['job_title' => str_repeat('x', 151)])
+            ->assertUnprocessable()->assertJsonValidationErrors('job_title');
+        $this->patchJson(self::PROFILE, ['job_title' => '  مهندس شبكات  ', 'trainer_id' => $other->id])
+            ->assertOk()->assertJsonPath('data.job_title', 'مهندس شبكات');
+        $this->getJson(self::PROFILE)->assertJsonPath('data.work_information.job_title', 'مهندس شبكات');
+        $this->assertNull($other->fresh()->job_title);
+        $this->patchJson(self::PROFILE, ['job_title' => null])->assertOk();
+        $this->assertNull($user->trainer()->firstOrFail()->job_title);
     }
 
     public function test_trainee_cannot_access_the_supervisor_profile_endpoint(): void
@@ -50,6 +68,7 @@ class SupervisorAccountTest extends TestCase
         $trainee = $this->userWithRole('TRAINEE');
 
         $this->withToken(JWTAuth::fromUser($trainee))->getJson(self::PROFILE)->assertForbidden();
+        $this->patchJson(self::PROFILE, ['job_title' => 'Lead'])->assertForbidden();
     }
 
     public function test_supervisor_can_change_their_password_with_the_current_password(): void

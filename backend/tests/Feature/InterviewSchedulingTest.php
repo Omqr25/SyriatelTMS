@@ -431,6 +431,8 @@ class InterviewSchedulingTest extends TestCase
             'location' => 'HQ meeting room',
         ])->assertOk();
         $interview = $application->interviews()->firstOrFail();
+        $trainer->job_title = 'Team lead';
+        $trainer->save();
         $summary = ['id' => $application->id, 'full_name' => $application->full_name, 'status' => 'for interview'];
 
         $this->actingAs($trainer->user, 'api');
@@ -438,6 +440,7 @@ class InterviewSchedulingTest extends TestCase
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.application', $summary)
             ->assertJsonPath('data.0.starts_at', '2026-12-02T10:00:00+03:00')
+            ->assertJsonPath('data.0.evaluation_context.interviewer_position', 'Team lead')
             ->assertJsonPath('data.0.evaluation_context.university', $application->university)
             ->assertJsonPath('data.0.evaluation_context.specialization', $application->academic_major)
             ->assertJsonPath('data.0.location', 'HQ meeting room');
@@ -446,7 +449,8 @@ class InterviewSchedulingTest extends TestCase
         $this->patchJson("/api/v1/application/trainer/{$interview->id}/interview/result", [
             'evaluation' => 90,
             'feedback' => $this->feedback(),
-        ])->assertOk()->assertJsonPath('data.application', array_replace($summary, ['status' => 'interviewed']));
+        ])->assertOk()->assertJsonPath('data.feedback.interviewer_position', $this->feedback()['interviewer_position'])
+            ->assertJsonPath('data.application', array_replace($summary, ['status' => 'interviewed']));
     }
 
     public function test_supervisor_cannot_submit_either_recommendation_before_the_scheduled_start(): void

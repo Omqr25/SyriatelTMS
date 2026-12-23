@@ -63,7 +63,9 @@ it('keeps both recommendations unavailable until the interview starts', async ()
 
 it('opens the form with a valid typed rating and keeps it available after a save error', async () => {
   vi.setSystemTime(new Date('2026-12-01T07:01:00Z'));
-  getMyInterview.mockResolvedValue({ data: [interview] });
+  getMyInterview.mockResolvedValue({ data: [
+    { ...interview, evaluation_context: { ...context, interviewer_position: 'Network engineer' } },
+  ] });
   SetInterviewResult.mockRejectedValueOnce({ response: { data: { errors: { 'feedback.reason': ['Please review the reason.'] } } } });
   SetInterviewResult.mockResolvedValueOnce({ data: { ...interview, evaluation: '88.50', feedback: { ...context, ...feedback }, application: { ...interview.application, status: 'interviewed' } } });
   render(<MemoryRouter><SupervisorInterviews /></MemoryRouter>);
@@ -82,6 +84,7 @@ it('opens the form with a valid typed rating and keeps it available after a save
   expect(dialog.queryByRole('textbox', { name: 'Strengths' })).toBeNull();
   fireEvent.click(next);
   expect(document.activeElement).toBe(dialog.getByRole('textbox', { name: 'Interviewer position' }));
+  expect(document.activeElement.value).toBe('Network engineer');
   expect(SetInterviewResult).not.toHaveBeenCalled();
   expect(dialog.getByText('Sample University')).toBeTruthy();
   expect(dialog.getByText('2026-12-01')).toBeTruthy();

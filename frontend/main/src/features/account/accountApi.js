@@ -5,6 +5,11 @@ export async function getAccountProfile(endpoint, config) {
   return data?.data === undefined ? data : data.data;
 }
 
+export async function saveSupervisorJobTitle(title) {
+  const { data } = await api.patch('supervisor/profile', { job_title: title });
+  return data.data.job_title;
+}
+
 export async function changePassword(body, token) {
   const response = await api.post('auth/changePassword', body, {
     headers: { Authorization: `Bearer ${token}` },

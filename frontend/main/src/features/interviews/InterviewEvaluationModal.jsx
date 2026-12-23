@@ -15,7 +15,6 @@ const MAX_ENTITIES = 5;
 
 const INITIAL_VALUES = {
   rating: '',
-  interviewer_position: '',
   strengths: '',
   weaknesses: '',
   reason: '',
@@ -40,7 +39,8 @@ export default function InterviewEvaluationModal({ interview, initialRecommendat
   const [rating, setRating] = useState('');
   const [ratingInvalid, setRatingInvalid] = useState(false);
   const [showForm, setShowForm] = useState(false);
-  const [interviewerPosition, setInterviewerPosition] = useState('');
+  const initialPosition = interview.evaluation_context?.interviewer_position ?? '';
+  const [interviewerPosition, setInterviewerPosition] = useState(initialPosition);
   const [strengths, setStrengths] = useState('');
   const [weaknesses, setWeaknesses] = useState('');
   const [recommendation, setRecommendation] = useState(initialRecommendation);
@@ -56,8 +56,9 @@ export default function InterviewEvaluationModal({ interview, initialRecommendat
   const recommend = recommendation === 'accepted';
   const initialValues = useMemo(() => ({
     ...INITIAL_VALUES,
+    interviewer_position: initialPosition,
     recommendation: initialRecommendation,
-  }), [initialRecommendation]);
+  }), [initialRecommendation, initialPosition]);
 
   const currentValues = useMemo(() => ({
     rating,

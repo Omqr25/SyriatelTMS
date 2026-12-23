@@ -388,6 +388,7 @@ Route::prefix('v1')->middleware(\App\Http\Middleware\CheckApiRequest::class)->gr
         Route::middleware(['role:SUPERVISOR', UseRequestLocale::class])->group(function () {
             Route::get('dashboard/trainer', [DashboardController::class, 'trainer']);
             Route::get('supervisor/profile', [TrainerController::class, 'getProfile']);
+            Route::patch('supervisor/profile', [TrainerController::class, 'updateJobTitle']);
             Route::prefix('application/trainer')->group(function () {
                 Route::get('assigned', [ApplicationController::class, 'trainerApplications']);
                 Route::get('interview', [ApplicationController::class, 'trainerInterviews']);
