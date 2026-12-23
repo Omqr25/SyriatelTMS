@@ -230,10 +230,25 @@
   .highlightIcon { inset-block-start: 12px; }
 }
 
-.jobTitle {
-  display: grid;
-  gap: 12px;
+.highlights:has(.highlightAction) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.jobTitle button { justify-self: start; }
-.jobTitle [role='alert'] { color: var(--red-700); }
+@media (max-width: 1150px) {
+  .highlights:has(.highlightAction) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .highlights:has(.highlightAction) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.highlight:has(.highlightAction) { padding-inline-end: 48px; }
+.highlightAction {
+  display: flex;
+  position: absolute;
+  inset-inline-end: 8px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+}

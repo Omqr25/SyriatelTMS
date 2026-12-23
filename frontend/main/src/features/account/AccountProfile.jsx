@@ -48,7 +48,7 @@ export function ProfileHighlights({ title, fields }) {
     <section aria-labelledby={headingId}>
       <h2 id={headingId} className={styles.highlightsTitle}>{title}</h2>
       <dl className={styles.highlights}>
-        {fields.map(({ label, value, icon: Icon, direction, details }) => (
+        {fields.map(({ label, value, icon: Icon, direction, details, action }) => (
           <div className={styles.highlight} key={label}>
             <dt>
               <span className={styles.highlightIcon}><Icon size={20} aria-hidden="true" /></span>
@@ -56,6 +56,7 @@ export function ProfileHighlights({ title, fields }) {
             </dt>
             <dd>
               <ProfileValue value={value} direction={direction} />
+              {action && <span className={styles.highlightAction}>{action}</span>}
               {details && <ProfileDetails fields={details} className={styles.highlightDetails} />}
             </dd>
           </div>
