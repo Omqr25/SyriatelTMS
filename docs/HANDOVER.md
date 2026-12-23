@@ -36,7 +36,7 @@ Inspect sanitized logs and failed-job metadata; do not dump applicant data or se
 
 ## Test commands
 
-Backend: php artisan test (use a separate test database, never production). Frontends: inspect package.json scripts and run npm run build and the relevant test scripts. Matching: install the dev extra and run python -m pytest -q. Record actual results and release revision; no test pass is claimed by this documentation.
+Backend: follow [isolated verification instructions](VERIFICATION.md); never run tests against retained or production data. Frontends: inspect package.json scripts and run npm run build and the relevant test scripts. Matching: install the dev extra and run python -m pytest -q. Record actual results and release revision; no test pass is claimed by this documentation.
 
 ## Known limitations
 

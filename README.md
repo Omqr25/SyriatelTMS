@@ -8,6 +8,7 @@ Training recruitment and administration platform with HR, Supervisor and Trainee
 - [Database and migration guide](docs/DATABASE.md)
 - [Configuration](docs/CONFIGURATION.md)
 - [Deployment and release checks](docs/DEPLOYMENT.md)
+- [Local verification checklist](docs/VERIFICATION.md)
 - [Operations and handover](docs/HANDOVER.md)
 - [System architecture](backend/docs/system-architecture.md)
 - [Operational security and recovery](backend/docs/operational-security.md)

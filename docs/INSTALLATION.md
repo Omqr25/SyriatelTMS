@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-Git, PHP 8.5 CLI (64-bit), Composer, MySQL, Node.js/npm compatible with the frontend lockfiles, QPDF on PATH, and Python 3.11 or 3.12 for matching. Enable PHP PDO MySQL, mbstring, XML/DOM, GD, ZIP, curl, fileinfo, OpenSSL and other extensions required by Composer. Use `composer check-platform-reqs` to verify. On Windows use the same PHP executable and PATH in Laragon and terminal; restart terminals after changing PATH.
+Git, PHP 8.5 CLI (64-bit), Composer, MySQL, Node.js 24/npm (the documented local verification baseline), QPDF on PATH, and Python 3.11 or 3.12 for matching. Enable PHP PDO MySQL, mbstring, XML/DOM, GD, ZIP, curl, fileinfo, OpenSSL and other extensions required by Composer. Use `composer check-platform-reqs` to verify. On Windows use the same PHP executable and PATH in Laragon and terminal; restart terminals after changing PATH.
 
 ## Backend
 
@@ -71,7 +71,7 @@ Restart the export worker when it exits after its job limit. Start matching only
 
 ## Matching service
 
-From matching-service, create a Python virtual environment, activate it, copy .env.example to .env and configure INTERNAL_API_KEY to match Laravel's MATCHING_SERVICE_API_KEY. Use the local model fallback unless external processing is approved.
+From matching-service, create a Python virtual environment, activate it, copy .env.example to .env and generate a random shared secret (for example, `php -r 'echo bin2hex(random_bytes(32));'`) and configure INTERNAL_API_KEY to match Laravel's MATCHING_SERVICE_API_KEY. Do not retain the example key. Use the local model fallback unless external processing is approved.
 
 ```sh
 python -m venv .venv
@@ -81,6 +81,8 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8001
 ```
 
 The initial model load may take time and require network access. Check /ready before starting matching jobs. See [matching runbook](../backend/docs/matching.md).
+
+For Windows PowerShell, activate the Python environment with `.\.venv\Scripts\Activate.ps1`; on Linux use `source .venv/bin/activate`. If activation is restricted, invoke the virtual environment's Python executable directly.
 
 ## Initial verification
 
