@@ -4,6 +4,7 @@ namespace App\Observers;
 
 use App\Jobs\SyncPositionEmbeddingJob;
 use App\Models\Position;
+use App\Services\Matching\Recommendations;
 use App\Services\MatchingServiceClient;
 
 class PositionObserver
@@ -26,6 +27,17 @@ class PositionObserver
     {
         if ($position->wasChanged('embedding_revision')) {
             $this->dispatch($position);
+        }
+        if ($position->wasChanged('enabled') || ($position->enabled && $position->wasChanged(['embeddings', 'embedding_model_version'])
+            && $position->embedding_status === 'completed')) {
+            Recommendations::queue($position->training_program_id);
+        }
+    }
+
+    public function deleted(Position $position): void
+    {
+        if ($position->enabled) {
+            Recommendations::queue($position->training_program_id);
         }
     }
 

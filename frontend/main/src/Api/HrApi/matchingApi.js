@@ -116,3 +116,7 @@ export async function previewPosition(program, position, language) {
 export async function syncPosition(program, position, confirmation, language) {
   await api.post(`${positionsPath(program)}/${position}/sync`, { confirmation }, languageHeader(language));
 }
+
+export async function getApplicantRecommendations(program, application, signal) {
+  return (await api.get(`${matchingPath(program)}/recommendations/${application}`, { signal })).data.data;
+}

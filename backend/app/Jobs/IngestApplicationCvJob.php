@@ -197,7 +197,8 @@ class IngestApplicationCvJob implements ShouldQueue
             if ($current === null || $current->training_program_id !== $application->training_program_id || $current->cv !== $application->cv
                 || CandidateMetadata::for($current) !== $metadata
                 || ($current->extraction_status === 'completed' && (
-                    $application->extraction_status !== 'completed'
+                    $current->matching_revision !== $application->matching_revision
+                    || $application->extraction_status !== 'completed'
                     || $current->cv_hash !== $application->cv_hash
                     || $current->embedding_model_version !== $application->embedding_model_version
                 ))) {
@@ -205,7 +206,10 @@ class IngestApplicationCvJob implements ShouldQueue
             }
 
             // An identical re-extraction still starts a new evidence revision.
-            $current->forceFill([...$attributes, 'matching_revision' => (string) Str::uuid()])->save();
+            $current->forceFill([...$attributes, 'matching_revision' => (string) Str::uuid()]);
+            $current->cv_vector_fingerprint = $current->extraction_status === 'completed'
+                ? CandidateMetadata::vectorFingerprint($current) : null;
+            $current->save();
         }, 3);
     }
 }

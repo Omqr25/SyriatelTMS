@@ -14,6 +14,8 @@ from app.schemas.allocation import (
 from app.schemas.assessment import (
     AssessmentRequest,
     AssessmentResponse,
+    IndividualRequest,
+    IndividualTerminologyRequest,
     RegistryPin,
     RegistryPreviewRequest,
     ReviewedLockRequest,
@@ -28,6 +30,7 @@ from app.services import explainer as explainer_service
 from app.services import solver as solver_service
 from app.services.assessment import assess, reviewed_eligibility
 from app.services.constraints import evaluate_eligibility
+from app.services.embedder import build_candidate_vectors
 from app.services.scorer import score_pairs
 from app.services.suggestions import SuggestionRequest
 from app.services.terminology import AliasCollision, Registry, load_registry
@@ -114,6 +117,43 @@ def assess_allocations(payload: AssessmentRequest | TerminologyRequest) -> Asses
         return assess(payload, registry)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail="invalid_assessment_batch") from exc
+
+
+@router.post("/recommend")
+def recommend(
+    payload: IndividualRequest | IndividualTerminologyRequest, request: Request,
+) -> dict:
+    registry = None
+    if isinstance(payload, IndividualTerminologyRequest):
+        _require_shadow()
+        registry = _registry(payload)
+    if payload.refresh_vectors:
+        # Metadata edits can change the semantic facets without changing the CV.
+        model = getattr(request.app.state, "embedding_model", None)
+        if model is None:
+            raise HTTPException(status_code=503, detail="model_unavailable")
+        candidate = payload.candidates[0]
+        try:
+            candidate.vectors = build_candidate_vectors(candidate.metadata, candidate.parsed_cv, model)
+        except Exception:
+            # Encoder failures can contain private text.
+            raise HTTPException(status_code=503, detail="model_unavailable") from None
+    try:
+        pairs = assess(payload, registry).pairs
+        scores = score_pairs(payload.candidates, payload.positions, payload.weights, registry=registry)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="invalid_recommendation_inputs") from exc
+    return {
+        "model_version": _resolve_model_version(request),
+        "pairs": [
+            {
+                **pair.model_dump(),
+                "score": float(scores.total_scores[0, index]),
+                "score_breakdown": scores.breakdown(0, index).model_dump(),
+            }
+            for index, pair in enumerate(pairs)
+        ],
+    }
 
 
 @router.post("/check-lock", response_model_exclude_unset=True)

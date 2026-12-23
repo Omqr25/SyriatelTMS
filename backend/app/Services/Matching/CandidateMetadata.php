@@ -8,17 +8,29 @@ use App\Models\Application;
 
 final class CandidateMetadata
 {
-    public static function allocationPayload(Application $application): array
+    public static function vectorFingerprint(Application $application): string
+    {
+        $metadata = self::for($application);
+        $parsed = $application->cv_structured_data;
+        // MySQL may reorder keys when it stores JSON.
+        ksort($parsed);
+
+        return AssessmentBatch::digest([array_intersect_key($metadata, array_flip([
+            'program', 'field', 'major', 'year_of_study', 'technical_skills', 'additional_info',
+        ])), $parsed]);
+    }
+
+    public static function allocationPayload(Application $application, bool $individual = false): array
     {
         return [
             'candidate_id' => (string) $application->id,
-            'metadata' => self::for($application),
+            'metadata' => self::for($application, $individual),
             'parsed_cv' => $application->cv_structured_data,
             'vectors' => $application->cv_embeddings,
         ];
     }
 
-    public static function for(Application $application): array
+    public static function for(Application $application, bool $individual = false): array
     {
         $fields = $application->getAttributes();
         $privateValues = array_intersect_key($fields, array_flip([
@@ -45,7 +57,7 @@ final class CandidateMetadata
                 YearOfStudy::GRADUATED->value => 6,
                 default => null,
             },
-            'full_time_commitment' => config('services.matching.shadow_enabled') === true
+            'full_time_commitment' => $individual || config('services.matching.shadow_enabled') === true
                 ? match ($commitment) {
                     true, 1, '1' => true,
                     false, 0, '0' => false,

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Jobs\IngestApplicationCvJob;
+use App\Jobs\MatchApplicationJob;
 use App\Models\Application;
 use App\Models\TrainingProgram;
 use App\Services\Matching\CandidateMetadata;
@@ -84,6 +85,7 @@ class MatchingCvIngestionTest extends TestCase
     public function test_ingestion_sends_sanitized_metadata_and_reuses_a_completed_hash(): void
     {
         $application = $this->application();
+        Bus::fake();
         $hash = hash('sha256', self::CV);
         $response = $this->completedResponse($application);
         Http::fake([self::INGEST_URL => function (Request $request) use ($response, $application) {
@@ -124,10 +126,28 @@ class MatchingCvIngestionTest extends TestCase
         $this->assertArrayNotHasKey('matching_revision', $application->toArray());
         $this->ingest($application);
         Http::assertSentCount(1);
+        Bus::assertDispatchedTimes(MatchApplicationJob::class, 1);
+        Bus::assertDispatched(MatchApplicationJob::class, fn ($job) => $job->applicationId === $application->id
+            && $job->programId === $application->training_program_id && $job->afterCommit
+            && $job->connection === 'matching' && $job->queue === 'matching');
         $this->assertSame($revision, $application->refresh()->matching_revision);
 
         (new IngestApplicationCvJob($application->id, force: true))->handle(app(MatchingServiceClient::class));
         $this->assertNotSame($revision, $application->refresh()->matching_revision);
+    }
+
+    public function test_dispatch_failure_does_not_undo_ingestion(): void
+    {
+        $application = $this->application();
+        Http::fake([self::INGEST_URL => Http::response($this->completedResponse($application))]);
+        Bus::shouldReceive('dispatch')->once()->with(\Mockery::type(MatchApplicationJob::class))
+            ->andThrow(new \RuntimeException('Queue unavailable'));
+
+        $this->ingest($application);
+
+        $this->assertSame('completed', $application->refresh()->extraction_status);
+        $this->assertSame(CandidateMetadata::vectorFingerprint($application), $application->cv_vector_fingerprint);
+        $this->assertArrayNotHasKey('cv_vector_fingerprint', $application->toArray());
     }
 
     public function test_shadow_extraction_does_not_fill_in_a_missing_commitment(): void
@@ -146,6 +166,7 @@ class MatchingCvIngestionTest extends TestCase
 
     public function test_ocr_and_permanent_rejection_leave_no_vectors_or_upstream_error_body(): void
     {
+        Bus::fake();
         $needsOcr = $this->application();
         $rejected = $this->application(['national_id_number' => '12345678902']);
         Http::fakeSequence(self::INGEST_URL)
@@ -179,6 +200,7 @@ class MatchingCvIngestionTest extends TestCase
             'cv_embeddings' => null,
         ]);
         Http::assertSentCount(2);
+        Bus::assertNotDispatched(MatchApplicationJob::class);
     }
 
     public function test_transient_http_errors_are_retried_and_a_mismatched_response_cannot_complete_a_cv(): void

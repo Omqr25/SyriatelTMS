@@ -1,3 +1,4 @@
+import ApplicantRecommendations from "./matching/ApplicantRecommendations";
 import ApplicationAttachmentButton from "../../../components/ui/ApplicationAttachmentButton";
 import { useTranslation } from "react-i18next";
 import Button from "../../../components/ui/Button";
@@ -111,6 +112,9 @@ export default function ApplicantDetailsModal({
       </dl>
 
       {extraDetails}
+      {!readOnly && applicant.id && applicant.training_program_id && (
+        <ApplicantRecommendations key={`${applicant.training_program_id}:${applicant.id}`} applicant={applicant} />
+      )}
 
       <h5 className={styles.sub}>{t("applicants.attachments")}</h5>
       <div className={styles.files}>
